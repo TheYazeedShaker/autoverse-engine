@@ -1,3 +1,5 @@
+- 2026-12-02: one-database runbook: backup noted, H2 pass, H3 pass. H4 in progress.
+
 # the Engine — Build Progress
 
 > **Living document.** `CLAUDE.md` holds permanent standards. **This file changes every session** — read at session start, update at session end: fill _What Was Built Last Session_, refresh _Status_, append _Decisions_ / _Known Issues_, rewrite _Next Session — Start Here_ precisely.
