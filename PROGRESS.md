@@ -1,4 +1,4 @@
-- 2026-12-02: one-database runbook: backup noted, H2 pass, H3 pass. H4 in progress.
+- 2026-12-02: one-database runbook: backup noted, H2 pass, H3 pass, H4 pass, Verify pass. Next: A1.
 
 # the Engine — Build Progress
 
