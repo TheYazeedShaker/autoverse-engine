@@ -14,7 +14,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { bearerToken } from "../shared/auth.ts";
 import { logger, requireEnv } from "../shared/log.ts";
-import { isTenancyManager } from "../shared/staff.ts";
+import { requireStaff } from "../shared/staff.ts";
 import { validateThemeRequest } from "./theme.ts";
 
 const log = logger("validate-theme");
@@ -37,10 +37,10 @@ Deno.serve(async (request: Request) => {
     return json({ error: "Not configured." }, 503);
   }
 
-  // 401: no credentials. 403: credentials, but not a superadmin/ops user.
+  // 401: no credentials. 403: credentials, but not a superadmin/ops user at aal2 (requireStaff).
   const jwt = bearerToken(request.headers.get("authorization"));
   if (!jwt) return json({ error: "Sign in required." }, 401);
-  if (!(await isTenancyManager(jwt))) {
+  if (!(await requireStaff(jwt))) {
     log("warn", "validate_theme_refused", {});
     return json({ error: "Not authorized." }, 403);
   }

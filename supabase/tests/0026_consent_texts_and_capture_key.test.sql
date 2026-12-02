@@ -237,7 +237,7 @@ end $$;
 
 reset role;
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000026a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000026a1","role":"authenticated","aal":"aal2"}', true);
 do $$
 declare n int; msg text;
 begin
@@ -251,7 +251,7 @@ begin
   raise notice 'PASS: a brand reads only its own consent texts and writes none';
 end $$;
 
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000026c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000026c1","role":"authenticated","aal":"aal2"}', true);
 do $$
 declare n int;
 begin

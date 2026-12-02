@@ -30,7 +30,7 @@ insert into public.profiles (id, brand_id, brand_role, platform_role) values
 set local role authenticated;
 
 -- ---- context: Brand A staff ----
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 do $$
 declare own_brand int; other_brand int; own_prof int; other_prof int;
 begin
@@ -46,9 +46,10 @@ begin
 end $$;
 
 -- ---- context: Brand A staff attempts privilege escalation via self-UPDATE (must FAIL) ----
--- The profiles_guard_privileged_cols trigger must block a non-staff user from changing
--- their own brand_id / brand_role / platform_role. These are the highest-value attacks.
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+-- A signed-in user cannot change their own brand_id / brand_role / platform_role. Since A1 there
+-- is no table write path for them at all (ADR 0032); the guard trigger stays as the second wall,
+-- and 0002 drives it directly. These are the highest-value attacks.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 do $$
 declare succeeded boolean;
 begin
@@ -82,19 +83,20 @@ begin
   if succeeded then raise exception 'CRITICAL: Brand A modified its own brand_role'; end if;
   raise notice 'PASS: self brand_role change blocked';
 
-  -- sanity: a NON-privileged self-update (display_name) must still SUCCEED
+  -- DB-1 (ADR 0032 item 11): no table DML for authenticated, so even a harmless self-update is
+  -- refused. Profile edits go through a typed RPC (from DB-2), never straight to the table.
   begin
     update public.profiles set display_name = 'A Admin'
       where id = '00000000-0000-0000-0000-0000000000a1';
     succeeded := true;
   exception when others then succeeded := false;
   end;
-  if not succeeded then raise exception 'FAIL: Brand A cannot update its own display_name (guard too strict)'; end if;
-  raise notice 'PASS: non-privileged self-update (display_name) allowed';
+  if succeeded then raise exception 'CRITICAL: Brand A wrote its own profile row directly (no table DML since DB-1)'; end if;
+  raise notice 'PASS: direct self-update (display_name) refused';
 end $$;
 
 -- ---- context: Brand B staff (symmetry — isolation is not one-directional) ----
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated","aal":"aal2"}', true);
 do $$
 declare own_brand int; other_brand int;
 begin
@@ -106,7 +108,7 @@ begin
 end $$;
 
 -- ---- context: Autoverse staff (god-view across all tenants) ----
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated","aal":"aal2"}', true);
 do $$
 declare all_brands int; all_profs int;
 begin
@@ -115,6 +117,27 @@ begin
   if all_brands <> 2 then raise exception 'FAIL: Autoverse staff should see 2 brands (got %)', all_brands; end if;
   if all_profs  <> 3 then raise exception 'FAIL: Autoverse staff should see 3 profiles (got %)', all_profs; end if;
   raise notice 'PASS: Autoverse staff god-view sees all brands + profiles';
+end $$;
+
+-- ---- context: the same staff member below aal2 (ADR 0032): no god-view, own rows only ----
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated","aal":"aal1"}', true);
+do $$
+declare all_brands int; all_profs int;
+begin
+  select count(*) into all_brands from public.brands;
+  select count(*) into all_profs  from public.profiles;
+  if all_brands <> 0 then raise exception 'CRITICAL: aal1 staff read % brands (staff needs aal2)', all_brands; end if;
+  if all_profs  <> 1 then raise exception 'CRITICAL: aal1 staff read % profiles (own row only)', all_profs; end if;
+  raise notice 'PASS: aal1 staff get no god-view';
+end $$;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
+do $$
+declare all_brands int;
+begin
+  select count(*) into all_brands from public.brands;
+  if all_brands <> 0 then raise exception 'CRITICAL: staff with no aal claim read % brands', all_brands; end if;
+  raise notice 'PASS: staff with no aal claim get no god-view';
 end $$;
 
 rollback;

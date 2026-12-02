@@ -149,7 +149,7 @@ end $$;
 
 -- ---- 6. the queue is operational: staff read it, nobody else, service role only writes ----
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 do $$
 declare n int; msg text;
 begin
@@ -165,7 +165,7 @@ begin
   raise notice 'PASS: a brand user reads no jobs and cannot claim any';
 end $$;
 
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated","aal":"aal2"}', true);
 do $$
 declare n int;
 begin
