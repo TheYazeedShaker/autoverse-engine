@@ -228,7 +228,7 @@ reset role;
 
 -- ---- 6. only anon may execute it ----
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000022d1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000022d1","role":"authenticated","aal":"aal2"}', true);
 do $$
 declare msg text;
 begin

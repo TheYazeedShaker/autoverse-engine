@@ -71,7 +71,7 @@ end $$;
 
 -- ---- 4. dead letters stay staff-only; the sweep function is service-role only ----
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 do $$
 declare n int; msg text;
 begin
@@ -86,7 +86,7 @@ begin
   raise notice 'PASS: a brand user cannot read, resolve or sweep dead letters';
 end $$;
 
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated","aal":"aal2"}', true);
 do $$
 begin
   if (select count(*) from public.lead_dlq) <> 1 then raise exception 'FAIL: ops staff should see the lead dead letter'; end if;

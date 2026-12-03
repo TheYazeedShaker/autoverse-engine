@@ -99,7 +99,7 @@ end $$;
 set local role authenticated;
 
 -- ---- 2. Brand A: sees all of its own, none of Brand B's ----
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 do $$
 declare own int; other int;
 begin
@@ -159,7 +159,7 @@ begin
 end $$;
 
 -- ---- 4. A signed-in end user sees published rows in live markets only ----
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000d1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000d1","role":"authenticated","aal":"aal2"}', true);
 do $$
 declare n int;
 begin
@@ -211,7 +211,7 @@ end $$;
 -- ---- 6. Autoverse staff keep the god-view (read), and still cannot write ----
 reset role;
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated","aal":"aal2"}', true);
 do $$
 declare n int; msg text;
 begin

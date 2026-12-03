@@ -8,7 +8,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { authorize } from "../shared/auth.ts";
 import { logger, requireEnv } from "../shared/log.ts";
-import { isTenancyManager } from "../shared/staff.ts";
+import { requireStaff } from "../shared/staff.ts";
 import { supabaseStore } from "./supabase-store.ts";
 import { runOnce } from "./worker.ts";
 
@@ -34,7 +34,7 @@ Deno.serve(async (request: Request) => {
 
   const caller = await authorize(request.headers.get("authorization"), {
     cronSecret: env.values.JOB_WORKER_CRON_SECRET,
-    isTenancyManager,
+    isStaff: async (jwt) => (await requireStaff(jwt)) !== null,
   });
   if (!caller) {
     log("warn", "job_worker_refused", { trace_id: traceId });

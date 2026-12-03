@@ -222,7 +222,7 @@ end $$;
 set local role authenticated;
 
 -- ---- 4. Brand A reads its own options and specs, none of Brand B's, and writes nothing ----
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 do $$
 declare own int; other int; msg text;
 begin
@@ -260,7 +260,7 @@ begin
 end $$;
 
 -- ---- 5. an end user sees only what hangs off a published model ----
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000d1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000d1","role":"authenticated","aal":"aal2"}', true);
 do $$
 declare n int;
 begin
@@ -314,7 +314,7 @@ end $$;
 -- ---- 7. staff read everything; the service role is still the only writer ----
 reset role;
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated","aal":"aal2"}', true);
 do $$
 declare n int;
 begin

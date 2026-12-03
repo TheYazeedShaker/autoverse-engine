@@ -1,0 +1,97 @@
+{
+  "about": "The AI Studio's closed list (ADR 0027 decision 10, D30). The one place it lives: the generator, the baseline's grant rules and asserting block, the drift check and the tests all read it from here. Any change goes through security-review. Functions match on schema, name and identity argument types; relations on schema, name and kind. Never a name pattern.",
+  "role": "studio_app",
+  "studioSchemas": ["studio"],
+  "studioSchemaObjects": {
+    "about": "Documentation only. The whole studio schema is the Studio's, so it is skipped as a schema, never object by object.",
+    "tables": [
+      "__studio_migrations",
+      "alert_recipients",
+      "brand_fonts",
+      "brand_kits",
+      "brand_logos",
+      "car_settings",
+      "credit_accounts",
+      "credit_holds",
+      "design_presence",
+      "design_versions",
+      "film_budgets",
+      "films",
+      "folder_items",
+      "folders",
+      "image_jobs",
+      "library_backfills",
+      "library_items",
+      "share_links",
+      "staff_access_log",
+      "storyboards",
+      "support_grants",
+      "swap_jobs",
+      "topaz_jobs",
+      "work_access"
+    ],
+    "functions": [
+      "credits_balance",
+      "credits_total",
+      "public_share",
+      "record_usage",
+      "request_env",
+      "request_is_staff",
+      "request_orgs",
+      "request_owner_orgs",
+      "request_user"
+    ]
+  },
+  "functions": [
+    { "schema": "accounts", "name": "studio_accept_membership", "args": "uuid" },
+    { "schema": "accounts", "name": "studio_support_access", "args": "uuid, uuid" },
+    { "schema": "accounts", "name": "studio_team_check", "args": "uuid, uuid" },
+    { "schema": "accounts", "name": "studio_team_invite", "args": "uuid, uuid, text, text" },
+    { "schema": "accounts", "name": "studio_team_remove", "args": "uuid, uuid, uuid" },
+    { "schema": "accounts", "name": "studio_team_set_role", "args": "uuid, uuid, uuid, text" }
+  ],
+  "relations": [
+    { "schema": "accounts", "name": "studio_brands", "kind": "view" },
+    { "schema": "accounts", "name": "studio_cars", "kind": "view" },
+    { "schema": "accounts", "name": "studio_credit_packs", "kind": "view" },
+    { "schema": "accounts", "name": "studio_live_cars", "kind": "view" },
+    { "schema": "accounts", "name": "studio_memberships", "kind": "view" },
+    { "schema": "accounts", "name": "studio_organisations", "kind": "view" },
+    { "schema": "accounts", "name": "studio_people", "kind": "view" },
+    { "schema": "accounts", "name": "studio_price_book", "kind": "view" },
+    { "schema": "accounts", "name": "studio_staff", "kind": "view" },
+    { "schema": "accounts", "name": "studio_team_changes", "kind": "view" },
+    { "schema": "accounts", "name": "studio_usage", "kind": "view" },
+    { "schema": "accounts", "name": "studio_team_log", "kind": "table" },
+    { "schema": "accounts", "name": "studio_team_log_id_seq", "kind": "sequence" }
+  ],
+  "shared": {
+    "about": "Adopted by the Engine; their behaviour for the Studio is kept by contract tests. studio_app keeps exactly the access H2 measured, granted by name before any revoke.",
+    "schemaUsage": ["accounts"],
+    "functions": [
+      { "schema": "accounts", "name": "entitlements", "args": "uuid", "studioAppExecute": true },
+      { "schema": "accounts", "name": "credits_balance", "args": "uuid", "studioAppExecute": true },
+      {
+        "schema": "accounts",
+        "name": "record_usage",
+        "args": "uuid, text, text, numeric, text, numeric, text, jsonb",
+        "studioAppExecute": true
+      },
+      { "schema": "accounts", "name": "seats", "args": "uuid", "studioAppExecute": false },
+      {
+        "schema": "accounts",
+        "name": "save_member",
+        "args": "uuid, uuid, text, text, text",
+        "studioAppExecute": false
+      },
+      { "schema": "accounts", "name": "user_for_email", "args": "text", "studioAppExecute": false },
+      { "schema": "accounts", "name": "org_for_brand", "args": "text", "studioAppExecute": false }
+    ],
+    "relations": [
+      { "schema": "accounts", "name": "members", "kind": "table" },
+      { "schema": "accounts", "name": "usage_ledger", "kind": "table" },
+      { "schema": "accounts", "name": "cars", "kind": "table" },
+      { "schema": "accounts", "name": "people", "kind": "view" }
+    ]
+  }
+}

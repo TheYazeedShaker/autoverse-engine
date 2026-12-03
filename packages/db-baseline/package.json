@@ -1,0 +1,10 @@
+{
+  "name": "@autoverse/db-baseline",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Generates the DB-1 baseline migration from a schema-only dump, and the drift check (ADR 0027). Node only; no dependencies.",
+  "scripts": {
+    "test": "node --test test/generate.test.mjs test/drift-scan.test.mjs"
+  }
+}
