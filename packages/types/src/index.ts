@@ -2,7 +2,18 @@
 // Never redeclare these locally; import from "@autoverse/types".
 
 /* ============================ Identity & tenancy ============================ */
-export type PlatformRole = "superadmin" | "ops" | "content_editor" | "support" | "read_only";
+// The ten staff roles (owner, 2026-12-03; ADR 0032 amendment), as the enum public.platform_role.
+export type PlatformRole =
+  | "superadmin"
+  | "ops"
+  | "sales"
+  | "finance"
+  | "artist"
+  | "tech"
+  | "advisor"
+  | "marketing"
+  | "hr"
+  | "read_only";
 export type BrandRole = "brand_admin" | "brand_analyst" | "brand_viewer";
 export type Tier = "free" | "tier1" | "tier2" | "tier3";
 export type BillingState = "free" | "pending_activation" | "active" | "past_due" | "cancelled";

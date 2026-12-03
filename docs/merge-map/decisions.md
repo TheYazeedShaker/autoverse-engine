@@ -25,6 +25,8 @@ Where a recommendation would change a spec, an ADR or `CLAUDE.md`, the change is
 | **D30**  | **The Studio's objects are declared and left alone.** The owner listed them (ADR 0027, _The AI Studio's objects_): the `studio_app` role, the whole `studio` schema, and the Studio's functions and views in `accounts`. Engine migrations never alter, re-grant or drop them. The shared `accounts` objects the Studio depends on keep their behaviour under contract tests                                                                                              |
 | **D31**  | **As recommended:** initial JS, gzipped: showroom 180 KB, brochure 200, configurator 160, compare 160, embed 120, each admin route 300. Enforced in CI from the first UI PR of the merge                                                                                                                                                                                                                                                                                  |
 
+**D7 replaced (owner, 2026-12-03):** ten roles and fifteen areas, from the owner's Staff roles and access table, with the money, change-log, leads and staff-vs-access rules. See D7.
+
 **PR 0.2's own choices (owner, 2026-11-21): accepted.**
 
 - **Each database function guards its own writes** (ADR 0032): the RPC is the security boundary, not a gateway secret held by `admin-mutate`.
@@ -154,6 +156,40 @@ The role sets disagree:
 - **Later**, with Pipeline: scope (brand, market) and sign-off roles (Legal, Pricing), when the sign-off policies are built (D11).
 - **Dealer agents and partner viewers** are not staff. They are a later brand-side role.
 
+**Replaced (owner, 2026-12-03).** The owner's Staff roles and access table replaces the roles and areas above. Built in A2 (DB-2, `20261203120000_db2_staff_identity_and_audit.sql`); ADR 0032's amendment of the same date records it.
+
+- **Ten roles.** Nmesis id → Engine role: owner → `superadmin` (keep to 1–2), ops → `ops`, sales → `sales`, finance → `finance`, artist → `artist` (modelers and animators), tech → `tech` (developers), advisor → `advisor` (business advisors), marketing → `marketing`, hr → `hr`, viewer → `read_only`. `content_editor` is not used. `support` was shown unused, so both are dropped.
+- **Fifteen areas**, replacing the ten. The table below is seeded into `app_auth.role_area_access`. `rw` read and change, `r` read only, `-` no access.
+
+| Area             | Owner | Ops | Sales | Finance | Artist | Tech | Advisor | Marketing | HR  | Viewer |
+| ---------------- | ----- | --- | ----- | ------- | ------ | ---- | ------- | --------- | --- | ------ |
+| Overview         | rw    | r   | r     | r       | r      | r    | r       | r         | r   | r      |
+| Catalogue        | rw    | rw  | r     | -       | rw     | rw   | r       | r         | -   | r      |
+| Brochures        | rw    | rw  | r     | -       | r      | r    | r       | rw        | -   | r      |
+| Where it's shown | rw    | rw  | r     | -       | -      | rw   | -       | r         | -   | r      |
+| Protection       | rw    | r   | -     | -       | -      | rw   | -       | -         | -   | -      |
+| Leads            | rw    | rw  | r     | -       | -      | -    | -       | r         | -   | -      |
+| Analytics        | rw    | r   | r     | r       | -      | r    | r       | r         | -   | r      |
+| Clients          | rw    | rw  | rw    | r       | -      | -    | r       | r         | -   | r      |
+| Plans            | rw    | r   | r     | r       | -      | -    | r       | r         | -   | r      |
+| Prices           | rw    | -   | -     | rw      | -      | -    | r       | -         | -   | -      |
+| Finance          | rw    | -   | -     | rw      | -      | -    | r       | -         | -   | -      |
+| Changes          | r     | r   | r     | r       | r      | r    | r       | r         | r   | r      |
+| System           | rw    | rw  | -     | -       | -      | rw   | -       | -         | -   | -      |
+| Staff            | rw    | -   | -     | -       | -      | -    | -       | -         | rw  | -      |
+| Access           | rw    | -   | -     | -       | -      | -    | -       | -         | -   | -      |
+
+**Rules on top of the table (owner, 2026-12-03), recorded as decisions:**
+
+1. **Money by field.** Amounts go only to owner, finance and advisor (the roles that can read finance or prices), everywhere: pages, exports and the change log. `app_auth.can_see_money()` is the one test. Every later RPC or view that returns an amount calls it and returns null otherwise.
+2. **Change log by area.** Every new change-log row carries its area, and a staff member reads only the rows whose area they can read. Rows from before areas existed are owner-only.
+3. **Leads.** Sales and marketing read leads masked; every reveal and export is logged. Until the masked read exists (A8/A9), the raw lead rows are readable only by the roles that can change leads (owner, ops).
+4. **Staff vs access.** HR edits a person's record and switches people off. Only an owner grants a role or invites. Nobody raises their own role.
+5. **Owners:** keep to 1–2.
+6. **Two-step sign-in** for all staff.
+
+Scope (brand, market) and sign-off roles still come later, with Pipeline, as above.
+
 ### D8 — How staff writes reach tables, and deletes
 
 The Engine pattern is no browser writes and service-role edge functions. The admin spec wants writes under the staff session with RLS.
@@ -180,6 +216,8 @@ The Engine pattern is no browser writes and service-role edge functions. The adm
 - Adopt `ops.audit_log`, which keeps its history. Add `actor_id`, `entity_type`, `entity_id`, `before`, `after` and `trace_id`, make it append-only, and write it from DB triggers on every audited table.
 - The admin's "Audit trail" links and the System page read it.
 - The alternative is a fresh `public.audit_entries`; it loses the Nmesis history or needs a copy.
+
+**Built in A2 (2026-12-03).** The columns above, plus `area`, all nullable, so the history stays as it is. Append-only for every role, the service role included; the Nmesis admin's own inserts keep working. One generic trigger function with a per-table allow-list of columns. Staff read it through `app_auth.read_audit_log()`, never by table access. The function applies D7's rules 1 and 2: rows by area, and amounts blanked unless `can_see_money()`.
 
 ## Admin
 

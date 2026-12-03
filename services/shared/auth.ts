@@ -1,7 +1,7 @@
 // Who may run the worker (owner decision, ADR 0011):
 //   * the pg_cron call, with the shared secret: `Authorization: Bearer <JOB_WORKER_CRON_SECRET>`
-//   * a person pressing "run now", with a superadmin/ops JWT at aal2 (requireStaff, the same scope
-//     as app_auth.can_manage_tenancy()).
+//   * a person pressing "run now": an active staff member at aal2 who can change the system area
+//     (requireStaff(jwt, "system", "w"): superadmin, ops or tech; DB-2, ADR 0032).
 // Anyone else is refused, and the worker runs nothing.
 
 export type Caller = "cron" | "staff";
@@ -9,21 +9,69 @@ export type Caller = "cron" | "staff";
 export interface AuthDeps {
   /** JOB_WORKER_CRON_SECRET. Unset means no cron call can authenticate (fail closed). */
   cronSecret: string | undefined;
-  /** True when requireStaff accepts the JWT: aal2, and a superadmin or ops user. */
+  /** True when requireStaff accepts the JWT for the work this caller asks for. */
   isStaff: (jwt: string) => Promise<boolean>;
 }
 
-/** The two roles that may manage tenancy, and so may trigger operational work by hand. */
-export const MANAGER_ROLES = ["superadmin", "ops"] as const;
+/**
+ * The ten staff roles (owner, 2026-12-03; ADR 0032 amendment). The same values, in the same order,
+ * as the database enum public.platform_role.
+ */
+export const PLATFORM_ROLES = [
+  "superadmin",
+  "ops",
+  "sales",
+  "finance",
+  "artist",
+  "tech",
+  "advisor",
+  "marketing",
+  "hr",
+  "read_only",
+] as const;
+export type PlatformRole = (typeof PLATFORM_ROLES)[number];
+
+/** The fifteen areas of the role x area table (app_auth.staff_areas). */
+export const STAFF_AREAS = [
+  "overview",
+  "catalogue",
+  "brochures",
+  "distribution",
+  "protection",
+  "leads",
+  "analytics",
+  "clients",
+  "plans",
+  "prices",
+  "finance",
+  "changes",
+  "system",
+  "staff",
+  "access",
+] as const;
+export type StaffArea = (typeof STAFF_AREAS)[number];
+
+/** Read, or change (which includes read). */
+export type StaffAccess = "r" | "w";
 
 export interface Staff {
   userId: string;
-  role: (typeof MANAGER_ROLES)[number];
+  role: PlatformRole;
+}
+
+export function isStaffArea(value: unknown): value is StaffArea {
+  return (STAFF_AREAS as readonly unknown[]).includes(value);
+}
+
+export function isStaffAccess(value: unknown): value is StaffAccess {
+  return value === "r" || value === "w";
 }
 
 /**
- * The staff rule of requireStaff (services/shared/staff.ts), on claims that are already verified:
- * aal2, a user id, and a manager role on the profile. Anything else, a missing aal included, is
+ * The last step of requireStaff (services/shared/staff.ts), on claims that are already verified:
+ * aal2, a user id, and one of the ten roles. The role comes from public.staff_role_for(area,
+ * access), which returns it only for an active staff member at aal2 whose role has that access to
+ * that area, so the area check itself is the database's. Anything else, a missing aal included, is
  * null. Kept here, free of Deno and supabase-js, so it is unit-tested.
  */
 export function staffFrom(
@@ -32,8 +80,8 @@ export function staffFrom(
 ): Staff | null {
   if (!claims || claims.aal !== "aal2") return null;
   if (typeof claims.sub !== "string" || claims.sub.length === 0) return null;
-  const role = (MANAGER_ROLES as readonly unknown[]).includes(platformRole)
-    ? (platformRole as Staff["role"])
+  const role = (PLATFORM_ROLES as readonly unknown[]).includes(platformRole)
+    ? (platformRole as PlatformRole)
     : null;
   return role ? { userId: claims.sub, role } : null;
 }

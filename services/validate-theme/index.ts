@@ -5,7 +5,8 @@
 // naming the pair that failed, so an operator sees "accent text on the Mist canvas is 2.1:1, needs
 // 4.5:1" instead of "invalid".
 //
-// Only a superadmin or ops user may call it (owner decision; the scope of can_manage_tenancy()).
+// Only a staff member who can change clients may call it (superadmin, ops or sales at aal2; the
+// role x area table, DB-2, and the scope of can_manage_tenancy()).
 // The caller's JWT is checked BEFORE the body is read or the service role is touched, so an
 // anonymous or brand caller never reaches the write. It then runs with the service-role key:
 // brand_themes has no write policy, and this is the only writer.
@@ -37,10 +38,10 @@ Deno.serve(async (request: Request) => {
     return json({ error: "Not configured." }, 503);
   }
 
-  // 401: no credentials. 403: credentials, but not a superadmin/ops user at aal2 (requireStaff).
+  // 401: no credentials. 403: credentials, but no change access to clients at aal2 (requireStaff).
   const jwt = bearerToken(request.headers.get("authorization"));
   if (!jwt) return json({ error: "Sign in required." }, 401);
-  if (!(await requireStaff(jwt))) {
+  if (!(await requireStaff(jwt, "clients", "w", log))) {
     log("warn", "validate_theme_refused", {});
     return json({ error: "Not authorized." }, 403);
   }
