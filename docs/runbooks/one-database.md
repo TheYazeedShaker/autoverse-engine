@@ -300,23 +300,29 @@ select version, name from supabase_migrations.schema_migrations order by version
 -- 11. The AI Studio's role exists. Expect 1 row.
 select rolname from pg_roles where rolname = 'studio_app';
 
--- 12. The AI Studio's listed objects in accounts all exist (ADR 0027). Expect 17 rows; more only
---     if a function has overloads (list them for A1).
+-- 12. The AI Studio's listed objects in accounts all exist (ADR 0027). The list is
+--     packages/db-baseline/studio-objects.json; the names below are its `accounts` entries,
+--     with the approved drift (D30): the table studio_team_log and its sequence. Expect 19 rows;
+--     more only if a function has overloads (list them for A1).
 select p.proname as name, 'function' as kind
 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 where n.nspname = 'accounts' and p.proname in (
   'studio_accept_membership','studio_support_access','studio_team_check',
   'studio_team_invite','studio_team_remove','studio_team_set_role')
 union all
-select c.relname, 'view'
+select c.relname, case c.relkind when 'v' then 'view' when 'r' then 'table' else 'sequence' end
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
-where n.nspname = 'accounts' and c.relkind = 'v' and c.relname in (
-  'studio_brands','studio_cars','studio_credit_packs','studio_live_cars','studio_memberships',
-  'studio_organisations','studio_people','studio_price_book','studio_staff',
-  'studio_team_changes','studio_usage');
+where n.nspname = 'accounts' and (
+  (c.relkind = 'v' and c.relname in (
+    'studio_brands','studio_cars','studio_credit_packs','studio_live_cars','studio_memberships',
+    'studio_organisations','studio_people','studio_price_book','studio_staff',
+    'studio_team_changes','studio_usage'))
+  or (c.relkind = 'r' and c.relname = 'studio_team_log')
+  or (c.relkind = 'S' and c.relname = 'studio_team_log_id_seq'));
 
--- 13. No studio_* object in accounts is missing from the list. Expect 0 rows. Any row joins the
---     list through an Engine PR before A1.
+-- 13. No studio_* object in accounts is missing from the list. Expect 0 rows. Any row joins
+--     studio-objects.json (and ADR 0027's table) through an Engine PR, with the owner's approval,
+--     before the generator runs again.
 select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 where n.nspname = 'accounts' and p.proname like 'studio\_%' and p.proname not in (
   'studio_accept_membership','studio_support_access','studio_team_check',
@@ -327,7 +333,7 @@ where n.nspname = 'accounts' and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
   and c.relname like 'studio\_%' and c.relname not in (
   'studio_brands','studio_cars','studio_credit_packs','studio_live_cars','studio_memberships',
   'studio_organisations','studio_people','studio_price_book','studio_staff',
-  'studio_team_changes','studio_usage');
+  'studio_team_changes','studio_usage','studio_team_log','studio_team_log_id_seq');
 ```
 
 **Function slugs and secrets** are shared by every function in a project, so check that none of the Engine's are taken:

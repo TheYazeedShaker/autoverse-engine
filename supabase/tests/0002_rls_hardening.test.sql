@@ -305,7 +305,8 @@ declare
     '{"sub":"00000000-0000-0000-0000-0000000000f1","role":"authenticated","aal":"aal1"}',  -- superadmin, aal1
     '{"sub":"00000000-0000-0000-0000-0000000000f1","role":"authenticated"}',               -- superadmin, no aal
     '{"sub":"00000000-0000-0000-0000-0000000000f2","role":"authenticated","aal":"aal1"}',  -- ops, aal1
-    '{"sub":"00000000-0000-0000-0000-0000000000f2","role":"authenticated","aal":null}'     -- ops, null aal
+    '{"sub":"00000000-0000-0000-0000-0000000000f2","role":"authenticated","aal":null}',    -- ops, null aal
+    '{}'                                                                                   -- empty claims
   ];
 begin
   foreach claim in array claims loop
@@ -337,8 +338,10 @@ begin
 end $$;
 
 -- The guard on its own, with RLS opened wide for this block only, so nothing but the guard can
--- refuse: below aal2 a superadmin holds no role, and deleting a profile needs a manager.
+-- refuse: below aal2 a superadmin holds no role, deleting a profile needs a manager, and a
+-- non-manager creates a bare profile only for themself.
 reset role;
+create policy test_any_insert on public.profiles for insert to authenticated with check (true);
 create policy test_any_read on public.profiles for select to authenticated using (true);
 create policy test_any_update on public.profiles for update to authenticated using (true) with check (true);
 create policy test_any_delete on public.profiles for delete to authenticated using (true);
@@ -370,7 +373,23 @@ begin
   raise notice 'PASS: the guard refuses a profile delete by a non-manager';
 end $$;
 
+-- A non-manager (a brand user, then read_only staff) creating a bare profile for another id.
+do $$
+declare who text; msg text;
+begin
+  foreach who in array array['00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000f3'] loop
+    perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated","aal":"aal2"}', who), true);
+    msg := test_helpers.try($q$insert into public.profiles (id, display_name)
+                          values ('00000000-0000-0000-0000-0000000000e3', 'Someone else')$q$);
+    if msg not like 'not allowed to create a profile for someone else%' then
+      raise exception 'CRITICAL: the guard let % create a bare profile for someone else (%)', who, coalesce(nullif(msg, ''), 'it was created');
+    end if;
+  end loop;
+  raise notice 'PASS: the guard refuses a non-manager a bare profile for someone else';
+end $$;
+
 reset role;
+drop policy test_any_insert on public.profiles;
 drop policy test_any_read on public.profiles;
 drop policy test_any_update on public.profiles;
 drop policy test_any_delete on public.profiles;

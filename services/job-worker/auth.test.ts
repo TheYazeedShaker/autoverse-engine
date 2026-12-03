@@ -5,7 +5,7 @@ import { requireEnv } from "../shared/log";
 const JWT = "aaa.bbb.ccc";
 const deps = (overrides: Partial<Parameters<typeof authorize>[1]> = {}) => ({
   cronSecret: "s3cret-value",
-  isTenancyManager: async (jwt: string) => jwt === JWT,
+  isStaff: async (jwt: string) => jwt === JWT,
   ...overrides,
 });
 
@@ -32,7 +32,7 @@ describe("authorize", () => {
 
   it("never asks the auth server about something that isn't a JWT", async () => {
     let asked = false;
-    await authorize("Bearer not-a-jwt", deps({ isTenancyManager: async () => (asked = true) }));
+    await authorize("Bearer not-a-jwt", deps({ isStaff: async () => (asked = true) }));
     expect(asked).toBe(false);
   });
 });

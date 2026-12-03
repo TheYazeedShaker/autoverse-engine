@@ -175,6 +175,8 @@ export function generate(dumpText, list, opts = {}) {
         errors.push(`unreadable ACL statement in ${d.key}`);
         continue;
       }
+      // The Studio's own grants are never carried over, whatever their shape.
+      if (aclTargetIsStudio(parsed, list, studio)) continue;
       if (/WITH GRANT OPTION/i.test(stmt)) {
         errors.push(`${d.key}: a grant WITH GRANT OPTION, which is not carried over silently`);
         continue;
@@ -184,7 +186,6 @@ export function generate(dumpText, list, opts = {}) {
         errors.push(`${d.key}: a grant to more than one role at once`);
         continue;
       }
-      if (aclTargetIsStudio(parsed, list, studio)) continue;
       if (parsed.kind === "function" && keyHandlingKeys.has(parsed.objectKey)) {
         // A key-handling function exists only on the live project: grant there, skip elsewhere.
         const target = parsed.objectKey.slice("function ".length);

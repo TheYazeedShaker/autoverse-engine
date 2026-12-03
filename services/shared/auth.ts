@@ -10,7 +10,7 @@ export interface AuthDeps {
   /** JOB_WORKER_CRON_SECRET. Unset means no cron call can authenticate (fail closed). */
   cronSecret: string | undefined;
   /** True when requireStaff accepts the JWT: aal2, and a superadmin or ops user. */
-  isTenancyManager: (jwt: string) => Promise<boolean>;
+  isStaff: (jwt: string) => Promise<boolean>;
 }
 
 /** The two roles that may manage tenancy, and so may trigger operational work by hand. */
@@ -46,7 +46,7 @@ export async function authorize(
   if (!token) return null;
   if (deps.cronSecret && (await constantTimeEqual(token, deps.cronSecret))) return "cron";
   // Only something shaped like a JWT goes to the auth server, so a wrong secret costs no round trip.
-  if (token.split(".").length === 3 && (await deps.isTenancyManager(token))) return "staff";
+  if (token.split(".").length === 3 && (await deps.isStaff(token))) return "staff";
   return null;
 }
 

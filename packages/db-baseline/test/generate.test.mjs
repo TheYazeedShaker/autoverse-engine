@@ -44,6 +44,21 @@ describe("generate", () => {
     assert.ok(sql.includes("if to_regprocedure('ops.unwrap_key(uuid)') is not null then"));
   });
 
+  it("grants the service role a key-handling function only where the function exists", () => {
+    const acl = entry(
+      "FUNCTION unwrap_key(p_id uuid)",
+      "ACL",
+      "ops",
+      "REVOKE ALL ON FUNCTION ops.unwrap_key(p_id uuid) FROM PUBLIC;\nGRANT ALL ON FUNCTION ops.unwrap_key(p_id uuid) TO service_role;",
+    );
+    const out = generate(fixtureDump({ extra: [acl] }), studioList()).sql;
+    assert.match(
+      out,
+      /if to_regprocedure\('ops\.unwrap_key\(uuid\)'\) is not null then\n {4}execute 'GRANT ALL ON FUNCTION ops\.unwrap_key\(p_id uuid\) TO service_role;?';/,
+    );
+    assert.ok(!/^GRANT ALL ON FUNCTION ops\.unwrap_key/m.test(out), "an unguarded grant");
+  });
+
   it("guards every object, and strips GRANT, REVOKE, default privileges, OWNER and comments", () => {
     const blocks = baselineBlocks(sql);
     const adopted = Object.values(report.adopted).reduce((a, b) => a + b, 0);
@@ -137,6 +152,31 @@ describe("generate fails closed", () => {
       () => generate(fixtureDump({ extra: [extra] }), studioList()),
       /refers to the Studio's accounts\.studio_team_log/,
     );
+  });
+
+  it("when an adopted object refers to an object in schema studio", () => {
+    const extra = entry(
+      "fonts",
+      "VIEW",
+      "ops",
+      "CREATE VIEW ops.fonts AS\n SELECT brand_fonts.id\n   FROM studio.brand_fonts;",
+    );
+    assert.throws(
+      () => generate(fixtureDump({ extra: [extra] }), studioList()),
+      /refers to studio\.brand_fonts/,
+    );
+  });
+
+  it("on a grant WITH GRANT OPTION", () => {
+    const dump = fixtureDump({
+      replace: [
+        [
+          "GRANT ALL ON TABLE accounts.members TO service_role;",
+          "GRANT ALL ON TABLE accounts.members TO service_role WITH GRANT OPTION;",
+        ],
+      ],
+    });
+    assert.throws(() => generate(dump, studioList()), /WITH GRANT OPTION/);
   });
 
   it("when an object is outside the four schemas", () => {

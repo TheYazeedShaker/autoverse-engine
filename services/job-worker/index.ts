@@ -34,7 +34,7 @@ Deno.serve(async (request: Request) => {
 
   const caller = await authorize(request.headers.get("authorization"), {
     cronSecret: env.values.JOB_WORKER_CRON_SECRET,
-    isTenancyManager: async (jwt) => (await requireStaff(jwt)) !== null,
+    isStaff: async (jwt) => (await requireStaff(jwt)) !== null,
   });
   if (!caller) {
     log("warn", "job_worker_refused", { trace_id: traceId });
