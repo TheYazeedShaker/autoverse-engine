@@ -15,7 +15,12 @@
 --   7. can_see_money() per role, and a sample view that returns null amounts without it;
 --   8. the Engine's lead, money, lead-routing and profile tables are area-aware for staff;
 --   9. staff vs access in the profile guard (HR switches someone off and edits the record; only a
---      superadmin grants a role or creates staff; nobody raises their own role);
+--      superadmin grants a role or creates staff; nobody raises their own role); and a refused
+--      profile write raises even when RLS hides every row it targets, never changing 0 rows in
+--      silence (a hidden row and a missing one get the same message), a refused role change raises
+--      even when the statement also reaches a row the caller may change, a server write that
+--      reaches no row is not refused, and neither is a brand delete whose SET NULL action on
+--      profiles.brand_id reaches no profile;
 --  10. accounts.staff -> profiles by trigger: only what changed is copied over, and the service role
 --      (the Nmesis admin's path) cannot grant, restore, move or remove owner;
 --  11. ops.audit_log: the new columns, append-only for every role (the service role included), the
@@ -642,6 +647,132 @@ begin
 end $$;
 reset role;
 rollback to savepoint guard_cases;
+
+-- ---- 9b. a refused write raises, even on a row RLS hides ----
+-- Here the real read policy decides what each persona sees (nothing is opened wide), so ops, say,
+-- can't see a staff row. A write path is opened for this block only. A profile UPDATE or DELETE
+-- that lets no row through the guard raises 'not allowed', the same for a hidden row and a
+-- missing one; a row the guard sees raises its own message first.
+savepoint hidden_cases;
+grant update, delete on public.profiles to authenticated;
+grant delete on public.brands to authenticated;
+create policy test_any_update on public.profiles for update to authenticated using (true) with check (true);
+create policy test_any_delete on public.profiles for delete to authenticated using (true);
+create policy test_any_brand_delete on public.brands for delete to authenticated using (true);
+insert into public.profiles (id, platform_role) values ('00000000-0000-0000-0000-0000000028d1', 'artist');
+insert into public.brands (id, slug, name) values ('00000000-0000-0000-0000-0000000028be', 'brand-28-empty', 'Brand 28 empty');
+set local role authenticated;
+
+do $$
+declare p record; msg text;
+begin
+  for p in select * from test_helpers.personas where role is distinct from 'superadmin' loop
+    perform set_config('request.jwt.claims', p.claims, true);
+
+    msg := test_helpers.try($q$update public.profiles set platform_role = 'tech' where id = '00000000-0000-0000-0000-0000000028d1'$q$);
+    if msg not like 'not allowed%' then
+      raise exception 'CRITICAL: % changed a staff role, or was refused in silence (%)', p.who, coalesce(nullif(msg, ''), 'no error');
+    end if;
+    msg := test_helpers.try($q$update public.profiles set brand_role = 'brand_viewer' where id = '00000000-0000-0000-0000-0000000028a1'$q$);
+    if msg not like 'not allowed%' then
+      raise exception 'CRITICAL: % changed a brand user''s role, or was refused in silence (%)', p.who, coalesce(nullif(msg, ''), 'no error');
+    end if;
+    msg := test_helpers.try($q$update public.profiles set display_name = 'Not the owner' where id = '00000000-0000-0000-0000-0000000028b0'$q$);
+    if msg not like 'not allowed%' then
+      raise exception 'CRITICAL: % edited a superadmin''s record, or was refused in silence (%)', p.who, coalesce(nullif(msg, ''), 'no error');
+    end if;
+    msg := test_helpers.try($q$delete from public.profiles where id = '00000000-0000-0000-0000-0000000028d1'$q$);
+    if msg not like 'not allowed to delete this profile%' then
+      raise exception 'CRITICAL: % removed someone, or was refused in silence (%)', p.who, coalesce(nullif(msg, ''), 'no error');
+    end if;
+    msg := test_helpers.try($q$update public.profiles set display_name = 'Nobody' where id = '00000000-0000-0000-0000-0000000028ff'$q$);
+    if msg not like 'not allowed%' then
+      raise exception 'FAIL: % changed a profile that does not exist without an error (%)', p.who, coalesce(nullif(msg, ''), 'no error');
+    end if;
+
+    -- Positive control: a write the guard lets through is not refused.
+    if p.role is not null or p.who = 'brand user' then
+      msg := test_helpers.try(format($q$update public.profiles set display_name = 'Me again' where id = %L$q$, (p.claims::jsonb ->> 'sub')));
+      if msg <> '' then raise exception 'FAIL: % could not edit its own name (%)', p.who, msg; end if;
+    end if;
+  end loop;
+  raise notice 'PASS: every refused profile write raises, on a row the caller sees, a row RLS hides and a missing row';
+end $$;
+
+-- Where RLS hides the row, the refusal is word for word the one for a missing row, so it doesn't
+-- show that a hidden profile exists. And a refused role change raises even when the same
+-- statement also reaches a row the caller may write (ops's own row, its role unchanged).
+select set_config('request.jwt.claims', test_helpers.claims('ops'), true);
+do $$
+declare hidden_msg text; missing_msg text; msg text;
+begin
+  hidden_msg  := test_helpers.try($q$update public.profiles set display_name = 'X' where id = '00000000-0000-0000-0000-0000000028d1'$q$);
+  missing_msg := test_helpers.try($q$update public.profiles set display_name = 'X' where id = '00000000-0000-0000-0000-0000000028ff'$q$);
+  if hidden_msg is distinct from missing_msg or hidden_msg is distinct from 'not allowed: the change reached no profile you may change' then
+    raise exception 'CRITICAL: an edit of a hidden profile and of a missing one are refused differently (% / %)', hidden_msg, missing_msg;
+  end if;
+  hidden_msg  := test_helpers.try($q$delete from public.profiles where id = '00000000-0000-0000-0000-0000000028d1'$q$);
+  missing_msg := test_helpers.try($q$delete from public.profiles where id = '00000000-0000-0000-0000-0000000028ff'$q$);
+  if hidden_msg is distinct from missing_msg or hidden_msg is distinct from 'not allowed to delete this profile: the delete reached no profile you may remove' then
+    raise exception 'CRITICAL: a delete of a hidden profile and of a missing one are refused differently (% / %)', hidden_msg, missing_msg;
+  end if;
+  hidden_msg  := test_helpers.try($q$update public.profiles set platform_role = 'tech' where id = '00000000-0000-0000-0000-0000000028d1'$q$);
+  missing_msg := test_helpers.try($q$update public.profiles set platform_role = 'tech' where id = '00000000-0000-0000-0000-0000000028ff'$q$);
+  if hidden_msg is distinct from missing_msg or hidden_msg is distinct from 'not allowed: only a superadmin can grant or change a role' then
+    raise exception 'CRITICAL: a role change on a hidden profile and on a missing one are refused differently (% / %)', hidden_msg, missing_msg;
+  end if;
+
+  msg := test_helpers.try($q$update public.profiles set platform_role = 'ops'
+                          where id in ('00000000-0000-0000-0000-0000000028b1', '00000000-0000-0000-0000-0000000028d1')$q$);
+  if msg is distinct from 'not allowed: only a superadmin can grant or change a role' then
+    raise exception 'CRITICAL: a role change reaching a hidden row and ops''s own row was not refused (%)', coalesce(nullif(msg, ''), 'no error');
+  end if;
+  raise notice 'PASS: a hidden profile and a missing one are refused word for word alike; a role change with a visible row in it still raises';
+end $$;
+
+reset role;
+do $$
+begin
+  -- The server (migrations, the SQL editor, the service role) is not checked: a write that
+  -- reaches no row is not an error there.
+  if test_helpers.try($q$update public.profiles set display_name = 'Nobody' where id = '00000000-0000-0000-0000-0000000028ff'$q$) <> ''
+     or test_helpers.try($q$delete from public.profiles where id = '00000000-0000-0000-0000-0000000028ff'$q$) <> '' then
+    raise exception 'FAIL: a server write that reached no profile was refused';
+  end if;
+  if (select platform_role::text from public.profiles where id = '00000000-0000-0000-0000-0000000028d1') is distinct from 'artist'
+     or (select display_name from public.profiles where id = '00000000-0000-0000-0000-0000000028b0') is distinct from 'Owner one'
+     or (select brand_role::text from public.profiles where id = '00000000-0000-0000-0000-0000000028a1') is distinct from 'brand_admin' then
+    raise exception 'CRITICAL: a refused write changed a profile';
+  end if;
+  raise notice 'PASS: no refused write changed a profile, and a server write that reaches no row is not refused';
+end $$;
+set local role authenticated;
+
+-- A superadmin sees every profile: a missing one is still refused, a real change goes through, and
+-- a brand delete whose SET NULL action on profiles.brand_id reaches no profile is not refused.
+select set_config('request.jwt.claims', test_helpers.claims('superadmin'), true);
+do $$
+declare msg text;
+begin
+  msg := test_helpers.try($q$update public.profiles set display_name = 'Nobody' where id = '00000000-0000-0000-0000-0000000028ff'$q$);
+  if msg not like 'not allowed%' then
+    raise exception 'FAIL: a superadmin changed a profile that does not exist without an error (%)', coalesce(nullif(msg, ''), 'no error');
+  end if;
+  msg := test_helpers.try($q$delete from public.profiles where id = '00000000-0000-0000-0000-0000000028ff'$q$);
+  if msg not like 'not allowed to delete this profile%' then
+    raise exception 'FAIL: a superadmin removed a profile that does not exist without an error (%)', coalesce(nullif(msg, ''), 'no error');
+  end if;
+  msg := test_helpers.try($q$update public.profiles set platform_role = 'tech' where id = '00000000-0000-0000-0000-0000000028d1'$q$);
+  if msg <> '' then raise exception 'FAIL: a superadmin could not change a role (%)', msg; end if;
+  msg := test_helpers.try($q$delete from public.brands where id = '00000000-0000-0000-0000-0000000028be'$q$);
+  if msg <> '' then raise exception 'FAIL: a brand delete was refused because its SET NULL action reached no profile (%)', msg; end if;
+  if exists (select 1 from public.brands where id = '00000000-0000-0000-0000-0000000028be') then
+    raise exception 'FAIL: the empty brand was not deleted';
+  end if;
+  raise notice 'PASS: a superadmin is refused only a missing profile; its own writes and a brand delete go through';
+end $$;
+reset role;
+rollback to savepoint hidden_cases;
 
 -- ---- 10. accounts.staff -> profiles, by trigger ----
 savepoint sync_cases;

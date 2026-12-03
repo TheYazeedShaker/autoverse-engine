@@ -11,7 +11,9 @@
 -- profile delete by a non-manager; a direct login other than postgres / supabase_admin is a user.
 -- Since DB-2 (20261203120000_db2_staff_identity_and_audit.sql): the ten roles; a manager is anyone
 -- who can change clients (superadmin, ops, sales); only a superadmin (the access area) grants a
--- role, provisions staff or removes a profile. 0028 tests every role against every rule.
+-- role, provisions staff or removes a profile. 0028 tests every role against every rule. A
+-- refused profile UPDATE or DELETE raises 'not allowed' even when RLS hides every row it targets
+-- (DB-2 section 6b), so the cases below that used to expect 0 rows now expect that error.
 --
 -- Every negative case asserts the error MESSAGE as well, so a block for the wrong reason
 -- (an RLS or enum error instead of the guard) cannot pass as a success.
@@ -197,13 +199,20 @@ begin
     msg := test_helpers.try($q$insert into public.brands (slug, name) values ('rogue', 'Rogue')$q$);
     if msg not like '%row-level security%' then raise exception 'CRITICAL: staff % created a brand (%)', who, msg; end if;
 
-    update public.profiles set display_name = 'hacked' where id = '00000000-0000-0000-0000-0000000000a1';
-    get diagnostics n = row_count;
-    if n <> 0 then raise exception 'CRITICAL: staff % edited another user''s profile', who; end if;
+    -- DB-2: a refused profile write raises; it never changes 0 rows in silence.
+    msg := test_helpers.try($q$update public.profiles set display_name = 'hacked'
+                          where id = '00000000-0000-0000-0000-0000000000a1'$q$);
+    if msg not like 'not allowed%' then
+      raise exception 'CRITICAL: staff % edited another user''s profile, or was refused in silence (%)',
+        who, coalesce(nullif(msg, ''), 'no error');
+    end if;
 
-    update public.profiles set brand_role = 'brand_viewer' where id = '00000000-0000-0000-0000-0000000000a1';
-    get diagnostics n = row_count;
-    if n <> 0 then raise exception 'CRITICAL: staff % changed a brand user''s role', who; end if;
+    msg := test_helpers.try($q$update public.profiles set brand_role = 'brand_viewer'
+                          where id = '00000000-0000-0000-0000-0000000000a1'$q$);
+    if msg not like 'not allowed%' then
+      raise exception 'CRITICAL: staff % changed a brand user''s role, or was refused in silence (%)',
+        who, coalesce(nullif(msg, ''), 'no error');
+    end if;
   end loop;
   raise notice 'PASS: read_only, artist and marketing read brands and write no brand or profile';
 end $$;
@@ -296,11 +305,13 @@ end $$;
 -- ---- 7. a brand cannot write another brand's rows (or its own brand row) ----
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 do $$
-declare n int;
+declare n int; msg text;
 begin
-  update public.profiles set display_name = 'hacked' where id = '00000000-0000-0000-0000-0000000000b1';
-  get diagnostics n = row_count;
-  if n <> 0 then raise exception 'CRITICAL: Brand A edited Brand B''s profile'; end if;
+  msg := test_helpers.try($q$update public.profiles set display_name = 'hacked'
+                        where id = '00000000-0000-0000-0000-0000000000b1'$q$);
+  if msg not like 'not allowed%' then
+    raise exception 'CRITICAL: Brand A edited Brand B''s profile, or was refused in silence (%)', coalesce(nullif(msg, ''), 'no error');
+  end if;
 
   update public.brands set name = 'hacked' where id = '00000000-0000-0000-0000-00000000000b';
   get diagnostics n = row_count;
@@ -316,7 +327,7 @@ end $$;
 -- ---- 7b. below aal2 nobody is staff or a manager, superadmin included (ADR 0032) ----
 do $$
 declare
-  claim text; n int;
+  claim text; n int; msg text;
   claims constant text[] := array[
     '{"sub":"00000000-0000-0000-0000-0000000000f1","role":"authenticated","aal":"aal1"}',  -- superadmin, aal1
     '{"sub":"00000000-0000-0000-0000-0000000000f1","role":"authenticated"}',               -- superadmin, no aal
@@ -335,9 +346,12 @@ begin
     end if;
     select count(*) into n from public.brands;
     if n <> 0 then raise exception 'CRITICAL: % read % brands below aal2', claim, n; end if;
-    update public.profiles set brand_role = 'brand_viewer' where id = '00000000-0000-0000-0000-0000000000a1';
-    get diagnostics n = row_count;
-    if n <> 0 then raise exception 'CRITICAL: % changed a brand user''s role below aal2', claim; end if;
+    msg := test_helpers.try($q$update public.profiles set brand_role = 'brand_viewer'
+                          where id = '00000000-0000-0000-0000-0000000000a1'$q$);
+    if msg not like 'not allowed%' then
+      raise exception 'CRITICAL: % changed a brand user''s role below aal2, or was refused in silence (%)',
+        claim, coalesce(nullif(msg, ''), 'no error');
+    end if;
   end loop;
 
   -- Positive control: the same people at aal2 are staff and managers.

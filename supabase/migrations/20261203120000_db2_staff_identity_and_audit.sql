@@ -16,7 +16,8 @@
 --   5. the helpers: staff_role(), staff_may(), can_read(), can_write(), can_see_money(), with
 --      is_autoverse_staff() and can_manage_tenancy() rebuilt on them; role_matrix(); and
 --      public.staff_role_for(), which requireStaff calls;
---   6. the profile guard: staff vs access;
+--   6. the profile guard: staff vs access, and a profile write under a user's JWT that reaches no
+--      row raises instead of changing 0 rows in silence;
 --   7. accounts.staff -> profiles by trigger, until A7b;
 --   8. the Engine's lead, lead-routing, profile and money tables become area-aware for staff;
 --   9. ops.audit_log: new columns, append-only, the generic audit trigger with its per-table
@@ -323,12 +324,15 @@ begin
     raise exception 'not allowed: anonymous callers cannot write profiles';
   end if;
 
+  -- Every row let through below is recorded for section 6b's statement check. INSERT too: an
+  -- INSERT ... ON CONFLICT DO UPDATE (or a MERGE) also runs the UPDATE statement triggers.
   if tg_op = 'INSERT' then
     if new.id = caller then
       -- Your own bare profile only: no tenant, no roles.
       if new.brand_id is not null or new.brand_role is not null or new.platform_role is not null then
         raise exception 'not allowed to set brand_id / brand_role / platform_role';
       end if;
+      perform pg_catalog.set_config('app_auth.profile_write', 'row passed', true);
       return new;
     end if;
     -- Someone else's profile is an invite or a grant: the access area.
@@ -341,6 +345,7 @@ begin
     if new.platform_role = 'superadmin' and caller_role is distinct from 'superadmin' then
       raise exception 'not allowed: only a superadmin can grant superadmin';
     end if;
+    perform pg_catalog.set_config('app_auth.profile_write', 'row passed', true);
     return new;
   end if;
 
@@ -354,6 +359,7 @@ begin
     if not app_auth.staff_may('access', 'w') then
       raise exception 'not allowed to delete this profile: only a superadmin can remove someone';
     end if;
+    perform pg_catalog.set_config('app_auth.profile_write', 'row passed', true);
     return old;
   end if;
 
@@ -398,10 +404,79 @@ begin
     raise exception 'not allowed to edit this person''s record';
   end if;
 
+  perform pg_catalog.set_config('app_auth.profile_write', 'row passed', true);
   return new;
 end
 $fn$;
 revoke execute on function app_auth.guard_profile_privileges() from public, anon, authenticated;
+
+-- =================================================================================================
+-- 6b. A refused write raises; it never changes 0 rows in silence. RLS hides from a caller every
+--     profile they can't read (ops, say, can't read the staff area), and an UPDATE or DELETE that
+--     matches only hidden rows changes 0 rows without an error: the row guard above never sees
+--     them. Any row a caller can't read is one they may not write, so:
+--     - a statement trigger before each profile UPDATE or DELETE marks it 'checking' when it runs
+--       under a user's JWT at the top level (a query, or the body of an RPC), and 'not checked'
+--       for the server, for sign-up, and for a statement run by another trigger, such as the
+--       SET NULL action of profiles.brand_id when a brand is deleted (RLS does not apply there,
+--       so the row guard sees every row);
+--     - the row guard marks 'row passed' for each row it lets through;
+--     - after the statement, a role write (one that names platform_role, brand_id or
+--       brand_role) raises unless the caller has the access area, so a refused role change
+--       raises even when the statement also reached a row it could change;
+--     - after the statement, an UPDATE or DELETE that let no row through raises.
+--     A row the guard does see raises its own, more precise message first. Where RLS hides the
+--     rows, the message is the same whether the target is hidden or doesn't exist, so it tells
+--     nobody that a hidden profile exists. The mark is a transaction-local setting: this reports
+--     refusals, while RLS and the row guard stay what protects the rows. Not caught: a record
+--     edit or switch-off that reaches both a row it may change and a hidden one (the hidden one is
+--     skipped); a query that writes profiles from two places at once (a writable CTE), which
+--     shares one mark; and, by the 0-row check, a write run by another trigger (the role check
+--     skips one only until the guard lets one of its rows through).
+-- =================================================================================================
+create or replace function app_auth.profile_write_begin()
+returns trigger language plpgsql security definer set search_path = '' as $fn$
+begin
+  perform pg_catalog.set_config('app_auth.profile_write',
+    case when pg_catalog.pg_trigger_depth() = 1
+          and app_auth.request_trust(session_user::text, pg_catalog.current_setting('role', true)) = 'user'
+         then 'checking' else 'not checked' end,
+    true);
+  return null;
+end $fn$;
+revoke execute on function app_auth.profile_write_begin() from public, anon, authenticated;
+
+-- Only a superadmin writes a role column at all. Named to fire before profiles_write_end.
+create or replace function app_auth.profile_role_write_check()
+returns trigger language plpgsql security definer set search_path = '' as $fn$
+begin
+  if pg_catalog.current_setting('app_auth.profile_write', true) in ('checking', 'row passed')
+     and not app_auth.staff_may('access', 'w') then
+    raise exception 'not allowed: only a superadmin can grant or change a role';
+  end if;
+  return null;
+end $fn$;
+revoke execute on function app_auth.profile_role_write_check() from public, anon, authenticated;
+
+create or replace function app_auth.profile_write_end()
+returns trigger language plpgsql security definer set search_path = '' as $fn$
+begin
+  if pg_catalog.current_setting('app_auth.profile_write', true) = 'checking' then
+    if tg_op = 'DELETE' then
+      raise exception 'not allowed to delete this profile: the delete reached no profile you may remove';
+    end if;
+    raise exception 'not allowed: the change reached no profile you may change';
+  end if;
+  return null;
+end $fn$;
+revoke execute on function app_auth.profile_write_end() from public, anon, authenticated;
+
+create trigger profiles_write_begin before update or delete on public.profiles
+  for each statement execute function app_auth.profile_write_begin();
+create trigger profiles_role_write_check after update of platform_role, brand_id, brand_role on public.profiles
+  for each statement execute function app_auth.profile_role_write_check();
+create trigger profiles_write_end after update or delete on public.profiles
+  for each statement execute function app_auth.profile_write_end();
 
 -- =================================================================================================
 -- 7. accounts.staff stays the one source of staff status until A7b (ADR 0032 item 6).

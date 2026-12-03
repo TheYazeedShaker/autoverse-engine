@@ -123,6 +123,26 @@ The owner's Staff roles and access table (3 Dec 2026) replaces D7's roles and ar
   - a record edit or switching someone on or off needs the staff area for staff, or the clients area for brand users;
   - only a superadmin touches a superadmin's profile;
   - nobody changes their own role or switches themself off.
+- **A refused write raises (owner, 2026-12-03).** It never changes 0 rows in silence.
+  - RLS hides every profile a caller can't read, so an UPDATE or DELETE that matches only hidden rows would change nothing and raise nothing: the guard never sees those rows.
+  - A row a caller can't read is one they may not write. So, under a user's JWT, a profile UPDATE or DELETE that lets no row through the guard now raises "not allowed". This covers a statement sent directly and one in an RPC's body.
+  - A statement that names a role column (`platform_role`, `brand_id`, `brand_role`) also raises unless the caller has the access area, even when it reaches a row it could change.
+  - Statement triggers do this, with the guard: `profiles_write_begin`, `profiles_role_write_check` and `profiles_write_end`.
+  - A row the guard does see still raises its own, more precise message first.
+  - Where RLS hides the row, the message is word for word the one for a missing row, so it doesn't show that a hidden profile exists.
+  - Writes the checks skip:
+    - both checks skip the server's and sign-up's;
+    - the 0-row check also skips a write made by another trigger, such as the SET NULL action on `profiles.brand_id` when a brand is deleted. RLS doesn't apply there, so the guard sees every row it touches. The role check skips such a write only until the guard lets one of its rows through.
+  - It reports refusals. RLS and the guard are still what protect the rows.
+  - What it doesn't catch. Each needs arbitrary SQL with table DML, which PostgREST can't send and production doesn't grant, and each only hides the caller's own refusal:
+    - a record edit or switch-off that reaches both a row the caller may change and a hidden one: the hidden one is skipped. A role change or a delete can't get through this way: a role write needs the access area, and a delete is refused on every visible row and raises when it reaches none;
+    - one query that writes `profiles` from two places, such as a writable CTE: they share one mark;
+    - a write made by another trigger.
+  - **For the future profile RPCs.** An RPC that runs as the table owner bypasses RLS, so the guard sees rows the caller can't read and answers with its specific messages, while a missing id gets the generic one. Each profile RPC therefore:
+    - checks `can_read` for its target first and raises the same generic message for an unreadable id and a missing one;
+    - writes `profiles` once per statement;
+    - names a role column only in the superadmin's role RPC: for anyone else, naming one at all (even unchanged, or in `ON CONFLICT DO UPDATE`) raises;
+    - doesn't rely on an UPDATE or DELETE that may reach no row: under a user's JWT that now raises.
 - **The trigger (item 6)** is `app_auth.sync_staff_profile()` on `accounts.staff`.
   - A new staff row gives the profile its mapped role and on/off value. After that, only what changed is copied over: a role change sets the role, an on/off change sets `active`. An edit of a name never undoes a switch-off or a role change made on the profile.
   - A deleted staff row, or a moved `user_id`, switches the old profile off and takes its role.
