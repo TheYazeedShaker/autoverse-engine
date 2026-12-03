@@ -1,4 +1,5 @@
-- 2026-12-02: A1 (DB-1 baseline): generator pass, strip check pass, scan pass, drift check pass, gate pass, code-reviewer and security-review run (blocking findings applied, not re-reviewed). Draft PR open; CI pending. Time box reached: see the PR's "Left for the next session".
+- 2026-12-03: A1 pre-check on the live project (owner): pass. A1 leftovers done (isStaff, runbook H3 12-13, two 0002 cases, generator refusal tests): gate pass, code-reviewer pass, security-review pass.
+- 2026-12-02: A1 (DB-1 baseline): generator pass, strip check pass, scan pass, drift check pass, gate pass, code-reviewer and security-review run (blocking findings applied), CI pass.
 - 2026-12-02: one-database runbook: backup noted, H2 pass, H3 pass, H4 pass, Verify pass. Next: A1.
 
 # the Engine — Build Progress

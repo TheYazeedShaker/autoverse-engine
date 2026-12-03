@@ -44,6 +44,19 @@ describe("generate", () => {
     assert.ok(sql.includes("if to_regprocedure('ops.unwrap_key(uuid)') is not null then"));
   });
 
+  it("skips a Studio grant WITH GRANT OPTION, since no Studio grant is carried over", () => {
+    const dump = fixtureDump({
+      replace: [
+        [
+          "GRANT ALL ON TABLE accounts.studio_team_log TO service_role;",
+          "GRANT ALL ON TABLE accounts.studio_team_log TO service_role WITH GRANT OPTION;",
+        ],
+      ],
+    });
+    const out = generate(dump, studioList()).sql;
+    assert.ok(!out.includes("accounts.studio_team_log TO service_role"));
+  });
+
   it("grants the service role a key-handling function only where the function exists", () => {
     const acl = entry(
       "FUNCTION unwrap_key(p_id uuid)",
