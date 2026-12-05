@@ -2,13 +2,18 @@
 -- MANDATORY test for migration 20260921151103_rls_hardening.sql (REV2 0-H.3).
 -- Proves: the SECURITY DEFINER helpers left the API schema; trust is decided from the connection,
 -- not from JWT presence (sign-up can only create a bare profile); the profile guard blocks
--- escalation at INSERT, UPDATE and DELETE; staff writes are scoped (read_only / support /
--- content_editor write nothing, ops cannot touch a superadmin row or its own profile, nobody
+-- escalation at INSERT, UPDATE and DELETE; staff writes are scoped (read_only / artist /
+-- marketing write nothing here, ops cannot touch a superadmin row or its own profile, nobody
 -- changes their own role); anon sees nothing; a brand cannot write another brand's rows.
 -- Since DB-1 (20261202180000_db1_baseline.sql, ADR 0032): brands and profiles have no write
 -- policy and no DML grant, so this test puts a write path back inside its own transaction to drive
 -- the guard; staff and manager need aal2; the guard gives a caller below aal2 no role and refuses a
 -- profile delete by a non-manager; a direct login other than postgres / supabase_admin is a user.
+-- Since DB-2 (20261203120000_db2_staff_identity_and_audit.sql): the ten roles; a manager is anyone
+-- who can change clients (superadmin, ops, sales); only a superadmin (the access area) grants a
+-- role, provisions staff or removes a profile. 0028 tests every role against every rule. A
+-- refused profile UPDATE or DELETE raises 'not allowed' even when RLS hides every row it targets
+-- (DB-2 section 6b), so the cases below that used to expect 0 rows now expect that error.
 --
 -- Every negative case asserts the error MESSAGE as well, so a block for the wrong reason
 -- (an RLS or enum error instead of the guard) cannot pass as a success.
@@ -38,8 +43,8 @@ insert into auth.users (id) values
   ('00000000-0000-0000-0000-0000000000f1'),  -- superadmin
   ('00000000-0000-0000-0000-0000000000f2'),  -- ops
   ('00000000-0000-0000-0000-0000000000f3'),  -- read_only
-  ('00000000-0000-0000-0000-0000000000f4'),  -- support
-  ('00000000-0000-0000-0000-0000000000f5'),  -- content_editor
+  ('00000000-0000-0000-0000-0000000000f4'),  -- artist
+  ('00000000-0000-0000-0000-0000000000f5'),  -- marketing
   ('00000000-0000-0000-0000-0000000000e1'),  -- brand-new user, no profile yet
   ('00000000-0000-0000-0000-0000000000e2');  -- another user, no profile yet
 
@@ -53,8 +58,8 @@ insert into public.profiles (id, brand_id, brand_role, platform_role, display_na
   ('00000000-0000-0000-0000-0000000000f1', null, null, 'superadmin', 'Super'),
   ('00000000-0000-0000-0000-0000000000f2', null, null, 'ops', 'Ops'),
   ('00000000-0000-0000-0000-0000000000f3', null, null, 'read_only', 'RO'),
-  ('00000000-0000-0000-0000-0000000000f4', null, null, 'support', 'Support'),
-  ('00000000-0000-0000-0000-0000000000f5', null, null, 'content_editor', 'Editor');
+  ('00000000-0000-0000-0000-0000000000f4', null, null, 'artist', 'Artist'),
+  ('00000000-0000-0000-0000-0000000000f5', null, null, 'marketing', 'Marketing');
 
 -- ---- 1. helpers are gone from the API-exposed schema ----
 do $$
@@ -167,14 +172,14 @@ begin
   raise notice 'PASS: bare self-insert (no tenant, no roles) allowed';
 end $$;
 
--- ---- 4. read_only / support / content_editor: read everything, write nothing ----
+-- ---- 4. read_only / artist / marketing: read brands, write no brand or profile ----
 do $$
 declare
   who text; n int; msg text;
   staff constant text[] := array[
     '00000000-0000-0000-0000-0000000000f3',  -- read_only
-    '00000000-0000-0000-0000-0000000000f4',  -- support
-    '00000000-0000-0000-0000-0000000000f5'   -- content_editor
+    '00000000-0000-0000-0000-0000000000f4',  -- artist
+    '00000000-0000-0000-0000-0000000000f5'   -- marketing
   ];
 begin
   foreach who in array staff loop
@@ -194,33 +199,46 @@ begin
     msg := test_helpers.try($q$insert into public.brands (slug, name) values ('rogue', 'Rogue')$q$);
     if msg not like '%row-level security%' then raise exception 'CRITICAL: staff % created a brand (%)', who, msg; end if;
 
-    update public.profiles set display_name = 'hacked' where id = '00000000-0000-0000-0000-0000000000a1';
-    get diagnostics n = row_count;
-    if n <> 0 then raise exception 'CRITICAL: staff % edited another user''s profile', who; end if;
+    -- DB-2: a refused profile write raises; it never changes 0 rows in silence.
+    msg := test_helpers.try($q$update public.profiles set display_name = 'hacked'
+                          where id = '00000000-0000-0000-0000-0000000000a1'$q$);
+    if msg not like 'not allowed%' then
+      raise exception 'CRITICAL: staff % edited another user''s profile, or was refused in silence (%)',
+        who, coalesce(nullif(msg, ''), 'no error');
+    end if;
 
-    update public.profiles set brand_role = 'brand_viewer' where id = '00000000-0000-0000-0000-0000000000a1';
-    get diagnostics n = row_count;
-    if n <> 0 then raise exception 'CRITICAL: staff % changed a brand user''s role', who; end if;
+    msg := test_helpers.try($q$update public.profiles set brand_role = 'brand_viewer'
+                          where id = '00000000-0000-0000-0000-0000000000a1'$q$);
+    if msg not like 'not allowed%' then
+      raise exception 'CRITICAL: staff % changed a brand user''s role, or was refused in silence (%)',
+        who, coalesce(nullif(msg, ''), 'no error');
+    end if;
   end loop;
-  raise notice 'PASS: read_only, support and content_editor read all and write nothing';
+  raise notice 'PASS: read_only, artist and marketing read brands and write no brand or profile';
 end $$;
 
--- ---- 5. ops: manages tenancy, cannot escalate or touch a superadmin ----
+-- ---- 5. ops: changes brands (the clients area), never a role (DB-2: only a superadmin grants) ----
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f2","role":"authenticated","aal":"aal2"}', true);
 do $$
 declare n int; msg text;
 begin
-  -- positive controls: ops can do its job
-  update public.profiles set brand_role = 'brand_analyst' where id = '00000000-0000-0000-0000-0000000000a1';
-  get diagnostics n = row_count;
-  if n <> 1 then raise exception 'FAIL: ops could not change a brand user''s role (guard too strict)'; end if;
+  -- positive control: ops can do its job
   update public.brands set name = 'Brand A (renamed)' where id = '00000000-0000-0000-0000-00000000000a';
   get diagnostics n = row_count;
   if n <> 1 then raise exception 'FAIL: ops could not update a brand'; end if;
+  raise notice 'PASS: ops can change brands';
+
+  msg := test_helpers.try($q$update public.profiles set brand_role = 'brand_analyst'
+                        where id = '00000000-0000-0000-0000-0000000000a1'$q$);
+  if msg not like 'not allowed: only a superadmin can grant or change a role%' then
+    raise exception 'CRITICAL: ops changed a brand user''s role (%)', coalesce(nullif(msg, ''), 'it changed');
+  end if;
   msg := test_helpers.try($q$insert into public.profiles (id, platform_role)
-                        values ('00000000-0000-0000-0000-0000000000e2', 'support')$q$);
-  if msg <> '' then raise exception 'FAIL: ops could not provision a support user (%)', msg; end if;
-  raise notice 'PASS: ops can manage brands, brand roles and provision staff';
+                        values ('00000000-0000-0000-0000-0000000000e2', 'artist')$q$);
+  if msg not like 'not allowed: only a superadmin can grant a role%' then
+    raise exception 'CRITICAL: ops provisioned a staff user (%)', coalesce(nullif(msg, ''), 'it was created');
+  end if;
+  raise notice 'PASS: ops cannot grant a role or provision staff (DB-2: the access area)';
 
   msg := test_helpers.try($q$update public.profiles set platform_role = 'superadmin'
                         where id = '00000000-0000-0000-0000-0000000000f2'$q$);
@@ -230,17 +248,16 @@ begin
   msg := test_helpers.try($q$update public.profiles set platform_role = 'superadmin'
                         where id = '00000000-0000-0000-0000-0000000000f3'$q$);
   if msg not like 'not allowed%' then raise exception 'CRITICAL: ops granted superadmin via UPDATE (%)', msg; end if;
-  msg := test_helpers.try($q$update public.profiles set platform_role = 'superadmin'
-                        where id = '00000000-0000-0000-0000-0000000000e2'$q$);
-  if msg not like 'not allowed%' then raise exception 'CRITICAL: ops granted superadmin to its own new user (%)', msg; end if;
   raise notice 'PASS: ops cannot grant superadmin by UPDATE';
 
-  msg := test_helpers.try($q$delete from public.profiles where id = '00000000-0000-0000-0000-0000000000e2'$q$);
-  if msg <> '' then raise exception 'FAIL: ops could not remove a staff profile it manages (%)', msg; end if;
+  msg := test_helpers.try($q$delete from public.profiles where id = '00000000-0000-0000-0000-0000000000f3'$q$);
+  if msg not like 'not allowed to delete this profile%' then
+    raise exception 'CRITICAL: ops removed a staff profile (%)', coalesce(nullif(msg, ''), 'it was deleted');
+  end if;
   msg := test_helpers.try($q$insert into public.profiles (id, platform_role)
                         values ('00000000-0000-0000-0000-0000000000e2', 'superadmin')$q$);
   if msg not like 'not allowed%' then raise exception 'CRITICAL: ops created a new superadmin by INSERT (%)', msg; end if;
-  raise notice 'PASS: ops cannot create a superadmin by INSERT';
+  raise notice 'PASS: ops cannot remove staff or create a superadmin by INSERT';
 
   msg := test_helpers.try($q$update public.profiles set platform_role = 'ops'
                         where id = '00000000-0000-0000-0000-0000000000f1'$q$);
@@ -257,7 +274,7 @@ begin
   raise notice 'PASS: ops cannot delete its own profile';
 end $$;
 
--- ---- 6. superadmin: can grant superadmin, cannot change or delete its own profile's roles ----
+-- ---- 6. superadmin: grants roles and superadmin, provisions staff; never changes its own role ----
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f1","role":"authenticated","aal":"aal2"}', true);
 do $$
 declare n int; msg text;
@@ -271,20 +288,30 @@ begin
   get diagnostics n = row_count;
   if n <> 1 then raise exception 'FAIL: superadmin could not edit its own display_name'; end if;
 
+  update public.profiles set brand_role = 'brand_analyst' where id = '00000000-0000-0000-0000-0000000000a1';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL: superadmin could not change a brand user''s role (guard too strict)'; end if;
+
+  msg := test_helpers.try($q$insert into public.profiles (id, platform_role)
+                        values ('00000000-0000-0000-0000-0000000000e2', 'artist')$q$);
+  if msg <> '' then raise exception 'FAIL: superadmin could not provision a staff user (%)', msg; end if;
+
   update public.profiles set platform_role = 'superadmin' where id = '00000000-0000-0000-0000-0000000000f2';
   get diagnostics n = row_count;
   if n <> 1 then raise exception 'FAIL: superadmin could not grant superadmin (guard too strict)'; end if;
-  raise notice 'PASS: superadmin can edit its own name and grant superadmin to another user';
+  raise notice 'PASS: superadmin edits its own name, grants roles and superadmin, and provisions staff';
 end $$;
 
 -- ---- 7. a brand cannot write another brand's rows (or its own brand row) ----
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 do $$
-declare n int;
+declare n int; msg text;
 begin
-  update public.profiles set display_name = 'hacked' where id = '00000000-0000-0000-0000-0000000000b1';
-  get diagnostics n = row_count;
-  if n <> 0 then raise exception 'CRITICAL: Brand A edited Brand B''s profile'; end if;
+  msg := test_helpers.try($q$update public.profiles set display_name = 'hacked'
+                        where id = '00000000-0000-0000-0000-0000000000b1'$q$);
+  if msg not like 'not allowed%' then
+    raise exception 'CRITICAL: Brand A edited Brand B''s profile, or was refused in silence (%)', coalesce(nullif(msg, ''), 'no error');
+  end if;
 
   update public.brands set name = 'hacked' where id = '00000000-0000-0000-0000-00000000000b';
   get diagnostics n = row_count;
@@ -300,7 +327,7 @@ end $$;
 -- ---- 7b. below aal2 nobody is staff or a manager, superadmin included (ADR 0032) ----
 do $$
 declare
-  claim text; n int;
+  claim text; n int; msg text;
   claims constant text[] := array[
     '{"sub":"00000000-0000-0000-0000-0000000000f1","role":"authenticated","aal":"aal1"}',  -- superadmin, aal1
     '{"sub":"00000000-0000-0000-0000-0000000000f1","role":"authenticated"}',               -- superadmin, no aal
@@ -319,9 +346,12 @@ begin
     end if;
     select count(*) into n from public.brands;
     if n <> 0 then raise exception 'CRITICAL: % read % brands below aal2', claim, n; end if;
-    update public.profiles set brand_role = 'brand_viewer' where id = '00000000-0000-0000-0000-0000000000a1';
-    get diagnostics n = row_count;
-    if n <> 0 then raise exception 'CRITICAL: % changed a brand user''s role below aal2', claim; end if;
+    msg := test_helpers.try($q$update public.profiles set brand_role = 'brand_viewer'
+                          where id = '00000000-0000-0000-0000-0000000000a1'$q$);
+    if msg not like 'not allowed%' then
+      raise exception 'CRITICAL: % changed a brand user''s role below aal2, or was refused in silence (%)',
+        claim, coalesce(nullif(msg, ''), 'no error');
+    end if;
   end loop;
 
   -- Positive control: the same people at aal2 are staff and managers.
@@ -338,8 +368,8 @@ begin
 end $$;
 
 -- The guard on its own, with RLS opened wide for this block only, so nothing but the guard can
--- refuse: below aal2 a superadmin holds no role, deleting a profile needs a manager, and a
--- non-manager creates a bare profile only for themself.
+-- refuse: below aal2 a superadmin holds no role, deleting a profile needs the access area (a
+-- superadmin, DB-2), and anyone else creates a bare profile only for themself.
 reset role;
 create policy test_any_insert on public.profiles for insert to authenticated with check (true);
 create policy test_any_read on public.profiles for select to authenticated using (true);
@@ -367,10 +397,10 @@ do $$
 declare msg text;
 begin
   msg := test_helpers.try($q$delete from public.profiles where id = '00000000-0000-0000-0000-0000000000a1'$q$);
-  if msg not like 'not allowed: only a manager%' then
+  if msg not like 'not allowed to delete this profile%' then
     raise exception 'CRITICAL: the guard let a read_only staff member delete a profile (%)', msg;
   end if;
-  raise notice 'PASS: the guard refuses a profile delete by a non-manager';
+  raise notice 'PASS: the guard refuses a profile delete by anyone but a superadmin';
 end $$;
 
 -- A non-manager (a brand user, then read_only staff) creating a bare profile for another id.

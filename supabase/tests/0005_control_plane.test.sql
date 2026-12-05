@@ -1,7 +1,7 @@
 -- 0005_control_plane.test.sql
 -- MANDATORY isolation test for migration 20260922220239_control_plane.sql (1·A Slice 3).
 -- Proves: commercial rows (subscriptions, invoices) are visible only to their own brand and to
--- Autoverse staff, never to an end user; lead-routing config is invisible to end users while the
+-- Autoverse staff who can read the finance area (DB-2), never to an end user; lead-routing config is invisible to end users while the
 -- presentation config on the same market row stays public; a brand cannot read a competitor's
 -- money; nobody but the service role writes.
 --
@@ -25,6 +25,7 @@ insert into auth.users (id) values
   ('00000000-0000-0000-0000-0000000000a1'),
   ('00000000-0000-0000-0000-0000000000b1'),
   ('00000000-0000-0000-0000-0000000000c1'),
+  ('00000000-0000-0000-0000-0000000000c2'),
   ('00000000-0000-0000-0000-0000000000d1');
 
 insert into public.brands (id, slug, name) values
@@ -34,7 +35,8 @@ insert into public.brands (id, slug, name) values
 insert into public.profiles (id, brand_id, brand_role, platform_role) values
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000000a', 'brand_admin', null),
   ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000000b', 'brand_admin', null),
-  ('00000000-0000-0000-0000-0000000000c1', null, null, 'ops');
+  ('00000000-0000-0000-0000-0000000000c1', null, null, 'ops'),
+  ('00000000-0000-0000-0000-0000000000c2', null, null, 'finance');
 
 insert into public.brand_markets (brand_id, market_code, currency, locale, live, whatsapp_number, footer_description_en)
 values
@@ -182,7 +184,10 @@ begin
   raise notice 'PASS: anon reads no control-plane rows at all';
 end $$;
 
--- ---- 5. staff read everything; only the service role writes ----
+-- ---- 5. staff read the control plane by area (DB-2); only the service role writes ----
+-- Subscriptions and invoices are money: since DB-2 (20261203120000_db2_staff_identity_and_audit.sql)
+-- only staff who can read the finance area see them (superadmin, finance, advisor). Ops still reads
+-- the routing config.
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated","aal":"aal2"}', true);
@@ -190,12 +195,33 @@ do $$
 declare n int;
 begin
   select count(*) into n from public.subscriptions;
-  if n <> 2 then raise exception 'FAIL: ops staff should see both subscriptions (got %)', n; end if;
+  if n <> 0 then raise exception 'CRITICAL: ops staff read % subscriptions (money is the finance area)', n; end if;
   select count(*) into n from public.invoices;
-  if n <> 2 then raise exception 'FAIL: ops staff should see both invoices (got %)', n; end if;
+  if n <> 0 then raise exception 'CRITICAL: ops staff read % invoices (money is the finance area)', n; end if;
   select count(*) into n from public.brand_market_private;
   if n <> 2 then raise exception 'FAIL: ops staff should see both routing configs (got %)', n; end if;
-  raise notice 'PASS: staff read the whole control plane';
+  raise notice 'PASS: ops reads the routing config and no money';
+end $$;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c2","role":"authenticated","aal":"aal2"}', true);
+do $$
+declare n int;
+begin
+  select count(*) into n from public.subscriptions;
+  if n <> 2 then raise exception 'FAIL: finance staff should see both subscriptions (got %)', n; end if;
+  select count(*) into n from public.invoices;
+  if n <> 2 then raise exception 'FAIL: finance staff should see both invoices (got %)', n; end if;
+  raise notice 'PASS: finance staff read every subscription and invoice';
+end $$;
+
+-- The same finance member below aal2 reads no money.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c2","role":"authenticated","aal":"aal1"}', true);
+do $$
+declare n int;
+begin
+  select count(*) into n from public.invoices;
+  if n <> 0 then raise exception 'CRITICAL: finance staff at aal1 read % invoices', n; end if;
+  raise notice 'PASS: finance staff below aal2 read no invoices';
 end $$;
 
 reset role;

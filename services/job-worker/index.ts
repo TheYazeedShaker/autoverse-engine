@@ -1,7 +1,7 @@
 // Edge function: job-worker (ADR 0011).
 //
-// Fired every minute by pg_cron (via pg_net) with the shared secret, or by a superadmin/ops user's
-// "run now". Runs one bounded pass of the queue and answers with counts only.
+// Fired every minute by pg_cron (via pg_net) with the shared secret, or by a staff member's "run
+// now" (anyone who can change the system area: superadmin, ops or tech). Runs one bounded pass of the queue and answers with counts only.
 //
 // verify_jwt is off for this function (supabase/config.toml) because the cron call carries the
 // shared secret, not a JWT. shared/auth.ts does the checking instead, and refuses everyone else.
@@ -34,7 +34,8 @@ Deno.serve(async (request: Request) => {
 
   const caller = await authorize(request.headers.get("authorization"), {
     cronSecret: env.values.JOB_WORKER_CRON_SECRET,
-    isStaff: async (jwt) => (await requireStaff(jwt)) !== null,
+    // "Run now" is system work: superadmin, ops or tech, at aal2 (the role x area table).
+    isStaff: async (jwt) => (await requireStaff(jwt, "system", "w", log)) !== null,
   });
   if (!caller) {
     log("warn", "job_worker_refused", { trace_id: traceId });

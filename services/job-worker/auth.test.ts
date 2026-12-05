@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { authorize, bearerToken, constantTimeEqual, staffFrom } from "../shared/auth";
+import {
+  authorize,
+  bearerToken,
+  constantTimeEqual,
+  isStaffAccess,
+  isStaffArea,
+  PLATFORM_ROLES,
+  STAFF_AREAS,
+  staffFrom,
+} from "../shared/auth";
 import { requireEnv } from "../shared/log";
 
 const JWT = "aaa.bbb.ccc";
@@ -62,15 +71,13 @@ describe("requireEnv", () => {
   });
 });
 
-describe("staffFrom (the requireStaff rule, ADR 0032)", () => {
+describe("staffFrom (the last step of requireStaff, ADR 0032 DB-2)", () => {
   const sub = "00000000-0000-0000-0000-0000000000f2";
 
-  it("accepts a superadmin or ops user at aal2", () => {
-    expect(staffFrom({ sub, aal: "aal2" }, "ops")).toEqual({ userId: sub, role: "ops" });
-    expect(staffFrom({ sub, aal: "aal2" }, "superadmin")).toEqual({
-      userId: sub,
-      role: "superadmin",
-    });
+  it("accepts each of the ten roles at aal2 (staff_role_for has already checked the area)", () => {
+    for (const role of PLATFORM_ROLES) {
+      expect(staffFrom({ sub, aal: "aal2" }, role)).toEqual({ userId: sub, role });
+    }
   });
 
   it("refuses anything below aal2, a missing aal included", () => {
@@ -80,15 +87,17 @@ describe("staffFrom (the requireStaff rule, ADR 0032)", () => {
     expect(staffFrom({ sub, aal: "AAL2" }, "ops")).toBeNull();
   });
 
-  it("refuses other staff roles, a brand user, no profile and no claims", () => {
+  it("refuses no access (null), the dropped roles, the Nmesis ids and no claims", () => {
     for (const role of [
-      "read_only",
       "support",
       "content_editor",
+      "owner",
+      "viewer",
       null,
       undefined,
       "",
       "superadmin ",
+      "SUPERADMIN",
     ]) {
       expect(staffFrom({ sub, aal: "aal2" }, role)).toBeNull();
     }
@@ -100,5 +109,51 @@ describe("staffFrom (the requireStaff rule, ADR 0032)", () => {
     expect(staffFrom({ aal: "aal2" }, "ops")).toBeNull();
     expect(staffFrom({ sub: "", aal: "aal2" }, "ops")).toBeNull();
     expect(staffFrom({ sub: 42, aal: "aal2" }, "ops")).toBeNull();
+  });
+});
+
+describe("the role and area lists (mirrors of the database's, migration 20261203120000)", () => {
+  it("holds the ten roles and fifteen areas, in the table's order", () => {
+    expect(PLATFORM_ROLES).toEqual([
+      "superadmin",
+      "ops",
+      "sales",
+      "finance",
+      "artist",
+      "tech",
+      "advisor",
+      "marketing",
+      "hr",
+      "read_only",
+    ]);
+    expect(STAFF_AREAS).toEqual([
+      "overview",
+      "catalogue",
+      "brochures",
+      "distribution",
+      "protection",
+      "leads",
+      "analytics",
+      "clients",
+      "plans",
+      "prices",
+      "finance",
+      "changes",
+      "system",
+      "staff",
+      "access",
+    ]);
+  });
+
+  it("validates an area and an access exactly, so requireStaff fails closed on anything else", () => {
+    for (const area of STAFF_AREAS) expect(isStaffArea(area)).toBe(true);
+    for (const bad of ["", "System", "system ", "money", null, undefined, 1]) {
+      expect(isStaffArea(bad)).toBe(false);
+    }
+    expect(isStaffAccess("r")).toBe(true);
+    expect(isStaffAccess("w")).toBe(true);
+    for (const bad of ["rw", "R", "read", "write", "none", "", null, undefined]) {
+      expect(isStaffAccess(bad)).toBe(false);
+    }
   });
 });
