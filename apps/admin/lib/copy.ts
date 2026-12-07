@@ -1,0 +1,136 @@
+// Every sentence the sign-in and status screens show, in one place. Plain, short, one idea each.
+// The same answer whatever the email is (known or not): nothing here says whether an account exists.
+
+export const statusCopy = {
+  signedOut: {
+    title: "Signed out",
+    sentence: "You're signed out of the admin.",
+    action: "Sign in",
+    href: "/sign-in",
+  },
+  inactive: {
+    title: "Signed out",
+    sentence: "Your admin access is switched off, so you've been signed out.",
+    action: "Back to sign in",
+    href: "/sign-in",
+  },
+  notStaff: {
+    title: "Signed out",
+    sentence: "This account doesn't have admin access, so you've been signed out.",
+    action: "Back to sign in",
+    href: "/sign-in",
+  },
+  noAccess: {
+    title: "No access",
+    sentence: "You don't have access to this.",
+    action: "Go to the admin home",
+    href: "/",
+  },
+  linkExpired: {
+    title: "Link expired",
+    sentence: "This link has expired or has already been used.",
+    action: "Send a new link",
+    href: "/sign-in/link",
+  },
+  tooManyAttempts: {
+    title: "Too many attempts",
+    sentence: "There have been too many attempts, so wait a few minutes before trying again.",
+    action: "Back to sign in",
+    href: "/sign-in",
+  },
+  wentWrong: {
+    title: "Something went wrong",
+    sentence: "Something went wrong on our side.",
+    action: "Try again",
+    href: "/",
+  },
+  notFound: {
+    title: "Not found",
+    sentence: "There's no admin page at this address.",
+    action: "Go to the admin home",
+    href: "/",
+  },
+} as const;
+
+export type StatusKey = keyof typeof statusCopy;
+
+export const signInCopy = {
+  panelTitle: "Autoverse admin",
+  panelLine: "Operations for every brand on the Engine.",
+  title: "Sign in",
+  subtitle: "Use your staff account.",
+  email: "Email",
+  password: "Password",
+  submit: "Sign in",
+  forgot: "Forgot password?",
+  emailLink: "Email me a sign-in link",
+  google: "Continue with Google",
+  or: "or",
+  wrongPassword: "That email and password don't match.",
+  fillBoth: "Enter your email and password.",
+  unavailable: "Sign-in isn't available right now. Try again in a moment.",
+  footer: "Access is managed by an Autoverse owner.",
+} as const;
+
+export const linkCopy = {
+  title: "Email me a link",
+  subtitle: "We'll send a one-time sign-in link to your staff email.",
+  email: "Email",
+  submit: "Send the link",
+  sent: "If that email belongs to a staff account, a sign-in link is on its way.",
+  sentNote: "Open it in this browser.",
+  back: "Back to sign in",
+  fillEmail: "Enter your email.",
+} as const;
+
+export const forgotCopy = {
+  title: "Forgot password",
+  subtitle: "We'll email you a link to set a new password.",
+  email: "Email",
+  submit: "Send the link",
+  sent: "If that email belongs to a staff account, a link to set a new password is on its way.",
+  back: "Back to sign in",
+  fillEmail: "Enter your email.",
+} as const;
+
+export const totpCopy = {
+  title: "Two-step sign-in",
+  subtitle: "Enter the six-digit code from your authenticator app.",
+  code: "Six-digit code",
+  submit: "Continue",
+  wrongCode: "That code didn't work. Use the newest code from your app.",
+  fillCode: "Enter the six digits from your app.",
+  enrolTitle: "Set up two-step sign-in",
+  enrolSubtitle: "Every staff account signs in with a code from an authenticator app.",
+  enrolStart: "Set up my authenticator app",
+  enrolScan: "Scan this code with your authenticator app, then enter the six digits it shows.",
+  enrolSecret: "Or enter this key by hand:",
+  qrAlt: "A QR code for your authenticator app",
+  signOut: "Sign out",
+} as const;
+
+/** The admin asks for at least this many characters; Auth may ask for more. */
+export const MIN_PASSWORD_LENGTH = 12;
+
+export const setPasswordCopy = {
+  title: "Set your password",
+  subtitle: "Use at least twelve characters.",
+  password: "New password",
+  confirm: "New password again",
+  submit: "Save the password",
+  mismatch: "The two passwords don't match.",
+  tooShort: "Use at least twelve characters.",
+  weak: "Choose a stronger password.",
+  same: "Choose a password you don't use here already.",
+  failed: "The password wasn't saved. Try again.",
+  saved: "Your password is saved.",
+  backHome: "Back to the admin home",
+} as const;
+
+export const homeCopy = {
+  signedInAs: "Signed in as",
+  placeholder: "The admin's pages arrive here next.",
+  systemPlaceholder: "The System pages arrive here later.",
+  setPassword: "Set a password",
+  signOut: "Sign out",
+} as const;

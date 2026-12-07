@@ -1,0 +1,93 @@
+/* The admin's styles: the design system as the consumer app and Storybook use it (self-hosted fonts,
+   the --av-* tokens, Tailwind with the token bridge from @autoverse/ui), plus the admin's two themes.
+   Tokens only: every colour and size below is a token (the admin ramp is REV2's, in tokens.css).
+
+   Until the shell brings its theme toggle (A3b), the theme follows the device setting:
+   - light: the admin's light surfaces (Mist page, panel cards; tokens.ts adminLight/adminLightRaised);
+   - dark: the admin ramp (base page, raised cards, its own ink; adminBase/adminRaised).
+   Each sets the contextual pair (--av-fg, --av-fg-muted, --av-bg) that Button and TextField read,
+   so controls invert with the surface and are never dark on dark. */
+@import "@autoverse/tokens/fonts.css";
+@import "@autoverse/tokens/css";
+@import "@autoverse/ui/styles.css";
+
+@source "../../../packages/ui/src";
+
+:root {
+  color-scheme: light;
+  --admin-page: var(--av-surface);
+  --admin-card: var(--av-surface-panel);
+  --admin-ink: var(--av-on-surface);
+  --admin-ink-muted: var(--av-on-surface-muted);
+  --av-bg: var(--admin-page);
+  --av-fg: var(--admin-ink);
+  --av-fg-muted: var(--admin-ink-muted);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --admin-page: var(--av-surface-admin-base);
+    --admin-card: var(--av-surface-admin-raised);
+    --admin-ink: var(--av-on-admin);
+    --admin-ink-muted: var(--av-on-admin-muted);
+    --av-focus-ring: var(--av-on-admin);
+  }
+}
+
+html {
+  background: var(--admin-page);
+  color: var(--admin-ink);
+  font-family: var(--av-font-en);
+}
+
+/* The page and the raised card publish their own pair, so anything inside reads the right ink. */
+.admin-page {
+  background: var(--admin-page);
+  color: var(--admin-ink);
+  --av-bg: var(--admin-page);
+  --av-fg: var(--admin-ink);
+  --av-fg-muted: var(--admin-ink-muted);
+}
+.admin-card {
+  background: var(--admin-card);
+  color: var(--admin-ink);
+  --av-bg: var(--admin-card);
+  --av-fg: var(--admin-ink);
+  --av-fg-muted: var(--admin-ink-muted);
+}
+/* The sign-in screen's side panel: the admin's darkest chrome in both themes (the approved sign-in
+   layout's dark side), with its own ink. */
+.admin-brand-panel {
+  background: var(--av-surface-admin-sidebar);
+  color: var(--av-on-admin);
+  --av-bg: var(--av-surface-admin-sidebar);
+  --av-fg: var(--av-on-admin);
+  --av-fg-muted: var(--av-on-admin-muted);
+}
+
+.admin-muted {
+  color: var(--av-fg-muted);
+}
+
+/* A link in running text: the surface's ink, underlined, with the focus ring every control has. */
+.admin-link {
+  color: var(--av-fg);
+  text-decoration: underline;
+  text-underline-offset: var(--av-space-4);
+  border-radius: var(--av-radius-sm);
+}
+.admin-link:focus-visible {
+  outline: var(--av-space-2) solid var(--av-fg);
+  outline-offset: var(--av-space-2);
+}
+
+/* A form's message under the fields: the muted error ink on light, the admin ink on dark. */
+.admin-form-error {
+  color: var(--av-status-error);
+}
+@media (prefers-color-scheme: dark) {
+  .admin-form-error {
+    color: var(--av-on-admin);
+  }
+}

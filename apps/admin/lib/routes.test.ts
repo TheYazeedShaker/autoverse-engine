@@ -1,0 +1,88 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { isPublicPath, PUBLIC_PATHS, safeNext, STAFF_ROUTES, withNext } from "./routes";
+
+const APP = fileURLToPath(new URL("../app/", import.meta.url));
+
+/** Every page and route handler under app/, as [route path, file]. */
+function appRoutes(dir = APP): [string, string][] {
+  const found: [string, string][] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) found.push(...appRoutes(full));
+    else if (entry.name === "page.tsx" || entry.name === "route.ts") {
+      const rel = path.relative(APP, dir).split(path.sep).join("/");
+      found.push([rel ? `/${rel}` : "/", full]);
+    }
+  }
+  return found;
+}
+
+describe("every page and route handler", () => {
+  const routes = appRoutes();
+
+  it("finds the app's pages", () => {
+    expect(routes.length).toBeGreaterThan(10);
+  });
+
+  it.each(routes)("%s is either public or guarded by its own STAFF_ROUTES entry", (route, file) => {
+    const source = readFileSync(file, "utf8");
+    if (isPublicPath(route)) {
+      expect(source).not.toMatch(/requireStaff\(/);
+      return;
+    }
+    const entry = Object.entries(STAFF_ROUTES).find(([, r]) => r.path === route);
+    expect(entry, `${route} has no STAFF_ROUTES entry`).toBeDefined();
+    expect(source).toContain(`requireStaff(STAFF_ROUTES.${entry?.[0]})`);
+  });
+
+  it.each(Object.entries(STAFF_ROUTES))("STAFF_ROUTES.%s has its page", (_key, route) => {
+    expect(routes.map(([r]) => r)).toContain(route.path);
+  });
+
+  it("has no path both public and staff", () => {
+    for (const route of Object.values(STAFF_ROUTES)) expect(isPublicPath(route.path)).toBe(false);
+  });
+});
+
+describe("safeNext", () => {
+  it.each(Object.values(STAFF_ROUTES).map((r) => r.path))("keeps the staff path %s", (p) => {
+    expect(safeNext(p)).toBe(p);
+  });
+
+  it.each([
+    "//evil.example",
+    "/\\evil.example",
+    "https://evil.example/",
+    "/system/",
+    "/system?x=1",
+    "/SYSTEM",
+    " /system",
+    "/sign-in",
+    "/sign-out",
+    "",
+    undefined,
+    null,
+    ["/system"],
+  ])("sends %j home", (value) => {
+    expect(safeNext(value)).toBe("/");
+  });
+});
+
+describe("withNext", () => {
+  it("adds a known next and drops anything else", () => {
+    expect(withNext("/sign-in", "/system")).toBe("/sign-in?next=%2Fsystem");
+    expect(withNext("/sign-in", "/")).toBe("/sign-in");
+    expect(withNext("/sign-in", "//evil.example")).toBe("/sign-in");
+  });
+});
+
+describe("isPublicPath", () => {
+  it.each(PUBLIC_PATHS)("%s is public", (p) => expect(isPublicPath(p)).toBe(true));
+  it.each(["/", "/system", "/set-password", "/sign-in/", "/sign-in/other", "/no-access/x"])(
+    "%s is not",
+    (p) => expect(isPublicPath(p)).toBe(false),
+  );
+});

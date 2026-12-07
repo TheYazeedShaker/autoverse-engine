@@ -1,5 +1,10 @@
-// Scaffold only — Autoverse operations portal: pipeline board, catalogue, commercial, ops, RBAC.
-// Content arrives with its Phase 1 spec; nothing is built here during ENGINE-MIGRATION.
-export default function Page() {
-  return <main>Admin</main>;
+import { Placeholder } from "../components/placeholder";
+import { requireStaff } from "../lib/auth/guard";
+import { homeCopy } from "../lib/copy";
+import { STAFF_ROUTES } from "../lib/routes";
+
+// The admin home: a placeholder until the shell (A3b) and Overview (A6). Area: overview.
+export default async function HomePage() {
+  const staff = await requireStaff(STAFF_ROUTES.home);
+  return <Placeholder staff={staff} line={homeCopy.placeholder} />;
 }
