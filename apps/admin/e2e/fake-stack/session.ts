@@ -118,7 +118,7 @@ export async function signInWithTotp(
   return jar;
 }
 
-/** The fake's test-only switches: reset, flag, profile, rest-down, hang, expire-links. */
+/** The fake's test-only switches: reset, flag, profile, rest-down, hang, expire-links, log. */
 export async function control(url: string, name: string, payload: unknown = {}): Promise<void> {
   const res = await fetch(`${url}/__control/${name}`, {
     method: "POST",

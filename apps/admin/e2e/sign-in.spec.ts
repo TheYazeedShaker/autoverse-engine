@@ -7,6 +7,7 @@ import {
   mailbox,
   passwordStep,
   proof,
+  requestLog,
   signInFully,
   staffEmail,
   submitPassword,
@@ -164,11 +165,44 @@ test("a sign-out posted from another site, or a sibling subdomain, is refused", 
   await expect(heading(page)).toHaveText("Signed in as Fixture ops · Operations");
 });
 
-test("a token-hash link is never accepted: only the browser that asked for a link can use it", async ({
+test("without Sec-Fetch-Site (older browsers), the Origin decides the sign-out", async ({
   page,
 }) => {
-  await page.goto("/auth/callback?token_hash=anything&type=email");
+  await signInFully(page, OPS);
+  const post = (origin: string) =>
+    page.request.post("/sign-out", { headers: { origin }, maxRedirects: 0 });
+  // Another site's Origin is refused, and the person stays signed in.
+  expect((await post("https://elsewhere.example.test")).status()).toBe(403);
+  await page.goto("/");
+  await expect(heading(page)).toHaveText("Signed in as Fixture ops · Operations");
+  // `Origin: null` is what the admin's own form sends under its no-referrer policy: it signs out.
+  expect((await post("null")).status()).toBe(303);
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/sign-in$/);
+});
+
+test("a token-hash link is never accepted: only the browser that asked for a link can use it", async ({
+  page,
+  context,
+}) => {
+  // A real, unused link token, sent the way a token-hash email template would.
+  await page.goto("/sign-in/link");
+  await page.getByRole("textbox", { name: "Email", exact: true }).fill(OPS);
+  await page.getByRole("button", { name: "Send the link" }).click();
+  await expect(page.getByText(/a sign-in link is on its way/)).toBeVisible();
+  const [mail] = await mailbox(OPS);
+  const token = new URL(mail!.link).searchParams.get("token") ?? "";
+  await page.goto(`/auth/callback?token_hash=${encodeURIComponent(token)}&type=magiclink`);
   await expect(page).toHaveURL(/\/link-expired$/);
+  // Auth was never asked to verify it, and no session was made.
+  expect((await requestLog()).filter((r) => r.path === "/auth/v1/verify")).toEqual([]);
+  const sessionCookies = (await context.cookies()).filter((c) =>
+    /-auth-token(\.\d+)?$/.test(c.name),
+  );
+  expect(sessionCookies).toEqual([]);
+  // The token was left untouched: the real PKCE link still signs this browser in.
+  await page.goto(mail!.link);
+  await expect(page).toHaveURL(/\/sign-in\/verify$/);
 });
 
 test("pages carry a nonce script policy and HSTS, and sign-in runs under them", async ({
@@ -181,7 +215,8 @@ test("pages carry a nonce script policy and HSTS, and sign-in runs under them", 
   const res = await page.goto("/sign-in");
   const headers = res?.headers() ?? {};
   const csp = headers["content-security-policy"] ?? "";
-  expect(csp).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
+  // Exactly this in production: no inline script, no eval.
+  expect(csp).toMatch(/(^|; )script-src 'self' 'nonce-[^' ]+' 'strict-dynamic'(;|$)/);
   expect(headers["strict-transport-security"]).toBe("max-age=63072000; includeSubDomains");
   // Next stamped this request's nonce on every script it wrote.
   const nonce = /'nonce-([^']+)'/.exec(csp)?.[1];

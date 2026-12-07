@@ -23,6 +23,11 @@ export async function mailbox(email: string): Promise<{ type: string; link: stri
   return (await res.json()) as { type: string; link: string }[];
 }
 
+/** The requests the fake has seen since the last reset (method and path), control calls left out. */
+export async function requestLog(): Promise<{ method: string; path: string }[]> {
+  return (await control("log")) as { method: string; path: string }[];
+}
+
 export function codeFor(email: string): string {
   const secret = fixtureAccounts().find((a) => a.email === email)?.totp;
   if (!secret) throw new Error(`no TOTP secret for ${email}`);

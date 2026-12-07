@@ -305,6 +305,13 @@ export function createFakeStack() {
         return send(res, 200, account.profile);
       }
       if (p === "/__control/sessions") return send(res, 200, { count: state.sessions.size });
+      // The requests made so far (method and path only), for tests that assert a call never happened.
+      if (p === "/__control/log")
+        return send(
+          res,
+          200,
+          state.log.filter((r) => !r.path.startsWith("/__control/")),
+        );
       if (p === "/__control/hang") {
         state.hang = Boolean(b.enabled);
         if (!state.hang) release();

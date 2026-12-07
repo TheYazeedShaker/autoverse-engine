@@ -68,10 +68,26 @@ Every failure ends in a refusal, never a way in.
   `/auth/callback`, and that the Magic link and Reset password templates still use
   `{{ .ConfirmationURL }}`. The admin accepts only the PKCE `?code=` link: a link is used in the
   browser that asked for it.
-- **One person is refused.** Their `staff_profiles` row decides: `active`, and a platform role. A2's
+- **One person is refused.** Their `public.profiles` row decides: `active`, and a platform role.
+  A2's trigger keeps that row in step with their `accounts.staff` row, where staff are managed. A2's
   role × area seed decides the areas. Nothing in the admin overrides either.
-- **Someone must be locked out now.** Set their `staff_profiles.active` to false: their next page
-  signs them out with a sentence. To end every session at once, switch `admin_portal` off.
+- **Someone must be locked out now.** Set `active` to false on their `accounts.staff` row (A2's
+  trigger copies it to `public.profiles.active`, which the guard reads): their next admin page
+  signs them out with a sentence, and every page refuses them. Their session itself lives in
+  Supabase Auth: to end it there too, use Auth's own user controls in the dashboard (an owner step).
+- **The flag is not a sign-out.** Switching `admin_portal` off hides the whole admin (404), but
+  sessions stay valid at Auth and the database until they expire: the database's policies don't read
+  the flag. Use it to take the admin away, not to end sessions.
+
+## New staff
+
+Staff accounts are made where staff are managed today: an Auth user and its `accounts.staff` row (A2's
+trigger makes the profile). An invite email that sends someone to the admin's callback won't sign
+them in: the admin accepts only links made in the person's own browser (PKCE). Instead, the person
+opens the admin, chooses "Forgot password?" (or "Email me a sign-in link") and opens the email in
+the same browser. If they have no factor yet, that first sign-in sets one up: whoever signs in to
+an account without a factor first enrols it. So have them do it as soon as the account exists, and
+re-enrol in person after a factor reset.
 
 ## Hosted Auth settings this relies on
 
@@ -80,8 +96,10 @@ and after any Auth change.
 
 - **URL configuration:** the redirect URLs list `https://<admin host>/auth/callback` exactly, with no
   wildcard that covers hosts other people can deploy to (for example a whole `*.vercel.app`).
-- **Sign-ups off, anonymous sign-ins off, manual linking off, email confirmation on.** The admin
-  asks Auth not to create users, but only Auth's own setting enforces it.
+- **Sign-ups:** an open decision (the project is shared). The admin asks Auth not to create users
+  from an emailed link, but only Auth's own setting stops sign-ups: a Google sign-in can still make a
+  user, whom the guard then signs out as not staff. **Anonymous sign-ins off, manual linking off,
+  email confirmation on.**
 - **MFA:** TOTP on. Phone MFA is not used.
 - **Passwords:** minimum length 12 or more, leaked-password protection on, secure password change on.
   The admin's own 12-character check is a courtesy: Auth's setting is the one that applies.
@@ -90,8 +108,7 @@ and after any Auth change.
   CAPTCHA would break these forms (they send no CAPTCHA token), so it stays off until the admin
   supports it.
 - **Sessions:** refresh-token reuse detection on.
-- **Process:** a staff account without a verified factor is enrolled by whoever first signs in to it.
-  Enrol the factor when the account is created, and re-enrol in person after a factor reset.
+- **Process:** see _New staff_ above.
 
 ## The security headers
 
@@ -99,3 +116,16 @@ Set on every admin page: a script policy with a per-request nonce (`lib/csp.ts`,
 `Strict-Transport-Security`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`,
 `Cache-Control: private, no-store`. The session cookies are `Secure` everywhere except a local
 address over plain http.
+
+What follows from them:
+
+- **The admin needs a host of its own.** HSTS is sent with `includeSubDomains`, so every name under
+  the admin's host must serve HTTPS. Never put the admin on a parent domain that other sites share.
+- **The Secure decision reads the Host header.** On Vercel that is the admin's own host. Behind a
+  proxy that rewrites Host to a local name, the cookies would lose `Secure`: keep the Host as it is.
+- **No violation reports yet.** The script policy has no `report-to`, so a blocked script is
+  invisible in the logs. Add it with the log drain, with the alerts above.
+- **Paths with a dot skip the proxy** (it skips files such as fonts and icons). No admin route has a
+  dot (a test checks), so such a path gets the admin's "not found" page, without the script policy
+  and even while the flag is off. That page holds no data and echoes nothing from the request. A
+  later change can narrow the proxy's skip list to real asset extensions.
