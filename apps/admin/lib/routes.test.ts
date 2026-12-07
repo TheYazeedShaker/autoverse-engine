@@ -20,8 +20,24 @@ function appRoutes(dir = APP): [string, string][] {
   return found;
 }
 
+/** Every file under app/ that declares server actions ("use server" at the top). */
+function serverActionFiles(dir = APP): string[] {
+  const found: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) found.push(...serverActionFiles(full));
+    else if (/[.]tsx?$/.test(entry.name) && /^["']use server["']/.test(readFileSync(full, "utf8")))
+      found.push(full);
+  }
+  return found;
+}
+
 describe("every page and route handler", () => {
   const routes = appRoutes();
+
+  it("has no dot in any route, so the proxy (which skips paths with a dot) runs for every one", () => {
+    for (const [route] of routes) expect(route).not.toContain(".");
+  });
 
   it("finds the app's pages", () => {
     expect(routes.length).toBeGreaterThan(10);
@@ -44,6 +60,18 @@ describe("every page and route handler", () => {
 
   it("has no path both public and staff", () => {
     for (const route of Object.values(STAFF_ROUTES)) expect(isPublicPath(route.path)).toBe(false);
+  });
+});
+
+describe("every server action", () => {
+  const files = serverActionFiles();
+
+  it("finds the set-password action", () => {
+    expect(files.map((f) => path.basename(path.dirname(f)))).toContain("set-password");
+  });
+
+  it.each(files)("%s runs the full guard itself (an action is a route of its own)", (file) => {
+    expect(readFileSync(file, "utf8")).toMatch(/evaluateStaff[(]|requireStaff[(]/);
   });
 });
 

@@ -13,6 +13,7 @@ import { createFakeStack, type FakeStack } from "../../e2e/fake-stack/server.mjs
 import * as session from "../../e2e/fake-stack/session";
 import type { Logger } from "../log";
 import { STAFF_ROUTES } from "../routes";
+import { timedFetch } from "./config";
 import { evaluateForTotp, evaluateStaff, type GuardResult } from "./staff";
 import type { StaffAccess, StaffArea } from "./roles";
 
@@ -308,5 +309,28 @@ describe("the guard's failures", () => {
     expect(all).not.toContain(readOnly.id);
     expect(all).not.toContain(readOnly.email);
     expect(all).not.toMatch(/eyJ[\w-]+\./);
+  });
+});
+
+// ------------------------------------------------------------------ a stack that never answers
+describe("the guard against a stack that never answers", () => {
+  // The admin's own deadline (timedFetch), shortened so the test is quick.
+  const slow = (jar: Jar) => session.sessionClient(url, jar, COOKIE, timedFetch(300));
+
+  it("gives up at the deadline with 'error', never allowing", async () => {
+    const jar = await signInWithTotp(OPS.email);
+    await control("hang", { enabled: true });
+    const started = Date.now();
+    const { log } = capture();
+    const result = await evaluateStaff(slow(jar), "overview", "r", log);
+    expect(result.kind).toBe("error");
+    expect(Date.now() - started).toBeLessThan(3_000);
+  });
+
+  it("does the same at the TOTP step", async () => {
+    const jar = await signIn(OPS.email);
+    await control("hang", { enabled: true });
+    const { log } = capture();
+    expect((await evaluateForTotp(slow(jar), log)).kind).toBe("error");
   });
 });

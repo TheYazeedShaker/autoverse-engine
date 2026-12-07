@@ -1,8 +1,10 @@
-// The admin is staff-only and handles sessions: no page is cached anywhere, it can't be framed, and
-// no address (an emailed link's code included) leaks to another site in a Referer.
+// The admin is staff-only and handles sessions: no page is cached anywhere, it can't be framed, it
+// is only ever reached over HTTPS (the session cookies are Secure), and no address (an emailed
+// link's code included) leaks to another site in a Referer. The Content-Security-Policy is set per
+// request by the proxy, because its script nonce changes on every page (lib/csp.ts).
 const SECURITY_HEADERS = [
   { key: "Cache-Control", value: "private, no-store" },
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "no-referrer" },
   { key: "X-Content-Type-Options", value: "nosniff" },

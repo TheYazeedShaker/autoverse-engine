@@ -1,4 +1,5 @@
 import { isAuthRetryableFetchError, type SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
 import type { Logger } from "../log";
 import { AUTH_TIMEOUT_MS } from "./config";
 import { decide, decideProfile, type Claims, type OwnProfile, type Outcome } from "./decide";
@@ -10,12 +11,28 @@ import type { StaffAccess, StaffArea } from "./roles";
 //      for a symmetric key) and its expiry. Never getSession(), which trusts the cookie as it is.
 //   2. their own profile row (profiles_self_read: own row only);
 //   3. public.staff_role_for(area, access): the database's answer from A2's role x area table.
-// 2 and 3 run together. Any failure, timeout or unexpected shape is "error": the page shows
-// "something went wrong" and nothing is let through.
+// 2 and 3 run together, each once, with a deadline (postgrest-js would otherwise retry a failed
+// read with backoff): the guard runs on every request, so it fails fast and the person's "try again"
+// is the retry. Any failure, timeout or unexpected shape is "error": the page shows "something went
+// wrong" and nothing is let through.
 
 export type GuardResult = Outcome | { kind: "error"; reason: string };
 
 const PROFILE_COLUMNS = "platform_role, brand_id, brand_role, active, display_name";
+
+// The two answers, as A2's schema gives them. A row or a role of any other shape is "error".
+const ProfileRows = z
+  .array(
+    z.object({
+      platform_role: z.string().nullable(),
+      brand_id: z.string().nullable(),
+      brand_role: z.string().nullable(),
+      active: z.boolean(),
+      display_name: z.string().nullable(),
+    }),
+  )
+  .max(1);
+const AreaRole = z.string().nullable();
 
 async function verifiedClaims(
   supabase: SupabaseClient,
@@ -38,9 +55,12 @@ async function ownProfile(
     .select(PROFILE_COLUMNS)
     .eq("id", userId)
     .limit(1)
+    .retry(false)
     .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
-  if (error || !Array.isArray(data)) return { error: "profile_lookup_failed" };
-  return { profile: (data[0] as OwnProfile | undefined) ?? null };
+  if (error) return { error: "profile_lookup_failed" };
+  const rows = ProfileRows.safeParse(data);
+  if (!rows.success) return { error: "profile_shape" };
+  return { profile: rows.data[0] ?? null };
 }
 
 async function areaRole(
@@ -50,9 +70,11 @@ async function areaRole(
 ): Promise<{ role: unknown } | { error: string }> {
   const { data, error } = await supabase
     .rpc("staff_role_for", { p_area: area, p_access: access })
+    .retry(false)
     .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
   if (error) return { error: "area_lookup_failed" };
-  return { role: data };
+  const role = AreaRole.safeParse(data);
+  return role.success ? { role: role.data } : { error: "area_shape" };
 }
 
 /** The full guard for a staff page: claims, aal2, profile, area. */

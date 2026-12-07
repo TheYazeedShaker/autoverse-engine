@@ -20,11 +20,13 @@ export function readRoleMatrix(file = A2_MIGRATION) {
     cells: [...m[2].matchAll(/'([^']*)'/g)].map((c) => c[1]),
   }));
   const order = /cross join unnest\(array\[([^\]]+)\]::public\.platform_role\[\]\)/.exec(seed);
-  if (!order || rows.length === 0) throw new Error("can't find the role x area seed in the A2 migration");
+  if (!order || rows.length === 0)
+    throw new Error("can't find the role x area seed in the A2 migration");
   const roles = [...order[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
   const access = Object.fromEntries(roles.map((r) => [r, {}]));
   for (const { area, cells } of rows) {
-    if (cells.length !== roles.length) throw new Error(`area ${area}: ${cells.length} cells for ${roles.length} roles`);
+    if (cells.length !== roles.length)
+      throw new Error(`area ${area}: ${cells.length} cells for ${roles.length} roles`);
     cells.forEach((cell, i) => {
       access[roles[i]][area] = cell === "-" ? "none" : cell;
     });

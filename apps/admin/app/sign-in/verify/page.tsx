@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthHeading, AuthLayout } from "../../../components/auth-layout";
 import { TotpForm } from "../../../components/totp-form";
+import { errorCode } from "../../../lib/auth/errors";
 import { StaffGuardError } from "../../../lib/auth/guard";
 import { requestLogger, requireConfig, serverClient } from "../../../lib/auth/server";
 import { evaluateForTotp } from "../../../lib/auth/staff";
@@ -13,7 +14,9 @@ export const metadata: Metadata = { title: totpCopy.title };
 // The TOTP step. Reached with a session below aal2 (after a password, an emailed link or Google).
 // It first checks the person is active staff, from their own profile: anyone else is signed out
 // before being asked for a code or to set up a factor on their account. Already at aal2, it sends
-// them on.
+// them on. That check spares non-staff a pointless step; it isn't what keeps them out (the browser
+// can reach Auth's enrolment directly). What keeps them out is the guard on every page: a session
+// at aal2 without an active staff profile opens nothing.
 export default async function VerifyPage({
   searchParams,
 }: {
@@ -21,7 +24,8 @@ export default async function VerifyPage({
 }) {
   const next = safeNext((await searchParams).next);
   const supabase = await serverClient();
-  const result = await evaluateForTotp(supabase, await requestLogger());
+  const log = await requestLogger();
+  const result = await evaluateForTotp(supabase, log);
   switch (result.kind) {
     case "signed_out":
       return redirect(withNext("/sign-in", next));
@@ -38,7 +42,10 @@ export default async function VerifyPage({
   }
 
   const { data, error } = await supabase.auth.mfa.listFactors();
-  if (error) throw new StaffGuardError("factors_unreachable");
+  if (error) {
+    log("error", "staff_guard_refused", { reason: "factors_unreachable", code: errorCode(error) });
+    throw new StaffGuardError("factors_unreachable");
+  }
   const factor = data.totp[0] ?? null;
   return (
     <AuthLayout>

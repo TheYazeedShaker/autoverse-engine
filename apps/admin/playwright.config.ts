@@ -42,7 +42,7 @@ export default defineConfig({
       reuseExistingServer: !CI,
       env: {
         SUPABASE_URL: FAKE_URL,
-        SUPABASE_ANON_KEY: "fixture-anon-key",
+        SUPABASE_ANON_KEY: "sb_publishable_fixture",
         NEXT_PUBLIC_POSTHOG_KEY: "phc_fixture",
         NEXT_PUBLIC_POSTHOG_HOST: FAKE_URL,
       },

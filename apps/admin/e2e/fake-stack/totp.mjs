@@ -54,7 +54,9 @@ export function verifyTotp(secret, code, at = Date.now()) {
 
 /** A fixture account's TOTP secret: fixed per email, so tests can compute its codes. */
 export function fixtureSecret(email) {
-  return base32Encode(createHash("sha256").update(`fixture-totp:${email}`).digest().subarray(0, 20));
+  return base32Encode(
+    createHash("sha256").update(`fixture-totp:${email}`).digest().subarray(0, 20),
+  );
 }
 
 export function randomSecret() {

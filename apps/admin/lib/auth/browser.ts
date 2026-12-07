@@ -2,7 +2,7 @@
 
 import { createBrowserClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { SupabaseConfig } from "./config";
+import { timedFetch, type SupabaseConfig } from "./config";
 
 // The browser's Supabase client, for the sign-in steps only: password, emailed link, Google, a new
 // password link, and the TOTP step. They run in the browser so Supabase Auth's per-IP limits count
@@ -15,6 +15,7 @@ export function browserClient(config: SupabaseConfig): SupabaseClient {
     isSingleton: false,
     cookieOptions: { secure: window.isSecureContext },
     auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: true },
+    global: { fetch: timedFetch() },
   });
 }
 

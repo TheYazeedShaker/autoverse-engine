@@ -1,4 +1,5 @@
 import { PostHog } from "posthog-node";
+import { logger } from "./log";
 
 // Server-side feature flags (CLAUDE.md: flags default off, enforced server-side, with a verified
 // kill path). Every failure mode resolves to OFF: no key configured, PostHog unreachable, a slow
@@ -44,16 +45,7 @@ function defaultClient(): FlagClient | null {
 }
 
 function logFlagFailure(flag: string, reason: string, traceId?: string): void {
-  console.warn(
-    JSON.stringify({
-      level: "warn",
-      event: "flag_eval_failed",
-      service: "admin",
-      flag,
-      reason,
-      trace_id: traceId,
-    }),
-  );
+  logger("admin", traceId ?? crypto.randomUUID())("warn", "flag_eval_failed", { flag, reason });
 }
 
 /** True only when PostHog explicitly says the flag is on. */

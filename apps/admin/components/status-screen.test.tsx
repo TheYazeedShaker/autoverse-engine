@@ -13,6 +13,11 @@ import TooManyAttemptsPage from "../app/too-many-attempts/page";
 import WentWrongPage from "../app/went-wrong/page";
 import { statusCopy } from "../lib/copy";
 
+// The error boundary's retry refreshes the route from the server: the App Router's own hook,
+// stood in for here (it needs a mounted router).
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
 afterEach(cleanup);
 
 const signedOut = (reason?: string) =>
@@ -56,12 +61,13 @@ it("every status sentence is one sentence", () => {
   }
 });
 
-it("the error boundary's one button tries the page again", () => {
+it("the error boundary's one button asks the server for the page again, then re-renders it", () => {
   const reset = vi.fn();
   const { container } = render(<ErrorPage error={new Error("x")} reset={reset} />);
   expect(container.querySelector("h1")?.textContent).toBe(statusCopy.wentWrong.sentence);
   const actions = container.querySelectorAll("a, button");
   expect(actions).toHaveLength(1);
   fireEvent.click(actions[0] as Element);
+  expect(router.refresh).toHaveBeenCalledOnce();
   expect(reset).toHaveBeenCalledOnce();
 });

@@ -19,6 +19,8 @@
   --admin-card: var(--av-surface-panel);
   --admin-ink: var(--av-on-surface);
   --admin-ink-muted: var(--av-on-surface-muted);
+  --admin-card-ink: var(--av-on-panel);
+  --admin-card-ink-muted: var(--av-on-panel-muted);
   --av-bg: var(--admin-page);
   --av-fg: var(--admin-ink);
   --av-fg-muted: var(--admin-ink-muted);
@@ -31,6 +33,8 @@
     --admin-card: var(--av-surface-admin-raised);
     --admin-ink: var(--av-on-admin);
     --admin-ink-muted: var(--av-on-admin-muted);
+    --admin-card-ink: var(--av-on-admin);
+    --admin-card-ink-muted: var(--av-on-admin-muted);
     --av-focus-ring: var(--av-on-admin);
   }
 }
@@ -51,10 +55,10 @@ html {
 }
 .admin-card {
   background: var(--admin-card);
-  color: var(--admin-ink);
+  color: var(--admin-card-ink);
   --av-bg: var(--admin-card);
-  --av-fg: var(--admin-ink);
-  --av-fg-muted: var(--admin-ink-muted);
+  --av-fg: var(--admin-card-ink);
+  --av-fg-muted: var(--admin-card-ink-muted);
 }
 /* The sign-in screen's side panel: the admin's darkest chrome in both themes (the approved sign-in
    layout's dark side), with its own ink. */

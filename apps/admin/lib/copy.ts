@@ -111,6 +111,8 @@ export const totpCopy = {
 
 /** The admin asks for at least this many characters; Auth may ask for more. */
 export const MIN_PASSWORD_LENGTH = 12;
+/** Supabase Auth refuses longer passwords. */
+export const MAX_PASSWORD_LENGTH = 72;
 
 export const setPasswordCopy = {
   title: "Set your password",
@@ -120,6 +122,7 @@ export const setPasswordCopy = {
   submit: "Save the password",
   mismatch: "The two passwords don't match.",
   tooShort: "Use at least twelve characters.",
+  tooLong: "Use at most 72 characters.",
   weak: "Choose a stronger password.",
   same: "Choose a password you don't use here already.",
   failed: "The password wasn't saved. Try again.",

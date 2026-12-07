@@ -3,7 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies, headers } from "next/headers";
 import { logger, TRACE_HEADER, traceIdFrom, type Logger } from "../log";
-import { supabaseConfig, type SupabaseConfig } from "./config";
+import { sessionCookieOptions, supabaseConfig, timedFetch, type SupabaseConfig } from "./config";
 import { errorCode } from "./errors";
 
 // The Supabase client for server components, route handlers and server actions: the person's
@@ -28,7 +28,9 @@ export function requireConfig(): SupabaseConfig {
 export async function serverClient(): Promise<SupabaseClient> {
   const config = requireConfig();
   const store = await cookies();
+  const h = await headers();
   return createServerClient(config.url, config.anonKey, {
+    cookieOptions: sessionCookieOptions(h.get("host")),
     cookies: {
       getAll: () => store.getAll(),
       setAll: (toSet) => {
@@ -42,6 +44,7 @@ export async function serverClient(): Promise<SupabaseClient> {
       },
     },
     auth: { autoRefreshToken: false, detectSessionInUrl: false },
+    global: { fetch: timedFetch() },
   });
 }
 

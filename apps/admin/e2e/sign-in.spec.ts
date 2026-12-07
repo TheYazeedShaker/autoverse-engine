@@ -149,6 +149,53 @@ test("signing out is a POST: a link to /sign-out can't sign anyone out", async (
   await expect(heading(page)).toHaveText("Signed in as Fixture ops · Operations");
 });
 
+test("a sign-out posted from another site, or a sibling subdomain, is refused", async ({
+  page,
+}) => {
+  await signInFully(page, OPS);
+  for (const site of ["cross-site", "same-site"]) {
+    const res = await page.request.post("/sign-out", {
+      headers: { "sec-fetch-site": site },
+      maxRedirects: 0,
+    });
+    expect(res.status()).toBe(403);
+  }
+  await page.goto("/");
+  await expect(heading(page)).toHaveText("Signed in as Fixture ops · Operations");
+});
+
+test("a token-hash link is never accepted: only the browser that asked for a link can use it", async ({
+  page,
+}) => {
+  await page.goto("/auth/callback?token_hash=anything&type=email");
+  await expect(page).toHaveURL(/\/link-expired$/);
+});
+
+test("pages carry a nonce script policy and HSTS, and sign-in runs under them", async ({
+  page,
+}) => {
+  const violations: string[] = [];
+  page.on("console", (message) => {
+    if (/Content Security Policy/i.test(message.text())) violations.push(message.text());
+  });
+  const res = await page.goto("/sign-in");
+  const headers = res?.headers() ?? {};
+  const csp = headers["content-security-policy"] ?? "";
+  expect(csp).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
+  expect(headers["strict-transport-security"]).toBe("max-age=63072000; includeSubDomains");
+  // Next stamped this request's nonce on every script it wrote.
+  const nonce = /'nonce-([^']+)'/.exec(csp)?.[1];
+  const scriptNonces = await page.evaluate(() =>
+    Array.from(document.scripts, (script) => script.nonce),
+  );
+  expect(scriptNonces.length).toBeGreaterThan(0);
+  for (const scriptNonce of scriptNonces) expect(scriptNonce).toBe(nonce);
+  await submitPassword(page, OPS);
+  await enterCode(page, codeFor(OPS));
+  await expect(heading(page)).toHaveText("Signed in as Fixture ops · Operations");
+  expect(violations).toEqual([]);
+});
+
 test("someone whose access is switched off is signed out with a sentence", async ({ page }) => {
   await page.goto("/sign-in");
   await submitPassword(page, "switched-off@staff.example.test");

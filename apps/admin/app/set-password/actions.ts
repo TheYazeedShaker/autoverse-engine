@@ -1,11 +1,15 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { classifyAuthError, errorCode } from "../../lib/auth/errors";
 import { requestLogger, serverClient } from "../../lib/auth/server";
 import { evaluateStaff } from "../../lib/auth/staff";
-import { MIN_PASSWORD_LENGTH, setPasswordCopy as copy } from "../../lib/copy";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, setPasswordCopy as copy } from "../../lib/copy";
 import { STAFF_ROUTES, withNext } from "../../lib/routes";
+
+// The form, as it arrives: two text fields. Anything else (a file, a missing field) is refused.
+const SetPasswordForm = z.object({ password: z.string(), confirm: z.string() });
 
 export interface SetPasswordState {
   error: string | null;
@@ -38,9 +42,17 @@ export async function setPassword(
       return { error: copy.failed, saved: false };
   }
 
-  const password = String(form.get("password") ?? "");
-  const confirm = String(form.get("confirm") ?? "");
+  const parsed = SetPasswordForm.safeParse({
+    password: form.get("password"),
+    confirm: form.get("confirm"),
+  });
+  if (!parsed.success) {
+    log("warn", "password_form_invalid");
+    return { error: copy.failed, saved: false };
+  }
+  const { password, confirm } = parsed.data;
   if (password.length < MIN_PASSWORD_LENGTH) return { error: copy.tooShort, saved: false };
+  if (password.length > MAX_PASSWORD_LENGTH) return { error: copy.tooLong, saved: false };
   if (password !== confirm) return { error: copy.mismatch, saved: false };
 
   const { error } = await supabase.auth.updateUser({ password });

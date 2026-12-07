@@ -13,7 +13,14 @@
 //   node e2e/fake-stack/server.mjs [port]     (default 54399)
 //
 // Test-only control endpoints live under /__control. Nothing here is used outside the tests.
-import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign, verify } from "node:crypto";
+import {
+  createHash,
+  generateKeyPairSync,
+  randomBytes,
+  randomUUID,
+  sign,
+  verify,
+} from "node:crypto";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,12 +35,20 @@ export function createFakeStack() {
   const matrix = readRoleMatrix();
   const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
   const kid = randomUUID();
-  const jwk = { ...publicKey.export({ format: "jwk" }), kid, alg: "ES256", use: "sig", key_ops: ["verify"] };
+  const jwk = {
+    ...publicKey.export({ format: "jwk" }),
+    kid,
+    alg: "ES256",
+    use: "sig",
+    key_ops: ["verify"],
+  };
 
   const state = {
     url: "",
     flagOn: true,
     restDown: false, // the two database reads answer 500, for the guard's failure path
+    hang: false, // Auth and the database never answer, for the timeouts
+    held: [], // responses held open while hang is on
     accounts: new Map(), // id -> account
     byEmail: new Map(),
     factors: new Map(), // factorId -> { id, userId, secret, status, friendly_name }
@@ -47,19 +62,46 @@ export function createFakeStack() {
     log: [], // { method, path } for requests the tests may assert on
   };
 
+  function release() {
+    for (const res of state.held.splice(0)) res.destroy();
+  }
+
   function reset() {
     state.flagOn = true;
     state.restDown = false;
-    for (const map of [state.accounts, state.byEmail, state.factors, state.sessions, state.refresh, state.codes, state.links, state.challenges, state.failures]) map.clear();
+    state.hang = false;
+    release();
+    for (const map of [
+      state.accounts,
+      state.byEmail,
+      state.factors,
+      state.sessions,
+      state.refresh,
+      state.codes,
+      state.links,
+      state.challenges,
+      state.failures,
+    ])
+      map.clear();
     state.mailbox.length = 0;
     state.log.length = 0;
     for (const a of fixtureAccounts()) {
-      const account = { ...a, profile: a.profile ? { ...a.profile } : null, created_at: new Date().toISOString() };
+      const account = {
+        ...a,
+        profile: a.profile ? { ...a.profile } : null,
+        created_at: new Date().toISOString(),
+      };
       state.accounts.set(a.id, account);
       state.byEmail.set(a.email, account);
       if (a.totp) {
         const id = randomUUID();
-        state.factors.set(id, { id, userId: a.id, secret: a.totp, status: "verified", friendly_name: "Authenticator" });
+        state.factors.set(id, {
+          id,
+          userId: a.id,
+          secret: a.totp,
+          status: "verified",
+          friendly_name: "Authenticator",
+        });
       }
     }
   }
@@ -69,7 +111,10 @@ export function createFakeStack() {
   function signJwt(claims) {
     const header = b64url(JSON.stringify({ alg: "ES256", typ: "JWT", kid }));
     const payload = b64url(JSON.stringify(claims));
-    const signature = sign("sha256", Buffer.from(`${header}.${payload}`), { key: privateKey, dsaEncoding: "ieee-p1363" });
+    const signature = sign("sha256", Buffer.from(`${header}.${payload}`), {
+      key: privateKey,
+      dsaEncoding: "ieee-p1363",
+    });
     return `${header}.${payload}.${b64url(signature)}`;
   }
 
@@ -83,7 +128,12 @@ export function createFakeStack() {
     if (!token) return null;
     const [h, p, s] = token.split(".");
     if (!h || !p || !s) return null;
-    const ok = verify("sha256", Buffer.from(`${h}.${p}`), { key: publicKey, dsaEncoding: "ieee-p1363" }, Buffer.from(s, "base64url"));
+    const ok = verify(
+      "sha256",
+      Buffer.from(`${h}.${p}`),
+      { key: publicKey, dsaEncoding: "ieee-p1363" },
+      Buffer.from(s, "base64url"),
+    );
     if (!ok) return null;
     const claims = JSON.parse(Buffer.from(p, "base64url").toString("utf8"));
     if (typeof claims.exp !== "number" || claims.exp < now()) return null;
@@ -98,7 +148,10 @@ export function createFakeStack() {
       email: account.email,
       email_confirmed_at: account.created_at,
       phone: "",
-      app_metadata: { provider: account.google ? "google" : "email", providers: [account.google ? "google" : "email"] },
+      app_metadata: {
+        provider: account.google ? "google" : "email",
+        providers: [account.google ? "google" : "email"],
+      },
       user_metadata: {},
       identities: [],
       created_at: account.created_at,
@@ -106,7 +159,14 @@ export function createFakeStack() {
       is_anonymous: false,
       factors: [...state.factors.values()]
         .filter((f) => f.userId === account.id)
-        .map((f) => ({ id: f.id, friendly_name: f.friendly_name, factor_type: "totp", status: f.status, created_at: account.created_at, updated_at: account.created_at })),
+        .map((f) => ({
+          id: f.id,
+          friendly_name: f.friendly_name,
+          factor_type: "totp",
+          status: f.status,
+          created_at: account.created_at,
+          updated_at: account.created_at,
+        })),
     };
   }
 
@@ -131,7 +191,14 @@ export function createFakeStack() {
       session_id: sessionId,
       is_anonymous: false,
     });
-    return { access_token, token_type: "bearer", expires_in, expires_at: now() + expires_in, refresh_token, user: userJson(account) };
+    return {
+      access_token,
+      token_type: "bearer",
+      expires_in,
+      expires_at: now() + expires_in,
+      refresh_token,
+      user: userJson(account),
+    };
   }
 
   // ---------------------------------------------------------------- the database's rules (A2)
@@ -146,7 +213,8 @@ export function createFakeStack() {
     res.writeHead(status, { "content-type": "application/json", ...headers });
     res.end(body === undefined ? "" : JSON.stringify(body));
   }
-  const authError = (res, status, code, msg) => send(res, status, { error_code: code, msg, code: status });
+  const authError = (res, status, code, msg) =>
+    send(res, status, { error_code: code, msg, code: status });
   function redirect(res, location) {
     res.writeHead(303, { location });
     res.end();
@@ -165,8 +233,20 @@ export function createFakeStack() {
 
   function makeLink(account, type, redirectTo, challenge, method) {
     const token = b64url(randomBytes(18));
-    state.links.set(token, { userId: account.id, type, redirectTo, challenge, method, expired: false, used: false });
-    const link = withParams(`${state.url}/auth/v1/verify`, { token, type, redirect_to: redirectTo ?? "" });
+    state.links.set(token, {
+      userId: account.id,
+      type,
+      redirectTo,
+      challenge,
+      method,
+      expired: false,
+      used: false,
+    });
+    const link = withParams(`${state.url}/auth/v1/verify`, {
+      token,
+      type,
+      redirect_to: redirectTo ?? "",
+    });
     state.mailbox.push({ email: account.email, type, link });
   }
 
@@ -191,16 +271,29 @@ export function createFakeStack() {
     // ---- PostHog (posthog-node: POST /flags/?v=2)
     if (p === "/flags/" && m === "POST") {
       const b = await body(req);
-      return send(res, 200, { featureFlags: { admin_portal: state.flagOn && b.distinct_id === "admin-portal" }, featureFlagPayloads: {} });
+      return send(res, 200, {
+        featureFlags: { admin_portal: state.flagOn && b.distinct_id === "admin-portal" },
+        featureFlagPayloads: {},
+      });
     }
 
     // ---- control
     if (p.startsWith("/__control/")) {
       const b = m === "POST" ? await body(req) : {};
-      if (p === "/__control/reset") return reset(), send(res, 200, { ok: true });
-      if (p === "/__control/flag") return (state.flagOn = Boolean(b.enabled)), send(res, 200, { flag: state.flagOn });
-      if (p === "/__control/rest-down") return (state.restDown = Boolean(b.enabled)), send(res, 200, { restDown: state.restDown });
-      if (p === "/__control/mailbox") return send(res, 200, state.mailbox.filter((x) => x.email === url.searchParams.get("email")));
+      if (p === "/__control/reset") return (reset(), send(res, 200, { ok: true }));
+      if (p === "/__control/flag")
+        return ((state.flagOn = Boolean(b.enabled)), send(res, 200, { flag: state.flagOn }));
+      if (p === "/__control/rest-down")
+        return (
+          (state.restDown = Boolean(b.enabled)),
+          send(res, 200, { restDown: state.restDown })
+        );
+      if (p === "/__control/mailbox")
+        return send(
+          res,
+          200,
+          state.mailbox.filter((x) => x.email === url.searchParams.get("email")),
+        );
       if (p === "/__control/expire-links") {
         for (const l of state.links.values()) l.expired = true;
         return send(res, 200, { ok: true });
@@ -212,7 +305,18 @@ export function createFakeStack() {
         return send(res, 200, account.profile);
       }
       if (p === "/__control/sessions") return send(res, 200, { count: state.sessions.size });
+      if (p === "/__control/hang") {
+        state.hang = Boolean(b.enabled);
+        if (!state.hang) release();
+        return send(res, 200, { hang: state.hang });
+      }
       return send(res, 404, {});
+    }
+
+    // ---- a stack that never answers: the request is held until the caller gives up
+    if (state.hang && (p.startsWith("/auth/v1/") || p.startsWith("/rest/v1/"))) {
+      state.held.push(res);
+      return;
     }
 
     // ---- Auth
@@ -223,7 +327,8 @@ export function createFakeStack() {
       const b = await body(req);
       if (grant === "password") {
         const key = `pw:${b.email}`;
-        if ((state.failures.get(key) ?? 0) >= 5) return authError(res, 429, "over_request_rate_limit", "Request rate limit reached");
+        if ((state.failures.get(key) ?? 0) >= 5)
+          return authError(res, 429, "over_request_rate_limit", "Request rate limit reached");
         const account = state.byEmail.get(b.email);
         if (!account || !account.password || account.password !== b.password) {
           bump(key);
@@ -234,16 +339,33 @@ export function createFakeStack() {
       if (grant === "refresh_token") {
         const sessionId = state.refresh.get(b.refresh_token);
         const session = sessionId && state.sessions.get(sessionId);
-        if (!session) return authError(res, 400, "refresh_token_not_found", "Invalid Refresh Token");
+        if (!session)
+          return authError(res, 400, "refresh_token_not_found", "Invalid Refresh Token");
         state.refresh.delete(b.refresh_token);
-        return send(res, 200, issueSession(state.accounts.get(session.userId), session.aal, session.amr, sessionId));
+        return send(
+          res,
+          200,
+          issueSession(state.accounts.get(session.userId), session.aal, session.amr, sessionId),
+        );
       }
       if (grant === "pkce") {
         const entry = state.codes.get(b.auth_code);
         state.codes.delete(b.auth_code);
-        if (!entry) return authError(res, 404, "flow_state_not_found", "invalid flow state, no valid flow state found");
+        if (!entry)
+          return authError(
+            res,
+            404,
+            "flow_state_not_found",
+            "invalid flow state, no valid flow state found",
+          );
         const expected = entry.method === "plain" ? b.code_verifier : s256(b.code_verifier ?? "");
-        if (!b.code_verifier || expected !== entry.challenge) return authError(res, 400, "bad_code_verifier", "code challenge does not match previously saved code verifier");
+        if (!b.code_verifier || expected !== entry.challenge)
+          return authError(
+            res,
+            400,
+            "bad_code_verifier",
+            "code challenge does not match previously saved code verifier",
+          );
         return send(res, 200, issueSession(state.accounts.get(entry.userId), "aal1", entry.amr));
       }
       return authError(res, 400, "unsupported_grant_type", "unsupported grant type");
@@ -253,15 +375,29 @@ export function createFakeStack() {
       const b = await body(req);
       const account = state.byEmail.get(b.email);
       if (!account) return authError(res, 422, "otp_disabled", "Signups not allowed for otp");
-      if (bump(`otp:${b.email}`) > 5) return authError(res, 429, "over_email_send_rate_limit", "email rate limit exceeded");
-      makeLink(account, "magiclink", url.searchParams.get("redirect_to"), b.code_challenge, b.code_challenge_method);
+      if (bump(`otp:${b.email}`) > 5)
+        return authError(res, 429, "over_email_send_rate_limit", "email rate limit exceeded");
+      makeLink(
+        account,
+        "magiclink",
+        url.searchParams.get("redirect_to"),
+        b.code_challenge,
+        b.code_challenge_method,
+      );
       return send(res, 200, {});
     }
 
     if (p === "/auth/v1/recover" && m === "POST") {
       const b = await body(req);
       const account = state.byEmail.get(b.email);
-      if (account) makeLink(account, "recovery", url.searchParams.get("redirect_to"), b.code_challenge, b.code_challenge_method);
+      if (account)
+        makeLink(
+          account,
+          "recovery",
+          url.searchParams.get("redirect_to"),
+          b.code_challenge,
+          b.code_challenge_method,
+        );
       return send(res, 200, {});
     }
 
@@ -269,11 +405,23 @@ export function createFakeStack() {
       const link = state.links.get(url.searchParams.get("token") ?? "");
       const redirectTo = url.searchParams.get("redirect_to") || state.url;
       if (!link || link.expired || link.used) {
-        return redirect(res, withParams(redirectTo, { error: "access_denied", error_code: "otp_expired", error_description: "Email link is invalid or has expired" }));
+        return redirect(
+          res,
+          withParams(redirectTo, {
+            error: "access_denied",
+            error_code: "otp_expired",
+            error_description: "Email link is invalid or has expired",
+          }),
+        );
       }
       link.used = true;
       const code = randomUUID();
-      state.codes.set(code, { userId: link.userId, challenge: link.challenge, method: link.method, amr: [link.type === "recovery" ? "recovery" : "otp"] });
+      state.codes.set(code, {
+        userId: link.userId,
+        challenge: link.challenge,
+        method: link.method,
+        amr: [link.type === "recovery" ? "recovery" : "otp"],
+      });
       return redirect(res, withParams(link.redirectTo ?? redirectTo, { code }));
     }
 
@@ -281,23 +429,43 @@ export function createFakeStack() {
       // Google, simulated: the fixture Google account chooses itself at once.
       const account = [...state.accounts.values()].find((a) => a.google);
       const code = randomUUID();
-      state.codes.set(code, { userId: account.id, challenge: url.searchParams.get("code_challenge"), method: url.searchParams.get("code_challenge_method"), amr: ["oauth"] });
+      state.codes.set(code, {
+        userId: account.id,
+        challenge: url.searchParams.get("code_challenge"),
+        method: url.searchParams.get("code_challenge_method"),
+        amr: ["oauth"],
+      });
       return redirect(res, withParams(url.searchParams.get("redirect_to") ?? state.url, { code }));
     }
 
     const claims = readJwt(req.headers.authorization);
 
     if (p === "/auth/v1/user") {
-      const account = claims && state.sessions.has(claims.session_id) ? state.accounts.get(claims.sub) : null;
+      const account =
+        claims && state.sessions.has(claims.session_id) ? state.accounts.get(claims.sub) : null;
       if (!account) return authError(res, 403, "bad_jwt", "invalid JWT");
       if (m === "GET") return send(res, 200, userJson(account));
       if (m === "PUT") {
         const b = await body(req);
-        const hasFactor = [...state.factors.values()].some((f) => f.userId === account.id && f.status === "verified");
-        if (hasFactor && claims.aal !== "aal2") return authError(res, 403, "insufficient_aal", "AAL2 required");
+        const hasFactor = [...state.factors.values()].some(
+          (f) => f.userId === account.id && f.status === "verified",
+        );
+        if (hasFactor && claims.aal !== "aal2")
+          return authError(res, 403, "insufficient_aal", "AAL2 required");
         if (typeof b.password === "string") {
-          if (b.password.length < 8) return send(res, 422, { error_code: "weak_password", msg: "Password is too weak", weak_password: { reasons: ["length"] } });
-          if (b.password === account.password) return authError(res, 422, "same_password", "New password should be different from the old password.");
+          if (b.password.length < 8)
+            return send(res, 422, {
+              error_code: "weak_password",
+              msg: "Password is too weak",
+              weak_password: { reasons: ["length"] },
+            });
+          if (b.password === account.password)
+            return authError(
+              res,
+              422,
+              "same_password",
+              "New password should be different from the old password.",
+            );
           account.password = b.password;
         }
         return send(res, 200, userJson(account));
@@ -307,28 +475,55 @@ export function createFakeStack() {
     if (p === "/auth/v1/logout" && m === "POST") {
       if (claims) {
         state.sessions.delete(claims.session_id);
-        for (const [token, sid] of state.refresh) if (sid === claims.session_id) state.refresh.delete(token);
+        for (const [token, sid] of state.refresh)
+          if (sid === claims.session_id) state.refresh.delete(token);
       }
       return send(res, 204);
     }
 
     const factorPath = /^\/auth\/v1\/factors(?:\/([^/]+))?(?:\/(challenge|verify))?$/.exec(p);
     if (factorPath) {
-      const account = claims && state.sessions.has(claims.session_id) ? state.accounts.get(claims.sub) : null;
+      const account =
+        claims && state.sessions.has(claims.session_id) ? state.accounts.get(claims.sub) : null;
       if (!account) return authError(res, 401, "bad_jwt", "invalid JWT");
       const [, factorId, action] = factorPath;
       const b = m === "POST" ? await body(req) : {};
       if (!factorId && m === "POST") {
-        const taken = [...state.factors.values()].some((f) => f.userId === account.id && f.friendly_name === b.friendly_name);
-        if (taken) return authError(res, 422, "mfa_factor_name_conflict", "A factor with the friendly name already exists");
+        const taken = [...state.factors.values()].some(
+          (f) => f.userId === account.id && f.friendly_name === b.friendly_name,
+        );
+        if (taken)
+          return authError(
+            res,
+            422,
+            "mfa_factor_name_conflict",
+            "A factor with the friendly name already exists",
+          );
         const id = randomUUID();
         const secret = randomSecret();
-        state.factors.set(id, { id, userId: account.id, secret, status: "unverified", friendly_name: b.friendly_name });
-        const qr = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#fff"/><rect x="2" y="2" width="6" height="6" fill="#000"/></svg>';
-        return send(res, 200, { id, type: "totp", friendly_name: b.friendly_name, totp: { qr_code: qr, secret, uri: `otpauth://totp/${b.issuer}:${account.email}?secret=${secret}` } });
+        state.factors.set(id, {
+          id,
+          userId: account.id,
+          secret,
+          status: "unverified",
+          friendly_name: b.friendly_name,
+        });
+        const qr =
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#fff"/><rect x="2" y="2" width="6" height="6" fill="#000"/></svg>';
+        return send(res, 200, {
+          id,
+          type: "totp",
+          friendly_name: b.friendly_name,
+          totp: {
+            qr_code: qr,
+            secret,
+            uri: `otpauth://totp/${b.issuer}:${account.email}?secret=${secret}`,
+          },
+        });
       }
       const factor = state.factors.get(factorId);
-      if (!factor || factor.userId !== account.id) return authError(res, 404, "mfa_factor_not_found", "Factor not found");
+      if (!factor || factor.userId !== account.id)
+        return authError(res, 404, "mfa_factor_not_found", "Factor not found");
       if (m === "DELETE" && !action) {
         state.factors.delete(factorId);
         return send(res, 200, { id: factorId });
@@ -340,8 +535,10 @@ export function createFakeStack() {
       }
       if (action === "verify") {
         const key = `totp:${account.id}`;
-        if ((state.failures.get(key) ?? 0) >= 5) return authError(res, 429, "over_request_rate_limit", "Request rate limit reached");
-        if (state.challenges.get(b.challenge_id) !== factorId) return authError(res, 422, "mfa_challenge_expired", "Challenge not found");
+        if ((state.failures.get(key) ?? 0) >= 5)
+          return authError(res, 429, "over_request_rate_limit", "Request rate limit reached");
+        if (state.challenges.get(b.challenge_id) !== factorId)
+          return authError(res, 422, "mfa_challenge_expired", "Challenge not found");
         state.challenges.delete(b.challenge_id);
         if (!verifyTotp(factor.secret, String(b.code ?? ""))) {
           bump(key);
@@ -349,24 +546,50 @@ export function createFakeStack() {
         }
         factor.status = "verified";
         const session = state.sessions.get(claims.session_id);
-        return send(res, 200, issueSession(account, "aal2", [...(session?.amr ?? []), "totp"], claims.session_id));
+        return send(
+          res,
+          200,
+          issueSession(account, "aal2", [...(session?.amr ?? []), "totp"], claims.session_id),
+        );
       }
     }
 
     // ---- PostgREST: the two reads the guard makes
-    if (state.restDown && p.startsWith("/rest/v1/")) return send(res, 500, { code: "XX000", message: "internal error", details: null, hint: null });
+    if (state.restDown && p.startsWith("/rest/v1/"))
+      return send(res, 500, {
+        code: "XX000",
+        message: "internal error",
+        details: null,
+        hint: null,
+      });
     if (p === "/rest/v1/profiles" && m === "GET") {
-      if (req.headers.authorization && !claims) return send(res, 401, { code: "PGRST301", message: "JWT expired", details: null, hint: null });
+      if (req.headers.authorization && !claims)
+        return send(res, 401, {
+          code: "PGRST301",
+          message: "JWT expired",
+          details: null,
+          hint: null,
+        });
       const id = (url.searchParams.get("id") ?? "").replace(/^eq\./, "");
       const account = state.accounts.get(id);
       // profiles_self_read, for the caller's own row: id = auth.uid(). (The staff-wide reads of
       // other rows aren't used by the admin yet.)
       const rows = claims && claims.sub === id && account?.profile ? [account.profile] : [];
       const cols = (url.searchParams.get("select") ?? "*").split(",").map((c) => c.trim());
-      return send(res, 200, rows.map((r) => (cols[0] === "*" ? r : Object.fromEntries(cols.map((c) => [c, r[c]])))));
+      return send(
+        res,
+        200,
+        rows.map((r) => (cols[0] === "*" ? r : Object.fromEntries(cols.map((c) => [c, r[c]])))),
+      );
     }
     if (p === "/rest/v1/rpc/staff_role_for" && m === "POST") {
-      if (!claims) return send(res, 401, { code: "42501", message: "permission denied for function staff_role_for", details: null, hint: null });
+      if (!claims)
+        return send(res, 401, {
+          code: "42501",
+          message: "permission denied for function staff_role_for",
+          details: null,
+          hint: null,
+        });
       const b = await body(req);
       const role = staffRole(claims);
       const allowed = role && mayAccess(matrix, role, b.p_area, b.p_access);
@@ -379,7 +602,10 @@ export function createFakeStack() {
   const server = http.createServer((req, res) => {
     res.setHeader("access-control-allow-origin", req.headers.origin ?? "*");
     res.setHeader("access-control-allow-credentials", "true");
-    res.setHeader("access-control-allow-headers", "authorization, apikey, content-type, x-client-info, x-supabase-api-version, accept-profile, content-profile, prefer, x-retry-count");
+    res.setHeader(
+      "access-control-allow-headers",
+      "authorization, apikey, content-type, x-client-info, x-supabase-api-version, accept-profile, content-profile, prefer, x-retry-count",
+    );
     res.setHeader("access-control-allow-methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
     handle(req, res).catch((err) => send(res, 500, { error: String(err) }));
   });
@@ -396,7 +622,10 @@ export function createFakeStack() {
         });
       });
     },
-    close: () => new Promise((resolve) => server.close(() => resolve())),
+    close: () => {
+      release();
+      return new Promise((resolve) => server.close(() => resolve()));
+    },
   };
 }
 

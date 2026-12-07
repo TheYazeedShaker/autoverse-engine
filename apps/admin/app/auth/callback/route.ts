@@ -4,15 +4,14 @@ import { classifyAuthError, errorCode } from "../../../lib/auth/errors";
 import { requestLogger, serverClient } from "../../../lib/auth/server";
 import { safeNext, withNext } from "../../../lib/routes";
 
-// Where emailed links and Google come back. Two shapes are accepted:
-//   - `?code=`: PKCE (the default email templates, and Google). The verifier is in this browser's
-//     cookies, so a link opened in another browser fails here, as "expired";
-//   - `?token_hash=&type=`: an email template that sends the token hash instead.
+// Where emailed links and Google come back, as `?code=`: PKCE (the default email templates, and
+// Google). The verifier is in the cookies of the browser that asked for the link, so a link opened
+// in another browser fails here, as "expired". That is also why no other shape is accepted: a token
+// hash in the URL isn't tied to any browser, so a link made for someone else's account could sign
+// this browser into it.
 // A session made here is aal1, so the next stop is always the TOTP step.
 // Auth's own refusals arrive as `?error=…&error_code=…`.
 
-const OTP_TYPES = ["email", "magiclink", "recovery", "invite"] as const;
-type OtpType = (typeof OTP_TYPES)[number];
 const EXPIRED = new Set([
   "otp_expired",
   "flow_state_expired",
@@ -36,22 +35,10 @@ export async function GET(request: NextRequest) {
     redirect("/link-expired");
   }
 
-  const supabase = await serverClient();
   const code = params.get("code");
-  const tokenHash = params.get("token_hash");
-  const type = params.get("type");
-  let failure: unknown = null;
-  if (code) {
-    ({ error: failure } = await supabase.auth.exchangeCodeForSession(code));
-  } else if (tokenHash && (OTP_TYPES as readonly string[]).includes(type ?? "")) {
-    ({ error: failure } = await supabase.auth.verifyOtp({
-      token_hash: tokenHash,
-      type: type as OtpType,
-    }));
-  } else {
-    redirect("/link-expired");
-  }
-
+  if (!code) return redirect("/link-expired");
+  const supabase = await serverClient();
+  const { error: failure } = await supabase.auth.exchangeCodeForSession(code);
   if (failure) {
     log("info", "auth_callback_failed", { code: errorCode(failure) });
     const kind = classifyAuthError(failure);
@@ -63,5 +50,6 @@ export async function GET(request: NextRequest) {
           : "/link-expired",
     );
   }
+  log("info", "auth_callback_signed_in");
   redirect(withNext("/sign-in/verify", next));
 }

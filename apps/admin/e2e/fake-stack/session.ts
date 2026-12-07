@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { FIXTURE_PASSWORD, fixtureAccounts, type FixtureAccount } from "./fixtures.mjs";
 import { totp } from "./totp.mjs";
 
-export const ANON_KEY = "fixture-anon-key";
+export const ANON_KEY = "sb_publishable_fixture";
 
 /** A request's cookies, name to value. */
 export type Jar = Map<string, string>;
@@ -25,8 +25,10 @@ export function sessionClient(
   url: string,
   jar: Jar,
   cookieName = defaultCookieName(url),
+  fetchImpl?: typeof fetch,
 ): SupabaseClient {
   return createServerClient(url, ANON_KEY, {
+    ...(fetchImpl ? { global: { fetch: fetchImpl } } : {}),
     cookieOptions: { name: cookieName },
     cookies: {
       getAll: () => [...jar].map(([name, value]) => ({ name, value })),
@@ -116,7 +118,7 @@ export async function signInWithTotp(
   return jar;
 }
 
-/** The fake's test-only switches: reset, flag, profile, rest-down, expire-links. */
+/** The fake's test-only switches: reset, flag, profile, rest-down, hang, expire-links. */
 export async function control(url: string, name: string, payload: unknown = {}): Promise<void> {
   const res = await fetch(`${url}/__control/${name}`, {
     method: "POST",
