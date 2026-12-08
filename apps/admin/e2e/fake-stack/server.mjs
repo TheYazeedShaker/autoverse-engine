@@ -1,0 +1,643 @@
+// A contract fake of the parts of Supabase the admin uses, for tests on a machine with no Docker
+// (CLAUDE.md, Gotchas): Auth (GoTrue), two PostgREST calls, and PostHog's flag endpoint. It follows
+// the wire formats of the client libraries the admin ships (@supabase/auth-js and posthog-node at the
+// locked versions) and the database's own rules from A2:
+//   - access tokens are ES256 JWTs with a key id, served at /.well-known/jwks.json, so getClaims()
+//     verifies them exactly as it does against a real project;
+//   - TOTP codes are real RFC 6238 codes; enrolment returns a fresh secret;
+//   - emailed links and Google use PKCE (S256), as the SSR client does;
+//   - profiles are readable as their own row only (profiles_self_read), and staff_role_for applies
+//     staff_role() (aal2, active, a staff role) and the role x area table parsed from A2's migration.
+// It is not the database: A2's SQL tests in CI check the database itself.
+//
+//   node e2e/fake-stack/server.mjs [port]     (default 54399)
+//
+// Test-only control endpoints live under /__control. Nothing here is used outside the tests.
+import {
+  createHash,
+  generateKeyPairSync,
+  randomBytes,
+  randomUUID,
+  sign,
+  verify,
+} from "node:crypto";
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { fixtureAccounts } from "./fixtures.mjs";
+import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
+import { randomSecret, verifyTotp } from "./totp.mjs";
+
+const b64url = (buf) => Buffer.from(buf).toString("base64url");
+const now = () => Math.floor(Date.now() / 1000);
+
+export function createFakeStack() {
+  const matrix = readRoleMatrix();
+  const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const kid = randomUUID();
+  const jwk = {
+    ...publicKey.export({ format: "jwk" }),
+    kid,
+    alg: "ES256",
+    use: "sig",
+    key_ops: ["verify"],
+  };
+
+  const state = {
+    url: "",
+    flagOn: true,
+    restDown: false, // the two database reads answer 500, for the guard's failure path
+    hang: false, // Auth and the database never answer, for the timeouts
+    held: [], // responses held open while hang is on
+    accounts: new Map(), // id -> account
+    byEmail: new Map(),
+    factors: new Map(), // factorId -> { id, userId, secret, status, friendly_name }
+    sessions: new Map(), // sessionId -> { userId, aal, amr }
+    refresh: new Map(), // refresh token -> sessionId
+    codes: new Map(), // PKCE auth code -> { userId, challenge, method, amr }
+    links: new Map(), // email token -> { userId, type, redirectTo, challenge, method, expired, used }
+    mailbox: [], // { email, type, link }
+    challenges: new Map(), // challengeId -> factorId
+    failures: new Map(), // key -> count
+    log: [], // { method, path } for requests the tests may assert on
+  };
+
+  function release() {
+    for (const res of state.held.splice(0)) res.destroy();
+  }
+
+  function reset() {
+    state.flagOn = true;
+    state.restDown = false;
+    state.hang = false;
+    release();
+    for (const map of [
+      state.accounts,
+      state.byEmail,
+      state.factors,
+      state.sessions,
+      state.refresh,
+      state.codes,
+      state.links,
+      state.challenges,
+      state.failures,
+    ])
+      map.clear();
+    state.mailbox.length = 0;
+    state.log.length = 0;
+    for (const a of fixtureAccounts()) {
+      const account = {
+        ...a,
+        profile: a.profile ? { ...a.profile } : null,
+        created_at: new Date().toISOString(),
+      };
+      state.accounts.set(a.id, account);
+      state.byEmail.set(a.email, account);
+      if (a.totp) {
+        const id = randomUUID();
+        state.factors.set(id, {
+          id,
+          userId: a.id,
+          secret: a.totp,
+          status: "verified",
+          friendly_name: "Authenticator",
+        });
+      }
+    }
+  }
+  reset();
+
+  // ---------------------------------------------------------------- tokens
+  function signJwt(claims) {
+    const header = b64url(JSON.stringify({ alg: "ES256", typ: "JWT", kid }));
+    const payload = b64url(JSON.stringify(claims));
+    const signature = sign("sha256", Buffer.from(`${header}.${payload}`), {
+      key: privateKey,
+      dsaEncoding: "ieee-p1363",
+    });
+    return `${header}.${payload}.${b64url(signature)}`;
+  }
+
+  /** Any claims, for tests of the guard's refusals (aal1, a missing aal, empty claims). */
+  function mintToken(claims, ttl = 3600) {
+    return signJwt({ iat: now(), exp: now() + ttl, ...claims });
+  }
+
+  function readJwt(authorization) {
+    const token = /^Bearer (.+)$/.exec(authorization ?? "")?.[1];
+    if (!token) return null;
+    const [h, p, s] = token.split(".");
+    if (!h || !p || !s) return null;
+    const ok = verify(
+      "sha256",
+      Buffer.from(`${h}.${p}`),
+      { key: publicKey, dsaEncoding: "ieee-p1363" },
+      Buffer.from(s, "base64url"),
+    );
+    if (!ok) return null;
+    const claims = JSON.parse(Buffer.from(p, "base64url").toString("utf8"));
+    if (typeof claims.exp !== "number" || claims.exp < now()) return null;
+    return claims;
+  }
+
+  function userJson(account) {
+    return {
+      id: account.id,
+      aud: "authenticated",
+      role: "authenticated",
+      email: account.email,
+      email_confirmed_at: account.created_at,
+      phone: "",
+      app_metadata: {
+        provider: account.google ? "google" : "email",
+        providers: [account.google ? "google" : "email"],
+      },
+      user_metadata: {},
+      identities: [],
+      created_at: account.created_at,
+      updated_at: account.created_at,
+      is_anonymous: false,
+      factors: [...state.factors.values()]
+        .filter((f) => f.userId === account.id)
+        .map((f) => ({
+          id: f.id,
+          friendly_name: f.friendly_name,
+          factor_type: "totp",
+          status: f.status,
+          created_at: account.created_at,
+          updated_at: account.created_at,
+        })),
+    };
+  }
+
+  function issueSession(account, aal, amr, sessionId = randomUUID()) {
+    state.sessions.set(sessionId, { userId: account.id, aal, amr });
+    const refresh_token = b64url(randomBytes(24));
+    state.refresh.set(refresh_token, sessionId);
+    const expires_in = 3600;
+    const access_token = signJwt({
+      aud: "authenticated",
+      exp: now() + expires_in,
+      iat: now(),
+      iss: `${state.url}/auth/v1`,
+      sub: account.id,
+      email: account.email,
+      phone: "",
+      app_metadata: { provider: account.google ? "google" : "email" },
+      user_metadata: {},
+      role: "authenticated",
+      aal,
+      amr: amr.map((method) => ({ method, timestamp: now() })),
+      session_id: sessionId,
+      is_anonymous: false,
+    });
+    return {
+      access_token,
+      token_type: "bearer",
+      expires_in,
+      expires_at: now() + expires_in,
+      refresh_token,
+      user: userJson(account),
+    };
+  }
+
+  // ---------------------------------------------------------------- the database's rules (A2)
+  function staffRole(claims) {
+    const profile = state.accounts.get(claims?.sub)?.profile;
+    if (!profile || profile.active !== true || !profile.platform_role) return null;
+    return claims.aal === "aal2" ? profile.platform_role : null;
+  }
+
+  // ---------------------------------------------------------------- http
+  function send(res, status, body, headers = {}) {
+    res.writeHead(status, { "content-type": "application/json", ...headers });
+    res.end(body === undefined ? "" : JSON.stringify(body));
+  }
+  const authError = (res, status, code, msg) =>
+    send(res, status, { error_code: code, msg, code: status });
+  function redirect(res, location) {
+    res.writeHead(303, { location });
+    res.end();
+  }
+  function withParams(base, params) {
+    const u = new URL(base);
+    for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+    return u.toString();
+  }
+  function bump(key) {
+    const n = (state.failures.get(key) ?? 0) + 1;
+    state.failures.set(key, n);
+    return n;
+  }
+  const s256 = (verifier) => createHash("sha256").update(verifier).digest("base64url");
+
+  function makeLink(account, type, redirectTo, challenge, method) {
+    const token = b64url(randomBytes(18));
+    state.links.set(token, {
+      userId: account.id,
+      type,
+      redirectTo,
+      challenge,
+      method,
+      expired: false,
+      used: false,
+    });
+    const link = withParams(`${state.url}/auth/v1/verify`, {
+      token,
+      type,
+      redirect_to: redirectTo ?? "",
+    });
+    state.mailbox.push({ email: account.email, type, link });
+  }
+
+  async function body(req) {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const text = Buffer.concat(chunks).toString("utf8");
+    try {
+      return text ? JSON.parse(text) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  async function handle(req, res) {
+    const url = new URL(req.url, state.url);
+    const p = url.pathname;
+    const m = req.method;
+    state.log.push({ method: m, path: p });
+    if (m === "OPTIONS") return send(res, 204);
+
+    // ---- PostHog (posthog-node: POST /flags/?v=2)
+    if (p === "/flags/" && m === "POST") {
+      const b = await body(req);
+      return send(res, 200, {
+        featureFlags: { admin_portal: state.flagOn && b.distinct_id === "admin-portal" },
+        featureFlagPayloads: {},
+      });
+    }
+
+    // ---- control
+    if (p.startsWith("/__control/")) {
+      const b = m === "POST" ? await body(req) : {};
+      if (p === "/__control/reset") return (reset(), send(res, 200, { ok: true }));
+      if (p === "/__control/flag")
+        return ((state.flagOn = Boolean(b.enabled)), send(res, 200, { flag: state.flagOn }));
+      if (p === "/__control/rest-down")
+        return (
+          (state.restDown = Boolean(b.enabled)),
+          send(res, 200, { restDown: state.restDown })
+        );
+      if (p === "/__control/mailbox")
+        return send(
+          res,
+          200,
+          state.mailbox.filter((x) => x.email === url.searchParams.get("email")),
+        );
+      if (p === "/__control/expire-links") {
+        for (const l of state.links.values()) l.expired = true;
+        return send(res, 200, { ok: true });
+      }
+      if (p === "/__control/profile") {
+        const account = state.byEmail.get(b.email);
+        if (!account?.profile) return send(res, 404, { error: "no such profile" });
+        Object.assign(account.profile, b.changes ?? {});
+        return send(res, 200, account.profile);
+      }
+      if (p === "/__control/sessions") return send(res, 200, { count: state.sessions.size });
+      // The requests made so far (method and path only), for tests that assert a call never happened.
+      if (p === "/__control/log")
+        return send(
+          res,
+          200,
+          state.log.filter((r) => !r.path.startsWith("/__control/")),
+        );
+      if (p === "/__control/hang") {
+        state.hang = Boolean(b.enabled);
+        if (!state.hang) release();
+        return send(res, 200, { hang: state.hang });
+      }
+      return send(res, 404, {});
+    }
+
+    // ---- a stack that never answers: the request is held until the caller gives up
+    if (state.hang && (p.startsWith("/auth/v1/") || p.startsWith("/rest/v1/"))) {
+      state.held.push(res);
+      return;
+    }
+
+    // ---- Auth
+    if (p === "/auth/v1/.well-known/jwks.json") return send(res, 200, { keys: [jwk] });
+
+    if (p === "/auth/v1/token" && m === "POST") {
+      const grant = url.searchParams.get("grant_type");
+      const b = await body(req);
+      if (grant === "password") {
+        const key = `pw:${b.email}`;
+        if ((state.failures.get(key) ?? 0) >= 5)
+          return authError(res, 429, "over_request_rate_limit", "Request rate limit reached");
+        const account = state.byEmail.get(b.email);
+        if (!account || !account.password || account.password !== b.password) {
+          bump(key);
+          return authError(res, 400, "invalid_credentials", "Invalid login credentials");
+        }
+        return send(res, 200, issueSession(account, "aal1", ["password"]));
+      }
+      if (grant === "refresh_token") {
+        const sessionId = state.refresh.get(b.refresh_token);
+        const session = sessionId && state.sessions.get(sessionId);
+        if (!session)
+          return authError(res, 400, "refresh_token_not_found", "Invalid Refresh Token");
+        state.refresh.delete(b.refresh_token);
+        return send(
+          res,
+          200,
+          issueSession(state.accounts.get(session.userId), session.aal, session.amr, sessionId),
+        );
+      }
+      if (grant === "pkce") {
+        const entry = state.codes.get(b.auth_code);
+        state.codes.delete(b.auth_code);
+        if (!entry)
+          return authError(
+            res,
+            404,
+            "flow_state_not_found",
+            "invalid flow state, no valid flow state found",
+          );
+        const expected = entry.method === "plain" ? b.code_verifier : s256(b.code_verifier ?? "");
+        if (!b.code_verifier || expected !== entry.challenge)
+          return authError(
+            res,
+            400,
+            "bad_code_verifier",
+            "code challenge does not match previously saved code verifier",
+          );
+        return send(res, 200, issueSession(state.accounts.get(entry.userId), "aal1", entry.amr));
+      }
+      return authError(res, 400, "unsupported_grant_type", "unsupported grant type");
+    }
+
+    if (p === "/auth/v1/otp" && m === "POST") {
+      const b = await body(req);
+      const account = state.byEmail.get(b.email);
+      if (!account) return authError(res, 422, "otp_disabled", "Signups not allowed for otp");
+      if (bump(`otp:${b.email}`) > 5)
+        return authError(res, 429, "over_email_send_rate_limit", "email rate limit exceeded");
+      makeLink(
+        account,
+        "magiclink",
+        url.searchParams.get("redirect_to"),
+        b.code_challenge,
+        b.code_challenge_method,
+      );
+      return send(res, 200, {});
+    }
+
+    if (p === "/auth/v1/recover" && m === "POST") {
+      const b = await body(req);
+      const account = state.byEmail.get(b.email);
+      if (account)
+        makeLink(
+          account,
+          "recovery",
+          url.searchParams.get("redirect_to"),
+          b.code_challenge,
+          b.code_challenge_method,
+        );
+      return send(res, 200, {});
+    }
+
+    if (p === "/auth/v1/verify" && m === "GET") {
+      const link = state.links.get(url.searchParams.get("token") ?? "");
+      const redirectTo = url.searchParams.get("redirect_to") || state.url;
+      if (!link || link.expired || link.used) {
+        return redirect(
+          res,
+          withParams(redirectTo, {
+            error: "access_denied",
+            error_code: "otp_expired",
+            error_description: "Email link is invalid or has expired",
+          }),
+        );
+      }
+      link.used = true;
+      const code = randomUUID();
+      state.codes.set(code, {
+        userId: link.userId,
+        challenge: link.challenge,
+        method: link.method,
+        amr: [link.type === "recovery" ? "recovery" : "otp"],
+      });
+      return redirect(res, withParams(link.redirectTo ?? redirectTo, { code }));
+    }
+
+    if (p === "/auth/v1/authorize" && m === "GET") {
+      // Google, simulated: the fixture Google account chooses itself at once.
+      const account = [...state.accounts.values()].find((a) => a.google);
+      const code = randomUUID();
+      state.codes.set(code, {
+        userId: account.id,
+        challenge: url.searchParams.get("code_challenge"),
+        method: url.searchParams.get("code_challenge_method"),
+        amr: ["oauth"],
+      });
+      return redirect(res, withParams(url.searchParams.get("redirect_to") ?? state.url, { code }));
+    }
+
+    const claims = readJwt(req.headers.authorization);
+
+    if (p === "/auth/v1/user") {
+      const account =
+        claims && state.sessions.has(claims.session_id) ? state.accounts.get(claims.sub) : null;
+      if (!account) return authError(res, 403, "bad_jwt", "invalid JWT");
+      if (m === "GET") return send(res, 200, userJson(account));
+      if (m === "PUT") {
+        const b = await body(req);
+        const hasFactor = [...state.factors.values()].some(
+          (f) => f.userId === account.id && f.status === "verified",
+        );
+        if (hasFactor && claims.aal !== "aal2")
+          return authError(res, 403, "insufficient_aal", "AAL2 required");
+        if (typeof b.password === "string") {
+          if (b.password.length < 8)
+            return send(res, 422, {
+              error_code: "weak_password",
+              msg: "Password is too weak",
+              weak_password: { reasons: ["length"] },
+            });
+          if (b.password === account.password)
+            return authError(
+              res,
+              422,
+              "same_password",
+              "New password should be different from the old password.",
+            );
+          account.password = b.password;
+        }
+        return send(res, 200, userJson(account));
+      }
+    }
+
+    if (p === "/auth/v1/logout" && m === "POST") {
+      if (claims) {
+        state.sessions.delete(claims.session_id);
+        for (const [token, sid] of state.refresh)
+          if (sid === claims.session_id) state.refresh.delete(token);
+      }
+      return send(res, 204);
+    }
+
+    const factorPath = /^\/auth\/v1\/factors(?:\/([^/]+))?(?:\/(challenge|verify))?$/.exec(p);
+    if (factorPath) {
+      const account =
+        claims && state.sessions.has(claims.session_id) ? state.accounts.get(claims.sub) : null;
+      if (!account) return authError(res, 401, "bad_jwt", "invalid JWT");
+      const [, factorId, action] = factorPath;
+      const b = m === "POST" ? await body(req) : {};
+      if (!factorId && m === "POST") {
+        const taken = [...state.factors.values()].some(
+          (f) => f.userId === account.id && f.friendly_name === b.friendly_name,
+        );
+        if (taken)
+          return authError(
+            res,
+            422,
+            "mfa_factor_name_conflict",
+            "A factor with the friendly name already exists",
+          );
+        const id = randomUUID();
+        const secret = randomSecret();
+        state.factors.set(id, {
+          id,
+          userId: account.id,
+          secret,
+          status: "unverified",
+          friendly_name: b.friendly_name,
+        });
+        const qr =
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#fff"/><rect x="2" y="2" width="6" height="6" fill="#000"/></svg>';
+        return send(res, 200, {
+          id,
+          type: "totp",
+          friendly_name: b.friendly_name,
+          totp: {
+            qr_code: qr,
+            secret,
+            uri: `otpauth://totp/${b.issuer}:${account.email}?secret=${secret}`,
+          },
+        });
+      }
+      const factor = state.factors.get(factorId);
+      if (!factor || factor.userId !== account.id)
+        return authError(res, 404, "mfa_factor_not_found", "Factor not found");
+      if (m === "DELETE" && !action) {
+        state.factors.delete(factorId);
+        return send(res, 200, { id: factorId });
+      }
+      if (action === "challenge") {
+        const id = randomUUID();
+        state.challenges.set(id, factorId);
+        return send(res, 200, { id, type: "totp", expires_at: now() + 300 });
+      }
+      if (action === "verify") {
+        const key = `totp:${account.id}`;
+        if ((state.failures.get(key) ?? 0) >= 5)
+          return authError(res, 429, "over_request_rate_limit", "Request rate limit reached");
+        if (state.challenges.get(b.challenge_id) !== factorId)
+          return authError(res, 422, "mfa_challenge_expired", "Challenge not found");
+        state.challenges.delete(b.challenge_id);
+        if (!verifyTotp(factor.secret, String(b.code ?? ""))) {
+          bump(key);
+          return authError(res, 422, "mfa_verification_failed", "Invalid TOTP code entered");
+        }
+        factor.status = "verified";
+        const session = state.sessions.get(claims.session_id);
+        return send(
+          res,
+          200,
+          issueSession(account, "aal2", [...(session?.amr ?? []), "totp"], claims.session_id),
+        );
+      }
+    }
+
+    // ---- PostgREST: the two reads the guard makes
+    if (state.restDown && p.startsWith("/rest/v1/"))
+      return send(res, 500, {
+        code: "XX000",
+        message: "internal error",
+        details: null,
+        hint: null,
+      });
+    if (p === "/rest/v1/profiles" && m === "GET") {
+      if (req.headers.authorization && !claims)
+        return send(res, 401, {
+          code: "PGRST301",
+          message: "JWT expired",
+          details: null,
+          hint: null,
+        });
+      const id = (url.searchParams.get("id") ?? "").replace(/^eq\./, "");
+      const account = state.accounts.get(id);
+      // profiles_self_read, for the caller's own row: id = auth.uid(). (The staff-wide reads of
+      // other rows aren't used by the admin yet.)
+      const rows = claims && claims.sub === id && account?.profile ? [account.profile] : [];
+      const cols = (url.searchParams.get("select") ?? "*").split(",").map((c) => c.trim());
+      return send(
+        res,
+        200,
+        rows.map((r) => (cols[0] === "*" ? r : Object.fromEntries(cols.map((c) => [c, r[c]])))),
+      );
+    }
+    if (p === "/rest/v1/rpc/staff_role_for" && m === "POST") {
+      if (!claims)
+        return send(res, 401, {
+          code: "42501",
+          message: "permission denied for function staff_role_for",
+          details: null,
+          hint: null,
+        });
+      const b = await body(req);
+      const role = staffRole(claims);
+      const allowed = role && mayAccess(matrix, role, b.p_area, b.p_access);
+      return send(res, 200, allowed ? role : null);
+    }
+
+    return send(res, 404, { error: "not in the fake", path: p });
+  }
+
+  const server = http.createServer((req, res) => {
+    res.setHeader("access-control-allow-origin", req.headers.origin ?? "*");
+    res.setHeader("access-control-allow-credentials", "true");
+    res.setHeader(
+      "access-control-allow-headers",
+      "authorization, apikey, content-type, x-client-info, x-supabase-api-version, accept-profile, content-profile, prefer, x-retry-count",
+    );
+    res.setHeader("access-control-allow-methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
+    handle(req, res).catch((err) => send(res, 500, { error: String(err) }));
+  });
+
+  return {
+    state,
+    mintToken,
+    /** Starts on the port (0: any free one) and resolves to the base URL. */
+    listen(port = 0) {
+      return new Promise((resolve) => {
+        server.listen(port, "127.0.0.1", () => {
+          state.url = `http://127.0.0.1:${server.address().port}`;
+          resolve(state.url);
+        });
+      });
+    },
+    close: () => {
+      release();
+      return new Promise((resolve) => server.close(() => resolve()));
+    },
+  };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const stack = createFakeStack();
+  const url = await stack.listen(Number(process.argv[2] ?? 54399));
+  console.log(`fake stack on ${url}`);
+}

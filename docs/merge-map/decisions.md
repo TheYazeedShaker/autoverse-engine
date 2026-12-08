@@ -27,6 +27,8 @@ Where a recommendation would change a spec, an ADR or `CLAUDE.md`, the change is
 
 **D7 replaced (owner, 2026-12-03):** ten roles and fifteen areas, from the owner's Staff roles and access table, with the money, change-log, leads and staff-vs-access rules. See D7.
 
+**D32 added and decided (owner, 2026-12-07):** one market switcher in the admin's top bar, built in A3b; no per-page market filters. See D32.
+
 **PR 0.2's own choices (owner, 2026-11-21): accepted.**
 
 - **Each database function guards its own writes** (ADR 0032): the RPC is the security boundary, not a gateway secret held by `admin-mutate`.
@@ -303,6 +305,22 @@ The tenant shapes and plan names disagree:
 
 - The hold is 5 working days per page; 10 for Finance.
 - The switch-off point for each page is marked in `order.md`.
+
+### D32 — Markets in the admin
+
+Brands sell in more than one market (currency, language, prices, leads), and most admin pages show data that belongs to one market. How does a staff member choose which market they are looking at?
+
+- **A.** One market switcher in the top bar, for the whole admin.
+- **B.** A market filter on each page that needs one.
+- **C.** No choice: every page shows every market.
+
+**Decided (owner, 2026-12-07): A, built in A3b.**
+
+- **One switcher, in the top bar.** It shows one market at a time.
+- **It remembers each person's choice**, so the admin opens on the market they last chose.
+- **"All markets"** is offered only to the roles allowed to see every market. Which roles those are is decided with the switcher in A3b, from the role × area table (D7); scope per market comes with Pipeline.
+- **Pages about the whole company ignore the switcher and say "All markets":** staff, the audit trail, system, and finance totals.
+- **No per-page market filters.**
 
 ## Consumer
 

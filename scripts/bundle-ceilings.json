@@ -1,0 +1,11 @@
+{
+  "$comment": "D31 (docs/merge-map/decisions.md): initial JS per route, gzipped, in KB (1 KB = 1024 bytes). A page route with no ceiling here fails the check, so a new route has to be given one.",
+  "apps/consumer": {
+    "routes": { "/": 180, "/compare": 160 },
+    "ignore": ["/_not-found", "/_global-error"]
+  },
+  "apps/admin": {
+    "default": 300,
+    "ignore": []
+  }
+}

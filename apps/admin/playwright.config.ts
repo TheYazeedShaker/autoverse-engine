@@ -1,0 +1,51 @@
+import os from "node:os";
+import path from "node:path";
+import { defineConfig, devices } from "@playwright/test";
+
+// The admin's browser tests (A3a): the built admin (`next start`) against the contract fake of
+// Supabase Auth, PostgREST and PostHog (e2e/fake-stack). No hosted project, no secrets, no Docker.
+// Build first: `pnpm --filter @autoverse/admin build`, then `pnpm --filter @autoverse/admin e2e`.
+//
+// One worker: the tests share the fake's state and reset it before each test.
+
+export const FAKE_PORT = 54399;
+export const ADMIN_PORT = 3100;
+export const FAKE_URL = `http://127.0.0.1:${FAKE_PORT}`;
+const ADMIN_URL = `http://localhost:${ADMIN_PORT}`;
+const CI = Boolean(process.env.CI);
+
+export default defineConfig({
+  testDir: "e2e",
+  testMatch: "**/*.spec.ts",
+  workers: 1,
+  fullyParallel: false,
+  forbidOnly: CI,
+  retries: CI ? 1 : 0,
+  reporter: CI ? [["list"], ["github"]] : "list",
+  // Anything Playwright writes goes to the OS temp folder: never the repository, never a CI upload.
+  outputDir: path.join(os.tmpdir(), "autoverse-admin-e2e"),
+  use: {
+    baseURL: ADMIN_URL,
+    trace: "off",
+    screenshot: "off",
+  },
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  webServer: [
+    {
+      command: `node e2e/fake-stack/server.mjs ${FAKE_PORT}`,
+      url: `${FAKE_URL}/auth/v1/.well-known/jwks.json`,
+      reuseExistingServer: !CI,
+    },
+    {
+      command: `pnpm exec next start -p ${ADMIN_PORT}`,
+      url: `${ADMIN_URL}/sign-in`,
+      reuseExistingServer: !CI,
+      env: {
+        SUPABASE_URL: FAKE_URL,
+        SUPABASE_ANON_KEY: "sb_publishable_fixture",
+        NEXT_PUBLIC_POSTHOG_KEY: "phc_fixture",
+        NEXT_PUBLIC_POSTHOG_HOST: FAKE_URL,
+      },
+    },
+  ],
+});

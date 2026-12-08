@@ -1,0 +1,83 @@
+import { PostHog } from "posthog-node";
+import { logger } from "./log";
+
+// Server-side feature flags (CLAUDE.md: flags default off, enforced server-side, with a verified
+// kill path). Every failure mode resolves to OFF: no key configured, PostHog unreachable, a slow
+// answer, an unexpected value. The same rules as apps/consumer/lib/flags.ts.
+
+/** The subset of the PostHog client this module needs (lets tests pass a fake). */
+export interface FlagClient {
+  isFeatureEnabled(
+    key: string,
+    distinctId: string,
+    options?: { sendFeatureFlagEvents?: boolean; disableGeoip?: boolean },
+  ): Promise<boolean | undefined>;
+}
+
+export const EVAL_OPTIONS = { sendFeatureFlagEvents: false, disableGeoip: true } as const;
+
+export const FLAGS = {
+  /**
+   * The whole admin app (A3a): every page, sign-in screen and auth route. Off, everything answers
+   * 404. Evaluated for one fixed distinct id, so it is one switch for everyone: the admin is checked
+   * before anyone is known, and a person's id must never decide whether sign-in exists.
+   */
+  adminPortal: "admin_portal",
+} as const;
+
+export const ADMIN_DISTINCT_ID = "admin-portal";
+
+export const FLAG_TIMEOUT_MS = 1500;
+
+let cached: FlagClient | null | undefined;
+
+function defaultClient(): FlagClient | null {
+  if (cached !== undefined) return cached;
+  const key = process.env.NEXT_PUBLIC_POSTHOG_KEY;
+  cached = key
+    ? new PostHog(key, {
+        host: process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://eu.i.posthog.com",
+        flushAt: 1,
+        flushInterval: 0,
+      })
+    : null;
+  return cached;
+}
+
+function logFlagFailure(flag: string, reason: string, traceId?: string): void {
+  logger("admin", traceId ?? crypto.randomUUID())("warn", "flag_eval_failed", { flag, reason });
+}
+
+/** True only when PostHog explicitly says the flag is on. */
+export async function isFlagEnabled(
+  flag: string,
+  distinctId: string,
+  client: FlagClient | null = defaultClient(),
+  timeoutMs: number = FLAG_TIMEOUT_MS,
+  traceId?: string,
+): Promise<boolean> {
+  if (!client) {
+    logFlagFailure(flag, "no_posthog_key", traceId);
+    return false;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<"timeout">((resolve) => {
+    timer = setTimeout(() => resolve("timeout"), timeoutMs);
+  });
+  try {
+    const result = await Promise.race([
+      client.isFeatureEnabled(flag, distinctId, EVAL_OPTIONS),
+      timeout,
+    ]);
+    if (result === "timeout") {
+      logFlagFailure(flag, "timeout", traceId);
+      return false;
+    }
+    return result === true;
+  } catch (err) {
+    logFlagFailure(flag, err instanceof Error ? err.name : "unknown", traceId);
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
