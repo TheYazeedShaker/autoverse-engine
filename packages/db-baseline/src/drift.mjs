@@ -9,11 +9,17 @@
 //     applied to them. Before A1 the difference is what A1 will change; after A1 it is empty;
 //   - default privileges for anon and authenticated.
 //
-// It skips the AI Studio's listed objects, reports any object in the four schemas that is on
-// neither the baseline nor that list, and lists every Studio object that anon or authenticated
-// can reach. Its output is object names and hashes only. It reads two files and connects to
-// nothing, so it never needs a credential, and it never runs in CI (Actions logs on a public
-// repository are public).
+// It skips the AI Studio's listed objects and expects the new objects that the migrations listed
+// in later-objects.json add (from 20261209120000 on; DB-2 predates the list). Those are all present
+// once applied and all pending until then; a migration with some of its objects live and others
+// missing fails as partly applied. Their definitions are not compared, only their presence, ACLs
+// and policies, and a later change to a baseline object still shows as "definition differs". It
+// reports any object in the four schemas that is on none of those lists, and lists every Studio
+// object that anon or authenticated can reach.
+//
+// Its output is object names and hashes only. It reads two files and connects to nothing, so it
+// never needs a credential, and it never runs in CI (Actions logs on a public repository are
+// public).
 import { createHash } from "node:crypto";
 import { AclModel, parseAclStatement } from "./acl.mjs";
 import { describe, parseDump, statements } from "./dump.mjs";
@@ -26,8 +32,11 @@ const EXPOSED = ["PUBLIC", "anon", "authenticated"];
  * @param {string} dumpText
  * @param {string} migrationSql
  * @param {import("./studio-list.mjs").StudioList} list
+ * @param {import("./later-objects.mjs").LaterMigration[]} [later] the objects later migrations add
+ *   (later-objects.json)
  */
-export function drift(dumpText, migrationSql, list) {
+export function drift(dumpText, migrationSql, list, later = []) {
+  const laterSet = new Set(later.flatMap((m) => m.objects));
   const studio = studioMatcher(list);
   const { entries } = parseDump(dumpText);
   const described = entries.map((e) => ({ e, d: describe(e) }));
@@ -107,9 +116,12 @@ export function drift(dumpText, migrationSql, list) {
   // --- compare ----------------------------------------------------------------------------------
   const unexpected = [];
   const pending = [];
+  const addedLater = [];
 
   for (const [key, h] of live) {
-    if (!committed.has(key)) unexpected.push(`on neither list (live only): ${key} ${short(h)}`);
+    if (!committed.has(key) && laterSet.has(key)) addedLater.push(`${key} ${short(h)}`);
+    else if (!committed.has(key))
+      unexpected.push(`on neither list (live only): ${key} ${short(h)}`);
     else if (committed.get(key) !== h) {
       unexpected.push(
         `definition differs: ${key} live ${short(h)} baseline ${short(committed.get(key))}`,
@@ -118,6 +130,18 @@ export function drift(dumpText, migrationSql, list) {
   }
   for (const [key, h] of committed) {
     if (!live.has(key)) unexpected.push(`missing on the live side: ${key} ${short(h)}`);
+  }
+  // A later migration applies whole or not at all: some of its objects live and others missing
+  // (a table with its RLS gone, say) is drift, not "not applied yet".
+  for (const m of later) {
+    const applied = m.objects.some((key) => live.has(key));
+    for (const key of m.objects) {
+      if (committed.has(key)) unexpected.push(`on both the baseline and the later list: ${key}`);
+      else if (live.has(key)) continue;
+      else if (applied)
+        unexpected.push(`partly applied, missing on the live side: ${key} (${m.migration})`);
+      else pending.push(`added by a later migration, not applied yet: ${key} (${m.migration})`);
+    }
   }
 
   const traitDiffs = { prosecdef: [], proconfig: [] };
@@ -181,6 +205,7 @@ export function drift(dumpText, migrationSql, list) {
     definitionsHash: short(hash([...live.entries()].sort().join("\n"))),
     unexpected,
     pending,
+    addedLater,
     leftOut,
     studioReachable,
     traitDiffs,

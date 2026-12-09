@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { drift, parseBlocks } from "../src/drift.mjs";
 import { generate } from "../src/generate.mjs";
+import { loadLaterObjects } from "../src/later-objects.mjs";
 import { ignoreProvenance, scan } from "../src/scan.mjs";
 import { loadStudioList, normaliseArgs } from "../src/studio-list.mjs";
 import { entry, fixtureDump, studioList, tableEntry } from "./fixture.mjs";
@@ -49,6 +52,75 @@ describe("drift", () => {
       report.unexpected.some((u) =>
         u.startsWith("on neither list (live only): table ops.unlisted"),
       ),
+    );
+  });
+
+  const LATER = [
+    {
+      migration: "20990101000000_later.sql",
+      objects: ["table ops.later_table", "rls ops.later_table"],
+    },
+  ];
+  const laterTable = tableEntry("ops", "later_table");
+  const laterRls = entry(
+    "later_table",
+    "ROW SECURITY",
+    "ops",
+    "ALTER TABLE ops.later_table ENABLE ROW LEVEL SECURITY;",
+  );
+
+  it("expects the objects a later migration adds: pending until applied, then present", () => {
+    const before = drift(fixtureDump(), sql, list, LATER);
+    assert.equal(before.pass, true, before.unexpected.join("\n"));
+    assert.ok(
+      before.pending.includes(
+        "added by a later migration, not applied yet: table ops.later_table (20990101000000_later.sql)",
+      ),
+    );
+    const after = drift(fixtureDump({ extra: [laterTable, laterRls] }), sql, list, LATER);
+    assert.equal(after.pass, true, after.unexpected.join("\n"));
+    assert.ok(after.addedLater.some((a) => a.startsWith("table ops.later_table ")));
+    assert.ok(after.addedLater.some((a) => a.startsWith("rls ops.later_table ")));
+    assert.ok(!after.pending.some((p) => p.includes("later_table")));
+  });
+
+  it("fails on a later migration that is only partly there (a table with its RLS gone)", () => {
+    const report = drift(fixtureDump({ extra: [laterTable] }), sql, list, LATER);
+    assert.equal(report.pass, false);
+    assert.ok(
+      report.unexpected.includes(
+        "partly applied, missing on the live side: rls ops.later_table (20990101000000_later.sql)",
+      ),
+    );
+  });
+
+  it("still fails on an object on no list, and on a later key the baseline already has", () => {
+    const report = drift(fixtureDump({ extra: [tableEntry("ops", "unlisted")] }), sql, list, LATER);
+    assert.equal(report.pass, false);
+    assert.ok(
+      report.unexpected.some((u) =>
+        u.startsWith("on neither list (live only): table ops.unlisted"),
+      ),
+    );
+    const both = drift(fixtureDump(), sql, list, [
+      { migration: "20990101000000_later.sql", objects: ["table accounts.members"] },
+    ]);
+    assert.equal(both.pass, false);
+    assert.ok(
+      both.unexpected.includes("on both the baseline and the later list: table accounts.members"),
+    );
+  });
+
+  it("fails when anon or authenticated would still reach a later object", () => {
+    const extra = [
+      laterTable,
+      laterRls,
+      entry("TABLE later_table", "ACL", "ops", "GRANT SELECT ON TABLE ops.later_table TO anon;"),
+    ];
+    const report = drift(fixtureDump({ extra }), sql, list, LATER);
+    assert.equal(report.pass, false);
+    assert.ok(
+      report.unexpected.includes("still usable by anon after A1: relation ops.later_table"),
     );
   });
 
@@ -169,6 +241,98 @@ describe("the committed baseline", () => {
     }
     for (const f of list.functions.filter((o) => o.schema !== "studio")) {
       assert.ok(sql.includes(`('${f.schema}', '${f.name}', '${normaliseArgs(f.args)}')`), f.name);
+    }
+  });
+});
+
+describe("the later migrations (later-objects.json)", () => {
+  const migrations = loadLaterObjects();
+
+  it("names migrations that exist, each of which creates every object listed for it", () => {
+    for (const m of migrations) {
+      const path = fileURLToPath(
+        new URL(`../../../supabase/migrations/${m.migration}`, import.meta.url),
+      );
+      assert.ok(existsSync(path), `${m.migration} is not in supabase/migrations`);
+      const sql = readFileSync(path, "utf8");
+      for (const key of m.objects) {
+        const name = key.split(".").pop();
+        // A primary key Postgres names itself (<table>_pkey) is declared as "primary key".
+        const said = name.endsWith("_pkey") ? /\bprimary key\b/i.test(sql) : sql.includes(name);
+        assert.ok(said, `${m.migration} never mentions ${key}`);
+      }
+      assert.deepEqual(scan(sql), [], `${m.migration} fails the scan`);
+    }
+  });
+
+  it("matches the dump entries brochures.model_ids would have, key for key", () => {
+    const list = studioList();
+    const { sql } = generate(fixtureDump(), list);
+    const extra = [
+      tableEntry(
+        "brochures",
+        "model_ids",
+        "admin_model_id text NOT NULL,\n    brand_id text NOT NULL",
+      ),
+      entry(
+        "model_ids model_ids_pkey",
+        "CONSTRAINT",
+        "brochures",
+        "ALTER TABLE ONLY brochures.model_ids\n    ADD CONSTRAINT model_ids_pkey PRIMARY KEY (admin_model_id);",
+      ),
+      entry(
+        "model_ids_brand_idx",
+        "INDEX",
+        "brochures",
+        "CREATE INDEX model_ids_brand_idx ON brochures.model_ids USING btree (brand_id);",
+      ),
+      entry(
+        "model_ids_brochure_idx",
+        "INDEX",
+        "brochures",
+        "CREATE INDEX model_ids_brochure_idx ON brochures.model_ids USING btree (brand_id, brochure_model_id);",
+      ),
+      entry(
+        "model_ids model_ids_set_updated_at",
+        "TRIGGER",
+        "brochures",
+        "CREATE TRIGGER model_ids_set_updated_at BEFORE UPDATE ON brochures.model_ids FOR EACH ROW EXECUTE FUNCTION ops.set_updated_at();",
+      ),
+      entry(
+        "model_ids",
+        "ROW SECURITY",
+        "brochures",
+        "ALTER TABLE brochures.model_ids ENABLE ROW LEVEL SECURITY;",
+      ),
+    ];
+    const before = drift(fixtureDump(), sql, list, migrations);
+    assert.equal(before.pass, true, before.unexpected.join("\n"));
+    assert.equal(before.pending.filter((p) => p.includes("brochures.model_ids")).length, 6);
+    const after = drift(fixtureDump({ extra }), sql, list, migrations);
+    assert.equal(after.pass, true, after.unexpected.join("\n"));
+    assert.equal(after.addedLater.length, 6);
+    assert.ok(!after.pending.some((p) => p.includes("model_ids")));
+  });
+
+  it("refuses a key outside the four schemas, of an unknown kind, or a policy or function", () => {
+    const dir = mkdtempSync(join(tmpdir(), "later-objects-"));
+    try {
+      for (const key of [
+        "table public.x",
+        "widget ops.x",
+        "table ops",
+        "policy ops.x.x_read",
+        "function ops.f(uuid)",
+      ]) {
+        const file = join(dir, "later.json");
+        writeFileSync(
+          file,
+          JSON.stringify({ migrations: [{ migration: "20990101000000_x.sql", objects: [key] }] }),
+        );
+        assert.throws(() => loadLaterObjects(file), /unreadable object key/, key);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });
