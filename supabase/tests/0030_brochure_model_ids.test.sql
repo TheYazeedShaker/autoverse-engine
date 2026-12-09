@@ -33,7 +33,7 @@ end $$;
 -- Every catalogue row that describes the table, with its xmin: a row written again (dropped and
 -- re-created, altered, re-granted or re-commented) gets this transaction's xmin, or a new oid.
 create temp view t30_fingerprint as
-  select 'pg_class' as cat, c.oid::bigint as id, c.xmin::text as xmin,
+  select 'pg_class' as cat, c.oid::bigint as id, c.xmin::text as row_xmin,
          c.relname::text || ' ' || coalesce(c.relacl::text, '') || ' ' || c.relrowsecurity::text as detail
     from pg_catalog.pg_class c
    where c.oid = 'brochures.model_ids'::regclass
