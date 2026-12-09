@@ -1,0 +1,16 @@
+{
+  "about": "Objects in the four adopted schemas that Engine migrations from 20261209120000 on add (ADR 0027). DB-2 (20261203120000) predates this list and is not on it: its new triggers and constraint in accounts and ops, and its changes to ops.audit_log and accounts.staff, show as drift until the A2 drift run records them. A later migration that changes a baseline object's definition still shows as 'definition differs'; this list covers new objects only. The drift check expects each one on the live side once its migration has applied, lists it as pending until then, and still fails on any object in the four schemas that is on no list. Keys name objects as the drift check names dump entries: CHECK constraints are part of their table's entry, comments and ACLs have none. A migration that adds an object to the four schemas adds it here in the same PR. The drift check compares these objects' presence, ACLs and policies, not their definitions, and a migration with some of its objects live and others missing fails as partly applied. Policies and functions are refused here until the drift check can compare them. This file decides what the drift check accepts, so any change to it goes through security-review, as studio-objects.json does.",
+  "migrations": [
+    {
+      "migration": "20261209120000_brochure_model_ids.sql",
+      "objects": [
+        "table brochures.model_ids",
+        "constraint brochures.model_ids.model_ids_pkey",
+        "index brochures.model_ids_brand_idx",
+        "index brochures.model_ids_brochure_idx",
+        "trigger brochures.model_ids.model_ids_set_updated_at",
+        "rls brochures.model_ids"
+      ]
+    }
+  ]
+}

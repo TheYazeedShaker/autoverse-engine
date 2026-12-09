@@ -23,6 +23,9 @@ Apply locally / to a branch:
 Rules:
 
 - The `security-review` subagent must approve any migration before merge.
+- A migration that adds an object to the adopted schemas (`accounts`, `analytics`, `brochures`,
+  `ops`) lists it in `packages/db-baseline/later-objects.json` in the same PR, so the drift check
+  expects it (`packages/db-baseline/README.md`).
 - Add the mandatory cross-tenant test (a brand cannot read another brand's rows) with each new table.
 - Never disable RLS to "make it work" — fix the policy.
 

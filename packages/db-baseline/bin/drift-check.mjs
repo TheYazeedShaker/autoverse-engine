@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { drift } from "../src/drift.mjs";
+import { loadLaterObjects } from "../src/later-objects.mjs";
 import { loadStudioList } from "../src/studio-list.mjs";
 
 const MIGRATION_PATH = fileURLToPath(
@@ -35,6 +36,7 @@ const report = drift(
   readFileSync(args.dump ?? join(tmpdir(), "nmesis-schema.sql"), "utf8"),
   readFileSync(args.migration ?? MIGRATION_PATH, "utf8"),
   loadStudioList(),
+  loadLaterObjects(),
 );
 
 const out = ["DB-1 drift check"];
@@ -47,8 +49,12 @@ out.push(`  key-handling functions left out: ${report.leftOut.length}`);
 for (const k of report.leftOut) out.push(`    - ${k}`);
 out.push(`  unexpected differences: ${report.unexpected.length}`);
 for (const k of report.unexpected) out.push(`    - ${k}`);
-out.push(`  intended changes still to apply (empty once A1 has applied): ${report.pending.length}`);
+out.push(
+  `  intended changes still to apply (empty once A1 and the later migrations have applied): ${report.pending.length}`,
+);
 for (const k of report.pending) out.push(`    - ${k}`);
+out.push(`  objects added by later migrations, present: ${report.addedLater.length}`);
+for (const k of report.addedLater) out.push(`    - ${k}`);
 out.push(`  Studio objects anon or authenticated can reach: ${report.studioReachable.length}`);
 for (const k of report.studioReachable) out.push(`    - ${k}`);
 out.push(`  result: ${report.pass ? "PASS" : "FAIL"}`);
