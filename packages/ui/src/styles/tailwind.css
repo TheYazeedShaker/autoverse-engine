@@ -58,6 +58,32 @@
   --color-surface-success: var(--av-surface-success);
   --color-on-success: var(--av-on-success);
 
+  /* the admin's two themes (A3b): each resolves to the light or dark value by color-scheme, so
+     `bg-admin-panel text-admin-ink` is right in both (tokens.css, admin-theme.test.ts) */
+  --color-admin-page: var(--av-admin-page);
+  --color-admin-panel: var(--av-admin-panel);
+  --color-admin-well: var(--av-admin-well);
+  --color-admin-ink: var(--av-admin-ink);
+  --color-admin-ink-muted: var(--av-admin-ink-muted);
+  --color-admin-line: var(--av-admin-line);
+  --color-admin-line-strong: var(--av-admin-line-strong);
+  --color-admin-focus: var(--av-admin-focus);
+  --color-admin-error: var(--av-admin-error);
+  --color-admin-error-bg: var(--av-admin-error-bg);
+  --color-admin-success: var(--av-admin-success);
+  --color-admin-success-bg: var(--av-admin-success-bg);
+  --color-admin-warning: var(--av-admin-warning);
+  --color-admin-warning-bg: var(--av-admin-warning-bg);
+  --color-admin-info: var(--av-admin-info);
+  --color-admin-info-bg: var(--av-admin-info-bg);
+  /* the admin sidebar: dark in both themes */
+  --color-admin-sidebar: var(--av-surface-admin-sidebar);
+  --color-admin-sidebar-hover: var(--av-admin-sidebar-hover);
+  --color-admin-sidebar-active: var(--av-admin-sidebar-active);
+  --color-admin-sidebar-line: var(--av-admin-sidebar-line);
+  --color-on-admin: var(--av-on-admin);
+  --color-on-admin-muted: var(--av-on-admin-muted);
+
   /* radius */
   --radius-sm: var(--av-radius-sm);
   --radius-md: var(--av-radius-md);
@@ -70,6 +96,7 @@
   --font-ar: var(--av-font-ar);
   --font-mono: var(--av-font-mono);
   --text-xs: var(--av-text-xs);
+  --text-dense: var(--av-text-dense);
   --text-sm: var(--av-text-sm);
   --text-base: var(--av-text-base);
   --text-lg: var(--av-text-lg);

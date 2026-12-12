@@ -69,6 +69,79 @@
   --av-surface-admin: var(--av-admin-surface);
   --av-surface-admin-raised: var(--av-admin-raised);
 
+  /* --- the admin shell's two themes (A3b; tokens.ts adminTheme / adminSidebar / adminShell) ---
+     Each theme names the same roles: page, panel (cards, sections, the top bar), well (inputs, hover
+     rows, the current tab), ink, ink-muted, line, line-strong, focus, and the state inks with their
+     tints. The resolved --av-admin-* below pick the light or dark value with light-dark(), so they
+     follow `color-scheme`: the admin sets it from the person's choice, or leaves it to the device. */
+  --av-admin-sidebar-hover: #202123;
+  --av-admin-sidebar-active: #2b2c2e;
+  --av-admin-sidebar-line: #2a2b2d;
+
+  --av-admin-light-page: var(--av-mist);
+  --av-admin-light-panel: var(--av-white);
+  --av-admin-light-well: var(--av-mist);
+  --av-admin-light-ink: var(--av-onyx);
+  --av-admin-light-ink-muted: var(--av-slate);
+  --av-admin-light-line: var(--av-line-soft);
+  --av-admin-light-line-strong: var(--av-line);
+  --av-admin-light-focus: var(--av-onyx);
+  --av-admin-light-error: var(--av-on-error);
+  --av-admin-light-error-bg: var(--av-surface-error);
+  --av-admin-light-success: var(--av-on-success);
+  --av-admin-light-success-bg: var(--av-surface-success);
+  --av-admin-light-warning: var(--av-on-warning);
+  --av-admin-light-warning-bg: var(--av-surface-warning);
+  --av-admin-light-info: var(--av-on-info);
+  --av-admin-light-info-bg: var(--av-surface-info);
+
+  --av-admin-dark-page: var(--av-admin-base);
+  --av-admin-dark-panel: var(--av-admin-surface);
+  --av-admin-dark-well: var(--av-admin-raised);
+  --av-admin-dark-ink: var(--av-on-admin);
+  --av-admin-dark-ink-muted: var(--av-on-admin-muted);
+  --av-admin-dark-line: #2c2e31;
+  --av-admin-dark-line-strong: #3a3c3f;
+  --av-admin-dark-focus: var(--av-on-admin);
+  --av-admin-dark-error: #e28b80;
+  --av-admin-dark-error-bg: #302627;
+  --av-admin-dark-success: #87c29a;
+  --av-admin-dark-success-bg: #232c29;
+  --av-admin-dark-warning: #d8b15e;
+  --av-admin-dark-warning-bg: #2c2a22;
+  --av-admin-dark-info: #8fb7d2;
+  --av-admin-dark-info-bg: #242a30;
+
+  --av-admin-page: light-dark(var(--av-admin-light-page), var(--av-admin-dark-page));
+  --av-admin-panel: light-dark(var(--av-admin-light-panel), var(--av-admin-dark-panel));
+  --av-admin-well: light-dark(var(--av-admin-light-well), var(--av-admin-dark-well));
+  --av-admin-ink: light-dark(var(--av-admin-light-ink), var(--av-admin-dark-ink));
+  --av-admin-ink-muted: light-dark(var(--av-admin-light-ink-muted), var(--av-admin-dark-ink-muted));
+  --av-admin-line: light-dark(var(--av-admin-light-line), var(--av-admin-dark-line));
+  --av-admin-line-strong: light-dark(
+    var(--av-admin-light-line-strong),
+    var(--av-admin-dark-line-strong)
+  );
+  --av-admin-focus: light-dark(var(--av-admin-light-focus), var(--av-admin-dark-focus));
+  --av-admin-error: light-dark(var(--av-admin-light-error), var(--av-admin-dark-error));
+  --av-admin-error-bg: light-dark(var(--av-admin-light-error-bg), var(--av-admin-dark-error-bg));
+  --av-admin-success: light-dark(var(--av-admin-light-success), var(--av-admin-dark-success));
+  --av-admin-success-bg: light-dark(
+    var(--av-admin-light-success-bg),
+    var(--av-admin-dark-success-bg)
+  );
+  --av-admin-warning: light-dark(var(--av-admin-light-warning), var(--av-admin-dark-warning));
+  --av-admin-warning-bg: light-dark(
+    var(--av-admin-light-warning-bg),
+    var(--av-admin-dark-warning-bg)
+  );
+  --av-admin-info: light-dark(var(--av-admin-light-info), var(--av-admin-dark-info));
+  --av-admin-info-bg: light-dark(var(--av-admin-light-info-bg), var(--av-admin-dark-info-bg));
+
+  --av-admin-sidebar-width: 232px;
+  --av-admin-sidebar-collapsed: 68px;
+  --av-admin-topbar-height: 60px;
+
   --av-border: var(--av-line);
   --av-border-soft: var(--av-line-soft);
 
@@ -109,6 +182,7 @@
   --av-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 
   --av-text-xs: 0.75rem;
+  --av-text-dense: 0.8125rem; /* the admin's dense body text (13px, the approved shell's base) */
   --av-text-sm: 0.875rem;
   --av-text-base: 1rem;
   --av-text-lg: 1.125rem;
