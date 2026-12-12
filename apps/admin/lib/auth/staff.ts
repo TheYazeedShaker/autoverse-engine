@@ -32,7 +32,8 @@ const ProfileRows = z
     }),
   )
   .max(1);
-const AreaRole = z.string().nullable();
+/** staff_role_for's answer: the caller's role when the area allows it, else null. */
+export const AreaRole = z.string().nullable();
 
 async function verifiedClaims(
   supabase: SupabaseClient,

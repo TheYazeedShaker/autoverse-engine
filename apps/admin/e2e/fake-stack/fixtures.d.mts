@@ -16,3 +16,4 @@ export interface FixtureAccount {
   } | null;
 }
 export function fixtureAccounts(): FixtureAccount[];
+export const FIXTURE_BRAND_MARKETS: { brand_id: string; market_code: string }[];

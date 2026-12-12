@@ -1,10 +1,16 @@
-import { Placeholder } from "../components/placeholder";
+import type { Metadata } from "next";
+import { AdminShell, ArrivesIn } from "../components/shell/admin-shell";
 import { requireStaff } from "../lib/auth/guard";
-import { homeCopy } from "../lib/copy";
 import { STAFF_ROUTES } from "../lib/routes";
 
-// The admin home: a placeholder until the shell (A3b) and Overview (A6). Area: overview.
+export const metadata: Metadata = { title: "Overview" };
+
+// Overview: the shell and one line until A6 builds the area.
 export default async function HomePage() {
   const staff = await requireStaff(STAFF_ROUTES.home);
-  return <Placeholder staff={staff} line={homeCopy.placeholder} />;
+  return (
+    <AdminShell staff={staff} area="overview">
+      <ArrivesIn area="overview" />
+    </AdminShell>
+  );
 }

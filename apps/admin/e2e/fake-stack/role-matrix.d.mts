@@ -2,6 +2,8 @@ export interface RoleMatrix {
   roles: string[];
   areas: string[];
   areaOrder: string[];
+  /** app_auth.staff_areas.label, by area. */
+  areaLabels: Record<string, string>;
   enumRoles: string[];
   labels: Record<string, string>;
   access: Record<string, Record<string, "rw" | "r" | "none">>;

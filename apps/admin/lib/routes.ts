@@ -12,12 +12,26 @@ export interface StaffRoute {
   access: StaffAccess;
 }
 
+// One route per area (A3b): the shell with a line saying which step builds it. Each area's own PR
+// replaces its page. The paths are lib/areas.ts's (routes.test.ts checks they agree).
 export const STAFF_ROUTES = {
-  /** The placeholder home (A3a). The shell and Overview replace it in A3b and A6. */
+  /** The home is the Overview area (A6 builds it). */
   home: { path: "/", area: "overview", access: "r" },
-  /** A placeholder for the System area, so a refused area can be exercised end to end. A7b/A19
-   *  replace it. Viewers, sales, finance, artists, advisors, marketing and HR are refused. */
+  catalogue: { path: "/catalogue", area: "catalogue", access: "r" },
+  brochures: { path: "/brochures", area: "brochures", access: "r" },
+  distribution: { path: "/distribution", area: "distribution", access: "r" },
+  protection: { path: "/protection", area: "protection", access: "r" },
+  leads: { path: "/leads", area: "leads", access: "r" },
+  analytics: { path: "/analytics", area: "analytics", access: "r" },
+  clients: { path: "/clients", area: "clients", access: "r" },
+  plans: { path: "/plans", area: "plans", access: "r" },
+  prices: { path: "/prices", area: "prices", access: "r" },
+  finance: { path: "/finance", area: "finance", access: "r" },
+  changes: { path: "/changes", area: "changes", access: "r" },
+  /** Viewers, sales, finance, artists, advisors, marketing and HR are refused: the E2E's refused area. */
   system: { path: "/system", area: "system", access: "r" },
+  staff: { path: "/staff", area: "staff", access: "r" },
+  access: { path: "/access", area: "access", access: "r" },
   setPassword: { path: "/set-password", area: null, access: "r" },
 } as const satisfies Record<string, StaffRoute>;
 
