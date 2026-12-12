@@ -130,10 +130,31 @@ export const setPasswordCopy = {
   backHome: "Back to the admin home",
 } as const;
 
-export const homeCopy = {
-  signedInAs: "Signed in as",
-  placeholder: "The admin's pages arrive here next.",
-  systemPlaceholder: "The System pages arrive here later.",
+/** The shell (A3b): the sidebar, the top bar and each area's one-line empty state. */
+export const shellCopy = {
+  product: "Autoverse",
+  productLine: "Admin portal",
+  skipToContent: "Skip to content",
+  nav: "Admin areas",
+  openMenu: "Menu",
+  closeMenu: "Close the menu",
+  collapse: "Collapse",
+  expand: "Expand",
+  navIncomplete: "Some areas couldn't be loaded. Reload the page to try again.",
+  market: "Market",
+  allMarkets: "All markets",
+  marketsUnavailable: "Markets can't be loaded right now.",
+  companyWide: "This page covers the whole company, so it shows every market.",
+  /** The help button beside "All markets" where there is no switcher. */
+  marketHelp: "About the market",
+  marketNotSaved: "Market not saved. Try again.",
+  /** The theme toggle names the theme it switches to. */
+  toDark: "Dark",
+  toLight: "Light",
+  themeSuffix: " theme",
+  environment: { production: "Production", preview: "Preview", local: "Local" },
+  accountMenu: "Your account",
   setPassword: "Set a password",
   signOut: "Sign out",
+  arrivesIn: (label: string, step: string) => `${label} arrives in ${step}.`,
 } as const;

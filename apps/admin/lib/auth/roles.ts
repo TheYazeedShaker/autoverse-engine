@@ -58,6 +58,28 @@ export const ROLE_LABELS: Record<PlatformRole, string> = {
   read_only: "Viewer",
 };
 
+/**
+ * The plain-word area names (app_auth.staff_areas.label): the sidebar's names, one per area. Like
+ * ROLE_LABELS, pinned to the migration by the contract test until A7b's public role_matrix() wrapper.
+ */
+export const AREA_LABELS: Record<StaffArea, string> = {
+  overview: "Overview",
+  catalogue: "Catalogue",
+  brochures: "Brochures",
+  distribution: "Where it's shown",
+  protection: "Protection",
+  leads: "Leads",
+  analytics: "Analytics",
+  clients: "Clients",
+  plans: "Plans",
+  prices: "Prices",
+  finance: "Finance",
+  changes: "Changes",
+  system: "System",
+  staff: "Staff",
+  access: "Access",
+};
+
 export function isPlatformRole(value: unknown): value is PlatformRole {
   return (PLATFORM_ROLES as readonly unknown[]).includes(value);
 }

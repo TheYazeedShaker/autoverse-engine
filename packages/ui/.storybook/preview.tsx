@@ -44,9 +44,15 @@ const preview: Preview = {
   },
   decorators: [
     withDirection,
-    // surface toolbar: Mist (light) ↔ Gunmetal (dark), set as data-theme on <html> (see preview.css).
+    // surface toolbar: Mist (light) ↔ Gunmetal (dark), and the admin's light and dark themes (A3b),
+    // set as data-theme on <html> (see preview.css).
     withThemeByDataAttribute({
-      themes: { Mist: "light", Gunmetal: "dark" },
+      themes: {
+        Mist: "light",
+        Gunmetal: "dark",
+        "Admin light": "admin-light",
+        "Admin dark": "admin-dark",
+      },
       defaultTheme: "Mist",
       attributeName: "data-theme",
     }),
