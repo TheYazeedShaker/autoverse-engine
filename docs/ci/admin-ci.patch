@@ -1,0 +1,42 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index bec6f19..3f8b94d 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -20,9 +20,37 @@ jobs:
+       - run: pnpm typecheck
+       - run: pnpm test
+       - run: pnpm build
++      # D31 (docs/merge-map/decisions.md): each route's first-visit JavaScript, gzipped, against its
++      # ceiling in scripts/bundle-ceilings.json. The check's own tests first; then the admin's
++      # ceilings, enforced; then the consumer's, reported only (it is over them on main today: an
++      # open decision in #build-decisions). Reads the .next folders `pnpm build` just wrote.
++      - run: node --test scripts/bundle-check.test.mjs
++      - run: node scripts/bundle-check.mjs apps/admin
++      - run: node scripts/bundle-check.mjs apps/consumer
++        continue-on-error: true
+     # Vercel creates a preview deploy per PR automatically (that preview IS staging).
+     # Merging to main triggers the production deploy.
+ 
++  # The admin in a real browser (A3a sign-in and guard; A3b shell, market switcher and theme): the
++  # built admin against the contract fake of Supabase Auth, PostgREST and PostHog
++  # (apps/admin/e2e/fake-stack). Fixture accounts and fixture markets only. No hosted project, no
++  # secrets, nothing uploaded: Playwright writes only to the runner's temp folder.
++  admin-e2e:
++    runs-on: ubuntu-latest
++    timeout-minutes: 20
++    steps:
++      - uses: actions/checkout@v4
++        with:
++          persist-credentials: false
++      - uses: pnpm/action-setup@v4
++      - uses: actions/setup-node@v4
++      - run: pnpm install --frozen-lockfile
++      - name: Install Chromium for Playwright
++        run: pnpm --filter @autoverse/admin exec playwright install --with-deps chromium
++      - run: pnpm --filter @autoverse/admin build
++      - name: Sign-in, guard, shell, axe in both themes, reduced motion, the kill path
++        run: pnpm --filter @autoverse/admin e2e
++
+   # The agent guard and the visual comparison tool (ADR 0010). Both are written for the Windows dev
+   # machine (Git Bash paths such as /c/Users), so their tests run on Windows. No dependencies.
+   guard:
