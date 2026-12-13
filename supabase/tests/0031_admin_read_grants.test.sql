@@ -416,7 +416,7 @@ create temp view t31_state as
     from pg_catalog.pg_attribute a
    where a.attrelid in ('public.profiles'::regclass, 'public.brand_markets'::regclass) and a.attacl is not null
   union all
-  select 'policy', p.polrelid::regclass::text || '.' || p.polname || ' ' || p.polcmd || ' ' || p.polroles::text
+  select 'policy', p.polrelid::regclass::text || '.' || p.polname || ' ' || p.polcmd::text || ' ' || p.polroles::text
                    || ' ' || coalesce(pg_catalog.pg_get_expr(p.polqual, p.polrelid), '')
     from pg_catalog.pg_policy p
    where p.polrelid in ('public.profiles'::regclass, 'public.brand_markets'::regclass)
