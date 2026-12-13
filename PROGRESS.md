@@ -1,3 +1,16 @@
+- 2026-12-13: admin read grants (Engine hotfix before A4a), PR #105 (branch `fix/admin-read-grants`), database only.
+  - **Live failure:** every admin sign-in ended on "something went wrong" (`staff_guard_refused`, `profile_lookup_failed` on `/sign-in/verify`). The live project's default privileges give anon and authenticated nothing on a new public table; CI's local stack gives them everything. So no migration ever granted SELECT on `profiles` or `brand_markets`, and no test saw it. The RLS policies were right.
+  - **Built:**
+    - migration `20261213120000_admin_read_grants.sql`: SELECT by column to authenticated on `profiles` (id, platform_role, brand_id, brand_role, active, display_name) and `brand_markets` (market_code); EXECUTE by name on the five `app_auth` helpers the reads call (staff_role, staff_may, can_read, is_autoverse_staff, current_brand_id); read-only asserts (grants by name, nothing to anon by column, RLS on, the permissive read policies exactly the repo's four, USAGE and `auth.uid()`, DB-1). Nothing to anon, no policy or function changed;
+    - test 0031: models the live project's table privileges on the two tables (the local stack's table-level defaults removed, column grants kept), then the admin's reads per persona (own row at aal1 and aal2; another person's row by area; the market switcher; staff_role_for), narrowness, anon refused, a second apply, and not-blind controls;
+    - a fake-stack note (it doesn't model grants), a rule in `supabase/README.md`, a failure entry in `docs/runbooks/admin-sign-in.md`.
+  - **Proof:**
+    - CI `isolation`: red on a4fd8f2 (the test alone, which is main): every guard read "permission denied for table profiles", the live error. On 6dbc685 sections 0–6 passed; section 7 failed on a `"char"` cast, fixed in 94d9e74. CI on 94d9e74 (run 49137712775): every job passed; isolation applied all 31 migrations to a fresh database and ran all 31 SQL tests, 0031's ten checks passing, the second apply a no-op over 20 rows;
+    - gate pass (lint, 25/25 typecheck and test uncached, format, consumer build).
+  - **Reviews:** code-reviewer approve. security-review: one blocking finding fixed (assert the exact set of read policies, so an extra one on live can't read across tenants); re-review approve.
+  - **Open (#build-decisions):** make CI's database start with the live project's default privileges (recommended B, its own PR before A4a's first user-JWT read).
+  - **Follow-ups (not in BACKLOG):** a unit test tying the admin's select lists to the granted columns; the fake stack refusing ungranted columns.
+  - **Next:** the owner runs #105's read-only pre-check on live, merges #105 (the migration applies on merge), runs the post-apply checks and signs in. Then A4a per `docs/merge-map/order.md`.
 - 2026-12-12: A3b (admin shell), PR #103 (branch `claude/admin-shell-autoverse-964ede`), built inside A3a's guard and sign-in, unchanged.
   - **Built:**
     - tokens: the admin's neutral ramp, light and dark;
