@@ -57,8 +57,8 @@ export function TotpForm({
     }
     const { data, error: enrolError } = await mfa.enroll({
       factorType: "totp",
-      friendlyName: "Autoverse admin",
-      issuer: "Autoverse",
+      friendlyName: "Nmesis admin",
+      issuer: "Nmesis",
     });
     if (enrolError || !data || data.type !== "totp") {
       return fail(enrolError, signInCopy.unavailable);

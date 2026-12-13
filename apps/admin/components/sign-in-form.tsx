@@ -11,9 +11,20 @@ import { withNext } from "../lib/routes";
 import { FormMessage } from "./form-message";
 
 // Password sign-in, and the way to the emailed link and Google. Every sign-in lands on the TOTP step
-// next: a password alone (aal1) opens nothing.
+// next: a password alone (aal1) opens nothing. Google shows only when the server says it is on
+// (ADMIN_GOOGLE_SIGNIN, lib/auth/google.ts); without it the button and its "or" go, and the emailed
+// link keeps its place under the form.
 
-export function SignInForm({ config, next }: { config: SupabaseConfig; next: string }) {
+export function SignInForm({
+  config,
+  next,
+  google,
+}: {
+  config: SupabaseConfig;
+  next: string;
+  /** Offer "Continue with Google" (decided on the server). */
+  google: boolean;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<"password" | "google" | null>(null);
 
@@ -83,17 +94,19 @@ export function SignInForm({ config, next }: { config: SupabaseConfig; next: str
           {copy.submit}
         </Button>
       </form>
-      <p className="admin-muted text-center text-sm">{copy.or}</p>
+      {google ? <p className="admin-muted text-center text-sm">{copy.or}</p> : null}
       <div className="flex flex-col gap-3">
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={onGoogle}
-          loading={pending === "google"}
-          disabled={pending !== null}
-        >
-          {copy.google}
-        </Button>
+        {google ? (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={onGoogle}
+            loading={pending === "google"}
+            disabled={pending !== null}
+          >
+            {copy.google}
+          </Button>
+        ) : null}
         <Button asChild variant="secondary">
           <Link href={withNext("/sign-in/link", next)}>{copy.emailLink}</Link>
         </Button>

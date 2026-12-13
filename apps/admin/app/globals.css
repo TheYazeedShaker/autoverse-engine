@@ -19,6 +19,12 @@
   --av-fg: var(--av-admin-ink);
   --av-fg-muted: var(--av-admin-ink-muted);
   --av-focus-ring: var(--av-admin-focus);
+  /* Text fields (TextField): the approved designs' form fields sit on the panel colour, with the
+     theme's ink and muted ink, in both themes. The field's edge is the surface's muted ink
+     (--av-fg-muted above), not the designs' hairline, which is under 3:1 in both themes. */
+  --av-field: var(--av-admin-panel);
+  --av-on-field: var(--av-admin-ink);
+  --av-on-field-muted: var(--av-admin-ink-muted);
 }
 :root[data-theme="light"] {
   color-scheme: light;

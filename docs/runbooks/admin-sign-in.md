@@ -15,6 +15,21 @@ One PostHog flag, `admin_portal`, evaluated server-side for the fixed distinct i
 - PostHog unreachable, slow (over 1.5 s) or the key missing also reads as **off**: the admin answers 404. That's deliberate (a flag that can't be read is off), and it is why `flag_eval_failed` has an
   alert below.
 
+### The Google button: `ADMIN_GOOGLE_SIGNIN` (owner step, default off)
+
+"Continue with Google" shows on the sign-in screen only when the admin's server environment has
+`ADMIN_GOOGLE_SIGNIN=on`. Any other value, or no value, hides the button and the "or" above it;
+"Email me a sign-in link" stays. The admin reads the variable on each request and never asks
+Supabase which providers are on, so the variable must follow the project's Google setting by hand.
+
+1. Leave it unset (off) until Google is switched on for the Supabase project (_Hosted Auth settings_
+   below), with the admin's `/auth/callback` in the redirect URLs.
+2. Then, in the Vercel admin project, set `ADMIN_GOOGLE_SIGNIN` = `on` for Production (and Preview if
+   Google is on for the project Preview uses), and redeploy.
+3. Check: `/sign-in` shows "Continue with Google"; it signs a staff account in and asks for the code.
+4. To take Google away again, switch it off in Supabase and remove the variable (or set `off`), then
+   redeploy.
+
 ## What it logs
 
 One JSON line per event with `service: "admin"` and the request's `trace_id` (the platform's request

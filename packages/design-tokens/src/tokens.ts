@@ -184,6 +184,10 @@ export const contextual = {
   fg: "var(--av-fg)",
   fgMuted: "var(--av-fg-muted)",
   bg: "var(--av-bg)",
+  /** A text field's fill, value ink and placeholder ink (tokens.css; the admin maps them to its theme). */
+  field: "var(--av-field)",
+  onField: "var(--av-on-field)",
+  onFieldMuted: "var(--av-on-field-muted)",
 } as const;
 
 /* ============================ Type ============================ */
