@@ -27,6 +27,13 @@ Rules:
   `ops`) lists it in `packages/db-baseline/later-objects.json` in the same PR, so the drift check
   expects it (`packages/db-baseline/README.md`).
 - Add the mandatory cross-tenant test (a brand cannot read another brand's rows) with each new table.
+- Anything an app reads under the user's JWT gets its grant in a migration, by name and as narrow
+  as the read: SELECT to `authenticated` on the columns it selects and filters on, and EXECUTE on
+  any function it, or a policy it meets, calls as the reader. The local stack's default privileges
+  give anon and authenticated every privilege on each new public table; the live project's give
+  them nothing. So a missing grant passes every test here and fails live.
+  `20261213120000_admin_read_grants.sql` is the pattern; test 0031 shows how a test models the
+  live privileges for the tables it reads.
 - Never disable RLS to "make it work" — fix the policy.
 
 ## The isolation test
