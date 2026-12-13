@@ -118,7 +118,7 @@ describe("admin_portal on", () => {
   });
 
   it("sends empty claims to sign-in", async () => {
-    const jar = session.jarWith(stack.mintToken({}), cookieName);
+    const jar = session.jarWith(stack.mintToken({ role: undefined }), cookieName);
     expect(location(await proxy(request("/", jar)))).toBe("/sign-in");
   });
 

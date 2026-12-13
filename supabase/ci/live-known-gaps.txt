@@ -1,0 +1,23 @@
+# Tests that fail with the live project's default privileges (supabase/ci/live-like-tests.sh).
+# Each one reads, as a Data API role, a table no migration grants that role by name. The live
+# project refuses that read; CI's permissive local stack let it pass. One line per test:
+#   file   table (the first refusal: "permission denied for table <name>")   privilege   role   closes by
+# "closes by": grant = a G-db migration granting it by name, column by column, behind the table's
+# RLS; test = a change to the test (the role must never read the table, so it should expect the
+# grant layer's refusal, or read as postgres). A dead-letter or routing table gets a grant only
+# for staff and only by column. When a gap closes, take its line off, or the job fails because
+# the listed test now passes (or fails on another table: the next gap behind it gets its own line).
+# Predicted by reading the tests and the migrations; the first live-like CI run confirms the list.
+0001_tenancy_isolation.test.sql             public.brands                SELECT  authenticated  grant
+0002_rls_hardening.test.sql                 public.brands                SELECT  authenticated  grant
+0003_catalog.test.sql                       public.models                SELECT  authenticated  grant
+0004_options_ledger.test.sql                public.option_assignments    SELECT  authenticated  grant
+0005_control_plane.test.sql                 public.subscriptions         SELECT  authenticated  grant
+0006_theming.test.sql                       public.brand_themes          SELECT  authenticated  grant
+0007_content.test.sql                       public.content_blocks        SELECT  authenticated  grant
+0008_leads_events.test.sql                  public.leads                 SELECT  authenticated  grant
+0010_jobs.test.sql                          public.jobs                  SELECT  authenticated  grant-or-test
+0013_job_worker.test.sql                    public.event_dlq             SELECT  authenticated  grant-or-test
+0015_worker_schedule_and_routing.test.sql   public.brand_market_private  SELECT  authenticated  grant
+0016_public_capture_rpcs.test.sql           public.lead_dlq              SELECT  anon           test
+0028_db2_staff_identity_and_audit.test.sql  public.lead_dlq              SELECT  authenticated  grant
