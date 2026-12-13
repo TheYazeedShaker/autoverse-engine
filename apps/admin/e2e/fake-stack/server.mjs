@@ -10,6 +10,15 @@
 //     staff_role() (aal2, active, a staff role) and the role x area table parsed from A2's migration.
 // It is not the database: A2's SQL tests in CI check the database itself.
 //
+// It does not model grants. It answers /rest/v1/profiles and /rest/v1/brand_markets for any column
+// list, as if authenticated held SELECT on every column, and the RPC as if it held EXECUTE. The live
+// project grants nothing by default: authenticated reads only the columns a migration grants by
+// name (supabase/migrations/20261213120000_admin_read_grants.sql). That gap is how these browser
+// tests passed while the live database refused the guard's own profile read. The grants are checked
+// by supabase/tests/0031_admin_read_grants.test.sql, in CI's Postgres job, against every migration
+// and with the live project's privileges. A new column or table in one of these reads needs its
+// grant in a migration, and a case in that test, before the admin ships it.
+//
 //   node e2e/fake-stack/server.mjs [port]     (default 54399)
 //
 // Test-only control endpoints live under /__control. Nothing here is used outside the tests.
@@ -568,7 +577,7 @@ export function createFakeStack() {
       }
     }
 
-    // ---- PostgREST: the two reads the guard makes
+    // ---- PostgREST: the two reads the guard makes (rows only: no grants, see the note at the top)
     if (state.restDown && p.startsWith("/rest/v1/"))
       return send(res, 500, {
         code: "XX000",

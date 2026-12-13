@@ -68,6 +68,14 @@ Every failure ends in a refusal, never a way in.
   `/auth/callback`, and that the Magic link and Reset password templates still use
   `{{ .ConfirmationURL }}`. The admin accepts only the PKCE `?code=` link: a link is used in the
   browser that asked for it.
+- **Everyone gets "something went wrong", even with the right password and code.** The log shows
+  `staff_guard_refused` with `reason: profile_lookup_failed` (or `area_lookup_failed`) on every
+  request, `/sign-in/verify` included. If Supabase's database log shows "permission denied for
+  table profiles" (or brand_markets, or for a function), a grant is missing: `authenticated`
+  reads those tables only through the column grants in `20261213120000_admin_read_grants.sql`, and
+  the live project grants nothing by default. Check that migration applied (the migrations list in
+  the dashboard), and never grant more by hand: a new read gets its grant in a migration, with a
+  case in `supabase/tests/0031_admin_read_grants.test.sql`.
 - **One person is refused.** Their `public.profiles` row decides: `active`, and a platform role.
   A2's trigger keeps that row in step with their `accounts.staff` row, where staff are managed. A2's
   role × area seed decides the areas. Nothing in the admin overrides either.
