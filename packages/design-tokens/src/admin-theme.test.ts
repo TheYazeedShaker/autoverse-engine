@@ -62,6 +62,17 @@ describe.each(["light", "dark"] as const)("the admin's %s theme", (scheme) => {
     expect(contrastRatio(theme.focus, theme[bg])).toBeGreaterThanOrEqual(AA.large);
   });
 
+  // A text field (apps/admin globals.css maps --av-field to these): the panel fill, ink value,
+  // muted-ink placeholder, and a muted-ink edge against the page and the panel it may sit on.
+  it("a text field's value and placeholder meet AA on its fill, and its edge clears 3:1", () => {
+    expect(contrastRatio(theme.ink, theme.panel)).toBeGreaterThanOrEqual(AA.normal);
+    expect(contrastRatio(theme.inkMuted, theme.panel)).toBeGreaterThanOrEqual(AA.normal);
+    for (const bg of [theme.page, theme.panel]) {
+      expect(contrastRatio(theme.inkMuted, bg)).toBeGreaterThanOrEqual(AA.large);
+      expect(contrastRatio(theme.focus, bg)).toBeGreaterThanOrEqual(AA.large);
+    }
+  });
+
   it.each(Object.keys(theme) as (keyof AdminTheme)[])(
     "tokens.css resolves --av-admin-%s to tokens.ts's value",
     (role) => {

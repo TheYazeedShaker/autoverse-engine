@@ -10,6 +10,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 export const FAKE_PORT = 54399;
 export const ADMIN_PORT = 3100;
+/** A second admin on the same build with ADMIN_GOOGLE_SIGNIN "off": the Google button's off state. */
+export const ADMIN_NO_GOOGLE_PORT = 3101;
 export const FAKE_URL = `http://127.0.0.1:${FAKE_PORT}`;
 const ADMIN_URL = `http://localhost:${ADMIN_PORT}`;
 const CI = Boolean(process.env.CI);
@@ -45,6 +47,20 @@ export default defineConfig({
         SUPABASE_ANON_KEY: "sb_publishable_fixture",
         NEXT_PUBLIC_POSTHOG_KEY: "phc_fixture",
         NEXT_PUBLIC_POSTHOG_HOST: FAKE_URL,
+        ADMIN_GOOGLE_SIGNIN: "on",
+      },
+    },
+    {
+      command: `pnpm exec next start -p ${ADMIN_NO_GOOGLE_PORT}`,
+      url: `http://localhost:${ADMIN_NO_GOOGLE_PORT}/sign-in`,
+      reuseExistingServer: !CI,
+      env: {
+        SUPABASE_URL: FAKE_URL,
+        SUPABASE_ANON_KEY: "sb_publishable_fixture",
+        NEXT_PUBLIC_POSTHOG_KEY: "phc_fixture",
+        NEXT_PUBLIC_POSTHOG_HOST: FAKE_URL,
+        // Explicitly off, whatever the shell running the tests has set.
+        ADMIN_GOOGLE_SIGNIN: "off",
       },
     },
   ],

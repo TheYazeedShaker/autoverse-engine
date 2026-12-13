@@ -32,6 +32,10 @@
   --color-fg: var(--av-fg);
   --color-fg-muted: var(--av-fg-muted);
   --color-bg: var(--av-bg);
+  /* contextual field → `bg-field` / `text-on-field` / `placeholder:text-on-field-muted` (TextField) */
+  --color-field: var(--av-field);
+  --color-on-field: var(--av-on-field);
+  --color-on-field-muted: var(--av-on-field-muted);
   --color-on-surface: var(--av-on-surface);
   --color-on-surface-soft: var(--av-on-surface-soft);
   --color-on-surface-muted: var(--av-on-surface-muted);

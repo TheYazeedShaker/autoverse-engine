@@ -5,7 +5,7 @@ import { readTheme, THEME_COOKIE } from "../lib/shell/preferences";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Autoverse admin", template: "%s · Autoverse admin" },
+  title: { default: "Nmesis admin", template: "%s · Nmesis admin" },
   // Staff only: never indexed, never followed.
   robots: { index: false, follow: false },
 };

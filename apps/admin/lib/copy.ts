@@ -55,7 +55,7 @@ export const statusCopy = {
 export type StatusKey = keyof typeof statusCopy;
 
 export const signInCopy = {
-  panelTitle: "Autoverse admin",
+  panelTitle: "Nmesis admin",
   panelLine: "Operations for every brand on the Engine.",
   title: "Sign in",
   subtitle: "Use your staff account.",
@@ -69,7 +69,7 @@ export const signInCopy = {
   wrongPassword: "That email and password don't match.",
   fillBoth: "Enter your email and password.",
   unavailable: "Sign-in isn't available right now. Try again in a moment.",
-  footer: "Access is managed by an Autoverse owner.",
+  footer: "Access is managed by a Nmesis owner.",
 } as const;
 
 export const linkCopy = {
@@ -132,7 +132,7 @@ export const setPasswordCopy = {
 
 /** The shell (A3b): the sidebar, the top bar and each area's one-line empty state. */
 export const shellCopy = {
-  product: "Autoverse",
+  product: "Nmesis",
   productLine: "Admin portal",
   skipToContent: "Skip to content",
   nav: "Admin areas",

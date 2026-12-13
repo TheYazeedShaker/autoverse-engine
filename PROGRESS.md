@@ -1,3 +1,16 @@
+- 2026-12-13: admin wording, the Google switch and dark fields (G-ui), branch `fix/admin-wording-google-fields`, one PR into `main`. No new page and no layout change.
+  - **Built:**
+    - the product name: "Nmesis admin" (title, side panel), "Access is managed by a Nmesis owner.", the shell's product "Nmesis", and the TOTP enrolment's friendlyName and issuer. Nothing else in `apps/admin` shows "Autoverse". Only new enrolments get the new issuer; existing authenticator entries keep "Autoverse" and keep working;
+    - "Continue with Google" only when the server env `ADMIN_GOOGLE_SIGNIN` is exactly `on` (`lib/auth/google.ts`). Off, the button and its "or" go, and the emailed link stays under the form. The runbook step is the owner's, default off;
+    - the text fields: a contextual trio, `--av-field`, `--av-on-field` and `--av-on-field-muted` (defaulting to the old white, Onyx and Slate, so the consumer is unchanged). The admin maps it to its panel, ink and muted ink. The edge stays the muted ink, because the design's hairline is under 3:1. The focus ring is now a 2 px outline, 2 px out (it was a Tailwind ring; the consumer's lead form gets the same gap).
+  - **Proof:**
+    - measured in the browser (`e2e/fields.spec.ts`), light and dark: value 19.93 and 16.28, placeholder 6.93 and 7.02, edge on the page 6.43 and 7.55, ring on the page 18.48 and 17.50;
+    - Google: unit, page and e2e tests (a second `next start` without the variable);
+    - gate pass; admin e2e 107/107 (axe in both themes); admin bundle 200.4 KB of 300 at most;
+    - rule B: `dashboard/Login` against sign-in, forgot and link (light; the tool has no dark mode and can't sign in), plus the built sign-in, forgot, link and code screens at 390, 768 and 1440 in both themes, all shown in chat.
+  - **Review:** code-reviewer: request changes, 1 blocking, fixed (the transparent ring-offset drew a solid 4 px ring; it is now an outline).
+  - **Follow-ups (not in BACKLOG):** Button and Swatch have the same transparent ring-offset (a solid ring, no gap).
+  - **Next:** the owner reviews and merges this PR; sets `ADMIN_GOOGLE_SIGNIN=on` only once Google is on for the project; then A4a per `docs/merge-map/order.md`.
 - 2026-12-13: admin read grants (Engine hotfix before A4a), PR #105 (branch `fix/admin-read-grants`), database only.
   - **Live failure:** every admin sign-in ended on "something went wrong" (`staff_guard_refused`, `profile_lookup_failed` on `/sign-in/verify`). The live project's default privileges give anon and authenticated nothing on a new public table; CI's local stack gives them everything. So no migration ever granted SELECT on `profiles` or `brand_markets`, and no test saw it. The RLS policies were right.
   - **Built:**

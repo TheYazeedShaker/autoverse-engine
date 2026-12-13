@@ -26,6 +26,14 @@
   --av-fg-muted: var(--av-slate);
   --av-bg: var(--av-mist);
 
+  /* --- contextual field: a text field's fill, its value ink and its placeholder ink ---
+     Defaults to the white field (the consumer's lead form). The admin re-sets the three to its theme's
+     panel, ink and muted ink, so its fields follow its light and dark themes. The field's edge stays
+     the surface's muted ink (`--av-fg-muted`), the one that clears 3:1 against the surface. */
+  --av-field: var(--av-surface-white);
+  --av-on-field: var(--av-on-white);
+  --av-on-field-muted: var(--av-on-white-muted);
+
   /* --- semantic surfaces, each PAIRED with its required foreground (contrast rule, §4.2) --- */
   --av-surface: var(--av-mist);
   --av-on-surface: var(--av-onyx);

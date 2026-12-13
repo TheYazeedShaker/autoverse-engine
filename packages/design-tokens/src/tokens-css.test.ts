@@ -47,6 +47,9 @@ const surfacePairs: Record<string, string[]> = {
   // enforced, not just true-by-aliasing. The dark re-publish (Surface tone="dark" / SB theme) maps these to
   // the on-dark / surface-dark tokens, whose AA is already asserted by the --av-surface-dark row below.
   "--av-bg": ["--av-fg", "--av-fg-muted"],
+  // The contextual field's default (the white field). The admin's mapping is checked in
+  // admin-theme.test.ts, in both themes.
+  "--av-field": ["--av-on-field", "--av-on-field-muted"],
   // --av-accent too: the accent is drawn on Mist (VehicleCard), which brand themes are validated against.
   "--av-surface": [
     "--av-on-surface",
