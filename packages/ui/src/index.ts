@@ -93,6 +93,18 @@ export type {
   FilterSheetProps,
 } from "./components/FilterPanel";
 
+// Admin (A3b): help in tooltips, the dense table, URL tabs, the KPI card and the stepper
+export { HelpTip } from "./components/HelpTip";
+export type { HelpTipProps } from "./components/HelpTip";
+export { DenseTable, DENSE_TABLE_LABELS } from "./components/DenseTable";
+export type { DenseColumn, DenseTableLabels, DenseTableProps } from "./components/DenseTable";
+export { Tabs, pickTab } from "./components/Tabs";
+export type { TabItem, TabsProps } from "./components/Tabs";
+export { KpiCard } from "./components/KpiCard";
+export type { KpiCardProps, KpiTone } from "./components/KpiCard";
+export { Stepper, STEPPER_LABELS } from "./components/Stepper";
+export type { Step, StepperLabels, StepperProps, StepStatus } from "./components/Stepper";
+
 // Primitives
 export { Icon } from "./components/Icon";
 export type { IconProps, IconSize } from "./components/Icon";

@@ -29,6 +29,13 @@ export const palette = {
   adminRaised: "#1B1D20",
   onAdmin: "#F2F4F5",
   onAdminMute: "#9BA3AA", // lightened until it clears AA on the lightest admin surface
+  // The admin shell (A3b): the approved design's sidebar states and dark hairlines, as solids (the
+  // design draws them as white at 7%, 12%, 10% and 16% over the dark ramp).
+  adminSidebarHover: "#202123",
+  adminSidebarActive: "#2B2C2E",
+  adminSidebarLine: "#2A2B2D",
+  adminLine: "#2C2E31",
+  adminLineStrong: "#3A3C3F",
 } as const;
 
 /* ============================ Status sub-palette (muted, feedback-only) ============================
@@ -81,6 +88,92 @@ export const surfaces = {
 
 export type SurfaceName = keyof typeof surfaces;
 
+/* ============================ The admin's two themes (A3b) ============================
+   The approved shell has a light and a dark theme; the sidebar is dark in both. Light reuses the
+   consumer neutrals (Mist page, white panels, Onyx ink); dark is the admin ramp. Each theme names the
+   same roles, so a component asks for "the panel" and gets the theme's:
+   - page: the canvas; panel: cards, sections and the top bar; well: inputs, hover rows, the current tab;
+   - ink / inkMuted: text on all three;
+   - line / lineStrong: hairlines, and the edge of a control;
+   - focus: the focus ring (≥ 3:1 on all three);
+   - error/success/warning/info: state ink, legible on the panel and on its own tint (…Bg).
+   tokens.css resolves --av-admin-* from these with light-dark(), so the theme follows color-scheme:
+   the admin sets it from the person's choice, or leaves it to the device. admin-theme.test.ts checks
+   every pair for AA in both themes, and that the CSS matches. */
+export interface AdminTheme {
+  readonly page: string;
+  readonly panel: string;
+  readonly well: string;
+  readonly ink: string;
+  readonly inkMuted: string;
+  readonly line: string;
+  readonly lineStrong: string;
+  readonly focus: string;
+  readonly error: string;
+  readonly errorBg: string;
+  readonly success: string;
+  readonly successBg: string;
+  readonly warning: string;
+  readonly warningBg: string;
+  readonly info: string;
+  readonly infoBg: string;
+}
+
+export const adminTheme = {
+  light: {
+    page: palette.mist,
+    panel: palette.white,
+    well: palette.mist,
+    ink: palette.onyx,
+    inkMuted: palette.slate,
+    line: palette.lineSoft,
+    lineStrong: palette.line,
+    focus: palette.onyx,
+    // The status sub-palette's subtle pairs (the same ink on the white panel clears AA too).
+    error: surfaces.errorSubtle.fg,
+    errorBg: surfaces.errorSubtle.bg,
+    success: surfaces.successSubtle.fg,
+    successBg: surfaces.successSubtle.bg,
+    warning: surfaces.warningSubtle.fg,
+    warningBg: surfaces.warningSubtle.bg,
+    info: surfaces.infoSubtle.fg,
+    infoBg: surfaces.infoSubtle.bg,
+  },
+  dark: {
+    page: palette.adminBase,
+    panel: palette.adminSurface,
+    well: palette.adminRaised,
+    ink: palette.onAdmin,
+    inkMuted: palette.onAdminMute,
+    line: palette.adminLine,
+    lineStrong: palette.adminLineStrong,
+    focus: palette.onAdmin,
+    // The approved dark theme's state inks, each on its own tint (the ink at 12–13% over the panel).
+    error: "#E28B80",
+    errorBg: "#302627",
+    success: "#87C29A",
+    successBg: "#232C29",
+    warning: "#D8B15E",
+    warningBg: "#2C2A22",
+    info: "#8FB7D2",
+    infoBg: "#242A30",
+  },
+} as const satisfies Record<"light" | "dark", AdminTheme>;
+
+/** The admin sidebar: dark in both themes. */
+export const adminSidebar = {
+  bg: palette.adminSidebar,
+  hover: palette.adminSidebarHover,
+  active: palette.adminSidebarActive,
+  line: palette.adminSidebarLine,
+  ink: palette.onAdmin,
+  inkMuted: palette.onAdminMute,
+} as const;
+
+/** The admin shell's fixed sizes (px): the sidebar open and collapsed, and the top bar. Every control
+ *  in them is at least 44 px (the tap-target rule). */
+export const adminShell = { sidebar: 232, sidebarCollapsed: 68, topBar: 60 } as const;
+
 /* Contextual foreground/background — the per-surface "current ink + current canvas" pair (§7). Every
    surface context sets `--av-fg` / `--av-fg-muted` / `--av-bg` (see tokens.css `:root` default + the
    `Surface` component / Storybook themes). Components that must INVERT with their surface read these:
@@ -102,6 +195,8 @@ export const fonts = {
 
 export const text = {
   xs: "0.75rem",
+  /** The admin's dense body text (13 px: the approved shell's base size). */
+  dense: "0.8125rem",
   sm: "0.875rem",
   base: "1rem",
   lg: "1.125rem",

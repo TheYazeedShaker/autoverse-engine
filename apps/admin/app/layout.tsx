@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import type { ReactNode } from "react";
+import { readTheme, THEME_COOKIE } from "../lib/shell/preferences";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,9 +15,12 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 // The admin is English and left-to-right (the admin spec; its approved designs are English).
-export default function RootLayout({ children }: { children: ReactNode }) {
+// The theme (A3b): the person's choice from the top bar's toggle, read here so the first paint is
+// already in it; with none, the device's (globals.css).
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const theme = readTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
-    <html lang="en" dir="ltr">
+    <html lang="en" dir="ltr" data-theme={theme ?? undefined}>
       <body className="admin-page min-h-screen antialiased">{children}</body>
     </html>
   );

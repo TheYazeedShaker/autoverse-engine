@@ -101,3 +101,15 @@ export function fixtureAccounts() {
   );
   return accounts;
 }
+
+/**
+ * The catalogue's brand_markets rows the market switcher reads (A3b): two fixture brands, three
+ * markets, one sold by both. The codes are ISO 3166-1 user-assigned (QX, QY, QZ), so no real market
+ * is named anywhere in the tests or their screenshots.
+ */
+export const FIXTURE_BRAND_MARKETS = [
+  { brand_id: "00000000-0000-4000-8000-00000000b001", market_code: "QX" },
+  { brand_id: "00000000-0000-4000-8000-00000000b001", market_code: "QY" },
+  { brand_id: "00000000-0000-4000-8000-00000000b002", market_code: "QX" },
+  { brand_id: "00000000-0000-4000-8000-00000000b002", market_code: "QZ" },
+];

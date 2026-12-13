@@ -41,11 +41,21 @@ export function readRoleMatrix(file = A2_MIGRATION) {
   }
   const areasSeed = sql.slice(sql.indexOf("insert into app_auth.staff_areas"));
   const areaOrder = [];
-  for (const m of areasSeed.matchAll(/\('([a-z]+)',\s+'/g)) {
+  const areaLabels = {};
+  for (const m of areasSeed.matchAll(/\('([a-z]+)',\s+'((?:[^']|'')*)'/g)) {
     if (areaOrder.length === rows.length) break;
     areaOrder.push(m[1]);
+    areaLabels[m[1]] = m[2].replace(/''/g, "'");
   }
-  return { roles, areas: rows.map((r) => r.area), areaOrder, access, labels, enumRoles };
+  return {
+    roles,
+    areas: rows.map((r) => r.area),
+    areaOrder,
+    areaLabels,
+    access,
+    labels,
+    enumRoles,
+  };
 }
 
 /** May this role read ('r') or change ('w') this area? As app_auth.staff_may. */

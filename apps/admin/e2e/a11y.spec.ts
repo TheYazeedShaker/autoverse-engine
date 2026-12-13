@@ -45,7 +45,7 @@ const SCREENS: Screen[] = [
       await expect(page.getByRole("img")).toBeVisible();
     },
   },
-  { name: "placeholder home", open: (page) => signInFully(page, OPS) },
+  { name: "shell home", open: (page) => signInFully(page, OPS) },
   {
     name: "set password",
     open: async (page) => {

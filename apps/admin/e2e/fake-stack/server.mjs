@@ -1,5 +1,5 @@
 // A contract fake of the parts of Supabase the admin uses, for tests on a machine with no Docker
-// (CLAUDE.md, Gotchas): Auth (GoTrue), two PostgREST calls, and PostHog's flag endpoint. It follows
+// (CLAUDE.md, Gotchas): Auth (GoTrue), three PostgREST reads, and PostHog's flag endpoint. It follows
 // the wire formats of the client libraries the admin ships (@supabase/auth-js and posthog-node at the
 // locked versions) and the database's own rules from A2:
 //   - access tokens are ES256 JWTs with a key id, served at /.well-known/jwks.json, so getClaims()
@@ -24,7 +24,7 @@ import {
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { fixtureAccounts } from "./fixtures.mjs";
+import { FIXTURE_BRAND_MARKETS, fixtureAccounts } from "./fixtures.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
 import { randomSecret, verifyTotp } from "./totp.mjs";
 
@@ -47,6 +47,7 @@ export function createFakeStack() {
     url: "",
     flagOn: true,
     restDown: false, // the two database reads answer 500, for the guard's failure path
+    marketsDown: false, // only the markets read answers 500, for the market action's refusal
     hang: false, // Auth and the database never answer, for the timeouts
     held: [], // responses held open while hang is on
     accounts: new Map(), // id -> account
@@ -69,6 +70,7 @@ export function createFakeStack() {
   function reset() {
     state.flagOn = true;
     state.restDown = false;
+    state.marketsDown = false;
     state.hang = false;
     release();
     for (const map of [
@@ -283,6 +285,11 @@ export function createFakeStack() {
       if (p === "/__control/reset") return (reset(), send(res, 200, { ok: true }));
       if (p === "/__control/flag")
         return ((state.flagOn = Boolean(b.enabled)), send(res, 200, { flag: state.flagOn }));
+      if (p === "/__control/markets-down")
+        return (
+          (state.marketsDown = Boolean(b.enabled)),
+          send(res, 200, { marketsDown: state.marketsDown })
+        );
       if (p === "/__control/rest-down")
         return (
           (state.restDown = Boolean(b.enabled)),
@@ -601,6 +608,35 @@ export function createFakeStack() {
       const role = staffRole(claims);
       const allowed = role && mayAccess(matrix, role, b.p_area, b.p_access);
       return send(res, 200, allowed ? role : null);
+    }
+    // The catalogue's markets, for the shell's market switcher (A3b). Only the policy the admin
+    // relies on is modelled: brand_markets_staff_read, is_autoverse_staff(), which A2 rebuilt on
+    // staff_role() (aal2, active, a staff role), gives staff every row, live or not. The other two
+    // policies aren't: in the database brand_markets_public_read also gives any signed-in non-brand
+    // user the live rows, and brand_markets_brand_read a brand user their own brand's. The admin
+    // never reads markets for those people (its guard runs first), so here they get none.
+    if (p === "/rest/v1/brand_markets" && m === "GET") {
+      if (state.marketsDown)
+        return send(res, 500, {
+          code: "XX000",
+          message: "internal error",
+          details: null,
+          hint: null,
+        });
+      if (req.headers.authorization && !claims)
+        return send(res, 401, {
+          code: "PGRST301",
+          message: "JWT expired",
+          details: null,
+          hint: null,
+        });
+      const rows = staffRole(claims) ? FIXTURE_BRAND_MARKETS : [];
+      const cols = (url.searchParams.get("select") ?? "*").split(",").map((c) => c.trim());
+      return send(
+        res,
+        200,
+        rows.map((r) => (cols[0] === "*" ? r : Object.fromEntries(cols.map((c) => [c, r[c]])))),
+      );
     }
 
     return send(res, 404, { error: "not in the fake", path: p });

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { AREAS } from "./areas";
 import { isPublicPath, PUBLIC_PATHS, safeNext, STAFF_ROUTES, withNext } from "./routes";
 
 const APP = fileURLToPath(new URL("../app/", import.meta.url));
@@ -60,6 +61,21 @@ describe("every page and route handler", () => {
 
   it("has no path both public and staff", () => {
     for (const route of Object.values(STAFF_ROUTES)) expect(isPublicPath(route.path)).toBe(false);
+  });
+});
+
+describe("the fifteen areas", () => {
+  it.each(AREAS)("$area has one route, at the sidebar's path, guarded by its own area", (entry) => {
+    const routes = Object.values(STAFF_ROUTES).filter((r) => r.area === entry.area);
+    expect(routes).toEqual([{ path: entry.path, area: entry.area, access: "r" }]);
+  });
+
+  it.each(AREAS)("$area's page renders the shell for its own area", (entry) => {
+    const [key] = Object.entries(STAFF_ROUTES).find(([, r]) => r.area === entry.area) ?? [];
+    const file = path.join(APP, entry.path === "/" ? "" : entry.path.slice(1), "page.tsx");
+    const source = readFileSync(file, "utf8");
+    expect(source).toContain(`requireStaff(STAFF_ROUTES.${key})`);
+    expect(source).toContain(`area="${entry.area}"`);
   });
 });
 

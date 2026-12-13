@@ -14,6 +14,22 @@ html[data-theme="dark"] {
   --av-fg-muted: var(--av-on-dark-muted);
   --av-bg: var(--av-surface-dark);
 }
+/* The admin's two themes (A3b): the same tokens, resolved by color-scheme (tokens.css light-dark()). */
+html[data-theme="admin-light"],
+html[data-theme="admin-dark"] {
+  background: var(--av-admin-page);
+  color: var(--av-admin-ink);
+  --av-fg: var(--av-admin-ink);
+  --av-fg-muted: var(--av-admin-ink-muted);
+  --av-bg: var(--av-admin-page);
+  --av-focus-ring: var(--av-admin-focus);
+}
+html[data-theme="admin-light"] {
+  color-scheme: light;
+}
+html[data-theme="admin-dark"] {
+  color-scheme: dark;
+}
 body {
   font-family: var(--av-font-en);
 }

@@ -61,6 +61,23 @@ export async function signInFully(page: Page, email: string, next?: string) {
 }
 
 /**
+ * In the shell (A3b), on an area's page: its heading, and the account menu's button naming the person
+ * and their role ("Fixture ops, Operations").
+ */
+export async function expectShell(page: Page, who: string, area = "Overview") {
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(area);
+  await expect(
+    page.getByRole("button", { name: `Your account: ${who}`, exact: true }),
+  ).toBeVisible();
+}
+
+/** Opens the top bar's account menu (set a password, sign out). */
+export async function openAccountMenu(page: Page) {
+  await page.getByRole("button", { name: /^Your account: / }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+}
+
+/**
  * Proof screenshots, only when PROOF_DIR is set (a folder in the OS temp folder, never the repo:
  * CLAUDE.md rule B). Fixture accounts only.
  */

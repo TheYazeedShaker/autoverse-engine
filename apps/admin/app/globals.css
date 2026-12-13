@@ -1,12 +1,12 @@
 /* The admin's styles: the design system as the consumer app and Storybook use it (self-hosted fonts,
    the --av-* tokens, Tailwind with the token bridge from @autoverse/ui), plus the admin's two themes.
-   Tokens only: every colour and size below is a token (the admin ramp is REV2's, in tokens.css).
+   Tokens only: every colour and size below is a token.
 
-   Until the shell brings its theme toggle (A3b), the theme follows the device setting:
-   - light: the admin's light surfaces (Mist page, panel cards; tokens.ts adminLight/adminLightRaised);
-   - dark: the admin ramp (base page, raised cards, its own ink; adminBase/adminRaised).
-   Each sets the contextual pair (--av-fg, --av-fg-muted, --av-bg) that Button and TextField read,
-   so controls invert with the surface and are never dark on dark. */
+   The theme (A3b): the --av-admin-* tokens resolve to the light or the dark theme by color-scheme
+   (tokens.css, light-dark()). The root layout sets data-theme on <html> from the person's choice (the
+   top bar's theme toggle, kept in a cookie); with no choice, color-scheme is "light dark" and the theme
+   follows the device. Each surface below publishes the contextual pair (--av-fg, --av-fg-muted, --av-bg)
+   that Button and TextField read, so controls invert with the surface and are never dark on dark. */
 @import "@autoverse/tokens/fonts.css";
 @import "@autoverse/tokens/css";
 @import "@autoverse/ui/styles.css";
@@ -14,60 +14,50 @@
 @source "../../../packages/ui/src";
 
 :root {
-  color-scheme: light;
-  --admin-page: var(--av-surface);
-  --admin-card: var(--av-surface-panel);
-  --admin-ink: var(--av-on-surface);
-  --admin-ink-muted: var(--av-on-surface-muted);
-  --admin-card-ink: var(--av-on-panel);
-  --admin-card-ink-muted: var(--av-on-panel-muted);
-  --av-bg: var(--admin-page);
-  --av-fg: var(--admin-ink);
-  --av-fg-muted: var(--admin-ink-muted);
+  color-scheme: light dark;
+  --av-bg: var(--av-admin-page);
+  --av-fg: var(--av-admin-ink);
+  --av-fg-muted: var(--av-admin-ink-muted);
+  --av-focus-ring: var(--av-admin-focus);
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --admin-page: var(--av-surface-admin-base);
-    --admin-card: var(--av-surface-admin-raised);
-    --admin-ink: var(--av-on-admin);
-    --admin-ink-muted: var(--av-on-admin-muted);
-    --admin-card-ink: var(--av-on-admin);
-    --admin-card-ink-muted: var(--av-on-admin-muted);
-    --av-focus-ring: var(--av-on-admin);
-  }
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 html {
-  background: var(--admin-page);
-  color: var(--admin-ink);
+  background: var(--av-admin-page);
+  color: var(--av-admin-ink);
   font-family: var(--av-font-en);
 }
 
-/* The page and the raised card publish their own pair, so anything inside reads the right ink. */
+/* The page and the panel publish their own pair, so anything inside reads the right ink. */
 .admin-page {
-  background: var(--admin-page);
-  color: var(--admin-ink);
-  --av-bg: var(--admin-page);
-  --av-fg: var(--admin-ink);
-  --av-fg-muted: var(--admin-ink-muted);
+  background: var(--av-admin-page);
+  color: var(--av-admin-ink);
+  --av-bg: var(--av-admin-page);
+  --av-fg: var(--av-admin-ink);
+  --av-fg-muted: var(--av-admin-ink-muted);
 }
 .admin-card {
-  background: var(--admin-card);
-  color: var(--admin-card-ink);
-  --av-bg: var(--admin-card);
-  --av-fg: var(--admin-card-ink);
-  --av-fg-muted: var(--admin-card-ink-muted);
+  background: var(--av-admin-panel);
+  color: var(--av-admin-ink);
+  --av-bg: var(--av-admin-panel);
+  --av-fg: var(--av-admin-ink);
+  --av-fg-muted: var(--av-admin-ink-muted);
 }
-/* The sign-in screen's side panel: the admin's darkest chrome in both themes (the approved sign-in
-   layout's dark side), with its own ink. */
+/* The sidebar and the sign-in screen's side panel: the admin's darkest chrome in both themes, with
+   its own ink. Its color-scheme is dark, so any admin token inside resolves to the dark theme. */
 .admin-brand-panel {
+  color-scheme: dark;
   background: var(--av-surface-admin-sidebar);
   color: var(--av-on-admin);
   --av-bg: var(--av-surface-admin-sidebar);
   --av-fg: var(--av-on-admin);
   --av-fg-muted: var(--av-on-admin-muted);
+  --av-focus-ring: var(--av-on-admin);
 }
 
 .admin-muted {
@@ -86,12 +76,32 @@ html {
   outline-offset: var(--av-space-2);
 }
 
-/* A form's message under the fields: the muted error ink on light, the admin ink on dark. */
+/* A form's message under the fields: the theme's error ink. */
 .admin-form-error {
-  color: var(--av-status-error);
+  color: var(--av-admin-error);
+}
+
+/* The theme toggle names the theme it switches to. The server can't know the device's theme, so the
+   label is chosen here: the chosen theme (data-theme) first, else the device's. */
+.admin-when-dark {
+  display: none;
+}
+:root[data-theme="dark"] .admin-when-light {
+  display: none;
+}
+:root[data-theme="dark"] .admin-when-dark {
+  display: inline;
 }
 @media (prefers-color-scheme: dark) {
-  .admin-form-error {
-    color: var(--av-on-admin);
+  :root:not([data-theme]) .admin-when-light {
+    display: none;
   }
+  :root:not([data-theme]) .admin-when-dark {
+    display: inline;
+  }
+}
+/* The toggle's dot: filled in the light theme (it offers dark), hollow in the dark one. */
+.admin-theme-dot {
+  border-color: currentColor;
+  background: light-dark(currentColor, transparent);
 }

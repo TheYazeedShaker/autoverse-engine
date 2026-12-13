@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readRoleMatrix } from "../../e2e/fake-stack/role-matrix.mjs";
 import { STAFF_ROUTES } from "../routes";
-import { PLATFORM_ROLES, ROLE_LABELS, STAFF_AREAS } from "./roles";
+import { AREA_LABELS, PLATFORM_ROLES, ROLE_LABELS, STAFF_AREAS } from "./roles";
 
 // The admin's lists against A2's migration: the enum, the role x area seed and the role labels. A
 // new role or area in the database fails here until the admin knows it.
@@ -21,6 +21,10 @@ describe("roles and areas match A2", () => {
 
   it("the role labels", () => {
     expect(matrix.labels).toEqual(ROLE_LABELS);
+  });
+
+  it("the area labels (the sidebar's names)", () => {
+    expect(matrix.areaLabels).toEqual(AREA_LABELS);
   });
 
   it("every role has an answer for every area", () => {

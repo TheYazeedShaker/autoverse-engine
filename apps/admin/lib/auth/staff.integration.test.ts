@@ -176,10 +176,16 @@ describe.each(routes)("the guarded route %s", (_name, route) => {
   });
 
   it("lets in active staff whose role may open it", async () => {
-    const { result } = await guard(await signInWithTotp(OPS.email), route.area, route.access);
+    // The first role the table lets open the route (not every area is ops's: Finance, Staff, …).
+    const role = ROLE_ORDER.find(
+      (r) => route.area === null || mayAccess(matrix, r, route.area, route.access),
+    );
+    if (!role) throw new Error(`no role may open ${route.path}`);
+    const member = byEmail(staffEmail(role));
+    const { result } = await guard(await signInWithTotp(member.email), route.area, route.access);
     expect(result).toEqual({
       kind: "allow",
-      staff: { userId: OPS.id, role: "ops", name: "Fixture ops" },
+      staff: { userId: member.id, role, name: `Fixture ${role.replace("_", " ")}` },
     });
   });
 
