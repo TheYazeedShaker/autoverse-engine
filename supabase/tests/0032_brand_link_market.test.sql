@@ -16,7 +16,8 @@
 --      studio_app, nothing else) are unchanged; the view returns each link's market, read as
 --      studio_app, which still can't read the table itself;
 --   5. a second apply is a no-op, on the table and on the view (no catalogue row rewritten);
---   6. not blind: a view, check, owner or schema that differs from the repo rolls the migration
+--   6. not blind: a view definition, owner, option or grant, a table column, grant or policy, a
+--      check, or a studio schema without the view, that differs from the repo rolls the migration
 --      back, with its own message.
 -- Run from the repository root, as CI runs it: section 6 reads the migration with psql's \set.
 -- A violation RAISES EXCEPTION. Rolls back, so no fixture data persists.
@@ -74,7 +75,9 @@ begin
   -- Nothing for the Data API roles or the Studio's role, on the table or on market.
   select string_agg(r || ' ' || p, ', ') into bad
     from unnest(array['anon', 'authenticated', 'studio_app']) r
-   cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p
+   cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']
+                     || case when current_setting('server_version_num')::int >= 170000
+                             then array['MAINTAIN'] else array[]::text[] end) p
    where has_table_privilege(r, 'accounts.organisation_brands', p)
       or (p in ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
           and has_column_privilege(r, 'accounts.organisation_brands', 'market', p));
@@ -214,7 +217,9 @@ begin
   end if;
   select string_agg(r || ' ' || p, ', ') into bad
     from unnest(array['anon', 'authenticated', 'service_role', 'studio_app']) r
-   cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p
+   cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']
+                     || case when current_setting('server_version_num')::int >= 170000
+                             then array['MAINTAIN'] else array[]::text[] end) p
    where has_table_privilege(r, 'accounts.studio_brands', p)
      and not (r = 'studio_app' and p = 'SELECT');
   if bad is not null then raise exception 'CRITICAL: accounts.studio_brands grants more than the live project: %', bad; end if;
@@ -313,6 +318,8 @@ savepoint t32_view_differs;
 drop view accounts.studio_brands;
 create view accounts.studio_brands with (security_invoker = false) as
   select ob.org_id, ob.brand_id, upper(ob.brand_id) as brand_name from accounts.organisation_brands ob;
+revoke all on accounts.studio_brands from public, anon, authenticated, service_role, studio_app;
+grant select on accounts.studio_brands to studio_app;
 do $$
 declare msg text := test_helpers.try((select body from t32_migration));
 begin
@@ -337,6 +344,66 @@ begin
   raise notice 'PASS: a view with another owner rolls the migration back';
 end $$;
 rollback to savepoint t32_owner_differs;
+
+savepoint t32_options_differ;
+alter view accounts.studio_brands reset (security_invoker);
+do $$
+declare msg text := test_helpers.try((select body from t32_migration));
+begin
+  if msg not like '%brand link market: accounts.studio_brands''s owner or options differ from the repo%' then
+    raise exception 'CRITICAL: a view without security_invoker=false was not refused: %', msg;
+  end if;
+  raise notice 'PASS: a view with other options rolls the migration back';
+end $$;
+rollback to savepoint t32_options_differ;
+
+savepoint t32_view_grants_differ;
+grant select on accounts.studio_brands to authenticated;
+do $$
+declare msg text := test_helpers.try((select body from t32_migration));
+begin
+  if msg not like '%brand link market: accounts.studio_brands''s grants differ from the repo%' then
+    raise exception 'CRITICAL: a view readable by authenticated was not refused: %', msg;
+  end if;
+  raise notice 'PASS: a view with more grants than the live project rolls the migration back';
+end $$;
+rollback to savepoint t32_view_grants_differ;
+
+savepoint t32_view_column_grant;
+grant select (market) on accounts.studio_brands to service_role;
+do $$
+declare msg text := test_helpers.try((select body from t32_migration));
+begin
+  if msg not like '%brand link market: accounts.studio_brands''s grants differ from the repo%' then
+    raise exception 'CRITICAL: a column grant on the view was not refused: %', msg;
+  end if;
+  raise notice 'PASS: a column grant on the view rolls the migration back';
+end $$;
+rollback to savepoint t32_view_column_grant;
+
+savepoint t32_table_grants_differ;
+grant select on accounts.organisation_brands to studio_app;
+do $$
+declare msg text := test_helpers.try((select body from t32_migration));
+begin
+  if msg not like '%brand link market: the grants or policies on accounts.organisation_brands differ from the repo%' then
+    raise exception 'CRITICAL: a table readable by studio_app was not refused: %', msg;
+  end if;
+  raise notice 'PASS: a table with more grants than the live project rolls the migration back';
+end $$;
+rollback to savepoint t32_table_grants_differ;
+
+savepoint t32_policy_differs;
+create policy t32_extra_read on accounts.organisation_brands for select to authenticated using (true);
+do $$
+declare msg text := test_helpers.try((select body from t32_migration));
+begin
+  if msg not like '%brand link market: the grants or policies on accounts.organisation_brands differ from the repo%' then
+    raise exception 'CRITICAL: an extra read policy was not refused: %', msg;
+  end if;
+  raise notice 'PASS: a table with another policy rolls the migration back';
+end $$;
+rollback to savepoint t32_policy_differs;
 
 savepoint t32_check_differs;
 alter table accounts.organisation_brands drop constraint organisation_brands_market_ck;

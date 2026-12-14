@@ -15,14 +15,15 @@
 --      - adds the column market text, nullable, with no default;
 --      - adds organisation_brands_market_ck: null, or 2 to 12 lowercase ASCII letters that are not
 --        internal, company or global (the address's reserved words);
---      - grants nothing. The table's grants, its owner, its policies and every existing column's
---        grants are compared before and after, and must be equal; market gets no column grant.
+--      - grants nothing. The table's owner, grants and policies must be the live project's (below)
+--        before the change, and everything about who may do what is compared before and after and
+--        must be equal; market gets no column grant.
 --        Whoever reads or writes the table by a table-level grant reads or writes market with it,
 --        as with every other column;
 --   2. accounts.studio_brands, one of the Studio's own views (ADR 0027), changed here on the
 --      owner's instruction of 2026-12-14 (amendment in ADR 0027):
---      - where it exists, its definition, options and owner are checked against the repo's copy of
---        the live view, below. Any difference rolls the whole migration back;
+--      - where it exists, its definition, options, owner and grants are checked against the repo's
+--        copy of the live view, below. Any difference rolls the whole migration back;
 --      - CREATE OR REPLACE VIEW adds market as a fourth column, after org_id, brand_id and
 --        brand_name, which keep their names, types and order. It keeps the view's owner, its
 --        grants and anything built on it; the options are restated as they are;
@@ -81,6 +82,24 @@ language sql stable as $fn$
    where c.oid = rel
 $fn$;
 
+-- Every grant on a table or view but its owner's own, as grantee:PRIVILEGE in order, then each
+-- column grant as column/grantee:PRIVILEGE. The owner's own entry is left out so the result doesn't
+-- depend on the Postgres version (17 adds MAINTAIN to it). Sections 1 and 2 compare it with the live
+-- project's grants as the repo records them.
+create function pg_temp.brand_link_market_grants(rel regclass) returns text
+language sql stable as $fn$
+  select coalesce(pg_catalog.string_agg(g, ',' order by g), '-')
+    from (select case when a.grantee = 0 then 'PUBLIC' else pg_catalog.pg_get_userbyid(a.grantee) end
+                 || ':' || a.privilege_type as g
+            from pg_catalog.pg_class c, pg_catalog.aclexplode(c.relacl) a
+           where c.oid = rel and a.grantee <> c.relowner
+          union all
+          select t.attname::text || '/' || case when a.grantee = 0 then 'PUBLIC' else pg_catalog.pg_get_userbyid(a.grantee) end
+                 || ':' || a.privilege_type
+            from pg_catalog.pg_attribute t, pg_catalog.aclexplode(t.attacl) a
+           where t.attrelid = rel and t.attnum > 0 and not t.attisdropped) x
+$fn$;
+
 -- =================================================================================================
 -- 1. accounts.organisation_brands.market and its check.
 -- =================================================================================================
@@ -107,7 +126,21 @@ begin
     raise exception 'brand link market: accounts.organisation_brands differs from the repo: %', cols;
   end if;
 
-  -- Who may do what with the table, before.
+  -- Who may do what with the table is the live project's, as the owner read it (2026-12-14): owner
+  -- postgres; service_role SELECT, INSERT, UPDATE and DELETE, and no other grant on the table or a
+  -- column; RLS on and not forced; one policy, organisation_brands_staff_read, permissive, FOR
+  -- SELECT to authenticated. Anything more would reach market too.
+  if pg_catalog.pg_get_userbyid((select c.relowner from pg_catalog.pg_class c where c.oid = tbl)) <> 'postgres'
+     or pg_temp.brand_link_market_grants(tbl)
+        is distinct from 'service_role:DELETE,service_role:INSERT,service_role:SELECT,service_role:UPDATE'
+     or not (select c.relrowsecurity and not c.relforcerowsecurity from pg_catalog.pg_class c where c.oid = tbl)
+     or (select pg_catalog.string_agg(p.polname::text || ' ' || p.polcmd::text || ' ' || p.polpermissive::text
+                                      || ' ' || p.polroles::regrole[]::text, '; ' order by p.polname)
+           from pg_catalog.pg_policy p where p.polrelid = tbl)
+        is distinct from 'organisation_brands_staff_read r true {authenticated}' then
+    raise exception 'brand link market: the grants or policies on accounts.organisation_brands differ from the repo: %',
+      pg_temp.brand_link_market_grants(tbl);
+  end if;
   acl_before := pg_temp.brand_link_market_state(tbl);
 
   -- The repo's check, printed back by Postgres from a temporary table that holds it.
@@ -165,8 +198,8 @@ do $view$
 declare
   -- The live view, as pg_get_viewdef printed it (owner's read-only query on the live project,
   -- 2026-12-14), and the same with market added at the end. Only market is new: the three
-  -- existing columns, the cars lookup and the security_invoker=false option are unchanged. Edit only with a new migration:
-  -- the second apply compares against them.
+  -- existing columns, the cars lookup and the security_invoker=false option are unchanged. Edit
+  -- only with a new migration: the second apply compares against them.
   before_sql constant text := $sql$
  SELECT org_id,
     brand_id,
@@ -223,6 +256,13 @@ begin
      or (select c.reloptions from pg_catalog.pg_class c where c.oid = vw) is distinct from want_options then
     raise exception 'brand link market: accounts.studio_brands''s owner or options differ from the repo: %', state_before;
   end if;
+  -- Its grants are the live project's: SELECT to studio_app, the Studio's role, and nothing else on
+  -- the view or a column. The view is on the Studio's closed list, so DB-1's assert (section 3)
+  -- skips it: this is its only check, and anything more would reach market too.
+  if pg_temp.brand_link_market_grants(vw) is distinct from 'studio_app:SELECT' then
+    raise exception 'brand link market: accounts.studio_brands''s grants differ from the repo: %',
+      pg_temp.brand_link_market_grants(vw);
+  end if;
 
   if have_def = after_def then
     raise notice 'brand link market: accounts.studio_brands already has market, nothing to change';
@@ -268,7 +308,8 @@ $view$;
 
 -- =================================================================================================
 -- 3. DB-1's assert, as every later migration runs it: nothing in the four adopted schemas is usable
---    by anon or authenticated, and every table there has RLS.
+--    by anon or authenticated, and every table there has RLS. It skips the Studio's objects, so
+--    accounts.studio_brands is checked by section 2 alone.
 -- =================================================================================================
 do $assert$
 declare bad text;
@@ -284,6 +325,7 @@ $assert$;
 -- =================================================================================================
 -- 4. Drop the helper and restore the settings from section 0.
 -- =================================================================================================
+drop function pg_temp.brand_link_market_grants(regclass);
 drop function pg_temp.brand_link_market_state(regclass);
 select pg_catalog.set_config('search_path', pg_catalog.current_setting('brand_link_market.search_path'), false);
 select pg_catalog.set_config('lock_timeout', pg_catalog.current_setting('brand_link_market.lock_timeout'), false);
