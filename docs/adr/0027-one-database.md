@@ -159,7 +159,7 @@ As the owner listed them on 2026-11-21, with the drift the owner approved on 202
 - the view stays on the closed list and stays the Studio's;
 - the migration pins the live definition, owner and options in the repo and rolls back if the live view differs. It uses `CREATE OR REPLACE VIEW`, which keeps the owner, the grants and anything built on the view;
 - it grants nothing to anyone, and checks the view's grants against the live ones (SELECT to `studio_app` only). DB-1's assert skips the view by the closed list, so this check is its only guard;
-- where the view doesn't exist (CI, Preview), it changes nothing. Test 0032 runs the change on a stand-in of the live view.
+- where the view doesn't exist (CI, Preview), the view step is skipped; the table still gets `market`. Test 0032 runs the view step on a stand-in of the live view.
 
 The Studio's own migration source still holds the three-column view. It adopts the four-column definition before it next changes the view: re-running a three-column `CREATE OR REPLACE` would fail, and a drop and re-create would lose `market`.
 

@@ -334,6 +334,9 @@ end $$;
 rollback to savepoint t32_view_differs;
 
 savepoint t32_owner_differs;
+-- CI's postgres is not a superuser: it may give an object to a role only if that role may create
+-- in its schema. Undone by the rollback below.
+grant create on schema accounts to service_role;
 alter view accounts.studio_brands owner to service_role;
 do $$
 declare msg text := test_helpers.try((select body from t32_migration));

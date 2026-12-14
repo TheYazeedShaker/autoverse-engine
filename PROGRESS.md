@@ -7,9 +7,12 @@
     - ADR 0027 amendment: the one Studio object an Engine migration changes, on the owner's instruction.
   - **Grants (unchanged, nothing added):** table: postgres (owner), service_role SELECT/INSERT/UPDATE/DELETE (the Nmesis admin, secret key), authenticated only the staff-read policy with no grant, anon and studio_app nothing. View: postgres (owner), studio_app SELECT. The Studio reads market through the view as its owner, so no grant is needed.
   - **Proof:** local Postgres 16 with a stand-in of the four schemas' relevant parts: the CI path (no view), the live path (the live definition and grants) and a second apply; test 0032's 19 checks pass. CI's run on Supabase's Postgres 17 is the proof of record.
-  - **Reviews:** security-review approve, no blocking; its hardening applied (the live grants pinned and checked, five more controls, PG17's MAINTAIN in the test, the ADR notes).
+  - **Reviews:**
+    - security-review: approve, no blocking; its hardening applied (the live grants pinned and checked, five more controls, PG17's MAINTAIN in the test, the ADR notes);
+    - code-reviewer: request changes, 2 blocking, both fixed: the test's owner-change control failed on CI's non-superuser postgres (CREATE on `accounts` granted to service_role inside its savepoint); the migration took the table's lock before the view's, so a live Studio read could deadlock with it (it now locks the view first). Also applied: grant options count in the pinned grants; the db-baseline README names the exception.
+  - **Drift check:** `accounts.organisation_brands` will show as "definition differs" (the new column and check are part of the table's entry), expected after this applies. Nothing goes in `later-objects.json`: no new object.
   - **Follow-ups (not in BACKLOG):** the Studio's own source adopts the four-column view; the admin's market edit (a client's public address) writes the audit log.
-  - **Next:** the owner reviews and merges the PR (the migration applies on merge), then sets the markets in the admin.
+  - **Next:** the owner reviews and squash-merges the PR (the migration applies on merge), then sets the markets in the Nmesis admin, which writes the table as service_role (no Engine code writes it yet).
 - 2026-12-13: admin wording, the Google switch and dark fields (G-ui), branch `fix/admin-wording-google-fields`, one PR into `main`. No new page and no layout change.
   - **Built:**
     - the product name: "Nmesis admin" (title, side panel), "Access is managed by a Nmesis owner.", the shell's product "Nmesis", and the TOTP enrolment's friendlyName and issuer. Nothing else in `apps/admin` shows "Autoverse". Only new enrolments get the new issuer; existing authenticator entries keep "Autoverse" and keep working;

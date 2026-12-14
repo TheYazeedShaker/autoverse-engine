@@ -83,19 +83,20 @@ language sql stable as $fn$
 $fn$;
 
 -- Every grant on a table or view but its owner's own, as grantee:PRIVILEGE in order, then each
--- column grant as column/grantee:PRIVILEGE. The owner's own entry is left out so the result doesn't
--- depend on the Postgres version (17 adds MAINTAIN to it). Sections 1 and 2 compare it with the live
--- project's grants as the repo records them.
+-- column grant as column/grantee:PRIVILEGE, with a * where it carries the grant option. The
+-- owner's own entry is left out so the result doesn't depend on the Postgres version (17 adds
+-- MAINTAIN to it). Sections 1 and 2 compare it with the live project's grants as the repo records
+-- them.
 create function pg_temp.brand_link_market_grants(rel regclass) returns text
 language sql stable as $fn$
   select coalesce(pg_catalog.string_agg(g, ',' order by g), '-')
     from (select case when a.grantee = 0 then 'PUBLIC' else pg_catalog.pg_get_userbyid(a.grantee) end
-                 || ':' || a.privilege_type as g
+                 || ':' || a.privilege_type || case when a.is_grantable then '*' else '' end as g
             from pg_catalog.pg_class c, pg_catalog.aclexplode(c.relacl) a
            where c.oid = rel and a.grantee <> c.relowner
           union all
           select t.attname::text || '/' || case when a.grantee = 0 then 'PUBLIC' else pg_catalog.pg_get_userbyid(a.grantee) end
-                 || ':' || a.privilege_type
+                 || ':' || a.privilege_type || case when a.is_grantable then '*' else '' end
             from pg_catalog.pg_attribute t, pg_catalog.aclexplode(t.attacl) a
            where t.attrelid = rel and t.attnum > 0 and not t.attisdropped) x
 $fn$;
@@ -115,6 +116,15 @@ declare
   acl_before text;
   acl_after text;
 begin
+  -- Lock the view first, where it exists. A Studio read locks the view, then the table behind it;
+  -- taking the table first (ALTER TABLE) and the view second (CREATE OR REPLACE VIEW, section 2)
+  -- would let such a read deadlock with this migration, and the read is the one Postgres would
+  -- fail. Locking a view locks the tables it reads too (organisation_brands and cars), in that
+  -- order, until commit. A lock not got within 1 s rolls the migration back (section 0).
+  if pg_catalog.to_regclass('accounts.studio_brands') is not null then
+    lock table accounts.studio_brands in access exclusive mode;
+  end if;
+
   -- The columns are the repo's: the baseline's four, or those four and market (a second apply).
   select string_agg(a.attname || ' ' || pg_catalog.format_type(a.atttypid, a.atttypmod)
                     || case when a.attnotnull then ' not null' else '' end, ', ' order by a.attnum)

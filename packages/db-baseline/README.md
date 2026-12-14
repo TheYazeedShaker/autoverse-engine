@@ -4,7 +4,7 @@ The DB-1 baseline (ADR 0027, `docs/runbooks/one-database.md`): the generator tha
 
 ## The closed list
 
-`studio-objects.json` is the AI Studio's closed list (ADR 0027 decision 10, D30): the Studio's own objects, which no Engine migration touches, and the shared objects, which the Engine adopts and keeps by contract. Matching is exact (schema, name, argument types, kind); there is no name pattern. A new Studio object joins it through an Engine PR, and ADR 0027's table follows it.
+`studio-objects.json` is the AI Studio's closed list (ADR 0027 decision 10, D30): the Studio's own objects, which no Engine migration touches (one exception, on the owner's instruction: `20261214120000_brand_link_market.sql` adds `market` to `accounts.studio_brands`; ADR 0027, _Amendment (2026-12-14)_), and the shared objects, which the Engine adopts and keeps by contract. Matching is exact (schema, name, argument types, kind); there is no name pattern. A new Studio object joins it through an Engine PR, and ADR 0027's table follows it.
 
 ## Regenerating the baseline
 
