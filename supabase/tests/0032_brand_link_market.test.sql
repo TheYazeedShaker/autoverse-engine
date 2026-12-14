@@ -12,8 +12,9 @@
 --   4. the view, on a stand-in of the live accounts.studio_brands (CI has none: the baseline never
 --      creates the Studio's objects, and 0027 §1 requires that): the migration adds market as the
 --      fourth column; org_id, brand_id and brand_name keep their names, types, order and every
---      row's values; the owner and grants are unchanged; the view returns each link's market, read
---      as studio_app;
+--      row's values; the owner (postgres), security_invoker=false and the grants (SELECT to
+--      studio_app, nothing else) are unchanged; the view returns each link's market, read as
+--      studio_app, which still can't read the table itself;
 --   5. a second apply is a no-op, on the table and on the view (no catalogue row rewritten);
 --   6. not blind: a view, check, owner or schema that differs from the repo rolls the migration
 --      back, with its own message.
@@ -142,8 +143,16 @@ reset role;
 -- The live view, exactly as the migration's before_sql: if the two ever differ, the \ir below
 -- raises "differs from the repo". Its owner and grants as on the live project.
 create view accounts.studio_brands as
-__STUDIO_BRANDS_BEFORE__
-__STUDIO_BRANDS_STANDIN_GRANTS__
+ SELECT org_id,
+    brand_id,
+    COALESCE(( SELECT max(c.brand_name) AS max
+           FROM accounts.cars c
+          WHERE c.brand_id = b.brand_id), brand_id) AS brand_name
+   FROM accounts.organisation_brands b;
+alter view accounts.studio_brands owner to postgres;
+alter view accounts.studio_brands set (security_invoker = false);
+revoke all on accounts.studio_brands from public, anon, authenticated, service_role, studio_app;
+grant select on accounts.studio_brands to studio_app;
 
 create temp table t32_rows on commit drop as select * from accounts.studio_brands;
 create temp table t32_view_state on commit drop as
@@ -190,18 +199,41 @@ begin
   raise notice 'PASS: the view keeps its three columns and rows, adds market, and keeps its owner and grants';
 end $$;
 
--- The Studio's role reads the new column (where the live view grants it SELECT).
+-- The live view's grants, exactly: its owner postgres, SELECT to studio_app, nothing else, and
+-- security_invoker=false, so the Studio reads market as the view's owner with no new grant.
+do $$
+declare bad text;
+begin
+  if (select relowner::regrole::text from pg_class where oid = 'accounts.studio_brands'::regclass) <> 'postgres'
+     or (select reloptions from pg_class where oid = 'accounts.studio_brands'::regclass)
+        is distinct from array['security_invoker=false'] then
+    raise exception 'FAIL: the view''s owner or options are not the live project''s';
+  end if;
+  if not has_table_privilege('studio_app', 'accounts.studio_brands', 'SELECT') then
+    raise exception 'CRITICAL: studio_app lost SELECT on accounts.studio_brands (the Studio would break)';
+  end if;
+  select string_agg(r || ' ' || p, ', ') into bad
+    from unnest(array['anon', 'authenticated', 'service_role', 'studio_app']) r
+   cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p
+   where has_table_privilege(r, 'accounts.studio_brands', p)
+     and not (r = 'studio_app' and p = 'SELECT');
+  if bad is not null then raise exception 'CRITICAL: accounts.studio_brands grants more than the live project: %', bad; end if;
+  if exists (select 1 from pg_attribute where attrelid = 'accounts.studio_brands'::regclass and attacl is not null) then
+    raise exception 'FAIL: a column of accounts.studio_brands has its own grant';
+  end if;
+  raise notice 'PASS: the view''s owner, option and grants are the live project''s';
+end $$;
+
+-- The Studio's role reads the new column, with no grant on the table behind it.
 set local role studio_app;
 do $$
 declare msg text;
 begin
-  if has_table_privilege('studio_app', 'accounts.studio_brands', 'SELECT') then
-    msg := test_helpers.try('select market from accounts.studio_brands');
-    if msg <> '' then raise exception 'FAIL: studio_app cannot read studio_brands.market: %', msg; end if;
-    raise notice 'PASS: studio_app reads market through the view';
-  else
-    raise notice 'PASS: studio_app holds no SELECT on the view, as on the live project';
-  end if;
+  msg := test_helpers.try('select market from accounts.studio_brands');
+  if msg <> '' then raise exception 'CRITICAL: studio_app cannot read studio_brands.market: %', msg; end if;
+  msg := test_helpers.try('select market from accounts.organisation_brands');
+  if msg not like '42501 %' then raise exception 'CRITICAL: studio_app reached the table itself: %', msg; end if;
+  raise notice 'PASS: studio_app reads market through the view, and not the table';
 end $$;
 reset role;
 
@@ -279,7 +311,7 @@ end $$;
 
 savepoint t32_view_differs;
 drop view accounts.studio_brands;
-create view accounts.studio_brands as
+create view accounts.studio_brands with (security_invoker = false) as
   select ob.org_id, ob.brand_id, upper(ob.brand_id) as brand_name from accounts.organisation_brands ob;
 do $$
 declare msg text := test_helpers.try((select body from t32_migration));

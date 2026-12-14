@@ -163,19 +163,31 @@ $table$;
 -- =================================================================================================
 do $view$
 declare
-  -- The live view, as pg_get_viewdef printed it under an empty search_path (owner's read-only
-  -- query, 2026-12-14), and the same with market added at the end. Edit only with a new migration:
+  -- The live view, as pg_get_viewdef printed it (owner's read-only query on the live project,
+  -- 2026-12-14), and the same with market added at the end. Only market is new: the three
+  -- existing columns, the cars lookup and the security_invoker=false option are unchanged. Edit only with a new migration:
   -- the second apply compares against them.
   before_sql constant text := $sql$
-__STUDIO_BRANDS_BEFORE__
+ SELECT org_id,
+    brand_id,
+    COALESCE(( SELECT max(c.brand_name) AS max
+           FROM accounts.cars c
+          WHERE c.brand_id = b.brand_id), brand_id) AS brand_name
+   FROM accounts.organisation_brands b;
 $sql$;
   after_sql constant text := $sql$
-__STUDIO_BRANDS_AFTER__
+ SELECT org_id,
+    brand_id,
+    COALESCE(( SELECT max(c.brand_name) AS max
+           FROM accounts.cars c
+          WHERE c.brand_id = b.brand_id), brand_id) AS brand_name,
+    market
+   FROM accounts.organisation_brands b;
 $sql$;
   -- The live view's options (null: none) and owner. Restated as they are: CREATE OR REPLACE VIEW
   -- sets a view's options to exactly those it names.
-  want_options constant text[] := __STUDIO_BRANDS_OPTIONS__;
-  want_owner constant name := '__STUDIO_BRANDS_OWNER__';
+  want_options constant text[] := array['security_invoker=false'];
+  want_owner constant name := 'postgres';
   vw regclass := pg_catalog.to_regclass('accounts.studio_brands');
   have_def text;
   before_def text;
