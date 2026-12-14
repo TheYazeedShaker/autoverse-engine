@@ -81,7 +81,7 @@ The full table-by-table map is in `docs/merge-map/data.md`.
 8. **More people become `authenticated`** on a database that holds PII and money: AI Studio members, and any self-sign-up. The runbook checks that Auth sign-ups are off, or intended. Policies that say `to authenticated using (true)` are re-checked in DB-1. On the AI Studio's objects, the owner checks them with the Studio (point 4).
 9. **Other credentials.** The configurator server, the AI Studio and the Nmesis backend hold service credentials that will reach Engine tables. Each moves to its own least-privilege credential before Engine leads land there (A8); the steps are with the owner. Function secrets are project-wide too: every function deployed to the project can read every secret, the Engine's included. Before A8, the owner confirms that each function deployed there (H3 lists them) is one this repo reviews, or one trusted with those secrets.
 10. **The AI Studio's objects are the Studio's, and the Engine leaves them alone** (owner, D30). The list is below.
-    - **Engine migrations never alter, re-grant or drop them.** They are not in the baseline, and the grant rules, the asserting block and the drift check skip them by the closed list.
+    - **Engine migrations never alter, re-grant or drop them.** They are not in the baseline, and the grant rules, the asserting block and the drift check skip them by the closed list. One exception, on the owner's instruction: `accounts.studio_brands` (see _Amendment (2026-12-14)_ below).
     - **The Studio's own migrations** (`studio.__studio_migrations`) stay the only place they change. A new Studio object in `accounts` joins the list through an Engine PR; until then, the drift check reports it.
     - **The Studio's migration runner is one of point 9's credentials.** Before A8 it runs as its own role, which owns only the Studio's objects. That role has no ownership of, or privilege on, `public`, `app_auth` or the adopted objects beyond the shared contract; no `BYPASSRLS`; and no membership of `postgres`. H2 records the role it uses today.
     - **The whole `studio` schema is the Studio's.** No Engine migration creates, alters or drops anything in it.
@@ -151,3 +151,16 @@ As the owner listed them on 2026-11-21, with the drift the owner approved on 202
 - The Engine's project ref, already published (ADR 0008), becomes the Preview project.
 
 **Runbook:** `docs/runbooks/one-database.md`.
+
+## Amendment (2026-12-14): one change to a Studio view, on the owner's instruction
+
+`accounts.studio_brands` gains a fourth column, `market`, from the new `accounts.organisation_brands.market` (migration `20261214120000_brand_link_market.sql`). The Studio builds each client's address from it instead of reading the market out of the brand id. This is the one Engine migration that changes a Studio object, by the owner's instruction:
+
+- the view stays on the closed list and stays the Studio's;
+- the migration pins the live definition, owner and options in the repo and rolls back if the live view differs. It uses `CREATE OR REPLACE VIEW`, which keeps the owner, the grants and anything built on the view;
+- it grants nothing to anyone, and checks the view's grants against the live ones (SELECT to `studio_app` only). DB-1's assert skips the view by the closed list, so this check is its only guard;
+- where the view doesn't exist (CI, Preview), the view step is skipped; the table still gets `market`. Test 0032 runs the view step on a stand-in of the live view.
+
+The Studio's own migration source still holds the three-column view. It adopts the four-column definition before it next changes the view: re-running a three-column `CREATE OR REPLACE` would fail, and a drop and re-create would lose `market`.
+
+Any other change to a Studio object still needs its own owner instruction.
