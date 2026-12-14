@@ -151,3 +151,14 @@ As the owner listed them on 2026-11-21, with the drift the owner approved on 202
 - The Engine's project ref, already published (ADR 0008), becomes the Preview project.
 
 **Runbook:** `docs/runbooks/one-database.md`.
+
+## Amendment (2026-12-14): one change to a Studio view, on the owner's instruction
+
+`accounts.studio_brands` gains a fourth column, `market`, from the new `accounts.organisation_brands.market` (migration `20261214120000_brand_link_market.sql`). The Studio builds each client's address from it instead of reading the market out of the brand id. This is the one Engine migration that changes a Studio object, by the owner's instruction:
+
+- the view stays on the closed list and stays the Studio's;
+- the migration pins the live definition, owner and options in the repo and rolls back if the live view differs. It uses `CREATE OR REPLACE VIEW`, which keeps the owner, the grants and anything built on the view;
+- it grants nothing to anyone;
+- where the view doesn't exist (CI, Preview), it changes nothing. Test 0032 runs the change on a stand-in of the live view.
+
+Any other change to a Studio object still needs its own owner instruction.
