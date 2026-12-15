@@ -200,6 +200,25 @@ wrapper per function, never by a table grant. The pattern is
 Rows with no consent record (D22) are labelled in every row: `source` names where they came from
 (`legacy-configurator`) and `consent_recorded` is false.
 
+## The crosswalk and `brand_uuid` on adopted tables
+
+`public.legacy_ids` (A10, `20261216220000_catalogue_expand.sql`) maps each Nmesis and showcase
+key (brand, model, trim, colour, interior, CDN prefix) to Engine ids (D25). Staff read it through
+`public.admin_catalogue_crosswalk(brand, model)`; A11's job writes it.
+
+An adopted table gets its Engine brand as a **nullable** `brand_uuid` (ADR 0027 point 5): no
+default, and a foreign key to `public.brands` (`on delete restrict`) added `NOT VALID` and never
+validated in the same migration, so no existing row is read, checked or changed and the live
+writers (which name their columns) are untouched. Add its foreign-key constraint to
+`packages/db-baseline/later-objects.json`. No index there until the backfill has run (build it
+`concurrently`), and no brand-read policy until the backfill is verified. A test that pins such a
+table's columns (as 0032 does for `accounts.organisation_brands`) lists the new column.
+
+New Engine tables with no browser path (the crosswalk, `configurator_configs`, `embed_hosts`,
+`option_prices`, `price_history`, `stock`) are closed to everyone but their owner:
+`revoke all on table ... from public, anon, authenticated, service_role;` by name, RLS on and no
+policy. Staff read them through RPCs; a server job that writes one brings its own grant.
+
 ## `app_auth` — never expose it
 
 The RLS helpers (`app_auth.current_brand_id()`, `app_auth.is_autoverse_staff()`,

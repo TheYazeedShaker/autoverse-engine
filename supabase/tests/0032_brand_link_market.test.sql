@@ -1,7 +1,8 @@
 -- 0032_brand_link_market.test.sql
 -- Migration 20261214120000_brand_link_market.sql. Proves:
 --   1. the table: the four existing columns unchanged, then market (nullable text, no default), and
---      its one check, the repo's, validated;
+--      its one check, the repo's, validated (then A10's brand_uuid, which this test drops again
+--      before it applies the migration a second time);
 --   2. the grants: as before the migration. service_role (the admin's and the Studio's server-side
 --      role on the table) reads and writes every column, market included, through its table-level
 --      grant; anon, authenticated and studio_app hold nothing on the table or on market; the one
@@ -45,7 +46,9 @@ begin
     into got
     from pg_attribute a
    where a.attrelid = 'accounts.organisation_brands'::regclass and a.attnum > 0 and not a.attisdropped;
-  if got is distinct from 'org_id uuid not null, brand_id text not null, added_at timestamp with time zone not null default, added_by text, market text' then
+  -- brand_uuid: A10 (20261216220000_catalogue_expand.sql), nullable with no default; dropped again
+  -- after this section, so this file's migration re-applies to the shape it was written for.
+  if got is distinct from 'org_id uuid not null, brand_id text not null, added_at timestamp with time zone not null default, added_by text, market text, brand_uuid uuid' then
     raise exception 'FAIL: accounts.organisation_brands columns: %', got;
   end if;
 
@@ -61,6 +64,11 @@ begin
   end if;
   raise notice 'PASS: market is nullable text after the four existing columns, with the repo''s check';
 end $$;
+
+-- 20261214120000 checks organisation_brands against the columns it was written for (the baseline's
+-- four, then market). A10 (20261216220000) added brand_uuid after it, so take that column away
+-- here, inside this test's transaction (rolled back at the end), before sections 4 to 6 apply it again.
+alter table accounts.organisation_brands drop column brand_uuid;
 
 -- ---- 2. the grants ----
 do $$

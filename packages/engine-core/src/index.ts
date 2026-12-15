@@ -29,11 +29,14 @@ export type {
   ModelRow,
   PublishState,
   RecycleBinRow,
+  SaleStatus,
   SoftDeleteEntity,
   SpecRowRow,
   SpecRowScope,
   TrimRow,
 } from "./database.types";
+
+export { CATALOGUE_WRITE_RPCS } from "./database.types";
 
 export {
   BrandRepository,
@@ -56,12 +59,17 @@ export type {
 
 export type {
   BrandDailyRow,
+  ConfiguratorConfigRow,
+  ConfiguratorConfigVersionRow,
   CountMap,
+  CrosswalkRow,
   DatabaseReadFunctions,
   FailingStreakRow,
   HourlyOpensRow,
+  LegacyKind,
   LegacyLeadRow,
   LegacySource,
+  LegacySystem,
   PeriodTotalsRow,
   UptimeRow,
   WeekdayHourOpensRow,
