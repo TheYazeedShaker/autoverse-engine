@@ -53,3 +53,22 @@ export type {
   LedgerValue,
   ResolvedTrimStats,
 } from "./repositories";
+
+export type {
+  BrandDailyRow,
+  CountMap,
+  DatabaseReadFunctions,
+  FailingStreakRow,
+  HourlyOpensRow,
+  LegacyLeadRow,
+  LegacySource,
+  PeriodTotalsRow,
+  UptimeRow,
+  WeekdayHourOpensRow,
+} from "./database.read-rpcs.types";
+export {
+  LEGACY_LEADS_MAX_LIMIT,
+  LEGACY_LEADS_MAX_OFFSET,
+  READ_RPC_AREA,
+  READ_RPC_MAX_DAYS,
+} from "./database.read-rpcs.types";
