@@ -11,6 +11,10 @@
         "trigger brochures.model_ids.model_ids_set_updated_at",
         "rls brochures.model_ids"
       ]
+    },
+    {
+      "migration": "20261215120000_staff_write_pattern.sql",
+      "objects": ["trigger accounts.organisation_brands.organisation_brands_audit"]
     }
   ]
 }

@@ -343,17 +343,37 @@ function revokeTable(e, name, columns) {
  * The REVOKEs inside function bodies and DO blocks (and the bodies nested in them), applied after
  * the file's top-level statements: a REVOKE only takes away, so applying it late can make a
  * re-grant later in the same file read as missing (a false alarm), never keep a grant live lacks.
- * A REVOKE in dynamic SQL (inside a string) can't be read, so it throws.
+ * A REVOKE in dynamic SQL (inside a string) can't be read, so it throws, unless it takes away write
+ * privileges only (see below).
  */
 function applyHiddenRevokes(state, bodies, role, file) {
   for (const body of bodies) {
     for (const literal of body.match(/'(?:[^']|'')*'/g) ?? []) {
       // A whole statement, or the start of one built from pieces ('revoke all on ' || t || ...).
-      if (/\brevoke\s[\s\S]*\sfrom\s/i.test(literal) || /^'\s*revoke\b/i.test(literal))
+      if (!/\brevoke\s[\s\S]*\sfrom\s/i.test(literal) && !/^'\s*revoke\b/i.test(literal)) continue;
+      // A dynamic REVOKE of write privileges only (insert, update, delete, truncate): its tables and
+      // roles can't be read, so take those privileges from every table in the model. That can only
+      // remove; and the model answers reads (canSelect) and calls (canExecute), which no write
+      // privilege changes, so it can't hide a grant live lacks. Anything else still fails loudly.
+      const writes =
+        /^'\s*revoke\s+((?:insert|update|delete|truncate)(?:\s*,\s*(?:insert|update|delete|truncate))*)\s+on\b/i.exec(
+          literal,
+        );
+      if (writes) {
+        const privileges = writes[1].toLowerCase().split(/\s*,\s*/);
+        for (const e of state.tables.values())
+          for (const priv of privileges) {
+            e.table.delete(priv);
+            e.columns.delete(priv);
+          }
+        continue;
+      }
+      {
         throw new Error(
           `${file}: a REVOKE in dynamic SQL can't be read here, so a grant it takes away would ` +
             "still count. Revoke by name, in the migration's own SQL.",
         );
+      }
     }
     const nested = [];
     for (const statement of stripSql(body, nested).split(";")) {
