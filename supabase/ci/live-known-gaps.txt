@@ -4,23 +4,37 @@
 #   file   table (the first refusal: "permission denied for table <name>")   privilege   role   closes by
 # "closes by": grant = a G-db migration granting it by name, column by column, behind the table's
 # RLS; test = a change to the test (the role must never read the table, so it should expect the
-# grant layer's refusal, or read as postgres). A dead-letter or routing table gets a grant only
-# for staff and only by column. When a gap closes, take its line off, or the job fails because
-# the listed test now passes (or fails on another table: the next gap behind it gets its own line).
+# grant layer's refusal, or read as postgres); +service_role = see below. A dead-letter or routing
+# table gets a grant only for staff and only by column. When a gap closes, take its line off, or
+# the job fails because the listed test now passes (or fails on another table: the next gap behind
+# it gets its own line).
 # Predicted by reading the tests and the migrations; the first live-like CI run confirms the list.
-# Re-predicted with service_role's defaults revoked too (live, 2026-12-15): no change. In these
-# tests service_role reaches public only through functions that run as their owner and are
-# granted to it by name, or where the test accepts a refusal (0026); the first refusal in each
-# listed test is still the one below. The job worker's own table reads are not SQL tests: the
-# phase gate covers them once it runs live-like (supabase/README.md).
+# Re-predicted with service_role's defaults revoked too (live, 2026-12-15): the same 13 tests, each
+# on the same first refusal, because each test stops at its first error. Behind that refusal,
+# 0003 to 0008 write public tables directly as service_role inside test_helpers.try() and raise
+# CRITICAL when refused, which this job fails on whether listed or not. So the PR that closes one
+# of them must also grant service_role what its section writes (by column, as narrow as the
+# statement, with SELECT on the columns each WHERE reads) or change the test:
+#   0003  models: INSERT, UPDATE, DELETE
+#   0004  vocabulary_registry: INSERT; option_assignments: INSERT, DELETE
+#   0005  invoices: UPDATE (then SELECT); brand_market_private: UPDATE
+#   0006  brand_themes: UPDATE
+#   0007  content_blocks: UPDATE (then SELECT); assets: INSERT
+#   0008  leads: INSERT, UPDATE; event_dlq: DELETE (then SELECT). Its lead_activities DELETE
+#         expects the append-only refusal: change the test to accept "permission denied" too (as
+#         0026 does), never grant DELETE on an append-only table.
+# Elsewhere service_role reaches public only through functions that run as their owner and are
+# granted to it by name (0009, 0014, 0015), or where the test accepts a refusal (0026). The job
+# worker's own table reads are not SQL tests: the phase gate covers them once it runs live-like
+# (supabase/README.md).
 0001_tenancy_isolation.test.sql             public.brands                SELECT  authenticated  grant
 0002_rls_hardening.test.sql                 public.brands                SELECT  authenticated  grant
-0003_catalog.test.sql                       public.models                SELECT  authenticated  grant
-0004_options_ledger.test.sql                public.option_assignments    SELECT  authenticated  grant
-0005_control_plane.test.sql                 public.subscriptions         SELECT  authenticated  grant
-0006_theming.test.sql                       public.brand_themes          SELECT  authenticated  grant
-0007_content.test.sql                       public.content_blocks        SELECT  authenticated  grant
-0008_leads_events.test.sql                  public.leads                 SELECT  authenticated  grant
+0003_catalog.test.sql                       public.models                SELECT  authenticated  grant+service_role
+0004_options_ledger.test.sql                public.option_assignments    SELECT  authenticated  grant+service_role
+0005_control_plane.test.sql                 public.subscriptions         SELECT  authenticated  grant+service_role
+0006_theming.test.sql                       public.brand_themes          SELECT  authenticated  grant+service_role
+0007_content.test.sql                       public.content_blocks        SELECT  authenticated  grant+service_role
+0008_leads_events.test.sql                  public.leads                 SELECT  authenticated  grant+service_role
 0010_jobs.test.sql                          public.jobs                  SELECT  authenticated  grant-or-test
 0013_job_worker.test.sql                    public.event_dlq             SELECT  authenticated  grant-or-test
 0015_worker_schedule_and_routing.test.sql   public.brand_market_private  SELECT  authenticated  grant

@@ -18,10 +18,12 @@
 --   tables     TRUNCATE, REFERENCES, TRIGGER, MAINTAIN (no SELECT, INSERT, UPDATE or DELETE)
 --   sequences  nothing
 --   functions  nothing
+--   (the read had rows for tables only, so types get nothing too)
 -- So it revokes everything, then grants back the four the live project keeps. What it leaves:
---   - PUBLIC keeps Postgres's global default EXECUTE on new functions (a schema-scoped default
---     can't remove it), so a function is callable until a migration revokes it from PUBLIC, and
---     then only through a grant by name. Not yet read from live (supabase/README.md);
+--   - postgres's defaults for every schema (namespace 0), which a schema's can only add to. It
+--     assumes there are none, live or here, so PUBLIC keeps Postgres's built-in EXECUTE on new
+--     functions: a function is callable until a migration revokes it from PUBLIC, and then only
+--     through a grant by name. Not yet read from live (supabase/README.md);
 --   - supabase_admin's default privileges, which no project can change (they reach only objects
 --     supabase_admin creates; the migrations run as postgres).
 -- MAINTAIN needs Postgres 17 (supabase/config.toml major_version; the live project's too).
@@ -38,3 +40,6 @@ alter default privileges for role postgres in schema public
 
 alter default privileges for role postgres in schema public
   revoke all on functions from anon, authenticated, service_role;
+
+alter default privileges for role postgres in schema public
+  revoke all on types from anon, authenticated, service_role;

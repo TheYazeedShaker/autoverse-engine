@@ -4,8 +4,8 @@
 -- privileges in public, and that they reached the migrations:
 --   1. postgres's default privileges in public, for anon, authenticated and service_role, are
 --      exactly what the owner read from the live project (2026-12-15): TRUNCATE, REFERENCES,
---      TRIGGER and MAINTAIN on tables, nothing on sequences or functions. The local stack's own
---      defaults (everything, for all three) fail this, so the check is not blind;
+--      TRIGGER and MAINTAIN on tables, nothing on sequences, functions or types. The local stack's
+--      own defaults (everything, for all three) fail this, so the check is not blind;
 --   2. every public table and view the migrations made is owned by postgres, so these are the
 --      defaults that applied to them (not supabase_admin's, which no project can change);
 --   3. a table, sequence and function postgres creates now: none of the three roles can read,

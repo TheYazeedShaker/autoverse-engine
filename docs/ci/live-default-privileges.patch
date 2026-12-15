@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
-index 3f8b94d..4283fc2 100644
+index 3f8b94d..225dcc9 100644
 --- a/.github/workflows/ci.yml
 +++ b/.github/workflows/ci.yml
 @@ -67,6 +67,10 @@ jobs:
@@ -55,9 +55,9 @@ index 3f8b94d..4283fc2 100644
        - uses: actions/setup-node@v4
        - run: pnpm install --frozen-lockfile
 +      # The local stack's own default privileges, for now (supabase/README.md). The worker reads
-+      # and updates event_dlq and lead_dlq directly as service_role, which no migration grants it,
-+      # so with the live project's defaults the gate fails on every PR, as the replay fails live.
-+      # The PR that grants them adds isolation-live's copy step here.
++      # and updates event_dlq and lead_dlq, and writes events, directly as service_role, which no
++      # migration grants it, so with the live project's defaults the gate fails on every PR, as
++      # the replay fails live. The PR that grants all three adds isolation-live's copy step here.
        # The job worker does the replay through the API (PostgREST behind kong), so this starts more
        # than Postgres. Everything the gate doesn't use is left out to keep the job fast.
        - name: Start a throwaway Supabase (Postgres + API) and apply every migration

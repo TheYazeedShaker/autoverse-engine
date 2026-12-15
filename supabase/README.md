@@ -30,18 +30,23 @@ Rules:
 - **A table the signed-in user reads needs a grant by name, by column.** Anything an app reads
   under the user's JWT gets its grant in a migration, by name and as narrow as the read: SELECT to
   `authenticated` on the columns it selects and filters on, and EXECUTE on any function it, or a
-  policy it meets, calls as the reader. The local stack's default privileges give anon and
-  authenticated every privilege on each new public table; the live project's give them nothing.
-  So a missing grant passes every test on the local stack and fails live.
+  policy it meets, calls as the reader. The local stack's default privileges give anon,
+  authenticated and service_role every privilege on each new public table; the live project's
+  give them none the Data API uses. So a missing grant passes every test on the local stack and
+  fails live.
   `20261213120000_admin_read_grants.sql` is the pattern; test 0031 shows how a test models the
   live privileges for the tables it reads. Three checks catch a missing one: the admin's
   select-list contract test (`apps/admin/lib/grants/grants.contract.test.ts`), the admin's fake
   stack in the browser tests (it refuses an ungranted column as PostgREST does), and the SQL tests
   run with the live default privileges (below). The first two read the columns and functions the
   admin names; only the SQL tests see what a policy calls as the reader, and USAGE on a schema
-  other than public. The server is no exception: the live project gives `service_role` nothing
-  on a new public table either, so a table the server reads or writes directly (not through a
-  function that runs as its owner) needs its grant to `service_role` by name, too.
+  other than public. The server is no exception: a table the server reads or writes directly as
+  `service_role` (not through a function that runs as its owner) needs its grant to
+  `service_role` by name, too, including SELECT on the columns an upsert's conflict target, a
+  filter or a returned row uses. No check catches a missing one yet: the two admin checks model
+  `authenticated`; the SQL tests' own service_role writes (0003 to 0008) sit behind each test's
+  first refusal today (`supabase/ci/live-known-gaps.txt`) and don't run the server's code; and
+  `phase-gate` keeps the local defaults (below).
 - Never disable RLS to "make it work" — fix the policy.
 
 ## The isolation test
@@ -63,10 +68,10 @@ Run it locally (needs Docker and the Supabase CLI):
 
 ### With the live project's default privileges
 
-The live project gives anon, authenticated and service_role nothing on a new table, sequence or
-function in `public`, apart from TRUNCATE, REFERENCES, TRIGGER and MAINTAIN on tables, which the
-Data API doesn't use (read from the live project, 2026-12-15). The local stack gives them
-everything. The `isolation-live` job starts its database the live way (once the owner applies
+The live project's default privileges in `public` give anon, authenticated and service_role
+nothing by name on a new table, sequence or function, apart from TRUNCATE, REFERENCES, TRIGGER
+and MAINTAIN on tables, which the Data API doesn't use (read from the live project, 2026-12-15).
+The local stack gives them everything. The `isolation-live` job starts its database the live way (once the owner applies
 `docs/ci/live-default-privileges.patch`): it copies `supabase/ci/live-default-privileges.sql` to
 `supabase/roles.sql`, which the CLI runs as postgres when it creates the database, just before
 the migrations. `supabase/ci/check-live-default-privileges.sql` proves the defaults are exactly
@@ -77,13 +82,17 @@ and its canaries keep the local defaults: they test RLS itself, with no grant la
 it, which is also how a table the live project made before its defaults changed is reached.
 
 The `phase-gate` job keeps the local defaults too, for now. The job worker it runs reads and
-updates `event_dlq` and `lead_dlq` directly as service_role
+updates `event_dlq` and `lead_dlq`, and writes `events`, directly as service_role
 (`services/job-worker/supabase-store.ts`), and no migration grants service_role those tables, so
 with the live defaults the gate fails on every PR, as the worker's dead-letter replay fails live.
-It gets the same copy step in the PR that grants them.
+It gets the same copy step in the PR that grants all three. The gate doesn't run
+`services/validate-theme`, whose `brand_themes` write needs its own check.
 
-Not yet read from the live project: whether PUBLIC keeps Postgres's default EXECUTE on a new
-function (a database-wide default privilege, outside `public`'s). The CI file assumes it does.
+Not yet read from the live project: postgres's default privileges for every schema (namespace 0),
+which a schema's defaults can only add to. The CI file assumes there are none, so PUBLIC keeps
+Postgres's built-in EXECUTE on a new function (callable by every role until a migration revokes
+it), and no such default reaches service_role. The DB-1 baseline's assertion rules out one that
+grants anon or authenticated anything, for the roles that own its four schemas.
 
 Locally, on a database created after the copy (`roles.sql` runs only when the database is
 created, so stop a running one with `supabase stop --no-backup` first):
