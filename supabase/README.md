@@ -185,6 +185,21 @@ wrapper per function, never by a table grant. The pattern is
    brand user get 42501; every cap is refused one day over and allowed at it; a second apply
    changes nothing.
 
+**A read that returns personal data** (leads; the pattern is `public.admin_legacy_leads` in
+`20261216180000_leads_expand.sql`, tests in `0035_leads_expand.test.sql`): the same steps, plus
+
+- the area is `leads`, so the table decides who reads (owner, ops, sales, marketing);
+- phone and email go out only through `app_auth.mask_phone` and `app_auth.mask_email`, for every
+  role; free text that may hold a number (staff notes) is not returned, only whether there is
+  any. A raw value is never in a read: the reveal is its own audited RPC (A9, D7 rule 3);
+- paged: `p_limit` 1 to 200 and `p_offset` 0 to 10000, refused outside with 22023, newest first,
+  with `total_count`;
+- the test checks the masks exactly and that no output row contains any fixture's raw phone,
+  digits, email, local part or notes.
+
+Rows with no consent record (D22) are labelled in every row: `source` names where they came from
+(`legacy-configurator`) and `consent_recorded` is false.
+
 ## `app_auth` — never expose it
 
 The RLS helpers (`app_auth.current_brand_id()`, `app_auth.is_autoverse_staff()`,
