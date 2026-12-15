@@ -13,6 +13,7 @@
   - **Drift check:** `accounts.organisation_brands` will show as "definition differs" (the new column and check are part of the table's entry), expected after this applies. Nothing goes in `later-objects.json`: no new object.
   - **Follow-ups (not in BACKLOG):** the Studio's own source adopts the four-column view; the admin's market edit (a client's public address) writes the audit log.
   - **Next:** the owner reviews and squash-merges the PR (the migration applies on merge), then sets the markets in the Nmesis admin, which writes the table as service_role (no Engine code writes it yet).
+- 2026-12-13: #106 (admin wording, the Google switch, dark fields) merged by the owner. `ADMIN_GOOGLE_SIGNIN` stays unset (Google off) until the owner switches it on. BACKLOG #20 `FOCUS-RING-OUTLINE` added on the owner's instruction (docs PR `docs/backlog-focus-ring-outline`, waiting for the owner's merge). Next: A4a, from its own prompt.
 - 2026-12-13: admin wording, the Google switch and dark fields (G-ui), branch `fix/admin-wording-google-fields`, one PR into `main`. No new page and no layout change.
   - **Built:**
     - the product name: "Nmesis admin" (title, side panel), "Access is managed by a Nmesis owner.", the shell's product "Nmesis", and the TOTP enrolment's friendlyName and issuer. Nothing else in `apps/admin` shows "Autoverse". Only new enrolments get the new issuer; existing authenticator entries keep "Autoverse" and keep working;
