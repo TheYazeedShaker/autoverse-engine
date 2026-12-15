@@ -1,0 +1,175 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { ACTIONS, ACTION_NAMES, prepare, SOFT_DELETE_AREA, type ActionName } from "./registry.ts";
+
+const ID = "11111111-2222-3333-4444-555555555555";
+const ORG = "66666666-7777-8888-9999-000000000000";
+const TRACE = "trace-0001-abcd";
+
+function ok(action: ActionName, input: unknown) {
+  const result = prepare(action, input, "input");
+  if (!result.ok) throw new Error(JSON.stringify(result.issues));
+  return result.call;
+}
+
+function issues(action: ActionName, input: unknown) {
+  const result = prepare(action, input, "input");
+  if (result.ok) throw new Error("expected a validation failure");
+  return result.issues;
+}
+
+describe("soft_delete and restore", () => {
+  it.each(["soft_delete", "restore"] as const)("%s maps to its RPC with the trace id", (action) => {
+    const call = ok(action, { entity: "model", id: ID });
+    expect(call.rpc).toBe(`admin_${action}`);
+    expect(call.access).toBe("w");
+    expect(call.area).toBe("catalogue");
+    expect(call.args(TRACE)).toEqual({ p_entity: "model", p_id: ID, p_trace_id: TRACE });
+    expect(call.logIds).toEqual({ entity: "model", id: ID });
+    expect(ok(action, { entity: "brand", id: ID }).area).toBe("clients");
+  });
+
+  it.each(["soft_delete", "restore"] as const)("%s refuses bad input with field messages", (a) => {
+    expect(issues(a, { entity: "trim", id: ID })).toEqual([
+      { path: "input.entity", message: "entity must be brand or model" },
+    ]);
+    expect(issues(a, { entity: "brand", id: "not-a-uuid" })).toEqual([
+      { path: "input.id", message: "id must be a UUID" },
+    ]);
+    expect(issues(a, { entity: "brand" })[0]?.path).toBe("input.id");
+    // Unknown keys are refused, never passed through.
+    expect(issues(a, { entity: "brand", id: ID, deleted_by: ID })[0]?.path).toBe("input");
+    expect(issues(a, null).length).toBeGreaterThan(0);
+  });
+});
+
+describe("set_brand_link_market", () => {
+  const input = { organisation_id: ORG, brand_id: "demo-brand", market: "eg" };
+
+  it("maps to its RPC in the clients area", () => {
+    const call = ok("set_brand_link_market", input);
+    expect(call.rpc).toBe("admin_set_brand_link_market");
+    expect(call.area).toBe("clients");
+    expect(call.args(TRACE)).toEqual({
+      p_organisation_id: ORG,
+      p_brand_id: "demo-brand",
+      p_market: "eg",
+      p_trace_id: TRACE,
+    });
+    // The market value is not an id: it stays out of the logs.
+    expect(call.logIds).toEqual({ organisation_id: ORG, brand_id: "demo-brand" });
+  });
+
+  it("clears the market only with an explicit null", () => {
+    expect(ok("set_brand_link_market", { ...input, market: null }).args(TRACE)).toMatchObject({
+      p_market: null,
+    });
+    expect(issues("set_brand_link_market", { organisation_id: ORG, brand_id: "x" })[0]?.path).toBe(
+      "input.market",
+    );
+  });
+
+  it.each([
+    ["GLOBAL", "market must be 2 to 12 lowercase letters (a-z)"],
+    ["a", "market must be 2 to 12 lowercase letters (a-z)"],
+    ["eg-1", "market must be 2 to 12 lowercase letters (a-z)"],
+    ["abcdefghijklm", "market must be 2 to 12 lowercase letters (a-z)"],
+    ["internal", "market must not be internal, company or global"],
+    ["company", "market must not be internal, company or global"],
+    ["global", "market must not be internal, company or global"],
+  ])("refuses the market %s as the database would", (market, message) => {
+    expect(issues("set_brand_link_market", { ...input, market })).toEqual([
+      { path: "input.market", message },
+    ]);
+  });
+
+  it("checks brand_id's length and organisation_id's shape", () => {
+    expect(issues("set_brand_link_market", { ...input, brand_id: "" })[0]?.path).toBe(
+      "input.brand_id",
+    );
+    expect(issues("set_brand_link_market", { ...input, brand_id: "x".repeat(201) })[0]?.path).toBe(
+      "input.brand_id",
+    );
+    expect(ok("set_brand_link_market", { ...input, brand_id: "x".repeat(200) }).rpc).toBe(
+      "admin_set_brand_link_market",
+    );
+    expect(issues("set_brand_link_market", { ...input, organisation_id: 7 })[0]?.path).toBe(
+      "input.organisation_id",
+    );
+  });
+});
+
+describe("recycle_bin", () => {
+  it("is a read, by entity, with no trace id argument", () => {
+    const call = ok("recycle_bin", { entity: "brand" });
+    expect(call.access).toBe("r");
+    expect(call.area).toBe("clients");
+    expect(call.args(TRACE)).toEqual({ p_entity: "brand" });
+    expect(issues("recycle_bin", { entity: "lead" })[0]?.path).toBe("input.entity");
+  });
+});
+
+// The contract with the database: each RPC exists in the migrations with exactly the parameters the
+// registry sends (DatabaseFunctions is hand-written, so this ties it to the SQL), is granted to
+// authenticated, and checks the area the registry logs.
+describe("contract with the migrations", () => {
+  const dir = fileURLToPath(new URL("../../supabase/migrations/", import.meta.url));
+  const sql = readdirSync(dir)
+    .filter((f) => f.endsWith(".sql"))
+    .sort()
+    .map((f) => readFileSync(dir + f, "utf8"))
+    .join("\n");
+
+  /** The parameter names of the last definition of public.<name>. */
+  function params(name: string): string[] {
+    const re = new RegExp(`create or replace function public\\.${name}\\(([^)]*)\\)`, "gi");
+    const all = [...sql.matchAll(re)];
+    expect(all.length, `public.${name} is defined in a migration`).toBeGreaterThan(0);
+    const list = all.at(-1)![1]!;
+    return list
+      .split(",")
+      .map((p) => p.trim().split(/\s+/)[0]!)
+      .filter(Boolean);
+  }
+
+  const sample: Record<ActionName, unknown> = {
+    soft_delete: { entity: "brand", id: ID },
+    restore: { entity: "brand", id: ID },
+    set_brand_link_market: { organisation_id: ORG, brand_id: "b", market: "eg" },
+    recycle_bin: { entity: "brand" },
+  };
+
+  it.each(ACTION_NAMES)("%s sends exactly its RPC's parameters", (action) => {
+    const call = ok(action, sample[action]);
+    expect(Object.keys(call.args(TRACE)).sort()).toEqual(params(call.rpc).sort());
+    expect(sql).toMatch(
+      new RegExp(
+        `grant\\s+execute on function public\\.${call.rpc}\\([^)]*\\)\\s+to authenticated`,
+      ),
+    );
+  });
+
+  it("uses the areas the database uses", () => {
+    expect(sql).toContain(
+      "select case p_entity when 'brand' then 'clients' when 'model' then 'catalogue' end",
+    );
+    expect(SOFT_DELETE_AREA).toEqual({ brand: "clients", model: "catalogue" });
+    expect(sql).toMatch(
+      /function public\.admin_set_brand_link_market[\s\S]*?app_auth\.require_staff\('clients', 'w'\)/,
+    );
+  });
+
+  it("has one entry per RPC, and nothing else", () => {
+    expect(
+      Object.values(ACTIONS)
+        .map((a) => a.rpc)
+        .sort(),
+    ).toEqual([
+      "admin_recycle_bin",
+      "admin_restore",
+      "admin_set_brand_link_market",
+      "admin_soft_delete",
+    ]);
+  });
+});

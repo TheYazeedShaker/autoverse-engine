@@ -9,7 +9,7 @@ port = 54322
 major_version = 17
 
 # Edge functions live in services/ (CLAUDE.md repo layout), so each one points at its entrypoint
-# rather than sitting under supabase/functions/. All four share one Deno import map,
+# rather than sitting under supabase/functions/. They all share one Deno import map,
 # services/deno.json, which pins every npm dependency (zod, @supabase/supabase-js) to the versions
 # in pnpm-lock.yaml. Source files import bare names ("zod"), so the same code runs under Node
 # (vitest) and Deno. CI's `deno` job type-checks and bundles each entrypoint with this map, so an
@@ -35,5 +35,14 @@ verify_jwt = false
 # services/shared/auth.ts checks the secret (or a superadmin/ops JWT) itself (ADR 0011).
 [functions.job-worker]
 entrypoint = "../services/job-worker/index.ts"
+import_map = "../services/deno.json"
+verify_jwt = false
+
+# admin-mutate (A4b): the admin calls it from the browser, and a browser's CORS preflight carries no
+# Authorization header, so the gateway's JWT check would refuse every preflight. The function sends
+# the caller's own token to PostgREST, which verifies it on every call, and refuses a missing or
+# non-user token itself.
+[functions.admin-mutate]
+entrypoint = "../services/admin-mutate/index.ts"
 import_map = "../services/deno.json"
 verify_jwt = false
