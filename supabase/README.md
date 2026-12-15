@@ -88,11 +88,10 @@ with the live defaults the gate fails on every PR, as the worker's dead-letter r
 It gets the same copy step in the PR that grants all three. The gate doesn't run
 `services/validate-theme`, whose `brand_themes` write needs its own check.
 
-Not yet read from the live project: postgres's default privileges for every schema (namespace 0),
-which a schema's defaults can only add to. The CI file assumes there are none, so PUBLIC keeps
-Postgres's built-in EXECUTE on a new function (callable by every role until a migration revokes
-it), and no such default reaches service_role. The DB-1 baseline's assertion rules out one that
-grants anon or authenticated anything, for the roles that own its four schemas.
+postgres has no default privileges for every schema (namespace 0) on the live project (read
+2026-12-15), and the CI file assumes none locally. So PUBLIC keeps Postgres's built-in EXECUTE on
+a new function (callable by every role until a migration revokes it), and no such default
+reaches service_role.
 
 Locally, on a database created after the copy (`roles.sql` runs only when the database is
 created, so stop a running one with `supabase stop --no-backup` first):

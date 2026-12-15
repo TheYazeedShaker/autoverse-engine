@@ -20,10 +20,10 @@
 --   functions  nothing
 --   (the read had rows for tables only, so types get nothing too)
 -- So it revokes everything, then grants back the four the live project keeps. What it leaves:
---   - postgres's defaults for every schema (namespace 0), which a schema's can only add to. It
---     assumes there are none, live or here, so PUBLIC keeps Postgres's built-in EXECUTE on new
---     functions: a function is callable until a migration revokes it from PUBLIC, and then only
---     through a grant by name. Not yet read from live (supabase/README.md);
+--   - postgres's defaults for every schema (namespace 0), which a schema's can only add to. The
+--     live project has none (read 2026-12-15), and neither should the local stack, so PUBLIC
+--     keeps Postgres's built-in EXECUTE on new functions: a function is callable until a
+--     migration revokes it from PUBLIC, and then only through a grant by name;
 --   - supabase_admin's default privileges, which no project can change (they reach only objects
 --     supabase_admin creates; the migrations run as postgres).
 -- MAINTAIN needs Postgres 17 (supabase/config.toml major_version; the live project's too).
