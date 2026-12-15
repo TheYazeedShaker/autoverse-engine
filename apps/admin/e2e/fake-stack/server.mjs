@@ -10,14 +10,15 @@
 //     staff_role() (aal2, active, a staff role) and the role x area table parsed from A2's migration.
 // It is not the database: A2's SQL tests in CI check the database itself.
 //
-// It does not model grants. It answers /rest/v1/profiles and /rest/v1/brand_markets for any column
-// list, as if authenticated held SELECT on every column, and the RPC as if it held EXECUTE. The live
-// project grants nothing by default: authenticated reads only the columns a migration grants by
-// name (supabase/migrations/20261213120000_admin_read_grants.sql). That gap is how these browser
-// tests passed while the live database refused the guard's own profile read. The grants are checked
-// by supabase/tests/0031_admin_read_grants.test.sql, in CI's Postgres job, against every migration
-// and with the live project's privileges. A new column or table in one of these reads needs its
-// grant in a migration, and a case in that test, before the admin ships it.
+// It models grants the way the live project has them: a role reads only what a migration grants it
+// by name (grants.mjs reads them from supabase/migrations), because the live project's default
+// privileges give anon and authenticated nothing on a new public table. A read that selects,
+// filters on or orders by a column the JWT's role holds no SELECT on is refused as PostgREST
+// refuses it: 42501, "permission denied for table <table>", 403 with an authenticated JWT and 401
+// for anon; the RPC likewise without EXECUTE by name. Before this, the fake answered any column
+// list, and that gap is how the browser tests passed while the live database refused the guard's
+// own profile read. A new column or table in one of these reads needs its grant in a migration
+// first (lib/grants/grants.contract.test.ts names any that lacks one).
 //
 //   node e2e/fake-stack/server.mjs [port]     (default 54399)
 //
@@ -34,6 +35,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FIXTURE_BRAND_MARKETS, fixtureAccounts } from "./fixtures.mjs";
+import { readGrants } from "./grants.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
 import { randomSecret, verifyTotp } from "./totp.mjs";
 
@@ -42,6 +44,10 @@ const now = () => Math.floor(Date.now() / 1000);
 
 export function createFakeStack() {
   const matrix = readRoleMatrix();
+  const grants = {
+    authenticated: readGrants({ role: "authenticated" }),
+    anon: readGrants({ role: "anon" }),
+  };
   const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
   const kid = randomUUID();
   const jwk = {
@@ -129,9 +135,13 @@ export function createFakeStack() {
     return `${header}.${payload}.${b64url(signature)}`;
   }
 
-  /** Any claims, for tests of the guard's refusals (aal1, a missing aal, empty claims). */
+  /**
+   * Any claims, for tests of the guard's refusals (aal1, a missing aal, empty claims). The role is
+   * authenticated, as Supabase Auth always sets it, unless the claims say otherwise ({ role:
+   * undefined } leaves it out, and PostgREST then reads as anon).
+   */
   function mintToken(claims, ttl = 3600) {
-    return signJwt({ iat: now(), exp: now() + ttl, ...claims });
+    return signJwt({ iat: now(), exp: now() + ttl, role: "authenticated", ...claims });
   }
 
   function readJwt(authorization) {
@@ -217,6 +227,33 @@ export function createFakeStack() {
     const profile = state.accounts.get(claims?.sub)?.profile;
     if (!profile || profile.active !== true || !profile.platform_role) return null;
     return claims.aal === "aal2" ? profile.platform_role : null;
+  }
+
+  // ---------------------------------------------------------------- the grants (by name, as live)
+  // PostgREST runs a request as the JWT's role (anon without one). Postgres then refuses a column
+  // that role holds no SELECT on, whether selected, filtered on or ordered by.
+  const roleOf = (claims) => (claims?.role === "authenticated" ? "authenticated" : "anon");
+  const insufficient = (claims, message) => ({
+    status: roleOf(claims) === "authenticated" ? 403 : 401,
+    body: { code: "42501", details: null, hint: null, message },
+  });
+  const QUERY_PARAMS = new Set(["select", "limit", "offset", "order"]);
+  const selectColumn = (item) =>
+    (item.split("::")[0] ?? "").split(":").pop().split("->")[0].replace(/"/g, "").trim();
+
+  /** The refusal for a read of `table` the JWT's role can't make, or null. */
+  function refusedRead(table, url, claims) {
+    const g = grants[roleOf(claims)];
+    const columns = (url.searchParams.get("select") ?? "*")
+      .split(",")
+      .map(selectColumn)
+      .filter(Boolean);
+    for (const key of url.searchParams.keys()) if (!QUERY_PARAMS.has(key)) columns.push(key);
+    for (const part of (url.searchParams.get("order") ?? "").split(",").filter(Boolean))
+      columns.push(part.split(".")[0]);
+    return columns.every((c) => g.canSelect(`public.${table}`, c))
+      ? null
+      : insufficient(claims, `permission denied for table ${table}`);
   }
 
   // ---------------------------------------------------------------- http
@@ -577,7 +614,7 @@ export function createFakeStack() {
       }
     }
 
-    // ---- PostgREST: the two reads the guard makes (rows only: no grants, see the note at the top)
+    // ---- PostgREST: the reads the admin makes, refused outside the grants (see the note at the top)
     if (state.restDown && p.startsWith("/rest/v1/"))
       return send(res, 500, {
         code: "XX000",
@@ -593,6 +630,8 @@ export function createFakeStack() {
           details: null,
           hint: null,
         });
+      const refusal = refusedRead("profiles", url, claims);
+      if (refusal) return send(res, refusal.status, refusal.body);
       const id = (url.searchParams.get("id") ?? "").replace(/^eq\./, "");
       const account = state.accounts.get(id);
       // profiles_self_read, for the caller's own row: id = auth.uid(). (The staff-wide reads of
@@ -613,6 +652,10 @@ export function createFakeStack() {
           details: null,
           hint: null,
         });
+      if (!grants[roleOf(claims)].canExecute("public.staff_role_for")) {
+        const refusal = insufficient(claims, "permission denied for function staff_role_for");
+        return send(res, refusal.status, refusal.body);
+      }
       const b = await body(req);
       const role = staffRole(claims);
       const allowed = role && mayAccess(matrix, role, b.p_area, b.p_access);
@@ -639,6 +682,8 @@ export function createFakeStack() {
           details: null,
           hint: null,
         });
+      const refusal = refusedRead("brand_markets", url, claims);
+      if (refusal) return send(res, refusal.status, refusal.body);
       const rows = staffRole(claims) ? FIXTURE_BRAND_MARKETS : [];
       const cols = (url.searchParams.get("select") ?? "*").split(",").map((c) => c.trim());
       return send(
