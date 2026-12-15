@@ -11,8 +11,11 @@
 
 export type PublishState = "draft" | "ready" | "published";
 export type SpecRowScope = "all_trims" | "per_trim";
-export type LeadType = "test_drive" | "quote" | "contact" | "whatsapp";
-export type LeadStatus = "new" | "contacted" | "qualified" | "won" | "lost";
+/** D12's lead types (migration 20261216180000 added reserve and interest). Same list as `@autoverse/types`. */
+export type LeadType = "test_drive" | "quote" | "contact" | "whatsapp" | "reserve" | "interest";
+/** D12's lead statuses, in the enum's order (migration 20261216180000 added scheduled and closed). */
+export type LeadStatus =
+  "new" | "contacted" | "scheduled" | "qualified" | "won" | "lost" | "closed";
 export type ActivityKind = "status_change" | "contact_attempt" | "note" | "score_update";
 export type EfficiencyIconKind = "pump" | "battery" | "range";
 export type AssetKind =
@@ -193,6 +196,14 @@ export interface LeadRow {
   consent_at: string;
   session_id: string | null;
   created_at: string;
+  /** D12 (migration 20261216180000): null on every row written before C4a fills them. */
+  email: string | null;
+  /** D12: a short code shown to the person; letters, digits, _ and -. */
+  reference: string | null;
+  /** D12: the chosen configuration, vocabulary ids only, a JSON object. */
+  configuration: Json | null;
+  /** D12: where the lead came from, e.g. "consumer-form". */
+  source: string | null;
 }
 
 /** The lead form's consent wording, per brand-market. Append-only: rows are never changed. */

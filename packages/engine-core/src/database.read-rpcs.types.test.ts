@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
-import migration from "../../../supabase/migrations/20261216120000_staff_read_wrappers.sql?raw";
+import a5 from "../../../supabase/migrations/20261216120000_staff_read_wrappers.sql?raw";
+import a8 from "../../../supabase/migrations/20261216180000_leads_expand.sql?raw";
 import {
+  LEGACY_LEADS_MAX_LIMIT,
+  LEGACY_LEADS_MAX_OFFSET,
   READ_RPC_AREA,
   READ_RPC_MAX_DAYS,
   type DatabaseReadFunctions,
 } from "./database.read-rpcs.types";
+
+// The migrations that create the read RPCs, read as one text.
+const migration = `${a5}\n${a8}`;
 
 // Every wrapper's parameters, in order, as the types name them. `satisfies` keeps this list and
 // DatabaseReadFunctions' Args in step: a parameter added to or dropped from either fails typecheck.
@@ -15,6 +21,7 @@ const PARAMS = {
   admin_analytics_weekday_hour_opens: ["p_from", "p_to", "p_brand", "p_model"],
   admin_ops_uptime: ["p_from", "p_to", "p_brand"],
   admin_ops_failing_streaks: ["p_min_fails", "p_brand"],
+  admin_legacy_leads: ["p_from", "p_to", "p_brand", "p_limit", "p_offset"],
 } as const satisfies {
   [K in keyof DatabaseReadFunctions]: readonly (keyof DatabaseReadFunctions[K]["Args"])[];
 };
@@ -32,7 +39,7 @@ function sqlParams(name: string): string[] {
     .filter((p) => p !== "");
 }
 
-describe("staff read RPC types (A5)", () => {
+describe("staff read RPC types (A5, A8)", () => {
   it("name every wrapper the migration creates, with its parameters in order", () => {
     const created = [...migration.matchAll(/create or replace function public\.(\w+)\(/g)].map(
       (m) => m[1],
@@ -65,5 +72,11 @@ describe("staff read RPC types (A5)", () => {
         new RegExp(`grant\\s+execute on function public\\.${name}\\([^)]*\\)\\s+to authenticated;`),
       );
     }
+  });
+
+  it("match the legacy leads read's paging caps and source label", () => {
+    expect(a8).toContain(`p_limit not between 1 and ${LEGACY_LEADS_MAX_LIMIT}`);
+    expect(a8).toContain(`p_offset not between 0 and ${LEGACY_LEADS_MAX_OFFSET}`);
+    expect(a8).toContain("select 'legacy-configurator'::text,");
   });
 });

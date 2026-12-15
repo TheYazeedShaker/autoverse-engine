@@ -1,11 +1,12 @@
-// The staff read RPCs (PostgREST `/rest/v1/rpc/<name>`) over the analytics and ops functions, from
-// supabase/migrations/20261216120000_staff_read_wrappers.sql (A5, DB-3).
+// The staff read RPCs (PostgREST `/rest/v1/rpc/<name>`): the wrappers over the analytics and ops
+// functions, from supabase/migrations/20261216120000_staff_read_wrappers.sql (A5, DB-3), and the
+// legacy leads read, from supabase/migrations/20261216180000_leads_expand.sql (A8, DB-4).
 //
 // HAND-WRITTEN, like database.types.ts, in the shape `supabase gen types typescript` writes under
 // `Database["public"]["Functions"]`: `Args` by parameter name (a parameter with a default is
 // optional), `Returns` as the function returns it (a set-returning function: an array of rows).
 // Dates are `YYYY-MM-DD` strings; `bigint` and `numeric` come back from PostgREST as JSON numbers.
-// database.read-rpcs.types.test.ts checks every name and parameter here against the migration.
+// database.read-rpcs.types.test.ts checks every name and parameter here against the migrations.
 //
 // Who may call: a signed-in staff member at aal2 whose role reads the wrapper's area (D7's table).
 // Refusals are 42501 (HTTP 401/403); a bad argument is 22023 (HTTP 400).
@@ -20,6 +21,7 @@ export const READ_RPC_MAX_DAYS = {
   admin_analytics_hourly_opens: 93,
   admin_analytics_weekday_hour_opens: 93,
   admin_ops_uptime: 120,
+  admin_legacy_leads: 400,
 } as const;
 
 /** The area each wrapper reads (app_auth.require_staff(area, 'r')). */
@@ -30,7 +32,15 @@ export const READ_RPC_AREA = {
   admin_analytics_weekday_hour_opens: "analytics",
   admin_ops_uptime: "system",
   admin_ops_failing_streaks: "system",
+  admin_legacy_leads: "leads",
 } as const;
+
+/** admin_legacy_leads' page size: 1 to this (default 50); offset 0 to LEGACY_LEADS_MAX_OFFSET. */
+export const LEGACY_LEADS_MAX_LIMIT = 200;
+export const LEGACY_LEADS_MAX_OFFSET = 10000;
+
+/** Where a legacy row comes from. Only the configurator's `ops.leads` today; bookings join later. */
+export type LegacySource = "legacy-configurator";
 
 export interface BrandDailyRow {
   brand_id: string;
@@ -93,6 +103,40 @@ export interface FailingStreakRow {
   since: string;
 }
 
+/**
+ * One legacy lead (D22 = B): no consent record, read-only, never migrated or exported. Phone and
+ * email come masked ("+*******01", "f***@***.com"); there is no raw value here (the audited
+ * reveal is A9's). `type` and `status` are D12's words; `legacy_kind` and `legacy_status` are as
+ * stored (a value D12 doesn't map comes back null in `type` or `status`).
+ */
+export interface LegacyLeadRow {
+  source: LegacySource;
+  /** The row's id in its own table, as text. */
+  legacy_id: string;
+  created_at: string;
+  brand_id: string;
+  model_id: string;
+  trim_name: string | null;
+  colour: string | null;
+  type: "test_drive" | "quote" | null;
+  status: "new" | "contacted" | "scheduled" | "closed" | null;
+  legacy_kind: string;
+  legacy_status: string;
+  full_name: string;
+  phone_masked: string;
+  email_masked: string | null;
+  city: string | null;
+  preferred_date: string | null;
+  /** The site the configurator was embedded on. */
+  source_host: string | null;
+  /** Whether staff wrote notes; the notes themselves are not returned. */
+  has_notes: boolean;
+  /** Always false: these rows carry no consent record. */
+  consent_recorded: false;
+  /** The rows matching the filters, before paging. */
+  total_count: number;
+}
+
 export interface DatabaseReadFunctions {
   admin_analytics_brand_daily: {
     Args: { p_from: string; p_to: string; p_brand?: string };
@@ -117,5 +161,9 @@ export interface DatabaseReadFunctions {
   admin_ops_failing_streaks: {
     Args: { p_min_fails: number; p_brand?: string };
     Returns: FailingStreakRow[];
+  };
+  admin_legacy_leads: {
+    Args: { p_from: string; p_to: string; p_brand?: string; p_limit?: number; p_offset?: number };
+    Returns: LegacyLeadRow[];
   };
 }

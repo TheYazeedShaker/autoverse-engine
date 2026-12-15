@@ -126,7 +126,19 @@ export interface AnalyticsEvent {
   occurredAt: string;
 }
 
-export type LeadType = "quote" | "test_drive";
+/**
+ * The database's `public.lead_type` enum (D12; migration 20261216180000_leads_expand.sql), the same
+ * list as `LeadType` in `@autoverse/engine-core`. BACKLOG #17: this was a stale `quote | test_drive`.
+ */
+export const LEAD_TYPES = [
+  "test_drive",
+  "quote",
+  "contact",
+  "whatsapp",
+  "reserve",
+  "interest",
+] as const;
+export type LeadType = (typeof LEAD_TYPES)[number];
 
 export interface Lead {
   id: string;
