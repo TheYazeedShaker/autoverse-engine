@@ -1,0 +1,90 @@
+# admin-mutate
+
+The admin's typed write layer (A4b; D8 pattern C; ADR 0032 item 13). One POST runs one staff RPC,
+or a batch of them, **under the caller's own JWT**. It is not the boundary: every RPC checks aal2,
+the role, the area, its arguments and the per-user write limit itself, so a staff token that calls
+an RPC directly gets the same checks. This function adds Zod with clear field messages, batching,
+the trace id, a light attempt limit and structured logs.
+
+It never reads, holds or sends the service-role key. It calls PostgREST
+(`/rest/v1/rpc/<name>`) with the caller's `Authorization` and the publishable (anon) key, and
+refuses a token whose `role` claim isn't `authenticated` before calling anything.
+
+## Request
+
+```jsonc
+// one action
+{ "action": "soft_delete", "input": { "entity": "brand", "id": "<uuid>" }, "trace_id": "optional" }
+// a batch: at most 20, run in order, stopping at the first failure
+{ "items": [{ "action": "restore", "input": { "entity": "model", "id": "<uuid>" } }], "trace_id": "optional" }
+```
+
+Headers: `Authorization: Bearer <the signed-in user's access token>`, `Content-Type:
+application/json`, optionally `X-Trace-Id`. The trace id is the body's, else the header's, else a
+new UUID (8 to 64 letters, digits or `-`). It goes to every RPC as `p_trace_id` (and `X-Trace-Id`),
+so the audit log records it, and comes back in the body and the `X-Trace-Id` response header.
+
+Every item is validated before any runs. A batch is **not** a transaction: items before a failure
+stay saved, and the answer lists each item as `done`, `failed` or `skipped`.
+
+## Actions
+
+| Action                  | RPC                           | Area                                    | Input                                                            |
+| ----------------------- | ----------------------------- | --------------------------------------- | ---------------------------------------------------------------- |
+| `soft_delete`           | `admin_soft_delete`           | brand: clients; model: catalogue        | `entity` (`brand` or `model`), `id` (UUID)                       |
+| `restore`               | `admin_restore`               | brand: clients; model: catalogue        | `entity`, `id`                                                   |
+| `set_brand_link_market` | `admin_set_brand_link_market` | clients                                 | `organisation_id` (UUID), `brand_id` (1–200), `market` or `null` |
+| `recycle_bin` (read)    | `admin_recycle_bin`           | brand: clients; model: catalogue (read) | `entity`                                                         |
+
+The registry (`registry.ts`) builds each call's arguments against `DatabaseFunctions` in
+`packages/engine-core/src/database.types.ts`, so a changed RPC signature breaks the typecheck, and
+`registry.test.ts` checks the parameter names, grants and areas against the migrations. A new RPC
+gets its row in `DatabaseFunctions`, an entry here, and tests.
+
+## Answers
+
+| Cause                                                                        | HTTP | Body                                                              |
+| ---------------------------------------------------------------------------- | ---- | ----------------------------------------------------------------- |
+| success                                                                      | 200  | `{ action, data, trace_id }` (batch: `{ ok, results, trace_id }`) |
+| Zod failure                                                                  | 400  | `{ error, fields: [{ path, message }], trace_id }`                |
+| no or malformed bearer token; a non-user token; PostgREST `PGRST301/302/303` | 401  | `{ error, trace_id }`                                             |
+| `42501` (not allowed)                                                        | 403  | the RPC's sentence                                                |
+| `PT404`                                                                      | 404  | the RPC's sentence                                                |
+| `PT409`                                                                      | 409  | the RPC's sentence                                                |
+| `PT429` (the database's per-user limit) or this function's attempt limit     | 429  | the sentence, `Retry-After: 60`                                   |
+| `22023`                                                                      | 400  | the RPC's sentence                                                |
+| the database unreachable                                                     | 502  | a generic sentence                                                |
+| the call timed out (10 s)                                                    | 504  | "may or may not have been saved: check before trying again"       |
+| anything else                                                                | 500  | a generic sentence and the trace id; nothing internal             |
+| another browser origin                                                       | 403  | no CORS headers                                                   |
+
+No write is retried: the RPCs are not idempotent.
+
+## Logs and alerts
+
+One JSON line per item, `admin_mutate_item` (`trace_id`, `action`, `rpc`, `area`, `access`,
+`outcome`, `status`, `code`, `ms`, and ids only: `entity`, `id`, `organisation_id`, `brand_id`),
+and one per request, `admin_mutate_request` (`trace_id`, `outcome`, `status`, `items`, `done`,
+`ms`). Never a token, a market value or other input. Levels: `info` for success, `warn` for 4xx,
+`error` for 5xx.
+
+Alert (set up with the other log alerts when the log drain goes live): any `admin_mutate_item` at
+level `error`, or `admin_mutate_misconfigured`, pages; more than 20 `admin_mutate_request` with
+status 403 in 10 minutes is a warning.
+
+## Deploy (the owner)
+
+Env (Supabase → Edge Functions → Secrets; values never in the repo):
+
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY`: provided by the platform.
+- `ADMIN_ORIGINS`: the admin's exact origin(s), comma-separated, e.g. the production admin's
+  `https://` origin and a preview's. No wildcard; anything that isn't an exact origin is dropped.
+
+```sh
+supabase secrets set ADMIN_ORIGINS=<the admin's origin(s), comma-separated>
+supabase functions deploy admin-mutate
+```
+
+`supabase/config.toml` sets `verify_jwt = false` for it: a browser preflight carries no token, and
+PostgREST verifies the caller's token on every RPC call. Nothing calls this function yet; the admin
+pages that do arrive later (A7b, A9, A12, A16).

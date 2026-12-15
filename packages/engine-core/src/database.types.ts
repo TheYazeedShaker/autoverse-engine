@@ -220,3 +220,55 @@ export interface EventRow {
   received_at: string;
   processed_at: string | null;
 }
+
+// -------------------------------------------------------------------------------------------------
+// RPCs (PostgREST `/rest/v1/rpc/<name>`), in the shape `supabase gen types typescript` writes under
+// `Database["public"]["Functions"]`: `Args` by parameter name (a parameter with a default is
+// optional), `Returns` as the function returns it. Hand-written like the rows above, from
+// supabase/migrations/20261215120000_staff_write_pattern.sql (A4a). services/admin-mutate builds
+// each call's arguments against these, so renaming or retyping a parameter here breaks its
+// typecheck, and its contract test checks these names against the migration itself.
+// -------------------------------------------------------------------------------------------------
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+/** The closed list `app_auth.soft_delete_area` accepts. */
+export type SoftDeleteEntity = "brand" | "model";
+
+export interface RecycleBinRow {
+  entity: string;
+  id: string;
+  brand_id: string;
+  slug: string;
+  label: string;
+  deleted_at: string;
+  deleted_by: string | null;
+  archived_at: string | null;
+  purge_after: string | null;
+}
+
+export interface DatabaseFunctions {
+  admin_soft_delete: {
+    Args: { p_entity: string; p_id: string; p_trace_id?: string };
+    Returns: Json;
+  };
+  admin_restore: {
+    Args: { p_entity: string; p_id: string; p_trace_id?: string };
+    Returns: Json;
+  };
+  admin_set_brand_link_market: {
+    // p_market: null clears the market. (The generator types every argument as non-null; keep the
+    // `| null` when this file is regenerated.)
+    Args: {
+      p_organisation_id: string;
+      p_brand_id: string;
+      p_market: string | null;
+      p_trace_id?: string;
+    };
+    Returns: Json;
+  };
+  admin_recycle_bin: {
+    Args: { p_entity: string };
+    Returns: RecycleBinRow[];
+  };
+}
