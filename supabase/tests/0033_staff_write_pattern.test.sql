@@ -26,11 +26,14 @@
 --      printed for the PR), holds nothing on the new table, and can't run any new function;
 --   8. every new function: owner postgres, SECURITY DEFINER where it should be, search_path '',
 --      EXECUTE exactly as the migration says;
---   9. the purge: deletes an old soft-deleted row with nothing to keep, archives one with leads
---      (Engine or legacy) and one with invoices (Engine or legacy) without deleting them or their
---      leads and invoices, leaves recent ones alone, never touches an archived row again, and
---      refuses a period under a day;
---  10. a second apply changes nothing.
+--   9. a deleted brand can't go live nor a deleted model be published; the slug lookup finds
+--      slug-keyed rows and fails closed (as roles without SELECT, or behind row-level security);
+--      the purge deletes an old soft-deleted row with nothing to keep, archives one that anything
+--      still points at (one fixture per reason) without deleting what points at it, leaves recent
+--      ones alone, never touches an archived row again, and refuses a period under a day;
+--  9b. no role but postgres can TRUNCATE leads, lead_activities or invoices (the service role's
+--      attempt fails), and with the live TRUNCATE grants in place the migration takes them back;
+--  10. another apply (the third) changes nothing.
 -- A violation RAISES EXCEPTION. Rolls back, so no fixture data persists.
 
 begin;
@@ -889,10 +892,17 @@ begin
   raise notice 'PASS: the slug lookup finds slug-keyed rows in accounts and ops (brand, and brand and model) and nothing for a clean slug';
 end $$;
 
--- It finds a varchar key, and fails closed on a table it can't read: it raises rather than answer
--- false, so the purge never deletes on a hidden pointer. A scratch table, rolled back.
+-- It finds a varchar key, and fails closed when it can't see every row: it raises rather than
+-- answer false, so the purge never deletes on a hidden pointer. Run as two scratch roles that
+-- really lack the rights (a revoke from the database owner proves nothing where the owner still
+-- reads through pg_read_all_data or BYPASSRLS, as CI's Supabase postgres does, or as a superuser).
+-- The first-table query below copies the function's own filter and order
+-- (app_auth.slug_rows_elsewhere, migration section 6): change both together.
+--   - t33_nosel: no SELECT on the tables it scans;
+--   - t33_rls:   SELECT on the first table it scans, which has row-level security, and no BYPASSRLS.
+-- The scratch table and roles are rolled back.
 do $$
-declare st text;
+declare st text; msg text; first_rel regclass; first_rls boolean;
 begin
   begin
     create table ops.t33_slugs (brand_id varchar(80));
@@ -900,16 +910,57 @@ begin
     if app_auth.slug_rows_elsewhere('brand-33-clean') is not true then
       raise exception 'FAIL: the slug lookup missed a varchar brand_id';
     end if;
-    execute format('revoke select on ops.t33_slugs from %I', current_user);
-    st := test_helpers.state($q$select app_auth.slug_rows_elsewhere('brand-33-clean')$q$);
-    if st <> '42501' then
-      raise exception 'CRITICAL: the slug lookup answered (state %) for a table it can''t read', coalesce(nullif(st, ''), 'ok');
+
+    -- The first table the lookup scans (its own filter and order).
+    select c.oid::regclass, c.relrowsecurity into first_rel, first_rls
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname in ('accounts', 'analytics', 'brochures', 'ops') and c.relkind in ('r', 'p')
+       and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'brand_id' and a.attnum > 0
+                     and not a.attisdropped and a.atttypid in ('text'::regtype, 'character varying'::regtype))
+     order by n.nspname, c.relname limit 1;
+    if not first_rls then raise exception 'FAIL: % has no row-level security (DB-1 says it must)', first_rel; end if;
+
+    create role t33_nosel nologin noinherit;
+    create role t33_rls nologin noinherit;
+    execute format('grant t33_nosel, t33_rls to %I', current_user);
+    grant usage on schema app_auth to t33_nosel, t33_rls;
+    grant execute on function app_auth.slug_rows_elsewhere(text, text) to t33_nosel, t33_rls;
+    execute format('grant usage on schema %s to t33_rls', (select relnamespace::regnamespace::text from pg_class where oid = first_rel));
+    execute format('grant select on %s to t33_rls', first_rel);
+
+    -- No SELECT: raises, naming a table it can't read.
+    st := ''; msg := '';
+    execute 'set local role t33_nosel';
+    begin
+      perform app_auth.slug_rows_elsewhere('brand-33-clean');
+    exception when others then st := sqlstate; msg := sqlerrm;
+    end;
+    execute 'reset role';
+    if st <> '42501' or msg not like '%can''t read%' then
+      raise exception 'CRITICAL: the slug lookup answered for a role that can''t read its tables (state %, %)',
+        coalesce(nullif(st, ''), 'ok'), msg;
     end if;
-    raise exception using errcode = 'T3333';  -- roll the scratch table back
+
+    -- SELECT but row-level security in the way: raises, rather than count the visible rows.
+    st := ''; msg := '';
+    execute 'set local role t33_rls';
+    begin
+      perform app_auth.slug_rows_elsewhere('brand-33-clean');
+    exception when others then st := sqlstate; msg := sqlerrm;
+    end;
+    execute 'reset role';
+    if st <> '42501' or msg not like '%row-level security%' then
+      raise exception 'CRITICAL: the slug lookup answered through row-level security (state %, %)',
+        coalesce(nullif(st, ''), 'ok'), msg;
+    end if;
+
+    raise exception using errcode = 'T3333';  -- roll the scratch table and roles back
   exception when sqlstate 'T3333' then null;
   end;
-  if to_regclass('ops.t33_slugs') is not null then raise exception 'FAIL: the scratch table is still there'; end if;
-  raise notice 'PASS: the slug lookup finds a varchar key and raises (42501) on a table it can''t read';
+  if to_regclass('ops.t33_slugs') is not null or exists (select 1 from pg_roles where rolname in ('t33_nosel', 't33_rls')) then
+    raise exception 'FAIL: the scratch table or roles are still there';
+  end if;
+  raise notice 'PASS: the slug lookup finds a varchar key, and raises (42501) for a reader without SELECT and for one that row-level security would filter';
 end $$;
 
 do $$
@@ -1023,7 +1074,64 @@ begin
   raise notice 'PASS: the purge is not scheduled';
 end $$;
 
--- ---- 10. a second apply changes nothing ----
+-- ---- 9b. TRUNCATE: nobody but postgres on leads, lead_activities and invoices; and the live grants go ----
+-- Now: no role but postgres, a superuser or a role acting as postgres holds TRUNCATE on the three,
+-- and the service role's attempt is refused.
+do $$
+declare bad text; t text; st text;
+begin
+  select string_agg(format('%s on %s', ro.rolname, c.oid::regclass), '; ') into bad
+    from pg_class c cross join pg_roles ro
+   where c.oid in ('public.leads'::regclass, 'public.lead_activities'::regclass, 'public.invoices'::regclass)
+     and ro.rolname <> 'postgres' and not ro.rolsuper and not pg_has_role(ro.oid, 'postgres', 'USAGE')
+     and has_table_privilege(ro.oid, c.oid, 'TRUNCATE');
+  if bad is not null then raise exception 'CRITICAL: TRUNCATE held: %', bad; end if;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  foreach t in array array['public.leads', 'public.lead_activities', 'public.invoices'] loop
+    execute 'set local role service_role';
+    st := test_helpers.state(format('truncate %s', t));  -- no cascade: each table's own check
+    execute 'reset role';
+    if st <> '42501' then raise exception 'CRITICAL: service_role truncated % (state %)', t, coalesce(nullif(st, ''), 'ok'); end if;
+  end loop;
+  perform set_config('request.jwt.claims', '', true);
+  raise notice 'PASS: no role but postgres can TRUNCATE leads, lead_activities or invoices; the service role''s attempt is refused (42501)';
+end $$;
+
+-- The live project's grants today (owner's read, 2026-12-15): anon and authenticated hold TRUNCATE
+-- on these eight public tables; the service role holds it from its default privileges. Granted
+-- here, with two extra cases (PUBLIC, which section 2 takes back, and a scratch role, which only
+-- 2b can), then the migration again: it must take every one back.
+grant truncate on public.brand_market_private, public.brand_markets, public.invoices, public.models,
+                  public.subscriptions, public.tier_modules, public.trim_prices, public.trims
+   to anon, authenticated;
+grant truncate on public.leads, public.lead_activities, public.invoices to service_role, public;
+create role t33_trunc nologin;
+grant truncate on public.leads, public.lead_activities, public.invoices to t33_trunc;
+
+\ir ../migrations/20261215120000_staff_write_pattern.sql
+
+do $$
+declare bad text;
+begin
+  select string_agg(format('%s on %s', r.r, t.t), '; ') into bad
+    from unnest(array['public.brand_market_private', 'public.brand_markets', 'public.invoices', 'public.models',
+                      'public.subscriptions', 'public.tier_modules', 'public.trim_prices', 'public.trims']) t(t)
+    cross join unnest(array['anon', 'authenticated']) r(r)
+   where has_table_privilege(r.r, t.t, 'TRUNCATE');
+  if bad is not null then raise exception 'CRITICAL: the migration left browser TRUNCATE: %', bad; end if;
+  select string_agg(format('%s on %s', ro.rolname, c.oid::regclass), '; ') into bad
+    from pg_class c cross join pg_roles ro
+   where c.oid in ('public.leads'::regclass, 'public.lead_activities'::regclass, 'public.invoices'::regclass)
+     and ro.rolname <> 'postgres' and not ro.rolsuper and not pg_has_role(ro.oid, 'postgres', 'USAGE')
+     and has_table_privilege(ro.oid, c.oid, 'TRUNCATE');
+  if bad is not null then raise exception 'CRITICAL: the migration left TRUNCATE on leads, lead_activities or invoices: %', bad; end if;
+  if has_table_privilege('t33_trunc', 'public.leads', 'TRUNCATE') then
+    raise exception 'FAIL: the scratch role still holds TRUNCATE (not blind?)';
+  end if;
+  raise notice 'PASS: with the live TRUNCATE grants in place (anon and authenticated on the eight tables, the service role, PUBLIC and a scratch role on the three), the migration takes every one back';
+end $$;
+
+-- ---- 10. another apply (the third) changes nothing ----
 create table test_helpers.fp (k text primary key, v text);
 create function test_helpers.fingerprint() returns text language sql stable as $$
   select md5(string_agg(x, E'\n' order by x)) from (
@@ -1085,9 +1193,9 @@ begin
      when 'brands' then (select md5(string_agg(to_jsonb(b)::text, ',' order by id)) from public.brands b)
      when 'models' then (select md5(string_agg(to_jsonb(m)::text, ',' order by id)) from public.models m)
    end;
-  if bad is not null then raise exception 'FAIL: a second apply changed: %', bad; end if;
+  if bad is not null then raise exception 'FAIL: another apply changed: %', bad; end if;
   if current_setting('search_path') = '' then raise exception 'FAIL: the migration left search_path empty'; end if;
-  raise notice 'PASS: a second apply changes nothing (functions, policies, columns, constraints, indexes, triggers, grants, allow-lists, audit rows, data)';
+  raise notice 'PASS: another apply (the third) changes nothing (functions, policies, columns, constraints, indexes, triggers, grants, allow-lists, audit rows, data)';
 end $$;
 
 rollback;

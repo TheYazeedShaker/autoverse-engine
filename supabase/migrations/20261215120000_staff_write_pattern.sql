@@ -17,7 +17,8 @@
 --   2. no table DML for browsers: INSERT, UPDATE, DELETE and TRUNCATE are revoked from PUBLIC, anon
 --      and authenticated on every relation in public, and app_auth.browser_table_dml() lists any
 --      that anon or authenticated still holds in public, accounts, ops, analytics, brochures or
---      catalog. Section 9 fails the migration on any finding;
+--      catalog. Section 9 fails the migration on any finding. 2b: no TRUNCATE on leads,
+--      lead_activities or invoices for anyone but postgres (TRUNCATE skips their row triggers);
 --   3. soft delete (D8): deleted_at, deleted_by and archived_at on public.brands and public.models,
 --      the two tables the admin deletes from up to A16. Every read policy on them hides a
 --      soft-deleted row; public.admin_recycle_bin() is the staff read that shows them;
@@ -226,6 +227,65 @@ begin
   end loop;
 end
 $revoke$;
+
+-- =================================================================================================
+-- 2b. No TRUNCATE on leads, lead_activities or invoices for anyone but their owner, postgres
+--     (owner's instruction, 2026-12-15). TRUNCATE skips row triggers, so whoever holds it could
+--     empty lead_activities past its append-only trigger, and empty leads and invoices, which are
+--     never to be deleted, in one statement. The default privileges give it to the service role
+--     (and to anon and authenticated, revoked above); nothing in the Engine truncates these
+--     tables. Every grant of it is revoked, by grantee (with any it passed on), then asserted: no
+--     role but postgres, a superuser or a role that acts as postgres holds it. A grant this
+--     migration can't revoke (made by another grantor) fails it.
+-- =================================================================================================
+do $no_truncate$
+declare
+  r     record;
+  v_bad text;
+begin
+  select pg_catalog.string_agg(c.oid::pg_catalog.regclass::text, ', ') into v_bad
+    from pg_catalog.pg_class c
+   where c.oid in ('public.leads'::pg_catalog.regclass, 'public.lead_activities'::pg_catalog.regclass,
+                   'public.invoices'::pg_catalog.regclass)
+     and c.relowner <> 'postgres'::pg_catalog.regrole;
+  if v_bad is not null then
+    raise exception 'A4a: % not owned by postgres', v_bad;
+  end if;
+
+  for r in
+    select distinct c.oid::pg_catalog.regclass::text as rel, a.grantee
+      from pg_catalog.pg_class c,
+           lateral pg_catalog.aclexplode(coalesce(c.relacl, pg_catalog.acldefault('r', c.relowner))) a
+     where c.oid in ('public.leads'::pg_catalog.regclass, 'public.lead_activities'::pg_catalog.regclass,
+                     'public.invoices'::pg_catalog.regclass)
+       and a.privilege_type = 'TRUNCATE'
+       and a.grantee <> c.relowner
+     order by 1, 2
+  loop
+    if r.grantee = 0 then
+      execute pg_catalog.format('revoke truncate on table %s from public', r.rel);
+    else
+      -- cascade: also takes back any TRUNCATE this grantee passed on with a grant option.
+      execute pg_catalog.format('revoke truncate on table %s from %I cascade', r.rel, pg_catalog.pg_get_userbyid(r.grantee));
+    end if;
+  end loop;
+
+  select pg_catalog.string_agg(pg_catalog.format('%s on %s', ro.rolname, c.oid::pg_catalog.regclass), '; ')
+    into v_bad
+    from pg_catalog.pg_class c
+    cross join pg_catalog.pg_roles ro
+   where c.oid in ('public.leads'::pg_catalog.regclass, 'public.lead_activities'::pg_catalog.regclass,
+                   'public.invoices'::pg_catalog.regclass)
+     and ro.rolname <> 'postgres'
+     and not ro.rolsuper
+     and not pg_catalog.pg_has_role(ro.oid, 'postgres'::pg_catalog.regrole, 'USAGE')
+     and pg_catalog.has_table_privilege(ro.oid, c.oid, 'TRUNCATE');
+  if v_bad is not null then
+    raise exception 'A4a: TRUNCATE is still held: %', v_bad;
+  end if;
+  raise notice 'A4a: no role but postgres can TRUNCATE public.leads, public.lead_activities or public.invoices';
+end
+$no_truncate$;
 
 -- Every INSERT, UPDATE, DELETE or TRUNCATE that anon or authenticated can use, by effective
 -- privilege (has_*_privilege: grants to PUBLIC and role memberships count, and so do column
