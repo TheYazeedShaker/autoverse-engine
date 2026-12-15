@@ -49,3 +49,15 @@ export type {
   LedgerValue,
   ResolvedTrimStats,
 } from "./repositories";
+
+export type {
+  BrandDailyRow,
+  CountMap,
+  DatabaseReadFunctions,
+  FailingStreakRow,
+  HourlyOpensRow,
+  PeriodTotalsRow,
+  UptimeRow,
+  WeekdayHourOpensRow,
+} from "./database.read-rpcs.types";
+export { READ_RPC_AREA, READ_RPC_MAX_DAYS } from "./database.read-rpcs.types";
