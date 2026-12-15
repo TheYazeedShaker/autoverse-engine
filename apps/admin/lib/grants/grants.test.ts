@@ -191,6 +191,20 @@ describe("the grants parser", () => {
         `do $$ declare t text := 'x'; begin execute 'revoke all on ' || quote_ident(t) || ' from authenticated'; end $$;`,
       ),
     ).toThrow(/REVOKE in dynamic SQL/);
+    // A dynamic REVOKE of write privileges only is read as taken from every table: reads stay.
+    const writes = one(`
+      grant select on public.t to authenticated;
+      grant select (a) on public.u to authenticated;
+      do $$ declare r record; begin for r in select 1 loop
+        execute pg_catalog.format('revoke insert, update, delete, truncate on table %I.%I from public, anon, authenticated', 'public', 't');
+        execute pg_catalog.format('revoke truncate on table %s from %I cascade', 'public.u', 'x');
+      end loop; end $$;
+    `);
+    expect(writes.canSelect("public.t", "x")).toBe(true);
+    expect(writes.canSelect("public.u", "a")).toBe(true);
+    expect(() =>
+      one(`do $$ begin execute 'revoke select, insert on public.t from authenticated'; end $$;`),
+    ).toThrow(/REVOKE in dynamic SQL/);
     // A DROP in a DO block takes the grant away too; a space before a signature is read.
     const dropped = one(`
       grant select on public.v to authenticated;

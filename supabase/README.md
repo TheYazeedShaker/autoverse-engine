@@ -108,6 +108,7 @@ its shadow database would get these defaults and yours might not, and the differ
 out as a GRANT to anon, authenticated and service_role on every table. Never commit it (the owner's patch
 git-ignores it) and never pass `--include-roles` to `supabase db push`, which would send it to a
 hosted project.
+
 ## How to add a write (staff)
 
 Staff writes go through one SECURITY DEFINER RPC per action (D8 pattern C, ADR 0032). No table DML
