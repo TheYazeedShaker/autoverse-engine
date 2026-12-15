@@ -6,34 +6,35 @@
 -- hosted project (`supabase db push` sends roles.sql only with --include-roles, and nothing here
 -- uses that). Never make it a migration.
 --
--- Why: the local stack's default privileges give anon and authenticated every privilege on each
--- table, sequence and function postgres creates in public. The live project's do not: Supabase
--- revoked those defaults ("Securing your API", Default privileges for new tables and functions;
--- changelog 45329, applied to existing projects on 2026-10-30). So on the live project anon and
--- authenticated reach a new public table only through a grant a migration makes by name, while
--- here everything passed. With this file, a missing grant fails in CI as it fails live.
+-- Why: the local stack's default privileges give anon, authenticated and service_role every
+-- privilege on each table, sequence and function postgres creates in public. The live project's
+-- do not (Supabase changelog 45329; "Securing your API", default privileges for new tables and
+-- functions). So on the live project a role reaches a new public table only through a grant a
+-- migration makes by name, while here everything passed. With this file, a missing grant fails in
+-- CI as it fails live.
 --
--- What it revokes is what the docs say the live setting revokes, for the role that runs the
--- migrations (postgres), in public, from anon and authenticated:
---   tables     SELECT, INSERT, UPDATE, DELETE
---   sequences  USAGE, SELECT
---   functions  EXECUTE
--- What it leaves, as live leaves it:
---   - service_role keeps every default privilege the local stack gives it;
+-- What it sets is what the owner read from the live project (read-only, 2026-12-15:
+-- pg_default_acl for postgres in public), exactly, for anon, authenticated and service_role:
+--   tables     TRUNCATE, REFERENCES, TRIGGER, MAINTAIN (no SELECT, INSERT, UPDATE or DELETE)
+--   sequences  nothing
+--   functions  nothing
+-- So it revokes everything, then grants back the four the live project keeps. What it leaves:
 --   - PUBLIC keeps Postgres's global default EXECUTE on new functions (a schema-scoped default
---     can't remove it, live or here), so a function is callable until a migration revokes it from
---     PUBLIC, and then only through a grant by name;
+--     can't remove it), so a function is callable until a migration revokes it from PUBLIC, and
+--     then only through a grant by name. Not yet read from live (supabase/README.md);
 --   - supabase_admin's default privileges, which no project can change (they reach only objects
---     supabase_admin creates; the migrations run as postgres);
---   - TRUNCATE, REFERENCES, TRIGGER and MAINTAIN on new tables, which the live setting doesn't
---     revoke. The Data API uses none of them.
+--     supabase_admin creates; the migrations run as postgres).
+-- MAINTAIN needs Postgres 17 (supabase/config.toml major_version; the live project's too).
 -- supabase/ci/check-live-default-privileges.sql checks the result after the migrations.
 
 alter default privileges for role postgres in schema public
-  revoke select, insert, update, delete on tables from anon, authenticated;
+  revoke all on tables from anon, authenticated, service_role;
 
 alter default privileges for role postgres in schema public
-  revoke usage, select on sequences from anon, authenticated;
+  grant truncate, references, trigger, maintain on tables to anon, authenticated, service_role;
 
 alter default privileges for role postgres in schema public
-  revoke execute on functions from anon, authenticated;
+  revoke all on sequences from anon, authenticated, service_role;
+
+alter default privileges for role postgres in schema public
+  revoke all on functions from anon, authenticated, service_role;

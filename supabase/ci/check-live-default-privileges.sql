@@ -2,61 +2,48 @@
 -- CI only, run as postgres after `supabase db start` with supabase/ci/live-default-privileges.sql
 -- as supabase/roles.sql. Proves the database the tests run against has the live project's default
 -- privileges in public, and that they reached the migrations:
---   1. postgres's default privileges in public give anon and authenticated no SELECT, INSERT,
---      UPDATE or DELETE on tables, no USAGE or SELECT on sequences, no EXECUTE on functions;
---   2. service_role keeps all of them (the step touched only anon and authenticated, and the check
---      is not blind: the local stack's defaults are there to be seen);
---   3. every public table and view the migrations made is owned by postgres, so these are the
+--   1. postgres's default privileges in public, for anon, authenticated and service_role, are
+--      exactly what the owner read from the live project (2026-12-15): TRUNCATE, REFERENCES,
+--      TRIGGER and MAINTAIN on tables, nothing on sequences or functions. The local stack's own
+--      defaults (everything, for all three) fail this, so the check is not blind;
+--   2. every public table and view the migrations made is owned by postgres, so these are the
 --      defaults that applied to them (not supabase_admin's, which no project can change);
---   4. a table, sequence and function postgres creates now: anon and authenticated hold nothing on
---      them by name, service_role holds its privileges;
---   5. the defaults were in force when the migrations ran, not only now: anon can't SELECT
+--   3. a table, sequence and function postgres creates now: none of the three roles can read,
+--      write or use them, or execute the function by name; each keeps the four table privileges;
+--   4. the defaults were in force when the migrations ran, not only now: anon can't SELECT
 --      public.jobs, public.event_dlq or public.lead_dlq. Their migrations revoke anon's writes but
 --      never touch SELECT, so only the defaults at creation decide it (were roles.sql ever run
---      after the migrations, anon would hold it). No migration may grant anon these tables.
+--      after the migrations, anon would hold it). roles.sql sets all three roles together, so this
+--      dates service_role's and authenticated's too. No migration may grant anon these tables.
 -- A violation raises, so the job fails before any test runs. Rolls back: nothing persists.
 
 begin;
 
 do $$
-declare bad text;
+declare
+  want constant text :=
+       'r anon: MAINTAIN, REFERENCES, TRIGGER, TRUNCATE; '
+    || 'r authenticated: MAINTAIN, REFERENCES, TRIGGER, TRUNCATE; '
+    || 'r service_role: MAINTAIN, REFERENCES, TRIGGER, TRUNCATE';
+  got text;
 begin
-  select string_agg(format('%s %s to %s', d.defaclobjtype, a.privilege_type, r.rolname), ', ')
-    into bad
-    from pg_catalog.pg_default_acl d
-   cross join lateral pg_catalog.aclexplode(d.defaclacl) a
-    join pg_catalog.pg_roles r on r.oid = a.grantee
-   where d.defaclrole = 'postgres'::regrole
-     and d.defaclnamespace = 'public'::regnamespace
-     and r.rolname in ('anon', 'authenticated')
-     and ((d.defaclobjtype = 'r' and a.privilege_type in ('SELECT', 'INSERT', 'UPDATE', 'DELETE'))
-       or (d.defaclobjtype = 'S' and a.privilege_type in ('USAGE', 'SELECT'))
-       or (d.defaclobjtype = 'f' and a.privilege_type = 'EXECUTE'));
-  if bad is not null then
-    raise exception 'FAIL: postgres''s default privileges in public still give: % (r tables, S sequences, f functions)', bad;
+  select string_agg(format('%s %s: %s', x.objtype, x.grantee, x.privs), '; '
+                    order by x.objtype collate "C", x.grantee collate "C")
+    into got
+    from (select d.defaclobjtype::text as objtype, r.rolname::text as grantee,
+                 string_agg(distinct a.privilege_type, ', ' order by a.privilege_type) as privs
+            from pg_catalog.pg_default_acl d
+           cross join lateral pg_catalog.aclexplode(d.defaclacl) a
+            join pg_catalog.pg_roles r on r.oid = a.grantee
+           where d.defaclrole = 'postgres'::regrole
+             and d.defaclnamespace = 'public'::regnamespace
+             and r.rolname in ('anon', 'authenticated', 'service_role')
+           group by 1, 2) x;
+  if got is distinct from want then
+    raise exception 'FAIL: postgres''s default privileges in public are not the live project''s (r tables, S sequences, f functions). Want: %. Got: %.',
+      want, coalesce(got, 'none');
   end if;
-  raise notice 'PASS: postgres''s default privileges in public give anon and authenticated none of the Data API''s privileges';
-end $$;
-
-do $$
-declare missing text;
-begin
-  select string_agg(w.objtype || ' ' || w.priv, ', ') into missing
-    from (values ('r', 'SELECT'), ('r', 'INSERT'), ('r', 'UPDATE'), ('r', 'DELETE'),
-                 ('S', 'USAGE'), ('S', 'SELECT'), ('f', 'EXECUTE')) w(objtype, priv)
-   where not exists (
-     select 1
-       from pg_catalog.pg_default_acl d
-      cross join lateral pg_catalog.aclexplode(d.defaclacl) a
-      where d.defaclrole = 'postgres'::regrole
-        and d.defaclnamespace = 'public'::regnamespace
-        and d.defaclobjtype::text = w.objtype
-        and a.grantee = 'service_role'::regrole
-        and a.privilege_type = w.priv);
-  if missing is not null then
-    raise exception 'FAIL: service_role lost default privileges in public: % (the step must leave them)', missing;
-  end if;
-  raise notice 'PASS: service_role keeps its default privileges in public';
+  raise notice 'PASS: postgres''s default privileges in public are the live project''s: %', want;
 end $$;
 
 do $$
@@ -87,30 +74,30 @@ create function public.ci_live_probe_fn() returns int language sql as 'select 1'
 reset role;
 
 do $$
-declare bad text := '';
+declare r text; p text; bad text := '';
 begin
-  if pg_catalog.has_table_privilege('anon', 'public.ci_live_probe', 'SELECT, INSERT, UPDATE, DELETE')
-     or pg_catalog.has_table_privilege('authenticated', 'public.ci_live_probe', 'SELECT, INSERT, UPDATE, DELETE') then
-    bad := bad || ' a new table is readable or writable by anon or authenticated;';
-  end if;
-  if pg_catalog.has_sequence_privilege('anon', 'public.ci_live_probe_seq', 'USAGE, SELECT')
-     or pg_catalog.has_sequence_privilege('authenticated', 'public.ci_live_probe_seq', 'USAGE, SELECT') then
-    bad := bad || ' a new sequence is usable by anon or authenticated;';
-  end if;
-  if exists (select 1 from pg_catalog.pg_proc p cross join lateral pg_catalog.aclexplode(p.proacl) a
-              where p.oid = 'public.ci_live_probe_fn()'::regprocedure
-                and a.grantee in ('anon'::regrole, 'authenticated'::regrole)) then
-    bad := bad || ' a new function has EXECUTE for anon or authenticated by name;';
-  end if;
-  -- One privilege per call: given a list, has_table_privilege is true when any one is held.
-  if not (pg_catalog.has_table_privilege('service_role', 'public.ci_live_probe', 'SELECT')
-          and pg_catalog.has_table_privilege('service_role', 'public.ci_live_probe', 'INSERT')
-          and pg_catalog.has_table_privilege('service_role', 'public.ci_live_probe', 'UPDATE')
-          and pg_catalog.has_table_privilege('service_role', 'public.ci_live_probe', 'DELETE')) then
-    bad := bad || ' service_role lacks one of its privileges on a new table;';
+  foreach r in array array['anon', 'authenticated', 'service_role'] loop
+    -- Given a list, these are true when any one privilege is held: right for "holds none".
+    if pg_catalog.has_table_privilege(r, 'public.ci_live_probe', 'SELECT, INSERT, UPDATE, DELETE') then
+      bad := bad || format(' %s can read or write a new table;', r);
+    end if;
+    if pg_catalog.has_sequence_privilege(r, 'public.ci_live_probe_seq', 'USAGE, SELECT, UPDATE') then
+      bad := bad || format(' %s can use a new sequence;', r);
+    end if;
+    -- One privilege per call: each must be held.
+    foreach p in array array['TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN'] loop
+      if not pg_catalog.has_table_privilege(r, 'public.ci_live_probe', p) then
+        bad := bad || format(' %s lacks %s on a new table;', r, p);
+      end if;
+    end loop;
+  end loop;
+  if exists (select 1 from pg_catalog.pg_proc f cross join lateral pg_catalog.aclexplode(f.proacl) a
+              where f.oid = 'public.ci_live_probe_fn()'::regprocedure
+                and a.grantee in ('anon'::regrole, 'authenticated'::regrole, 'service_role'::regrole)) then
+    bad := bad || ' a new function has EXECUTE for anon, authenticated or service_role by name;';
   end if;
   if bad <> '' then raise exception 'FAIL: the live default privileges did not apply:%', bad; end if;
-  raise notice 'PASS: a table, sequence and function postgres creates now: nothing for anon or authenticated by name, service_role as before';
+  raise notice 'PASS: a table, sequence and function postgres creates now: anon, authenticated and service_role hold only TRUNCATE, REFERENCES, TRIGGER and MAINTAIN on the table';
 end $$;
 
 do $$

@@ -8,6 +8,11 @@
 # for staff and only by column. When a gap closes, take its line off, or the job fails because
 # the listed test now passes (or fails on another table: the next gap behind it gets its own line).
 # Predicted by reading the tests and the migrations; the first live-like CI run confirms the list.
+# Re-predicted with service_role's defaults revoked too (live, 2026-12-15): no change. In these
+# tests service_role reaches public only through functions that run as their owner and are
+# granted to it by name, or where the test accepts a refusal (0026); the first refusal in each
+# listed test is still the one below. The job worker's own table reads are not SQL tests: the
+# phase gate covers them once it runs live-like (supabase/README.md).
 0001_tenancy_isolation.test.sql             public.brands                SELECT  authenticated  grant
 0002_rls_hardening.test.sql                 public.brands                SELECT  authenticated  grant
 0003_catalog.test.sql                       public.models                SELECT  authenticated  grant

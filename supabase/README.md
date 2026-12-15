@@ -39,7 +39,9 @@ Rules:
   stack in the browser tests (it refuses an ungranted column as PostgREST does), and the SQL tests
   run with the live default privileges (below). The first two read the columns and functions the
   admin names; only the SQL tests see what a policy calls as the reader, and USAGE on a schema
-  other than public.
+  other than public. The server is no exception: the live project gives `service_role` nothing
+  on a new public table either, so a table the server reads or writes directly (not through a
+  function that runs as its owner) needs its grant to `service_role` by name, too.
 - Never disable RLS to "make it work" — fix the policy.
 
 ## The isolation test
@@ -61,17 +63,27 @@ Run it locally (needs Docker and the Supabase CLI):
 
 ### With the live project's default privileges
 
-The live project gives anon and authenticated nothing on a new table, sequence or function in
-`public`; the local stack gives them everything. The `isolation-live` and `phase-gate` jobs start
-their database the live way (once the owner applies `docs/ci/live-default-privileges.patch`):
-they copy `supabase/ci/live-default-privileges.sql` to `supabase/roles.sql`, which the CLI runs
-as postgres when it creates the database, just before the migrations.
-`supabase/ci/check-live-default-privileges.sql` proves the defaults reached the migrations, and
-`supabase/ci/live-like-tests.sh` runs every test against `supabase/ci/live-known-gaps.txt`: it
-fails on a failure the list doesn't name (by test and by table), on a listed test that now passes,
-and on any CRITICAL finding. The `isolation` job and its canaries keep the local defaults: they
-test RLS itself, with no grant layer in front of it, which is also how a table the live project
-made before its defaults changed is reached.
+The live project gives anon, authenticated and service_role nothing on a new table, sequence or
+function in `public`, apart from TRUNCATE, REFERENCES, TRIGGER and MAINTAIN on tables, which the
+Data API doesn't use (read from the live project, 2026-12-15). The local stack gives them
+everything. The `isolation-live` job starts its database the live way (once the owner applies
+`docs/ci/live-default-privileges.patch`): it copies `supabase/ci/live-default-privileges.sql` to
+`supabase/roles.sql`, which the CLI runs as postgres when it creates the database, just before
+the migrations. `supabase/ci/check-live-default-privileges.sql` proves the defaults are exactly
+the live ones and reached the migrations, and `supabase/ci/live-like-tests.sh` runs every test
+against `supabase/ci/live-known-gaps.txt`: it fails on a failure the list doesn't name (by test
+and by table), on a listed test that now passes, and on any CRITICAL finding. The `isolation` job
+and its canaries keep the local defaults: they test RLS itself, with no grant layer in front of
+it, which is also how a table the live project made before its defaults changed is reached.
+
+The `phase-gate` job keeps the local defaults too, for now. The job worker it runs reads and
+updates `event_dlq` and `lead_dlq` directly as service_role
+(`services/job-worker/supabase-store.ts`), and no migration grants service_role those tables, so
+with the live defaults the gate fails on every PR, as the worker's dead-letter replay fails live.
+It gets the same copy step in the PR that grants them.
+
+Not yet read from the live project: whether PUBLIC keeps Postgres's default EXECUTE on a new
+function (a database-wide default privilege, outside `public`'s). The CI file assumes it does.
 
 Locally, on a database created after the copy (`roles.sql` runs only when the database is
 created, so stop a running one with `supabase stop --no-backup` first):
@@ -85,7 +97,7 @@ created, so stop a running one with `supabase stop --no-backup` first):
 
 Delete `supabase/roles.sql` when you are done, and never run `supabase db diff` while it exists:
 its shadow database would get these defaults and yours might not, and the difference would come
-out as a GRANT to anon and authenticated on every table. Never commit it (the owner's patch
+out as a GRANT to anon, authenticated and service_role on every table. Never commit it (the owner's patch
 git-ignores it) and never pass `--include-roles` to `supabase db push`, which would send it to a
 hosted project.
 
