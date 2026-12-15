@@ -53,6 +53,62 @@ Run it locally (needs Docker and the Supabase CLI):
     psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 \
       -f supabase/tests/0001_tenancy_isolation.test.sql
 
+## How to add a write (staff)
+
+Staff writes go through one SECURITY DEFINER RPC per action (D8 pattern C, ADR 0032). No table DML
+is ever granted to `anon` or `authenticated`, and no policy lets a browser write. The pattern and
+the first RPCs are in `20261215120000_staff_write_pattern.sql`; copy `public.admin_soft_delete`.
+
+1. **One RPC per action**, in `public` (PostgREST calls it at `/rest/v1/rpc/<name>`):
+   `language plpgsql volatile security definer set search_path = ''`, every name schema-qualified.
+   It takes only the values the action needs, plus `p_trace_id text default null`. Never an actor,
+   a role, a brand move, a publish state, or a table or column name.
+2. **The helpers, in this order**, before anything else (only a closed-list check of an
+   entity argument may come first, since it picks the area):
+   - `perform 1 from app_auth.require_staff('<area>', 'w');`: the one access decision (aal2, an
+     active staff profile, a role whose area allows it). When the row records who did it, read
+     the caller's id from it instead:
+     `select s.user_id into v_actor from app_auth.require_staff('<area>', 'w') s;`
+   - `perform app_auth.take_staff_write();`: the per-user rate limit
+     (`app_auth.staff_write_limit()` a minute; over it raises `PT429`, HTTP 429). It counts
+     writes that succeed: a call that fails later rolls its count back;
+   - `perform app_auth.audit_context(p_trace_id);`: the trace id A2's audit trigger records next to
+     the actor.
+3. **Validate the arguments in SQL** with clear messages: `22023` for a bad value (HTTP 400),
+   `PT404` for a missing row and `PT409` for a row in the wrong state (PostgREST answers
+   `PTxyz` with HTTP xyz; `P0002` or `55000` would be a 500). Lock the row (`for update`), write an
+   allow-list of columns with no dynamic SQL, and return the changed row
+   (`returning pg_catalog.to_jsonb(x.*)`). A closed list (`case p_entity when ...`) when one RPC
+   serves several tables.
+4. **The table is audited**: `app_auth.audit_row()` is attached, and `app_auth.audited_tables`
+   has its row (area, key columns, the columns recorded by value; never names, emails, phones,
+   secrets or free text).
+5. **The grant, by name**, for each RPC:
+   - `alter function public.<name>(<args>) owner to postgres;`
+   - `revoke execute on function public.<name>(<args>) from public, anon, service_role;`
+   - `grant execute on function public.<name>(<args>) to authenticated;`
+
+   The function runs as its owner, so it needs no table grant.
+
+6. **The tests to copy** (`supabase/tests/0033_staff_write_pattern.test.sql`): the allowed role
+   succeeds and gets the row; a refused role, an aal1 token and `anon` fail with `42501`; the audit
+   row has the actor, entity, before, after and trace id; call `limit + 1` raises `PT429`; each bad
+   argument is refused; a second apply of the migration changes nothing. Run them with the live
+   project's default privileges (PR #108's `supabase/ci/live-default-privileges.sql`).
+
+No DML for browsers: `app_auth.browser_table_dml()` lists every INSERT, UPDATE, DELETE or TRUNCATE
+that `anon` or `authenticated` holds on a table in `public`, `accounts`, `ops`, `analytics`,
+`brochures` or `catalog`. The A4a migration fails if it returns a row, and test 0033 checks it on
+every CI run; a later migration that grants anything ends with the same check (copy its section 9).
+
+Soft delete: `public.brands` and `public.models` have `deleted_at`, `deleted_by` and
+`archived_at`. Every read policy hides a soft-deleted row, and a deleted brand can't be live nor a
+deleted model published (the checks). `public.admin_recycle_bin(entity)` shows them to staff.
+`app_auth.purge_soft_deleted(older_than)` removes them for good, archiving instead any row that
+something still points at (leads, invoices, events, consent texts, billing, keys, users, assets,
+or a slug-keyed row in the adopted schemas). It is not scheduled: only its owner runs it, from the
+SQL editor.
+
 ## `app_auth` — never expose it
 
 The RLS helpers (`app_auth.current_brand_id()`, `app_auth.is_autoverse_staff()`,
