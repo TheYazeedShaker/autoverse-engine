@@ -165,6 +165,26 @@ something still points at (leads, invoices, events, consent texts, billing, keys
 or a slug-keyed row in the adopted schemas). It is not scheduled: only its owner runs it, from the
 SQL editor.
 
+## How to add a read (staff)
+
+Staff read the adopted schemas (`analytics`, `ops`, and later `accounts`) only through a public
+wrapper per function, never by a table grant. The pattern is
+`20261216120000_staff_read_wrappers.sql`; copy `public.admin_ops_uptime`.
+
+1. `language plpgsql stable security definer set search_path = ''`, every name schema-qualified,
+   owner postgres. No dynamic SQL from input.
+2. First `perform 1 from app_auth.require_staff('<area>', 'r');`, then the arguments (22023):
+   `app_auth.check_read_range(p_from, p_to, <max days>)` for a date range and
+   `app_auth.check_car_filter(p_brand, p_model)` for an optional brand (and model) filter.
+3. Return the wrapped function's columns exactly (`returns table (...)` as it declares them). An
+   amount is returned only when `app_auth.can_see_money()`, else null (D7 rule 1).
+4. `revoke execute ... from public, anon, service_role; grant execute ... to authenticated;` by
+   name, at the top level of the migration (the admin's grants parser reads only those).
+5. Tests to copy (`supabase/tests/0034_staff_read_wrappers.test.sql`): an allowed role at aal2
+   gets exactly the wrapped function's rows; a refused role, aal1, anon, the service role and a
+   brand user get 42501; every cap is refused one day over and allowed at it; a second apply
+   changes nothing.
+
 ## `app_auth` — never expose it
 
 The RLS helpers (`app_auth.current_brand_id()`, `app_auth.is_autoverse_staff()`,
