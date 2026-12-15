@@ -45,6 +45,9 @@ design-approved/
 
 supabase/.branches
 supabase/.temp
+# CI copies supabase/ci/live-default-privileges.sql here before the database starts (and so can
+# you, locally). Never committed: `supabase db push --include-roles` would send it to a project.
+supabase/roles.sql
 
 # Loop runner scratch (Slack inbox/outbox for one run; never committed)
 .loop/

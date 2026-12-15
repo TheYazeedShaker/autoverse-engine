@@ -91,7 +91,11 @@ describe.each(routes)("the guarded route %s", (_name, route) => {
   });
 
   it("refuses empty claims: signed out", async () => {
-    const { result } = await guard(jarWith(stack.mintToken({})), route.area, route.access);
+    const { result } = await guard(
+      jarWith(stack.mintToken({ role: undefined })),
+      route.area,
+      route.access,
+    );
     expect(kind(result)).toBe("signed_out");
   });
 
@@ -284,7 +288,7 @@ describe("evaluateForTotp", () => {
   });
   it("is signed out with no session or empty claims", async () => {
     expect(await atTotp(new Map())).toBe("signed_out");
-    expect(await atTotp(jarWith(stack.mintToken({})))).toBe("signed_out");
+    expect(await atTotp(jarWith(stack.mintToken({ role: undefined })))).toBe("signed_out");
   });
 });
 
