@@ -314,6 +314,70 @@ describe("the later migrations (later-objects.json)", () => {
     assert.ok(!after.pending.some((p) => p.includes("model_ids")));
   });
 
+  it("reads A10's NOT VALID foreign keys and its NOT VALID check (a CHECK CONSTRAINT entry)", () => {
+    const list = studioList();
+    const { sql } = generate(fixtureDump(), list);
+    const fk = (schema, table, name, def) =>
+      entry(
+        `${table} ${name}`,
+        "FK CONSTRAINT",
+        schema,
+        `ALTER TABLE ${schema}.${table}\n    ADD CONSTRAINT ${name} ${def} NOT VALID;`,
+      );
+    const extra = [
+      fk(
+        "accounts",
+        "organisation_brands",
+        "organisation_brands_brand_uuid_fkey",
+        "FOREIGN KEY (brand_uuid) REFERENCES public.brands(id) ON DELETE RESTRICT",
+      ),
+      fk(
+        "ops",
+        "shared_configs",
+        "shared_configs_brand_uuid_fkey",
+        "FOREIGN KEY (brand_uuid) REFERENCES public.brands(id) ON DELETE RESTRICT",
+      ),
+      fk(
+        "analytics",
+        "daily_model_stats",
+        "daily_model_stats_brand_uuid_fkey",
+        "FOREIGN KEY (brand_uuid) REFERENCES public.brands(id) ON DELETE RESTRICT",
+      ),
+      fk(
+        "analytics",
+        "daily_model_stats",
+        "daily_model_stats_model_uuid_fkey",
+        "FOREIGN KEY (model_uuid, brand_uuid) REFERENCES public.models(id, brand_id) ON DELETE RESTRICT",
+      ),
+      entry(
+        "daily_model_stats daily_model_stats_model_uuid_brand_ck",
+        "CHECK CONSTRAINT",
+        "analytics",
+        "ALTER TABLE analytics.daily_model_stats\n    ADD CONSTRAINT daily_model_stats_model_uuid_brand_ck CHECK (((model_uuid IS NULL) OR (brand_uuid IS NOT NULL))) NOT VALID;",
+      ),
+    ];
+    const a10 = migrations.filter((m) => m.migration === "20261216220000_catalogue_expand.sql");
+    assert.equal(a10.length, 1);
+    const before = drift(fixtureDump(), sql, list, a10);
+    assert.equal(before.pass, true, before.unexpected.join("\n"));
+    assert.equal(before.pending.filter((p) => p.includes("20261216220000")).length, 5);
+    const after = drift(fixtureDump({ extra }), sql, list, a10);
+    assert.equal(after.pass, true, after.unexpected.join("\n"));
+    assert.equal(after.addedLater.length, 5);
+    assert.ok(
+      after.addedLater.some((a) =>
+        a.startsWith(
+          "constraint analytics.daily_model_stats.daily_model_stats_model_uuid_brand_ck ",
+        ),
+      ),
+    );
+    // Without the check listed, the same dump fails: it is an object on no list.
+    const unlisted = drift(fixtureDump({ extra }), sql, list, [
+      { ...a10[0], objects: a10[0].objects.filter((o) => !o.endsWith("_brand_ck")) },
+    ]);
+    assert.equal(unlisted.pass, false);
+  });
+
   it("refuses a key outside the four schemas, of an unknown kind, or a policy or function", () => {
     const dir = mkdtempSync(join(tmpdir(), "later-objects-"));
     try {

@@ -1,6 +1,7 @@
 // The staff read RPCs (PostgREST `/rest/v1/rpc/<name>`): the wrappers over the analytics and ops
 // functions, from supabase/migrations/20261216120000_staff_read_wrappers.sql (A5, DB-3), and the
-// legacy leads read, from supabase/migrations/20261216180000_leads_expand.sql (A8, DB-4).
+// legacy leads read, from supabase/migrations/20261216180000_leads_expand.sql (A8, DB-4), and the
+// catalogue reads, from supabase/migrations/20261216220000_catalogue_expand.sql (A10, DB-5).
 //
 // HAND-WRITTEN, like database.types.ts, in the shape `supabase gen types typescript` writes under
 // `Database["public"]["Functions"]`: `Args` by parameter name (a parameter with a default is
@@ -33,7 +34,52 @@ export const READ_RPC_AREA = {
   admin_ops_uptime: "system",
   admin_ops_failing_streaks: "system",
   admin_legacy_leads: "leads",
+  admin_catalogue_crosswalk: "catalogue",
+  admin_configurator_config_versions: "catalogue",
+  admin_configurator_config: "catalogue",
 } as const;
+
+/** The legacy systems the crosswalk maps (public.legacy_ids.system). */
+export type LegacySystem = "nmesis" | "showcase";
+/** What a crosswalk row maps (public.legacy_ids.kind). */
+export type LegacyKind = "brand" | "model" | "trim" | "colour" | "interior" | "cdn_prefix";
+
+/** A crosswalk row (admin_catalogue_crosswalk). Which ids are set depends on the kind. */
+export interface CrosswalkRow {
+  system: LegacySystem;
+  kind: LegacyKind;
+  legacy_key: string;
+  brand_id: string;
+  model_id: string | null;
+  trim_id: string | null;
+  vocabulary_id: string | null;
+  created_at: string;
+}
+
+/** A configurator document version without its document (admin_configurator_config_versions). */
+export interface ConfiguratorConfigVersionRow {
+  id: string;
+  brand_id: string;
+  model_id: string;
+  version: number;
+  document_bytes: number;
+  created_at: string;
+  created_by: string | null;
+  published_at: string | null;
+}
+
+/** One configurator document version (admin_configurator_config). */
+export interface ConfiguratorConfigRow {
+  id: string;
+  brand_id: string;
+  model_id: string;
+  version: number;
+  /** The configurator server's own document; its shape is checked by Zod at the boundary. */
+  document: Record<string, unknown>;
+  created_at: string;
+  created_by: string | null;
+  published_at: string | null;
+}
 
 /** admin_legacy_leads' page size: 1 to this (default 50); offset 0 to LEGACY_LEADS_MAX_OFFSET. */
 export const LEGACY_LEADS_MAX_LIMIT = 200;
@@ -165,5 +211,19 @@ export interface DatabaseReadFunctions {
   admin_legacy_leads: {
     Args: { p_from: string; p_to: string; p_brand?: string; p_limit?: number; p_offset?: number };
     Returns: LegacyLeadRow[];
+  };
+  admin_catalogue_crosswalk: {
+    Args: { p_brand_id: string; p_model_id?: string };
+    Returns: CrosswalkRow[];
+  };
+  admin_configurator_config_versions: {
+    /** Newest first, at most 200. */
+    Args: { p_model_id: string };
+    Returns: ConfiguratorConfigVersionRow[];
+  };
+  admin_configurator_config: {
+    /** The given version, or the newest when omitted; no row when there is none. */
+    Args: { p_model_id: string; p_version?: number };
+    Returns: ConfiguratorConfigRow[];
   };
 }
