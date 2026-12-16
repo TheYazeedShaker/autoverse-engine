@@ -1,4 +1,4 @@
--- 20261216200000_staff_admin.sql
+-- 20261217090000_staff_admin.sql
 -- A7a: the database side of the staff-admin edge function (services/staff-admin). ADR 0032 items
 -- 3 and 14, ADR 0031, docs/merge-map/decisions.md D6 to D9. Builds on A2's objects (profiles,
 -- app_auth.staff_may, app_auth.audit_row, ops.audit_log) and A4a's helpers (require_staff,
@@ -49,7 +49,7 @@
 -- policy is created or changed, and nothing is granted on a table.
 --
 -- Safe to run twice: only functions, replaced by identical ones, and their grants.
--- supabase/tests/0036 applies it a second time and compares.
+-- supabase/tests/0038 applies it a second time and compares.
 
 -- =================================================================================================
 -- 0. Settings for this file.

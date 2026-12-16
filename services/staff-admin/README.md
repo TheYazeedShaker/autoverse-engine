@@ -7,7 +7,7 @@ switch someone on, or reset their two-step (TOTP) sign-in.
 It is the one function that holds the service-role key, and only for the Auth admin calls the
 database can't make: sending an invite email and deleting a TOTP factor. Everything else (the
 superadmin check, the profile changes, the sign-out, the audit rows) runs in the database, under
-the **caller's own JWT**, through the RPCs in `supabase/migrations/20261216200000_staff_admin.sql`,
+the **caller's own JWT**, through the RPCs in `supabase/migrations/20261217090000_staff_admin.sql`,
 so the profile guard and the audit log see the real caller.
 
 ## How "superadmin" is verified
@@ -105,7 +105,7 @@ is trying).
 
 ## Deploy (the owner)
 
-Needs the migration `20261216200000_staff_admin.sql` (it applies to the live database when this
+Needs the migration `20261217090000_staff_admin.sql` (it applies to the live database when this
 PR merges) and A4a's. Env (Supabase → Edge Functions → Secrets; values never in the repo):
 
 - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`: provided by the platform.

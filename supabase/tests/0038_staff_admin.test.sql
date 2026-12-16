@@ -1,5 +1,5 @@
--- 0036_staff_admin.test.sql
--- Migration 20261216200000_staff_admin.sql (A7a; ADR 0032 items 3 and 14, ADR 0031). Runs with
+-- 0038_staff_admin.test.sql
+-- Migration 20261217090000_staff_admin.sql (A7a; ADR 0032 items 3 and 14, ADR 0031). Runs with
 -- either default privileges: CI's local stack's, and the live project's.
 -- Proves:
 --   1. the gate (public.staff_admin_caller) answers only an active superadmin at aal2, with their
@@ -453,7 +453,7 @@ create function test_helpers.fingerprint() returns text language sql stable as $
 $$;
 insert into test_helpers.fp select test_helpers.fingerprint() || ' ' || (select count(*) from ops.audit_log);
 
-\ir ../migrations/20261216200000_staff_admin.sql
+\ir ../migrations/20261217090000_staff_admin.sql
 
 do $$
 begin

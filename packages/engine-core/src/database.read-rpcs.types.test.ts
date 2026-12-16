@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import a5 from "../../../supabase/migrations/20261216120000_staff_read_wrappers.sql?raw";
 import a8 from "../../../supabase/migrations/20261216180000_leads_expand.sql?raw";
+import a10 from "../../../supabase/migrations/20261216220000_catalogue_expand.sql?raw";
+import { CATALOGUE_WRITE_RPCS } from "./database.types";
 import {
   LEGACY_LEADS_MAX_LIMIT,
   LEGACY_LEADS_MAX_OFFSET,
@@ -10,7 +12,7 @@ import {
 } from "./database.read-rpcs.types";
 
 // The migrations that create the read RPCs, read as one text.
-const migration = `${a5}\n${a8}`;
+const migration = `${a5}\n${a8}\n${a10}`;
 
 // Every wrapper's parameters, in order, as the types name them. `satisfies` keeps this list and
 // DatabaseReadFunctions' Args in step: a parameter added to or dropped from either fails typecheck.
@@ -22,6 +24,9 @@ const PARAMS = {
   admin_ops_uptime: ["p_from", "p_to", "p_brand"],
   admin_ops_failing_streaks: ["p_min_fails", "p_brand"],
   admin_legacy_leads: ["p_from", "p_to", "p_brand", "p_limit", "p_offset"],
+  admin_catalogue_crosswalk: ["p_brand_id", "p_model_id"],
+  admin_configurator_config_versions: ["p_model_id"],
+  admin_configurator_config: ["p_model_id", "p_version"],
 } as const satisfies {
   [K in keyof DatabaseReadFunctions]: readonly (keyof DatabaseReadFunctions[K]["Args"])[];
 };
@@ -39,11 +44,13 @@ function sqlParams(name: string): string[] {
     .filter((p) => p !== "");
 }
 
-describe("staff read RPC types (A5, A8)", () => {
+describe("staff read RPC types (A5, A8, A10)", () => {
   it("name every wrapper the migration creates, with its parameters in order", () => {
-    const created = [...migration.matchAll(/create or replace function public\.(\w+)\(/g)].map(
-      (m) => m[1],
-    );
+    // A10's writes are typed in database.types.ts (database.catalogue.types.test.ts checks them).
+    const writes: readonly string[] = CATALOGUE_WRITE_RPCS;
+    const created = [...migration.matchAll(/create or replace function public\.(\w+)\(/g)]
+      .map((m) => m[1])
+      .filter((name) => !writes.includes(name ?? ""));
     expect(created.sort()).toEqual(Object.keys(PARAMS).sort());
     for (const [name, params] of Object.entries(PARAMS)) {
       expect(sqlParams(name), name).toEqual([...params]);

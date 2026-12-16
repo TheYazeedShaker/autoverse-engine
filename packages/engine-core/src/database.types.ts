@@ -18,6 +18,8 @@ export type LeadStatus =
   "new" | "contacted" | "scheduled" | "qualified" | "won" | "lost" | "closed";
 export type ActivityKind = "status_change" | "contact_attempt" | "note" | "score_update";
 export type EfficiencyIconKind = "pump" | "battery" | "range";
+/** D26's sale status on a model (migration 20261216220000). */
+export type SaleStatus = "on_sale" | "coming_soon";
 export type AssetKind =
   | "source_model"
   | "render"
@@ -87,6 +89,12 @@ export interface ModelRow {
   efficiency_icon_kind: EfficiencyIconKind | null;
   order_index: number;
   publish_state: PublishState;
+  /** D26 (migration 20261216220000): a coming-soon car shows but can't be ordered. */
+  sale_status: SaleStatus;
+  /** D26: the Enhanced (remote configurator) link, https only; null when there is none. */
+  enhanced_url: string | null;
+  /** D26: where the model's frames live (a relative path or an https URL); null until set. */
+  asset_base_path: string | null;
 }
 
 export interface TrimRow {
@@ -98,6 +106,8 @@ export interface TrimRow {
   name_ar: string;
   /** Overrides: null means "inherit the model's value". */
   drive: string | null;
+  /** D26: a vocabulary key, kind fuel; null inherits the model's. */
+  fuel: string | null;
   seats: number | null;
   accel_0_100_s: number | null;
   power_hp: number | null;
@@ -136,6 +146,8 @@ export type OptionKind =
   | "interior_color"
   | "wheel"
   | "interior_theme"
+  /** D26 (migration 20261216220000): an option kind, allowed on an option assignment. */
+  | "package"
   | "body_type"
   | "fuel"
   | "drive"
@@ -282,10 +294,39 @@ export interface DatabaseFunctions {
     Args: { p_entity: string };
     Returns: RecycleBinRow[];
   };
+  // The catalogue writes (A10, migration 20261216220000_catalogue_expand.sql), area catalogue.
+  // Not registered in services/admin-mutate yet: each joins it with its page (A12, A13).
+  admin_set_model_sale_status: {
+    Args: { p_model_id: string; p_sale_status: SaleStatus; p_trace_id?: string };
+    Returns: Json;
+  };
+  admin_set_option_selectable: {
+    // Reasons: both or neither, and none when selectable. (Keep the `| null` when regenerating.)
+    Args: {
+      p_option_id: string;
+      p_selectable: boolean;
+      p_reason_en?: string | null;
+      p_reason_ar?: string | null;
+      p_trace_id?: string;
+    };
+    Returns: Json;
+  };
+  admin_save_configurator_config: {
+    /** Returns the new version's row without the document, plus `document_bytes`. */
+    Args: { p_model_id: string; p_document: Json; p_trace_id?: string };
+    Returns: Json;
+  };
 }
 
+/** The A10 catalogue writes; each checks app_auth.require_staff('catalogue', 'w'). */
+export const CATALOGUE_WRITE_RPCS = [
+  "admin_set_model_sale_status",
+  "admin_set_option_selectable",
+  "admin_save_configurator_config",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+
 // -------------------------------------------------------------------------------------------------
-// The staff-admin RPCs (supabase/migrations/20261216200000_staff_admin.sql, A7a). Kept apart from
+// The staff-admin RPCs (supabase/migrations/20261217090000_staff_admin.sql, A7a). Kept apart from
 // DatabaseFunctions so admin-mutate's registry can never name them: they are superadmin only and
 // called by services/staff-admin, whose contract test checks these names against the migration.
 // -------------------------------------------------------------------------------------------------
