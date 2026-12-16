@@ -221,6 +221,9 @@ export function describe(e) {
     }
     case "CONSTRAINT":
     case "FK CONSTRAINT":
+    // pg_dump writes a NOT VALID check (A10's daily_model_stats_model_uuid_brand_ck) as its own
+    // entry of this type, outside its table's CREATE TABLE.
+    case "CHECK CONSTRAINT":
     case "TRIGGER":
     case "POLICY": {
       const [table, ...rest] = e.name.split(" ");

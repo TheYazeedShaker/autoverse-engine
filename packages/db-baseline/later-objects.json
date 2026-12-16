@@ -22,7 +22,8 @@
         "constraint accounts.organisation_brands.organisation_brands_brand_uuid_fkey",
         "constraint ops.shared_configs.shared_configs_brand_uuid_fkey",
         "constraint analytics.daily_model_stats.daily_model_stats_brand_uuid_fkey",
-        "constraint analytics.daily_model_stats.daily_model_stats_model_uuid_fkey"
+        "constraint analytics.daily_model_stats.daily_model_stats_model_uuid_fkey",
+        "constraint analytics.daily_model_stats.daily_model_stats_model_uuid_brand_ck"
       ]
     }
   ]
