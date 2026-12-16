@@ -46,3 +46,14 @@ verify_jwt = false
 entrypoint = "../services/admin-mutate/index.ts"
 import_map = "../services/deno.json"
 verify_jwt = false
+
+# staff-admin (A7a): the admin calls it from the browser, and a browser's CORS preflight carries no
+# Authorization header, so the gateway's JWT check would refuse every preflight. The function's
+# first call sends the caller's own token to PostgREST (public.staff_admin_caller), which verifies
+# it, and the database answers only for an active superadmin at aal2; until then the function makes
+# no other call and never touches the service-role key. A missing or non-user token is refused
+# before that.
+[functions.staff-admin]
+entrypoint = "../services/staff-admin/index.ts"
+import_map = "../services/deno.json"
+verify_jwt = false

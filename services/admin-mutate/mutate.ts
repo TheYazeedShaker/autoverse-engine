@@ -11,6 +11,7 @@
 // have landed), never as a failure to repeat blindly.
 import { z } from "zod";
 import { bearerToken } from "../shared/auth.ts";
+import { unverifiedClaims } from "../shared/unverified-claims.ts";
 import {
   adminCorsHeaders,
   adminPreflightResponse,
@@ -20,6 +21,8 @@ import {
 import type { Logger } from "../shared/log.ts";
 import { GENERIC_ERROR, SIGN_IN_AGAIN, mapRpcError } from "./errors.ts";
 import { tokenKey, type AttemptLimiter } from "./limit.ts";
+
+export { unverifiedClaims };
 import { ACTION_NAMES, prepare, type ActionName, type PreparedCall } from "./registry.ts";
 
 export const MAX_BATCH = 20;
@@ -294,25 +297,6 @@ async function readBody(
     return { ok: true, body };
   } catch {
     return { ok: false, status: 400, error: "Body must be a JSON object." };
-  }
-}
-
-/**
- * The token's claims, NOT verified: used only to refuse a token that isn't a user's before it goes
- * anywhere. PostgREST verifies the signature and expiry on every call.
- */
-export function unverifiedClaims(jwt: string): { role?: unknown } | null {
-  const parts = jwt.split(".");
-  if (parts.length !== 3 || !parts[1]) return null;
-  try {
-    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-    const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
-    const claims: unknown = JSON.parse(
-      new TextDecoder().decode(Uint8Array.from(atob(padded), (c) => c.charCodeAt(0))),
-    );
-    return claims !== null && typeof claims === "object" ? (claims as { role?: unknown }) : null;
-  } catch {
-    return null;
   }
 }
 

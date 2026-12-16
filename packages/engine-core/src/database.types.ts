@@ -324,3 +324,34 @@ export const CATALOGUE_WRITE_RPCS = [
   "admin_set_option_selectable",
   "admin_save_configurator_config",
 ] as const satisfies readonly (keyof DatabaseFunctions)[];
+
+// -------------------------------------------------------------------------------------------------
+// The staff-admin RPCs (supabase/migrations/20261217090000_staff_admin.sql, A7a). Kept apart from
+// DatabaseFunctions so admin-mutate's registry can never name them: they are superadmin only and
+// called by services/staff-admin, whose contract test checks these names against the migration.
+// -------------------------------------------------------------------------------------------------
+
+/** The actions `public.staff_admin_apply` accepts. */
+export type StaffAdminApplyAction =
+  "resend" | "switch_off" | "switch_on" | "reset_totp" | "sign_out";
+
+export interface StaffAdminFunctions {
+  staff_admin_caller: {
+    Args: Record<string, never>;
+    /** The caller's own user id, only for an active superadmin at aal2. */
+    Returns: string;
+  };
+  staff_admin_invite: {
+    Args: {
+      p_user_id: string;
+      p_role: string;
+      p_display_name?: string | null;
+      p_trace_id?: string;
+    };
+    Returns: Json;
+  };
+  staff_admin_apply: {
+    Args: { p_action: StaffAdminApplyAction; p_user_id: string; p_trace_id?: string };
+    Returns: Json;
+  };
+}

@@ -8,6 +8,8 @@
     "../shared/auth.ts",
     "../shared/log.ts",
     "../shared/admin-cors.ts",
+    "../shared/rpc-errors.ts",
+    "../shared/unverified-claims.ts",
     "../../packages/engine-core/src/database.types.ts"
   ],
   "exclude": ["index.ts"]
