@@ -18,7 +18,8 @@
 --      - trial_tokens missing or not a number: 1000;
 --      - active and ended subscriptions: exactly the baseline function's answer;
 --   3. accounts.credits_balance agrees: a live trial's allowance is trial_tokens (or the override);
---      an ended trial's balance is an ended subscription's (packs still count); active as before;
+--      an ended trial's balance is an ended subscription's (its packs frozen since migration
+--      20261217180000_topups: 0 for both); active as before;
 --   4. both functions keep owner, grants (studio_app and service_role EXECUTE, nobody else),
 --      SECURITY DEFINER, STABLE and search_path '', and studio_app can call them;
 --   5. ops.alerts takes trial_soon and trial_ended, keeps its ten kinds and refuses an unknown one;
@@ -97,7 +98,8 @@ insert into accounts.overrides (org_id, feature_key, value, expires_on) values
   ('00000000-0000-0000-0000-0000000039c8', 'test39.flag',            'true', null),
   ('00000000-0000-0000-0000-0000000039d1', 'studio.credits_monthly', '2500', test_helpers.today() - 1);
 
--- A credit pack on the ended trial: it still counts, as for an ended subscription.
+-- A credit pack on the ended trial: frozen, as for an ended subscription (top-ups count only with an
+-- active contract, migration 20261217180000_topups).
 insert into accounts.credit_packs (id, org_id, credits, expires_on)
 overriding system value
 values (39001, '00000000-0000-0000-0000-0000000039c3', 300, test_helpers.today() + 60);
@@ -269,12 +271,12 @@ begin
     raise exception 'FAIL: a trial with no end date: %', b;
   end if;
 
-  -- Ended trial: an ended subscription's balance; the pack still counts.
+  -- Ended trial: an ended subscription's balance; the pack is frozen (0) for both.
   b := accounts.credits_balance('00000000-0000-0000-0000-0000000039c3');
   update accounts.subscriptions set status = 'ended' where org_id = '00000000-0000-0000-0000-0000000039c3';
   ended_b := accounts.credits_balance('00000000-0000-0000-0000-0000000039c3');
   update accounts.subscriptions set status = 'trial' where org_id = '00000000-0000-0000-0000-0000000039c3';
-  if b is distinct from ended_b or (b ->> 'monthly')::numeric <> 0 or (b ->> 'packs')::numeric <> 300
+  if b is distinct from ended_b or (b ->> 'monthly')::numeric <> 0 or (b ->> 'packs')::numeric <> 0
      or b ->> 'period_from' is not null then
     raise exception 'FAIL: an ended trial''s balance is not an ended subscription''s: % vs %', b, ended_b;
   end if;
