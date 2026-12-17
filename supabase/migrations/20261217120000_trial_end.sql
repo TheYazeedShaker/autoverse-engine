@@ -341,7 +341,8 @@ begin
   if def is not null and exists (
     select 1 from regexp_matches(def, '''([^'']+)''', 'g') m(k)
      where m.k[1] not in ('pictures_down', 'pictures_up', 'unusual', 'budget_80', 'budget_100',
-                          'contract_soon', 'contract_ended', 'invoice_overdue', 'invoice_past_due', 'test')
+                          'contract_soon', 'contract_ended', 'invoice_overdue', 'invoice_past_due', 'test',
+                          'studio_error', 'studio_credit')
   ) then
     raise exception 'trial end: ops.alerts.alerts_kind_check allows a kind the baseline does not (%); add it to this file''s list first', def;
   end if;
@@ -349,7 +350,7 @@ begin
   alter table ops.alerts add constraint alerts_kind_check check (kind = any (array[
     'pictures_down', 'pictures_up', 'unusual', 'budget_80', 'budget_100',
     'contract_soon', 'contract_ended', 'invoice_overdue', 'invoice_past_due', 'test',
-    'trial_soon', 'trial_ended'
+    'studio_error', 'studio_credit', 'trial_soon', 'trial_ended'
   ]::text[]));
 end
 $alerts$;
