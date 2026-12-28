@@ -2,7 +2,7 @@
 
 export const leadsCopy = {
   tabs: { label: "Leads sections", inbox: "Inbox", older: "Older leads" },
-  /** The inbox until the database has a masked read of the new leads (see inbox/types.ts). */
+  /** The inbox while the database has no masked read of the new leads. */
   inboxNotReady: {
     title: "New leads aren't shown here yet",
     sentence:

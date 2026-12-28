@@ -12,6 +12,7 @@ export const LEADS: LeadListItem[] = [
     phoneMasked: "+*******21",
     city: "Fixture City",
     type: "test_drive",
+    brand: "Fixture Brand",
     model: "Fixture Model A",
     source: "consumer-form",
     status: "new",
@@ -23,6 +24,7 @@ export const LEADS: LeadListItem[] = [
     phoneMasked: "+*******10",
     city: null,
     type: "quote",
+    brand: "Fixture Brand",
     model: null,
     source: null,
     status: "contacted",
@@ -34,6 +36,7 @@ export const LEADS: LeadListItem[] = [
     phoneMasked: "+*******43",
     city: "Fixture Town",
     type: "interest",
+    brand: "Fixture Brand",
     model: "Fixture Model B",
     source: "consumer-form",
     status: "qualified",
@@ -49,8 +52,8 @@ export const KPIS: InboxKpis = {
     { type: "interest", count: 2 },
   ],
   awaitingFirstContact: 5,
-  testDrivesThisWeek: 59,
-  testDrivesLastWeek: 50,
+  testDrives: 59,
+  testDrivesBefore: 50,
 };
 
 export const DETAIL: LeadDetailView = {

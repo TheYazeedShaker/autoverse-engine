@@ -26,6 +26,13 @@ const STAFF_ACTIONS: Record<string, string> = {
   "staff_admin.change_role": "Changed a person's role",
 };
 
+/** The Leads page's own rows (A9): the act, never whose details they were. */
+const LEAD_ACTIONS: Record<string, string> = {
+  "lead.reveal_phone": "Revealed a lead's phone",
+  "lead.reveal_email": "Revealed a lead's email",
+  "lead.export": "Exported leads",
+};
+
 export interface ChangeLine {
   who: string;
   what: string;
@@ -40,6 +47,10 @@ export function changeLine(c: Change): ChangeLine {
   const who = c.actor_name ?? (c.actor_id ? "Staff member" : "System");
   const staffAction = STAFF_ACTIONS[c.action];
   if (staffAction) return { who, what: staffAction, where: c.entity_label };
+  const leadAction = LEAD_ACTIONS[c.action];
+  // An export's target is how many people it held; a reveal's is only the lead's id.
+  if (leadAction)
+    return { who, what: leadAction, where: c.action === "lead.export" ? c.target : null };
   const was = c.before?.deleted_at ?? null;
   const is = c.after?.deleted_at ?? null;
   const verb =

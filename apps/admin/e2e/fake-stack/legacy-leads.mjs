@@ -29,12 +29,12 @@ export function legacyLeads(now = Date.now()) {
   }));
 }
 
-const maskPhone = (phone) => {
+export const maskPhone = (phone) => {
   const digits = phone.replace(/\D/g, "");
   if (digits.length < 6) return "*********";
   return `${phone.trim().startsWith("+") ? "+" : ""}*******${digits.slice(-2)}`;
 };
-const maskEmail = (email) => {
+export const maskEmail = (email) => {
   if (email === null) return null;
   const tld = /\.([A-Za-z]{2,24})$/.exec(email.trim());
   return `${email.trim()[0]}***@***${tld ? `.${tld[1]}` : ""}`;

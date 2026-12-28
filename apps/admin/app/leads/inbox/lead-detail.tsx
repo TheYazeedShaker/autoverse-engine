@@ -2,17 +2,17 @@
 
 import { Button } from "@autoverse/ui";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { useId, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { Badge } from "../badge";
 import { LEAD_STATUSES, STATUS_WORDS, TYPE_WORDS, type LeadStatus } from "../lead-words";
 import { ContactValue } from "./contact-value";
-import { detailCopy as copy, NOTE_MAX_LENGTH } from "./copy";
+import { detailCopy as copy, failureCopy, NOTE_MAX_LENGTH } from "./copy";
 import { NativeSelect } from "./native-select";
 import type { LeadActions, LeadDetailView, SaveResult } from "./types";
 import { shortTime } from "./when";
 
-// One lead, as the approved Leads design draws it (not connected yet: types.ts says why). Left out
-// because nothing holds the data (D11): assignment, reassigning, the response-time target, the
+// One lead, as the approved Leads design draws it. Left out because nothing holds the data (D11): assignment, reassigning, the response-time target, the
 // preferred showroom, prior leads and the campaign. "Close as spam" is the status Closed: there is no
 // spam mark to keep.
 //
@@ -21,8 +21,6 @@ import { shortTime } from "./when";
 
 export interface LeadDetailProps {
   lead: LeadDetailView;
-  /** The time zone every time on the page is written in. */
-  timeZone: string;
   backHref: string;
   actions?: LeadActions;
 }
@@ -70,10 +68,14 @@ function useSave() {
         setMessage(
           result.ok
             ? { ok: true, text: words.saved }
-            : { ok: false, text: `${words.notSaved} ${result.reason}`.trim() },
+            : {
+                ok: false,
+                text: result.unconfirmed ? result.reason : `${words.notSaved} ${result.reason}`,
+              },
         );
-      } catch {
-        setMessage({ ok: false, text: copy.noAnswer });
+      } catch (err) {
+        unstable_rethrow(err); // a redirect (signed out) is Next's to follow
+        setMessage({ ok: false, text: failureCopy.unconfirmed });
       }
     });
   const status = (
@@ -87,7 +89,7 @@ function useSave() {
   return { save, pending, status, setMessage };
 }
 
-export function LeadDetail({ lead, timeZone, backHref, actions }: LeadDetailProps) {
+export function LeadDetail({ lead, backHref, actions }: LeadDetailProps) {
   const type = TYPE_WORDS[lead.type];
   const status = STATUS_WORDS[lead.status];
   const model = [lead.model, lead.trim].filter(Boolean).join(" · ");
@@ -103,7 +105,7 @@ export function LeadDetail({ lead, timeZone, backHref, actions }: LeadDetailProp
         <h2 className="min-w-0 text-lg font-semibold break-words">{lead.name}</h2>
         <Badge tone={status.tone}>{status.label}</Badge>
         <p className="text-admin-ink-muted text-xs">
-          {[type.label, lead.model, lead.source ? copy.via(lead.source) : null]
+          {[type.label, lead.brand, lead.model, lead.source ? copy.via(lead.source) : null]
             .filter(Boolean)
             .join(" · ")}
         </p>
@@ -112,6 +114,9 @@ export function LeadDetail({ lead, timeZone, backHref, actions }: LeadDetailProp
         <div className="flex min-w-0 flex-col gap-3 lg:col-span-2">
           <Panel title={copy.request}>
             <dl className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
+              <Fact label={copy.brand}>
+                <Value>{lead.brand}</Value>
+              </Fact>
               {model ? (
                 <Fact label={copy.model}>
                   <Value>{model}</Value>
@@ -151,9 +156,7 @@ export function LeadDetail({ lead, timeZone, backHref, actions }: LeadDetailProp
                 </Fact>
               ) : null}
               <Fact label={copy.consent}>
-                <Value>
-                  {copy.consentValue(lead.consentVersion, shortTime(lead.consentAt, timeZone))}
-                </Value>
+                <Value>{copy.consentValue(lead.consentVersion, shortTime(lead.consentAt))}</Value>
               </Fact>
             </dl>
           </Panel>
@@ -169,9 +172,9 @@ export function LeadDetail({ lead, timeZone, backHref, actions }: LeadDetailProp
                   >
                     <time
                       dateTime={entry.at}
-                      className="text-admin-ink-muted w-24 shrink-0 text-xs tabular-nums"
+                      className="text-admin-ink-muted w-32 shrink-0 text-xs tabular-nums"
                     >
-                      {shortTime(entry.at, timeZone)}
+                      {shortTime(entry.at)}
                     </time>
                     <span className="min-w-0 break-words whitespace-pre-line">
                       {entry.text}
@@ -186,7 +189,7 @@ export function LeadDetail({ lead, timeZone, backHref, actions }: LeadDetailProp
           </Panel>
           {actions ? <NoteForm key={lead.id} lead={lead} actions={actions} /> : null}
         </div>
-        <StatusPanel key={`${lead.id} ${lead.status}`} lead={lead} actions={actions} />
+        <StatusPanel key={lead.id} lead={lead} actions={actions} />
       </div>
     </>
   );
@@ -259,7 +262,9 @@ function NoteForm({ lead, actions }: { lead: LeadDetailView; actions: LeadAction
 
 function StatusPanel({ lead, actions }: { lead: LeadDetailView; actions?: LeadActions }) {
   const others = LEAD_STATUSES.filter((s) => s !== lead.status);
-  const [next, setNext] = useState<LeadStatus>(others[0] ?? lead.status);
+  const [picked, setPicked] = useState<LeadStatus | null>(null);
+  // What was picked, until it is the status itself.
+  const next = others.find((s) => s === picked) ?? others[0] ?? lead.status;
   const { save, pending, status } = useSave();
   const change = (to: LeadStatus) =>
     save(() => actions?.setStatus(lead.id, to) ?? Promise.resolve({ ok: false, reason: "" }), {
@@ -295,7 +300,7 @@ function StatusPanel({ lead, actions }: { lead: LeadDetailView; actions?: LeadAc
             label={copy.changeTo}
             showLabel
             value={next}
-            onChange={(e) => setNext(e.target.value as LeadStatus)}
+            onChange={(e) => setPicked(e.target.value as LeadStatus)}
             options={others.map((s) => ({ value: s, label: STATUS_WORDS[s].label }))}
           />
           <Button

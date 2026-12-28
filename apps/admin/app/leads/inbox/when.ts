@@ -1,4 +1,6 @@
-// How the new leads' screens write times. The zone is given by the page, never guessed.
+// How the new leads' screens write times, in the zone the database counts days in.
+
+export const LEADS_TIME_ZONE = "Africa/Cairo";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -12,10 +14,20 @@ export function age(createdAt: string, now: number): string {
   return `${Math.floor(ms / DAY)} d`;
 }
 
-/** "28 Dec, 09:14" in the zone the page names. */
-export function shortTime(at: string, timeZone: string): string {
+/** "2026-12-28 09:14", for the export: a spreadsheet reads it as a date. */
+export function sheetTime(at: string): string {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: LEADS_TIME_ZONE,
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(new Date(at));
+}
+
+/** "28 Dec 2026, 09:14". */
+export function shortTime(at: string): string {
   return new Intl.DateTimeFormat("en-GB", {
-    timeZone,
+    timeZone: LEADS_TIME_ZONE,
+    year: "numeric",
     day: "numeric",
     month: "short",
     hour: "2-digit",

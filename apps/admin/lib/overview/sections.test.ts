@@ -93,6 +93,14 @@ describe("a change in words", () => {
     expect(JSON.stringify(line)).not.toContain("0000");
   });
 
+  it("names a lead's reveal and export, without the lead's id", () => {
+    const lead = { area: "leads", entity_type: "public.leads", before: null, after: null } as const;
+    const reveal = changeLine(row({ ...lead, action: "lead.reveal_phone", target: "0000" }));
+    expect(reveal).toMatchObject({ what: "Revealed a lead's phone", where: null });
+    const file = changeLine(row({ ...lead, action: "lead.export", target: "3 people" }));
+    expect(file).toMatchObject({ what: "Exported leads", where: "3 people" });
+  });
+
   it("tells a delete and a restore from a change", () => {
     const gone = { deleted_at: "2026-01-01T00:00:00Z" };
     expect(changeLine(row({ after: gone })).what).toBe("Deleted a model");
