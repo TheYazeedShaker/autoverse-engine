@@ -7,12 +7,14 @@ export interface FixtureAccount {
   password: string | null;
   totp: string | null;
   google?: boolean;
+  /** Invited and never signed in. */
+  pending?: boolean;
   profile: {
     platform_role: string | null;
     brand_id: string | null;
     brand_role: string | null;
     active: boolean;
-    display_name: string;
+    display_name: string | null;
   } | null;
 }
 export function fixtureAccounts(): FixtureAccount[];

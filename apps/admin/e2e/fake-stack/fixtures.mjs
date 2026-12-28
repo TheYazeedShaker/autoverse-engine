@@ -98,6 +98,21 @@ export function fixtureAccounts() {
         display_name: "Fixture Google user",
       },
     },
+    {
+      // Invited, never signed in, and no name saved: the list must still tell them apart.
+      id: "00000000-0000-4000-8000-000000000106",
+      email: "invited@staff.example.test",
+      password: null,
+      totp: null,
+      pending: true,
+      profile: {
+        platform_role: "sales",
+        brand_id: null,
+        brand_role: null,
+        active: true,
+        display_name: null,
+      },
+    },
   );
   return accounts;
 }

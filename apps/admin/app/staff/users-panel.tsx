@@ -1,0 +1,217 @@
+"use client";
+
+import { Button, DenseTable, Icon, type DenseColumn } from "@autoverse/ui";
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import { MoreHorizontal, Plus } from "lucide-react";
+import { useRef, useState } from "react";
+import { ROLE_LABELS } from "../../lib/auth/roles";
+import { initials } from "../../lib/shell/initials";
+import { ConfirmAction } from "./confirm-action";
+import type { StaffAction, StaffUser } from "./contract";
+import { actionCopy, usersCopy as copy } from "./copy";
+import { displayName } from "./display-name";
+import { InviteUser } from "./invite-user";
+
+type PersonAction = Exclude<StaffAction, "invite">;
+type Open = { opener: HTMLElement | null } & (
+  { kind: "invite" } | { kind: "confirm"; action: PersonAction; user: StaffUser }
+);
+
+// The staff list and its actions, as the approved design's "Users" panel. What a person may do is
+// decided by the server; `canManage` only decides what is offered. Nobody is offered an action on
+// themself, so an owner can't lock themself out, and the one acting is always an owner who stays.
+export function UsersPanel({
+  users,
+  canManage,
+  ready,
+}: {
+  users: readonly StaffUser[];
+  /** The signed-in person is an owner. */
+  canManage: boolean;
+  /** staff-admin is deployed and has its settings. */
+  ready: boolean;
+}) {
+  const [open, setOpen] = useState<Open | null>(null);
+  const [notice, setNotice] = useState("");
+  const active = users.filter((u) => u.active).length;
+  const close = () => setOpen(null);
+  const done = (message: string) => {
+    setOpen(null);
+    setNotice(message);
+  };
+  const begin = (next: Open) => {
+    setNotice("");
+    setOpen(next);
+  };
+  const offered = canManage && ready;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <DenseTable
+        title={copy.title}
+        rows={users}
+        columns={COLUMNS}
+        rowKey={(u) => u.id}
+        empty={copy.empty}
+        filters={
+          <div className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto sm:flex-1">
+            <p className="text-admin-ink-muted text-dense tabular-nums">
+              {copy.counts(active, users.length - active)}
+            </p>
+            {canManage ? (
+              <Button
+                leadingIcon={Plus}
+                size="sm"
+                className="min-h-11"
+                disabled={!ready}
+                onClick={(event) => begin({ kind: "invite", opener: event.currentTarget })}
+              >
+                {copy.invite}
+              </Button>
+            ) : null}
+          </div>
+        }
+        rowActions={
+          offered
+            ? (user) =>
+                user.you ? null : (
+                  <PersonActions
+                    user={user}
+                    onChoose={(action, opener) => begin({ kind: "confirm", action, user, opener })}
+                  />
+                )
+            : undefined
+        }
+      />
+      <p role="status" className="text-admin-success text-dense font-medium">
+        {notice}
+      </p>
+      {!canManage || !ready ? (
+        <p className="text-admin-ink-muted text-dense">
+          {canManage ? copy.notReady : copy.ownerOnly}
+        </p>
+      ) : (
+        <p className="text-admin-ink-muted text-dense">{copy.roleChangeMissing}</p>
+      )}
+      {open?.kind === "invite" ? (
+        <InviteUser opener={open.opener} onClose={close} onDone={done} />
+      ) : null}
+      {open?.kind === "confirm" ? (
+        <ConfirmAction
+          user={open.user}
+          action={open.action}
+          opener={open.opener}
+          onClose={close}
+          onDone={done}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+const PILL = "inline-block rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap";
+
+const COLUMNS: readonly DenseColumn<StaffUser>[] = [
+  {
+    key: "user",
+    header: copy.columns.user,
+    cell: (u) => (
+      <div className="flex items-center gap-3 text-start">
+        <span
+          aria-hidden="true"
+          className={[
+            "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
+            u.you
+              ? "bg-admin-ink text-admin-page"
+              : u.active
+                ? "border-admin-line-strong bg-admin-well border"
+                : "border-admin-line-strong text-admin-ink-muted border border-dashed",
+          ].join(" ")}
+        >
+          {initials(u.name ?? "")}
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <span className={u.active && u.name ? "break-words" : "text-admin-ink-muted break-words"}>
+            {u.name ?? copy.noName}
+          </span>
+          {u.you || u.shortId ? (
+            <span className="text-admin-ink-muted text-xs font-normal">
+              {[u.shortId ? copy.id(u.shortId) : null, u.you ? copy.you : null]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          ) : null}
+        </span>
+      </div>
+    ),
+  },
+  {
+    key: "role",
+    header: copy.columns.role,
+    cell: (u) => (
+      <span
+        className={`${PILL} ${
+          u.you
+            ? "bg-admin-ink text-admin-page"
+            : u.active
+              ? "border-admin-line-strong border"
+              : "border-admin-line-strong text-admin-ink-muted border"
+        }`}
+      >
+        {ROLE_LABELS[u.role]}
+      </span>
+    ),
+  },
+  {
+    key: "status",
+    header: copy.columns.status,
+    cell: (u) =>
+      u.active ? (
+        <span className="text-admin-ink-muted">{copy.active}</span>
+      ) : (
+        <span className={`${PILL} bg-admin-warning-bg text-admin-warning`}>{copy.off}</span>
+      ),
+  },
+];
+
+function PersonActions({
+  user,
+  onChoose,
+}: {
+  user: StaffUser;
+  onChoose: (action: PersonAction, opener: HTMLElement | null) => void;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  // Someone switched off is switched on first: the other two would do nothing useful for them.
+  const actions: PersonAction[] = user.active
+    ? ["resend", "reset_totp", "switch_off"]
+    : ["switch_on"];
+  return (
+    <Menu.Root modal={false}>
+      <Menu.Trigger
+        ref={trigger}
+        className="text-admin-ink-muted hover:text-admin-ink hover:bg-admin-well focus-visible:outline-admin-focus flex size-11 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
+      >
+        <Icon icon={MoreHorizontal} size="sm" label={copy.actionsFor(displayName(user))} />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content
+          align="end"
+          sideOffset={4}
+          collisionPadding={8}
+          className="border-admin-line bg-admin-panel text-admin-ink z-30 min-w-56 rounded-md border p-1 shadow-md"
+        >
+          {actions.map((action) => (
+            <Menu.Item
+              key={action}
+              onSelect={() => onChoose(action, trigger.current)}
+              className="text-dense data-[highlighted]:bg-admin-well flex min-h-11 cursor-pointer items-center rounded-sm px-3 outline-none select-none"
+            >
+              {actionCopy[action].label}
+            </Menu.Item>
+          ))}
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
