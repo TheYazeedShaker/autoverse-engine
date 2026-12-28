@@ -27,7 +27,7 @@ const Alerts = z.array(
 const Changes = z.array(
   z.object({
     id,
-    at: z.string(),
+    at: text,
     area: text,
     actor: text,
     actor_id: text,

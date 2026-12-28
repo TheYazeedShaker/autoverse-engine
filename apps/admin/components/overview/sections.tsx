@@ -193,7 +193,7 @@ function Changes({
               return (
                 <tr key={c.id} className="border-admin-line border-b align-top last:border-b-0">
                   <td className="text-admin-ink-muted py-2 ps-4 pe-2.5 whitespace-nowrap tabular-nums">
-                    <time dateTime={c.at}>{clockOrDay(c.at, now)}</time>
+                    {c.at ? <time dateTime={c.at}>{clockOrDay(c.at, now)}</time> : copy.missing}
                   </td>
                   <td className="px-2.5 py-2 font-semibold max-md:hidden">{who}</td>
                   <td className="px-2.5 py-2 break-words max-md:pe-4">
