@@ -36,6 +36,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FIXTURE_BRAND_MARKETS, fixtureAccounts, OVERVIEW_READS } from "./fixtures.mjs";
 import { readGrants } from "./grants.mjs";
+import { adminLegacyLeads, legacyLeads } from "./legacy-leads.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
 import { randomSecret, verifyTotp } from "./totp.mjs";
 
@@ -63,6 +64,8 @@ export function createFakeStack() {
     flagOn: true,
     overviewOn: false, // admin_overview (A6), off by default as on the live project
     figures: "normal", // what the Overview's reads answer: normal, empty, down or slow
+    leadsFlagOn: false, // the Leads page's own flag (A9), off by default as on the live project
+    legacyLeads: "ok", // the older leads read: "ok", "empty", "down" (500), or "unmasked" (a broken mask)
     restDown: false, // the two database reads answer 500, for the guard's failure path
     marketsDown: false, // only the markets read answers 500, for the market action's refusal
     hang: false, // Auth and the database never answer, for the timeouts
@@ -88,6 +91,8 @@ export function createFakeStack() {
     state.flagOn = true;
     state.overviewOn = false;
     state.figures = "normal";
+    state.leadsFlagOn = false;
+    state.legacyLeads = "ok";
     state.restDown = false;
     state.marketsDown = false;
     state.hang = false;
@@ -327,6 +332,7 @@ export function createFakeStack() {
         featureFlags: {
           admin_portal: state.flagOn && b.distinct_id === "admin-portal",
           admin_overview: state.overviewOn && b.distinct_id === "admin-portal",
+          admin_leads: state.leadsFlagOn && b.distinct_id === "admin-portal",
         },
         featureFlagPayloads: {},
       });
@@ -343,6 +349,13 @@ export function createFakeStack() {
         if ("figures" in b) state.figures = b.figures;
         return send(res, 200, { overviewOn: state.overviewOn, figures: state.figures });
       }
+      if (p === "/__control/leads-flag")
+        return (
+          (state.leadsFlagOn = Boolean(b.enabled)),
+          send(res, 200, { leadsFlag: state.leadsFlagOn })
+        );
+      if (p === "/__control/legacy-leads")
+        return ((state.legacyLeads = b.mode), send(res, 200, { mode: state.legacyLeads }));
       if (p === "/__control/markets-down")
         return (
           (state.marketsDown = Boolean(b.enabled)),
@@ -683,10 +696,21 @@ export function createFakeStack() {
         return send(res, 403, { code: "42501", message: "not allowed", details: null, hint: null });
       if (!mayAccess(matrix, role, area, "r"))
         return send(res, 403, { code: "42501", message: "not allowed", details: null, hint: null });
+      const args = await body(req);
+      // The Leads page (A9) reads pages of the older leads; the Overview reads one row, for its count.
+      if (read === "admin_legacy_leads" && args.p_limit !== 1) {
+        if (state.legacyLeads === "down")
+          return send(res, 500, { code: "XX000", message: "down", details: null, hint: null });
+        const stored = state.legacyLeads === "empty" ? [] : legacyLeads();
+        const answer = adminLegacyLeads(stored, args);
+        if (state.legacyLeads === "unmasked" && answer.status === 200)
+          answer.body.forEach((row, i) => (row.phone_masked = stored[i].phone));
+        return send(res, answer.status, answer.body);
+      }
       if (state.figures === "slow") await new Promise((done) => setTimeout(done, 1500));
       if (state.figures === "down")
         return send(res, 500, { code: "XX000", message: "down", details: null, hint: null });
-      return send(res, 200, state.figures === "empty" ? [] : rows(await body(req)));
+      return send(res, 200, state.figures === "empty" ? [] : rows(args));
     }
     // The catalogue's markets, for the shell's market switcher (A3b). Only the policy the admin
     // relies on is modelled: brand_markets_staff_read, is_autoverse_staff(), which A2 rebuilt on

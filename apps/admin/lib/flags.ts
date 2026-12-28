@@ -25,6 +25,11 @@ export const FLAGS = {
   adminPortal: "admin_portal",
   /** The Overview page (A6). Off, the home is the shell with its one line. */
   adminOverview: "admin_overview",
+  /**
+   * The Leads page (A9). Off, /leads is the shell with its one line and no lead is read. Evaluated
+   * for the same fixed distinct id: one switch for everyone, on top of the area guard.
+   */
+  adminLeads: "admin_leads",
 } as const;
 
 export const ADMIN_DISTINCT_ID = "admin-portal";

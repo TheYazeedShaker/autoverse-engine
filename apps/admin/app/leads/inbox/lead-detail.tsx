@@ -1,0 +1,315 @@
+"use client";
+
+import { Button } from "@autoverse/ui";
+import Link from "next/link";
+import { useId, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { Badge } from "../badge";
+import { LEAD_STATUSES, STATUS_WORDS, TYPE_WORDS, type LeadStatus } from "../lead-words";
+import { ContactValue } from "./contact-value";
+import { detailCopy as copy, NOTE_MAX_LENGTH } from "./copy";
+import { NativeSelect } from "./native-select";
+import type { LeadActions, LeadDetailView, SaveResult } from "./types";
+import { shortTime } from "./when";
+
+// One lead, as the approved Leads design draws it (not connected yet: types.ts says why). Left out
+// because nothing holds the data (D11): assignment, reassigning, the response-time target, the
+// preferred showroom, prior leads and the campaign. "Close as spam" is the status Closed: there is no
+// spam mark to keep.
+//
+// `actions` is given only to someone who may work leads. Without it the page is read-only: masked
+// contact details, no reveal, no note box, no status change.
+
+export interface LeadDetailProps {
+  lead: LeadDetailView;
+  /** The time zone every time on the page is written in. */
+  timeZone: string;
+  backHref: string;
+  actions?: LeadActions;
+}
+
+function Panel({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section
+      aria-labelledby={id}
+      className="admin-card border-admin-line text-dense flex flex-col gap-3 rounded-lg border px-4 py-4"
+    >
+      <h3 id={id} className="font-semibold">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex min-h-6 min-w-0 flex-wrap items-center gap-x-2">
+      <dt className="text-admin-ink-muted text-xs">{label}</dt>
+      <dd className="min-w-0 text-xs break-words">{children}</dd>
+    </div>
+  );
+}
+
+const Value = ({ children }: { children: string }) => <b className="text-admin-ink">{children}</b>;
+
+/** One save at a time, with what came of it. A call that never answered is not called a failure. */
+function useSave() {
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, startTransition] = useTransition();
+  const save = (
+    call: () => Promise<SaveResult>,
+    words: { saved: string; notSaved: string },
+    onSaved?: () => void,
+  ) =>
+    startTransition(async () => {
+      setMessage(null);
+      try {
+        const result = await call();
+        if (result.ok) onSaved?.();
+        setMessage(
+          result.ok
+            ? { ok: true, text: words.saved }
+            : { ok: false, text: `${words.notSaved} ${result.reason}`.trim() },
+        );
+      } catch {
+        setMessage({ ok: false, text: copy.noAnswer });
+      }
+    });
+  const status = (
+    <p
+      role="status"
+      className={`text-xs ${message?.ok === false ? "text-admin-error" : "text-admin-success"}`}
+    >
+      {message?.text}
+    </p>
+  );
+  return { save, pending, status, setMessage };
+}
+
+export function LeadDetail({ lead, timeZone, backHref, actions }: LeadDetailProps) {
+  const type = TYPE_WORDS[lead.type];
+  const status = STATUS_WORDS[lead.status];
+  const model = [lead.model, lead.trim].filter(Boolean).join(" · ");
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-3">
+        <Link
+          href={backHref}
+          className="text-admin-ink-muted hover:text-admin-ink focus-visible:outline-admin-focus flex min-h-11 items-center rounded-sm text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          {copy.back}
+        </Link>
+        <h2 className="min-w-0 text-lg font-semibold break-words">{lead.name}</h2>
+        <Badge tone={status.tone}>{status.label}</Badge>
+        <p className="text-admin-ink-muted text-xs">
+          {[type.label, lead.model, lead.source ? copy.via(lead.source) : null]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      </div>
+      <div className="grid items-start gap-3 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-3 lg:col-span-2">
+          <Panel title={copy.request}>
+            <dl className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
+              {model ? (
+                <Fact label={copy.model}>
+                  <Value>{model}</Value>
+                </Fact>
+              ) : null}
+              {lead.preferredTime ? (
+                <Fact label={copy.preferred}>
+                  <Value>{lead.preferredTime}</Value>
+                </Fact>
+              ) : null}
+              <Fact label={copy.phone}>
+                <ContactValue
+                  key={lead.id}
+                  label={copy.phone.toLowerCase()}
+                  masked={lead.phoneMasked}
+                  onReveal={actions && (() => actions.reveal(lead.id, "phone"))}
+                />
+              </Fact>
+              {lead.emailMasked ? (
+                <Fact label={copy.email}>
+                  <ContactValue
+                    key={lead.id}
+                    label={copy.email.toLowerCase()}
+                    masked={lead.emailMasked}
+                    onReveal={actions && (() => actions.reveal(lead.id, "email"))}
+                  />
+                </Fact>
+              ) : null}
+              {lead.city ? (
+                <Fact label={copy.city}>
+                  <Value>{lead.city}</Value>
+                </Fact>
+              ) : null}
+              {lead.reference ? (
+                <Fact label={copy.reference}>
+                  <Value>{lead.reference}</Value>
+                </Fact>
+              ) : null}
+              <Fact label={copy.consent}>
+                <Value>
+                  {copy.consentValue(lead.consentVersion, shortTime(lead.consentAt, timeZone))}
+                </Value>
+              </Fact>
+            </dl>
+          </Panel>
+          <Panel title={copy.timeline}>
+            {lead.timeline.length === 0 ? (
+              <p className="text-admin-ink-muted">{copy.noTimeline}</p>
+            ) : (
+              <ol className="flex flex-col">
+                {lead.timeline.map((entry) => (
+                  <li
+                    key={entry.id}
+                    className="border-admin-line flex gap-3 border-b py-2 last:border-b-0"
+                  >
+                    <time
+                      dateTime={entry.at}
+                      className="text-admin-ink-muted w-24 shrink-0 text-xs tabular-nums"
+                    >
+                      {shortTime(entry.at, timeZone)}
+                    </time>
+                    <span className="min-w-0 break-words whitespace-pre-line">
+                      {entry.text}
+                      {entry.who ? (
+                        <span className="text-admin-ink-muted"> · {entry.who}</span>
+                      ) : null}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Panel>
+          {actions ? <NoteForm key={lead.id} lead={lead} actions={actions} /> : null}
+        </div>
+        <StatusPanel key={`${lead.id} ${lead.status}`} lead={lead} actions={actions} />
+      </div>
+    </>
+  );
+}
+
+function NoteForm({ lead, actions }: { lead: LeadDetailView; actions: LeadActions }) {
+  const hint = useId();
+  const [note, setNote] = useState("");
+  const { save, pending, status, setMessage } = useSave();
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const text = note.trim();
+    if (!text) return setMessage({ ok: false, text: copy.noteEmpty });
+    // What was typed stays in the box unless it was saved.
+    save(
+      () => actions.addNote(lead.id, text),
+      { saved: copy.noteSaved, notSaved: copy.noteNotSaved },
+      () => setNote(""),
+    );
+  };
+  const contacted = () =>
+    save(() => actions.setStatus(lead.id, "contacted"), {
+      saved: copy.statusSaved(STATUS_WORDS.contacted.label),
+      notSaved: copy.statusNotSaved,
+    });
+  return (
+    <Panel title={copy.note}>
+      <form onSubmit={submit} className="flex flex-col items-start gap-2">
+        <textarea
+          rows={3}
+          value={note}
+          maxLength={NOTE_MAX_LENGTH}
+          aria-label={copy.note}
+          aria-describedby={hint}
+          readOnly={pending}
+          onChange={(e) => setNote(e.target.value)}
+          className="border-fg-muted bg-field text-on-field focus-visible:outline-admin-focus w-full resize-y rounded-md border px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+        />
+        <p id={hint} className="text-admin-ink-muted text-xs">
+          {copy.noteHint}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="submit"
+            size="sm"
+            variant="secondary"
+            className="min-h-11"
+            disabled={pending}
+          >
+            {copy.saveNote}
+          </Button>
+          {lead.status === "new" ? (
+            // The design's one-press step for a new lead. It doesn't save the note.
+            <Button
+              size="sm"
+              type="button"
+              className="min-h-11"
+              disabled={pending}
+              onClick={contacted}
+            >
+              {copy.markContacted}
+            </Button>
+          ) : null}
+        </div>
+        {status}
+      </form>
+    </Panel>
+  );
+}
+
+function StatusPanel({ lead, actions }: { lead: LeadDetailView; actions?: LeadActions }) {
+  const others = LEAD_STATUSES.filter((s) => s !== lead.status);
+  const [next, setNext] = useState<LeadStatus>(others[0] ?? lead.status);
+  const { save, pending, status } = useSave();
+  const change = (to: LeadStatus) =>
+    save(() => actions?.setStatus(lead.id, to) ?? Promise.resolve({ ok: false, reason: "" }), {
+      saved: copy.statusSaved(STATUS_WORDS[to].label),
+      notSaved: copy.statusNotSaved,
+    });
+  return (
+    <Panel title={copy.status}>
+      <ul className="flex flex-col gap-2">
+        {LEAD_STATUSES.map((s) => {
+          const current = s === lead.status;
+          return (
+            <li
+              key={s}
+              aria-current={current ? "step" : undefined}
+              className={`flex items-center gap-2 ${current ? "font-semibold" : "text-admin-ink-muted"}`}
+            >
+              <span
+                aria-hidden="true"
+                className={`size-2 shrink-0 rounded-full ${current ? "bg-admin-ink" : "bg-admin-line-strong"}`}
+              />
+              {STATUS_WORDS[s].label}
+              {current ? (
+                <span className="text-admin-ink-muted font-normal">{copy.current}</span>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      {actions ? (
+        <div className="flex flex-wrap items-end gap-2">
+          <NativeSelect
+            label={copy.changeTo}
+            showLabel
+            value={next}
+            onChange={(e) => setNext(e.target.value as LeadStatus)}
+            options={others.map((s) => ({ value: s, label: STATUS_WORDS[s].label }))}
+          />
+          <Button
+            size="sm"
+            variant="secondary"
+            className="min-h-11"
+            disabled={pending}
+            onClick={() => change(next)}
+          >
+            {copy.saveStatus}
+          </Button>
+        </div>
+      ) : null}
+      {actions ? status : null}
+    </Panel>
+  );
+}
