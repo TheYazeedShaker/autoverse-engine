@@ -1,6 +1,6 @@
 # Runbook: the admin's Overview (A6)
 
-The home page of the admin: today's KPI cards. Read on each load and when someone presses Refresh, never on a timer.
+The home page of the admin: today's KPI cards, recent activity and alerts. Read on each load and when someone presses Refresh, never on a timer.
 
 ## The flag
 
@@ -16,12 +16,25 @@ The home page of the admin: today's KPI cards. Read on each load and when someon
 
 `public.leads` is not counted: no function gives the admin that count yet. No figure can be split by market.
 
+## Recent activity and Alerts
+
+| Section         | Read                                                                         | Who sees it                                                             |
+| --------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Recent activity | `admin_audit_log`, the newest five rows                                      | every role; the database gives each only the rows of the areas it reads |
+| Alerts          | `admin_ops_alerts`, the newest five shown, unread counted over the newest 50 | owner, ops, tech                                                        |
+
+An alert with a title and no text has had its text withheld: it holds an amount, a person's details or an error's own words that this role may not see. Client alerts need the clients area, invoice alerts the finance area, and a kind the function doesn't know goes to the owner only (add it to the function in a migration).
+
+Both functions come from `20261228180000_overview_reads.sql`. On a database without them, neither section appears and the figures are unaffected.
+
 ## Log events
 
-| Event                  | Level | Meaning                                                                                                                                                                                                        |
-| ---------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `overview_read`        | info  | one load: `visits` and `leads` are `ok`, `failed` or `hidden` (the role may not read them), `ms` is how long it took                                                                                           |
-| `overview_read_failed` | error | one read failed: `source` says which, `reason` is the database's code, `unreachable`, `shape`, or an error name such as `TimeoutError`. Its card shows "Couldn't be loaded"; a failed average is only left out |
+| Event                    | Level | Meaning                                                                                                                                                                                                        |
+| ------------------------ | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `overview_read`          | info  | one load: `visits` and `leads` are `ok`, `failed` or `hidden` (the role may not read them), `ms` is how long it took                                                                                           |
+| `overview_read_failed`   | error | one read failed: `source` says which, `reason` is the database's code, `unreachable`, `shape`, or an error name such as `TimeoutError`. Its card shows "Couldn't be loaded"; a failed average is only left out |
+| `overview_sections_read` | info  | one load of the two sections: `alerts` and `changes` are `ok`, `failed` or `hidden`                                                                                                                            |
+| `overview_read_missing`  | warn  | the database has no such function (`source`): the section is hidden. Expected only before the migration is applied                                                                                             |
 
 ## Alerts to set
 

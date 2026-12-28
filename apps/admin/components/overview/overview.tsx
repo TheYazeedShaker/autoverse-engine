@@ -5,15 +5,16 @@ import { requestLogger, serverClient } from "../../lib/auth/server";
 import { overviewCards } from "../../lib/overview/cards";
 import { overviewCopy } from "../../lib/overview/copy";
 import { readOverview } from "../../lib/overview/figures";
+import { readSections } from "../../lib/overview/sections";
 import { ALL_MARKETS, MARKET_COOKIE, readChoice } from "../../lib/shell/market-choice";
 import { readMarkets } from "../../lib/shell/markets";
 import { KpiRow, KpiRowLoading } from "./kpi-row";
 import { RefreshButton } from "./refresh-button";
+import { Sections } from "./sections";
 
-// The Overview (A6, Summary): the approved design's KPI cards with Nmesis's figures. The design's
-// Alerts and Recent activity need reads the database doesn't offer the admin yet (ops.alerts has none,
-// and app_auth.read_audit_log isn't exposed), and Pipeline and Approvals have no data (D11), so none of
-// the four is here: a section appears only once it has its data.
+// The Overview (A6, Summary): the approved design's KPI cards with Nmesis's figures, then its Recent
+// activity and Alerts. Pipeline and Approvals have no data yet, so they aren't here (D11). The two
+// parts load apart, so neither can hold the other up or take it down.
 //
 // The market switcher stays (D32), but no figure has a market, so a chosen market gets a line saying
 // the figures cover every one.
@@ -39,6 +40,15 @@ export function Overview({ staff }: { staff: StaffMember }) {
       <Suspense fallback={<KpiRowLoading />}>
         <Figures staff={staff} />
       </Suspense>
+      <Suspense
+        fallback={
+          <p role="status" className="text-admin-ink-muted text-dense">
+            {overviewCopy.loadingSections}
+          </p>
+        }
+      >
+        <Activity staff={staff} />
+      </Suspense>
     </>
   );
 }
@@ -62,4 +72,11 @@ async function Figures({ staff }: { staff: StaffMember }) {
       <KpiRow cards={cards} />
     </>
   );
+}
+
+// Which sections the person gets is known only once the database has answered, so while it does there is
+// one line and no empty frame that might then vanish.
+async function Activity({ staff }: { staff: StaffMember }) {
+  const sections = await readSections(await serverClient(), staff, await requestLogger());
+  return <Sections sections={sections} now={new Date()} />;
 }

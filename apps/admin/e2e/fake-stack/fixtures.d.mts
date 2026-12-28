@@ -24,3 +24,14 @@ export const OVERVIEW_READS: Record<
   string,
   { area: string; rows: (args: Record<string, string>) => Record<string, unknown>[] }
 >;
+export const SECTION_READS: Record<
+  string,
+  {
+    area: string;
+    rows: (
+      args: Record<string, number>,
+      role: string,
+      mayRead: (area: string) => boolean,
+    ) => Record<string, unknown>[];
+  }
+>;

@@ -1,0 +1,85 @@
+import type { Change } from "./sections";
+
+// The change log in plain words. An Nmesis row already is a sentence; an Engine row is a table, an
+// operation and the values before and after.
+
+const THINGS: Record<string, string> = {
+  "public.brands": "brand",
+  "public.models": "model",
+  "public.option_assignments": "model option",
+  "public.configurator_configs": "configurator settings",
+  "accounts.organisation_brands": "client's brand",
+  "public.profiles": "person's profile",
+  "accounts.staff": "staff record",
+  "app_auth.role_area_access": "role's access",
+};
+const VERBS: Record<string, string> = { insert: "Added", update: "Changed", delete: "Removed" };
+
+export interface ChangeLine {
+  who: string;
+  what: string;
+  /** What it was done to; null when it has no name the person may read. */
+  where: string | null;
+}
+
+export function changeLine(c: Change): ChangeLine {
+  // A row with no area is an Nmesis one: its own words.
+  if (c.area === null) return { who: c.actor ?? "Unknown", what: c.action, where: c.target };
+
+  const who = c.actor_name ?? (c.actor_id ? "Staff member" : "System");
+  const was = c.before?.deleted_at ?? null;
+  const is = c.after?.deleted_at ?? null;
+  const verb =
+    c.action === "update" && was === null && is !== null
+      ? "Deleted"
+      : c.action === "update" && was !== null && c.after && is === null
+        ? "Restored"
+        : (VERBS[c.action] ?? "Changed");
+  const thing = THINGS[c.entity_type ?? ""] ?? "record";
+  // Two keys that are words themselves: "ops:leads", "<client id>:<brand>".
+  const key =
+    c.entity_type === "app_auth.role_area_access"
+      ? (c.entity_id?.replace(":", " · ").replaceAll("_", " ") ?? null)
+      : c.entity_type === "accounts.organisation_brands"
+        ? (c.entity_id?.split(":")[1] ?? null)
+        : null;
+  return {
+    who,
+    what: `${verb} a ${thing}`.replace("a configurator", "configurator"),
+    where: c.entity_label ?? key,
+  };
+}
+
+const DAY = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Africa/Cairo",
+  day: "numeric",
+  month: "short",
+});
+const CLOCK = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Africa/Cairo",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** Today's rows by the clock, older ones by the day (Cairo). */
+export function clockOrDay(at: string, now: Date): string {
+  const when = new Date(at);
+  return DAY.format(when) === DAY.format(now) && now.getTime() - when.getTime() < 86_400_000
+    ? CLOCK.format(when)
+    : DAY.format(when);
+}
+
+export function ago(at: string, now: Date): string {
+  const minutes = Math.max(0, Math.floor((now.getTime() - new Date(at).getTime()) / 60_000));
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h ago`;
+  return DAY.format(new Date(at));
+}
+
+/** A long text cut at a word, for a list. */
+export function clip(text: string, max = 180): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max - 40)).trimEnd()}…`;
+}

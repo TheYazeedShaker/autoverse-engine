@@ -168,3 +168,106 @@ export const OVERVIEW_READS = {
     ],
   },
 };
+
+const minutesAgo = (n) => new Date(Date.now() - n * 60_000).toISOString();
+const change = (id, minutes, area, more) => ({
+  id,
+  at: minutesAgo(minutes),
+  kind: area ?? "brochure",
+  area,
+  actor: "server",
+  actor_id: null,
+  actor_name: null,
+  action: "update",
+  target: null,
+  entity_type: null,
+  entity_id: null,
+  entity_label: null,
+  before: null,
+  after: null,
+  trace_id: null,
+  ...more,
+});
+
+/**
+ * The Overview's two lists (A6), as admin_ops_alerts and admin_audit_log answer: the rows for a role are
+ * the database's choice (supabase/tests/0041 proves it), so this only stands in for its outcomes.
+ */
+export const SECTION_READS = {
+  admin_ops_alerts: {
+    area: "system",
+    rows: ({ p_limit }, role) =>
+      [
+        {
+          level: "bad",
+          minutes: 12,
+          title: "Fixture One M1 stopped working",
+          body: "Its last 3 picture checks all failed.",
+          read: false,
+        },
+        {
+          level: "warning",
+          minutes: 54,
+          title: "AWS spend has passed 80% of the monthly budget",
+          body: role === "superadmin" ? "USD 812.40 of a USD 1000.00 budget — 81%." : null,
+          read: false,
+        },
+        {
+          level: "info",
+          minutes: 190,
+          title: "Fixture Two M3 is working again",
+          body: "Its pictures are loading. Nothing else to do.",
+          read: true,
+        },
+        {
+          level: "bad",
+          minutes: 3000,
+          title: "Fixture One M2 stopped working",
+          body: null,
+          read: true,
+        },
+      ]
+        .slice(0, p_limit)
+        .map(({ minutes, ...a }, i) => ({
+          id: 90 - i,
+          at: minutesAgo(minutes),
+          kind: "unusual",
+          ...a,
+        })),
+  },
+  admin_audit_log: {
+    area: "changes",
+    rows: ({ p_limit }, role, mayRead) =>
+      [
+        change(50, 6, "catalogue", {
+          actor_id: "u1",
+          entity_type: "public.models",
+          entity_label: "Fixture One · M1",
+        }),
+        change(49, 29, "clients", {
+          actor_id: "u2",
+          actor_name: role === "superadmin" ? "Fixture ops" : null,
+          entity_type: "public.brands",
+          entity_label: "Fixture Two",
+          before: { deleted_at: null },
+          after: { deleted_at: "2026-01-01T00:00:00Z" },
+        }),
+        change(48, 70, null, {
+          actor: "Fixture Old Hand",
+          action: "Brochure brand kit saved: Fixture One",
+          target: "fixture-one",
+        }),
+        change(47, 100, "access", {
+          entity_type: "app_auth.role_area_access",
+          entity_id: "read_only:leads",
+        }),
+        change(46, 4000, "catalogue", {
+          action: "insert",
+          entity_type: "public.option_assignments",
+          entity_id: "x",
+        }),
+      ]
+        .filter((c) => (c.area === null ? role === "superadmin" : mayRead(c.area)))
+        .slice(0, p_limit),
+  },
+};
