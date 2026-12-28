@@ -9,6 +9,8 @@ import { control, expectShell, proof, requestLog, signInFully, staffEmail } from
 const OPS = staffEmail("ops");
 const figures = (page: Page) => page.getByRole("region", { name: "Today's figures" });
 const terms = (page: Page) => figures(page).getByRole("term");
+const alerts = (page: Page) => page.getByRole("region", { name: "Alerts" });
+const activity = (page: Page) => page.getByRole("region", { name: "Recent activity" });
 const reads = async () => (await requestLog()).filter((r) => r.path.includes("/rpc/admin_")).length;
 
 test.beforeEach(async () => {
@@ -28,8 +30,12 @@ test("the journey: sign in, today's figures, a market, a refresh", async ({ page
   await expect(figures(page).getByText("1,234")).toBeVisible();
   await expect(figures(page).getByText("2 brands · 7-day average 1,000")).toBeVisible();
   await expect(page.getByText(/arrives in/)).toHaveCount(0);
-  // Not built or not readable yet: hidden, never an empty section (D11).
-  for (const name of ["Pipeline snapshot", "Approvals queue", "Alerts", "Recent activity"])
+  await expect(alerts(page).getByRole("listitem")).toHaveCount(4);
+  await expect(alerts(page).getByText("2 unread")).toBeVisible();
+  await expect(activity(page).getByRole("row")).toHaveCount(4); // the head, and three areas ops reads
+  await expect(activity(page).getByText("Deleted a brand")).toBeVisible();
+  // No data yet: hidden, never an empty section (D11).
+  for (const name of ["Pipeline snapshot", "Approvals queue"])
     await expect(page.getByText(name)).toHaveCount(0);
 
   await page.getByRole("button", { name: /^Market: / }).click();
@@ -73,6 +79,55 @@ test("figures that fail say so, and a refresh brings them back", async ({ page }
   await expect(figures(page).getByText("1,234")).toBeVisible();
 });
 
+test("alerts and activity follow the role: words withheld stay out of the response", async ({
+  page,
+}) => {
+  await signInFully(page, OPS);
+  await expect(alerts(page).getByText("AWS spend has passed 80%")).toBeVisible();
+  await expect(activity(page)).toBeVisible();
+  const html = await page.content();
+  for (const secret of ["812.40", "Fixture Old Hand", "read only · leads"])
+    expect(html).not.toContain(secret);
+  await page.context().clearCookies();
+  await signInFully(page, staffEmail("finance"));
+  await expect(activity(page)).toBeVisible();
+  await expect(alerts(page)).toHaveCount(0);
+  await page.context().clearCookies();
+  await signInFully(page, staffEmail("superadmin"));
+  await expect(alerts(page).getByText("USD 812.40")).toBeVisible();
+  await expect(
+    activity(page).getByRole("cell", { name: "Fixture Old Hand", exact: true }),
+  ).toBeVisible();
+});
+
+test("without the database's functions neither section appears, and the figures work", async ({
+  page,
+}) => {
+  await control("overview", { sections: "missing" });
+  await signInFully(page, OPS);
+  await expect(figures(page).getByText("1,234")).toBeVisible();
+  await expect(page.getByText("Loading alerts and activity…")).toHaveCount(0);
+  await expect(page.getByRole("region")).toHaveCount(1);
+  await expect(page.getByText(/couldn't be loaded/)).toHaveCount(0);
+});
+
+test("the sections fail and load on their own, and say when there is nothing", async ({ page }) => {
+  await control("overview", { sections: "down" });
+  await signInFully(page, OPS);
+  await expect(figures(page).getByText("1,234")).toBeVisible();
+  await expect(alerts(page).getByText("Alerts couldn't be loaded.")).toBeVisible();
+  await expect(activity(page).getByText("Recent activity couldn't be loaded.")).toBeVisible();
+  await control("overview", { sections: "empty" });
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(alerts(page).getByText("No alerts.")).toBeVisible();
+  await expect(activity(page).getByText("No changes you can see yet.")).toBeVisible();
+  await control("overview", { sections: "slow" });
+  await page.reload({ waitUntil: "commit" });
+  await expect(page.getByText("Loading alerts and activity…")).toBeVisible();
+  await expect(figures(page).getByText("1,234")).toBeVisible();
+  await expect(alerts(page).getByRole("listitem")).toHaveCount(4);
+});
+
 test("while the figures load, the page is there and says so", async ({ page }) => {
   await signInFully(page, OPS);
   await expect(terms(page)).toHaveCount(4);
@@ -112,15 +167,16 @@ for (const [width, height, columns] of [
         page,
       }) => {
         await page.emulateMedia({ reducedMotion: "reduce", colorScheme });
-        await signInFully(page, OPS);
+        await signInFully(page, staffEmail("superadmin"));
         await expect(terms(page)).toHaveCount(4);
+        await expect(alerts(page).getByRole("listitem")).toHaveCount(4);
         const cards = await figures(page)
           .locator("dl")
           .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().x)));
         expect(new Set(cards).size).toBe(columns);
         const layout = await page.evaluate(() => ({
           overflows: document.documentElement.scrollWidth > window.innerWidth,
-          small: [...document.querySelectorAll("main button")].filter((el) => {
+          small: [...document.querySelectorAll("main button, main a")].filter((el) => {
             const box = el.getBoundingClientRect();
             return box.width < 44 || box.height < 44;
           }).length,

@@ -34,7 +34,12 @@ import {
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { FIXTURE_BRAND_MARKETS, fixtureAccounts, OVERVIEW_READS } from "./fixtures.mjs";
+import {
+  FIXTURE_BRAND_MARKETS,
+  fixtureAccounts,
+  OVERVIEW_READS,
+  SECTION_READS,
+} from "./fixtures.mjs";
 import { readGrants } from "./grants.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
 import { randomSecret, verifyTotp } from "./totp.mjs";
@@ -63,6 +68,7 @@ export function createFakeStack() {
     flagOn: true,
     overviewOn: false, // admin_overview (A6), off by default as on the live project
     figures: "normal", // what the Overview's reads answer: normal, empty, down or slow
+    sections: "normal", // the same for its two lists; "missing": the database has no such function
     restDown: false, // the two database reads answer 500, for the guard's failure path
     marketsDown: false, // only the markets read answers 500, for the market action's refusal
     hang: false, // Auth and the database never answer, for the timeouts
@@ -88,6 +94,7 @@ export function createFakeStack() {
     state.flagOn = true;
     state.overviewOn = false;
     state.figures = "normal";
+    state.sections = "normal";
     state.restDown = false;
     state.marketsDown = false;
     state.hang = false;
@@ -341,7 +348,12 @@ export function createFakeStack() {
       if (p === "/__control/overview") {
         if ("enabled" in b) state.overviewOn = Boolean(b.enabled);
         if ("figures" in b) state.figures = b.figures;
-        return send(res, 200, { overviewOn: state.overviewOn, figures: state.figures });
+        if ("sections" in b) state.sections = b.sections;
+        return send(res, 200, {
+          overviewOn: state.overviewOn,
+          figures: state.figures,
+          sections: state.sections,
+        });
       }
       if (p === "/__control/markets-down")
         return (
@@ -673,20 +685,28 @@ export function createFakeStack() {
       const allowed = role && mayAccess(matrix, role, b.p_area, b.p_access);
       return send(res, 200, allowed ? role : null);
     }
-    // The Overview's reads (A6): the A5 and A8 wrappers, which check the area first (require_staff:
-    // aal2, active, a role that may read it), then answer. The figures are fixtures.
-    const read = /^\/rest\/v1\/rpc\/(admin_\w+)$/.exec(p)?.[1];
-    if (read && Object.hasOwn(OVERVIEW_READS, read) && m === "POST") {
+    // The Overview's reads (A6): role-checked functions, which check the area first (require_staff:
+    // aal2, active, a role that may read it), then answer. The rows are fixtures.
+    const name = /^\/rest\/v1\/rpc\/(admin_\w+)$/.exec(p)?.[1] ?? "";
+    const isList = Object.hasOwn(SECTION_READS, name);
+    if (m === "POST" && (isList || Object.hasOwn(OVERVIEW_READS, name))) {
+      const mode = isList ? state.sections : state.figures;
+      if (mode === "missing")
+        return send(res, 404, {
+          code: "PGRST202",
+          message: "no such function",
+          details: null,
+          hint: null,
+        });
       const role = claims && staffRole(claims);
-      const { area, rows } = OVERVIEW_READS[read];
-      if (!grants[roleOf(claims)].canExecute(`public.${read}`) || !role)
+      const { area, rows } = isList ? SECTION_READS[name] : OVERVIEW_READS[name];
+      const reads = (a) => mayAccess(matrix, role, a, "r");
+      if (!grants[roleOf(claims)].canExecute(`public.${name}`) || !role || !reads(area))
         return send(res, 403, { code: "42501", message: "not allowed", details: null, hint: null });
-      if (!mayAccess(matrix, role, area, "r"))
-        return send(res, 403, { code: "42501", message: "not allowed", details: null, hint: null });
-      if (state.figures === "slow") await new Promise((done) => setTimeout(done, 1500));
-      if (state.figures === "down")
+      if (mode === "slow") await new Promise((done) => setTimeout(done, 1500));
+      if (mode === "down")
         return send(res, 500, { code: "XX000", message: "down", details: null, hint: null });
-      return send(res, 200, state.figures === "empty" ? [] : rows(await body(req)));
+      return send(res, 200, mode === "empty" ? [] : rows(await body(req), role, reads));
     }
     // The catalogue's markets, for the shell's market switcher (A3b). Only the policy the admin
     // relies on is modelled: brand_markets_staff_read, is_autoverse_staff(), which A2 rebuilt on

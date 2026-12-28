@@ -2,8 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { AUTH_TIMEOUT_MS } from "../auth/config";
 import type { StaffMember } from "../auth/decide";
-import { AreaRole } from "../auth/staff";
 import type { Logger } from "../log";
+import { ifAllowed, mayRead, rowsOf, type Loaded } from "./read";
 
 // The Overview's figures (A6), read as the signed-in person through the role-checked wrappers of A5
 // and A8, each once, with a deadline and no retry:
@@ -19,9 +19,6 @@ import type { Logger } from "../log";
 //
 // A figure that isn't there stays absent, never 0: no rollup row for today is "no figures yet", a
 // `seen` the rollup didn't record is null (docs/merge-map/data.md), and a failed read is "failed".
-
-/** hidden: the person may not read it. failed: it couldn't be read. */
-export type Loaded<T> = { state: "hidden" } | { state: "failed" } | { state: "ok"; data: T };
 
 export interface VisitFigures {
   opens: number;
@@ -110,52 +107,6 @@ export function averageOpens(rows: readonly { day: string; opens: number }[]): n
   return days > 0 ? sum(rows.map((r) => r.opens)) / days : null;
 }
 
-interface Answer {
-  data: unknown;
-  error: { code?: string } | null;
-}
-
-/** One read's rows, or null when it failed (logged with a reason code, never the message). */
-async function rowsOf<T>(
-  source: string,
-  schema: z.ZodType<T>,
-  log: Logger,
-  read: () => Promise<Answer>,
-): Promise<T | null> {
-  const failed = (reason: string) => {
-    log("error", "overview_read_failed", { source, reason });
-    return null;
-  };
-  try {
-    const { data, error } = await read();
-    if (error) return failed(error.code || "unreachable");
-    const parsed = schema.safeParse(data);
-    return parsed.success ? parsed.data : failed("shape");
-  } catch (err) {
-    return failed(err instanceof Error ? err.name : "unknown");
-  }
-}
-
-/** Whether the person may read an area, asked of the database; null when it couldn't answer. */
-async function mayRead(
-  supabase: SupabaseClient,
-  staff: StaffMember,
-  area: "analytics" | "leads",
-  log: Logger,
-): Promise<boolean | null> {
-  const role = await rowsOf(
-    `area_${area}`,
-    AreaRole.transform((value) => ({ value })),
-    log,
-    async () =>
-      await supabase
-        .rpc("staff_role_for", { p_area: area, p_access: "r" })
-        .retry(false)
-        .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
-  );
-  return role && role.value === staff.role;
-}
-
 async function loadVisits(
   supabase: SupabaseClient,
   now: Date,
@@ -230,14 +181,6 @@ async function loadLeads(
     state: "ok",
     data: { today, dailyAverage: before === null ? null : before / AVERAGE_DAYS },
   };
-}
-
-async function ifAllowed<T>(
-  allowed: boolean | null,
-  load: () => Promise<Loaded<T>>,
-): Promise<Loaded<T>> {
-  if (allowed === null) return { state: "failed" };
-  return allowed ? load() : { state: "hidden" };
 }
 
 export async function readOverview(
