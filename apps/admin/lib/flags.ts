@@ -23,6 +23,8 @@ export const FLAGS = {
    * before anyone is known, and a person's id must never decide whether sign-in exists.
    */
   adminPortal: "admin_portal",
+  /** The Overview page (A6). Off, the home is the shell with its one line. */
+  adminOverview: "admin_overview",
 } as const;
 
 export const ADMIN_DISTINCT_ID = "admin-portal";

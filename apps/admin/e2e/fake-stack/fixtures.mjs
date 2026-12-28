@@ -113,3 +113,43 @@ export const FIXTURE_BRAND_MARKETS = [
   { brand_id: "00000000-0000-4000-8000-00000000b002", market_code: "QX" },
   { brand_id: "00000000-0000-4000-8000-00000000b002", market_code: "QZ" },
 ];
+
+/** A name only in the fake's lead rows: the Overview counts leads and must never show one. */
+export const FIXTURE_LEAD_NAME = "Fixture Lead Person";
+
+const totals = (brand_id, model_id, opens, sessions, used, seen, avg_seconds, devices) => ({
+  brand_id,
+  model_id,
+  opens,
+  sessions,
+  used,
+  seen,
+  avg_seconds,
+  devices,
+  countries: { QX: sessions },
+});
+
+/** The Overview's reads (A6): each wrapper's area, and its rows for the arguments it is called with. */
+export const OVERVIEW_READS = {
+  admin_analytics_period_totals: {
+    area: "analytics",
+    rows: () => [
+      totals("fixture-one", "m1", 800, 600, 240, 500, 200, { phone: 400, desktop: 200 }),
+      totals("fixture-one", "m2", 300, 200, 60, 150, 100, { phone: 100, tablet: 100 }),
+      totals("fixture-two", "m3", 134, 100, 0, null, null, { desktop: 100 }),
+    ],
+  },
+  admin_analytics_brand_daily: {
+    area: "analytics",
+    rows: ({ p_from }) => [
+      { brand_id: "fixture-one", day: p_from, opens: 900, sessions: 1, seen: null, used: 0 },
+      { brand_id: "fixture-two", day: p_from, opens: 100, sessions: 1, seen: null, used: 0 },
+    ],
+  },
+  admin_legacy_leads: {
+    area: "leads",
+    rows: ({ p_from, p_to }) => [
+      { full_name: FIXTURE_LEAD_NAME, phone_masked: "***", total_count: p_from === p_to ? 12 : 63 },
+    ],
+  },
+};

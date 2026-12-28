@@ -34,7 +34,7 @@ import {
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { FIXTURE_BRAND_MARKETS, fixtureAccounts } from "./fixtures.mjs";
+import { FIXTURE_BRAND_MARKETS, fixtureAccounts, OVERVIEW_READS } from "./fixtures.mjs";
 import { readGrants } from "./grants.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
 import { randomSecret, verifyTotp } from "./totp.mjs";
@@ -61,6 +61,8 @@ export function createFakeStack() {
   const state = {
     url: "",
     flagOn: true,
+    overviewOn: false, // admin_overview (A6), off by default as on the live project
+    figures: "normal", // what the Overview's reads answer: normal, empty, down or slow
     restDown: false, // the two database reads answer 500, for the guard's failure path
     marketsDown: false, // only the markets read answers 500, for the market action's refusal
     hang: false, // Auth and the database never answer, for the timeouts
@@ -84,6 +86,8 @@ export function createFakeStack() {
 
   function reset() {
     state.flagOn = true;
+    state.overviewOn = false;
+    state.figures = "normal";
     state.restDown = false;
     state.marketsDown = false;
     state.hang = false;
@@ -320,7 +324,10 @@ export function createFakeStack() {
     if (p === "/flags/" && m === "POST") {
       const b = await body(req);
       return send(res, 200, {
-        featureFlags: { admin_portal: state.flagOn && b.distinct_id === "admin-portal" },
+        featureFlags: {
+          admin_portal: state.flagOn && b.distinct_id === "admin-portal",
+          admin_overview: state.overviewOn && b.distinct_id === "admin-portal",
+        },
         featureFlagPayloads: {},
       });
     }
@@ -331,6 +338,11 @@ export function createFakeStack() {
       if (p === "/__control/reset") return (reset(), send(res, 200, { ok: true }));
       if (p === "/__control/flag")
         return ((state.flagOn = Boolean(b.enabled)), send(res, 200, { flag: state.flagOn }));
+      if (p === "/__control/overview") {
+        if ("enabled" in b) state.overviewOn = Boolean(b.enabled);
+        if ("figures" in b) state.figures = b.figures;
+        return send(res, 200, { overviewOn: state.overviewOn, figures: state.figures });
+      }
       if (p === "/__control/markets-down")
         return (
           (state.marketsDown = Boolean(b.enabled)),
@@ -660,6 +672,21 @@ export function createFakeStack() {
       const role = staffRole(claims);
       const allowed = role && mayAccess(matrix, role, b.p_area, b.p_access);
       return send(res, 200, allowed ? role : null);
+    }
+    // The Overview's reads (A6): the A5 and A8 wrappers, which check the area first (require_staff:
+    // aal2, active, a role that may read it), then answer. The figures are fixtures.
+    const read = /^\/rest\/v1\/rpc\/(admin_\w+)$/.exec(p)?.[1];
+    if (read && Object.hasOwn(OVERVIEW_READS, read) && m === "POST") {
+      const role = claims && staffRole(claims);
+      const { area, rows } = OVERVIEW_READS[read];
+      if (!grants[roleOf(claims)].canExecute(`public.${read}`) || !role)
+        return send(res, 403, { code: "42501", message: "not allowed", details: null, hint: null });
+      if (!mayAccess(matrix, role, area, "r"))
+        return send(res, 403, { code: "42501", message: "not allowed", details: null, hint: null });
+      if (state.figures === "slow") await new Promise((done) => setTimeout(done, 1500));
+      if (state.figures === "down")
+        return send(res, 500, { code: "XX000", message: "down", details: null, hint: null });
+      return send(res, 200, state.figures === "empty" ? [] : rows(await body(req)));
     }
     // The catalogue's markets, for the shell's market switcher (A3b). Only the policy the admin
     // relies on is modelled: brand_markets_staff_read, is_autoverse_staff(), which A2 rebuilt on
