@@ -30,6 +30,11 @@ export const FLAGS = {
    * for the same fixed distinct id: one switch for everyone, on top of the area guard.
    */
   adminLeads: "admin_leads",
+  /**
+   * The Users page (A7b): the staff list and its actions on /staff, and the role table on /access.
+   * Off, both show the shell with their one line, and every action is refused. One switch for everyone.
+   */
+  adminUsers: "admin_users",
 } as const;
 
 export const ADMIN_DISTINCT_ID = "admin-portal";
