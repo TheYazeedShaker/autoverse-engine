@@ -12,6 +12,9 @@
 import { z } from "zod";
 import type {
   DatabaseFunctions,
+  LeadContactField,
+  LeadStatus,
+  LeadType,
   SoftDeleteEntity,
 } from "../../packages/engine-core/src/database.types.ts";
 import type { StaffAccess, StaffArea } from "../shared/auth.ts";
@@ -63,6 +66,32 @@ const market = z
     error: "market must not be internal, company or global",
   });
 
+const LEAD_TYPES = [
+  "test_drive",
+  "quote",
+  "contact",
+  "whatsapp",
+  "reserve",
+  "interest",
+] as const satisfies readonly LeadType[];
+const LEAD_STATUSES = [
+  "new",
+  "contacted",
+  "scheduled",
+  "qualified",
+  "won",
+  "lost",
+  "closed",
+] as const satisfies readonly LeadStatus[];
+const CONTACT_FIELDS = ["phone", "email"] as const satisfies readonly LeadContactField[];
+
+/** The database's own limit (registry.test.ts compares them). */
+export const LEAD_NOTE_MAX_LENGTH = 2000;
+
+const leadId = z.guid({ error: "id must be a UUID" });
+const leadStatus = z.enum(LEAD_STATUSES, { error: "status is not a lead status" });
+const day = (name: string) => z.iso.date({ error: `${name} must be a date (YYYY-MM-DD)` });
+
 export const ACTIONS = {
   soft_delete: defineAction({
     rpc: "admin_soft_delete",
@@ -109,6 +138,68 @@ export const ACTIONS = {
     // A read: it takes no trace id argument (the X-Trace-Id header still carries it).
     args: (input) => ({ p_entity: input.entity }),
     logIds: (input) => ({ entity: input.entity }),
+  }),
+  // The new leads (A9). The answers to a reveal and an export hold full contact details: they go to
+  // the caller and nowhere else (runCall logs no data). The database caps and records both.
+  reveal_lead_contact: defineAction({
+    rpc: "admin_reveal_lead_contact",
+    access: "w",
+    input: z.strictObject({
+      id: leadId,
+      field: z.enum(CONTACT_FIELDS, { error: "field must be phone or email" }),
+    }),
+    area: () => "leads",
+    args: (input, traceId) => ({ p_id: input.id, p_field: input.field, p_trace_id: traceId }),
+    logIds: (input) => ({ id: input.id, field: input.field }),
+  }),
+  export_leads: defineAction({
+    rpc: "admin_export_leads",
+    access: "w",
+    // Every filter is required, null for none, so a missing key never widens an export by accident.
+    input: z.strictObject({
+      market: z
+        .string({ error: "market must be a string or null" })
+        .regex(/^[A-Z]{2}$/, "market must be a two-letter code")
+        .nullable(),
+      type: z.enum(LEAD_TYPES, { error: "type is not a lead type" }).nullable(),
+      status: leadStatus.nullable(),
+      from: day("from").nullable(),
+      to: day("to").nullable(),
+    }),
+    area: () => "leads",
+    args: (input, traceId) => ({
+      p_market: input.market,
+      p_type: input.type,
+      p_status: input.status,
+      p_from: input.from,
+      p_to: input.to,
+      p_trace_id: traceId,
+    }),
+    logIds: () => ({}),
+  }),
+  set_lead_status: defineAction({
+    rpc: "admin_set_lead_status",
+    access: "w",
+    input: z.strictObject({ id: leadId, status: leadStatus }),
+    area: () => "leads",
+    args: (input, traceId) => ({ p_id: input.id, p_status: input.status, p_trace_id: traceId }),
+    // lead_status: `status` is the log line's own HTTP status.
+    logIds: (input) => ({ id: input.id, lead_status: input.status }),
+  }),
+  add_lead_note: defineAction({
+    rpc: "admin_add_lead_note",
+    access: "w",
+    input: z.strictObject({
+      id: leadId,
+      note: z
+        .string({ error: "note is required" })
+        .trim()
+        .min(1, `note must be 1 to ${LEAD_NOTE_MAX_LENGTH} characters`)
+        .max(LEAD_NOTE_MAX_LENGTH, `note must be 1 to ${LEAD_NOTE_MAX_LENGTH} characters`),
+    }),
+    area: () => "leads",
+    args: (input, traceId) => ({ p_id: input.id, p_note: input.note, p_trace_id: traceId }),
+    logIds: (input) => ({ id: input.id }),
   }),
 };
 
