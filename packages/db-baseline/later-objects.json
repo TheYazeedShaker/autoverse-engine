@@ -25,6 +25,16 @@
         "constraint analytics.daily_model_stats.daily_model_stats_model_uuid_fkey",
         "constraint analytics.daily_model_stats.daily_model_stats_model_uuid_brand_ck"
       ]
+    },
+    {
+      "migration": "20261229120000_brochures_published.sql",
+      "objects": [
+        "table brochures.published",
+        "constraint brochures.published.published_pkey",
+        "index brochures.published_model_idx",
+        "trigger brochures.published.published_set_updated_at",
+        "rls brochures.published"
+      ]
     }
   ]
 }
