@@ -221,7 +221,7 @@ select '2025-06-10 12:00+03'::timestamptz + g * interval '1 minute', case when g
        'Old action ' || g, 'old-target', case when g % 2 = 0 then '{"kind":"brochure"}' else '{"kind":"finance","amount":"$41"}' end::jsonb
   from generate_series(1, 1100) g;
 insert into ops.audit_log (at, actor, action, details) values
-  ('2025-06-14 23:59:59+03', 'Midnight', 'before', null), ('2025-06-15 00:00:00+03', 'Midnight', 'after', null);
+  ('2025-06-14 23:59:59+03', 'Midnight', 'before', null), (null, 'Midnight', 'no time', null), ('2025-06-15 00:00:00+03', 'Midnight', 'after', null);
 
 -- ---- 3. exactly read_audit_log's rows and rules ----
 do $$

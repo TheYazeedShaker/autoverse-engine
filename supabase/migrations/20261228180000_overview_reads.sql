@@ -181,7 +181,8 @@ begin
       end if;
       -- details is there for the owner, the only reader of a row with no area.
       kind := coalesce(r.area, r.details ->> 'kind', 'other');
-      continue when r.at < v_start or r.at >= v_end or kind <> p_kind
+      continue when (v_start is not null and (r.at < v_start or r.at >= v_end) is not false)  -- at can be null
+        or kind <> p_kind
         or (p_actor is not null and r.actor is distinct from p_actor);
 
       id := r.id;                   at := r.at;                   area := r.area;
