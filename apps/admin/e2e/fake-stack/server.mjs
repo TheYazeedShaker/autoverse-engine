@@ -38,6 +38,7 @@ import { FIXTURE_BRAND_MARKETS, fixtureAccounts, OVERVIEW_READS } from "./fixtur
 import { readGrants } from "./grants.mjs";
 import { adminLegacyLeads, legacyLeads } from "./legacy-leads.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
+import { staffAdminFake } from "./staff-admin.mjs";
 import { randomSecret, verifyTotp } from "./totp.mjs";
 
 const b64url = (buf) => Buffer.from(buf).toString("base64url");
@@ -66,6 +67,11 @@ export function createFakeStack() {
     figures: "normal", // what the Overview's reads answer: normal, empty, down or slow
     leadsFlagOn: false, // the Leads page's own flag (A9), off by default as on the live project
     legacyLeads: "ok", // the older leads read: "ok", "empty", "down" (500), or "unmasked" (a broken mask)
+    usersOn: false, // the Users page's own flag, admin_users: off, as it ships
+    staffAdmin: "ok", // how the staff-admin function answers (staff-admin.mjs, serve)
+    staffListDown: false, // only the staff list's read answers 500 (the guard's own row still reads)
+    audit: [], // the ops.audit_log rows staff-admin's RPCs write
+    functionLog: [], // staff-admin's own log lines
     restDown: false, // the two database reads answer 500, for the guard's failure path
     marketsDown: false, // only the markets read answers 500, for the market action's refusal
     hang: false, // Auth and the database never answer, for the timeouts
@@ -93,6 +99,11 @@ export function createFakeStack() {
     state.figures = "normal";
     state.leadsFlagOn = false;
     state.legacyLeads = "ok";
+    state.usersOn = false;
+    state.staffAdmin = "ok";
+    state.staffListDown = false;
+    state.audit.length = 0;
+    state.functionLog.length = 0;
     state.restDown = false;
     state.marketsDown = false;
     state.hang = false;
@@ -265,6 +276,12 @@ export function createFakeStack() {
       : insufficient(claims, `permission denied for table ${table}`);
   }
 
+  const staffAdmin = staffAdminFake({
+    state,
+    staffRole,
+    canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
+  });
+
   // ---------------------------------------------------------------- http
   function send(res, status, body, headers = {}) {
     res.writeHead(status, { "content-type": "application/json", ...headers });
@@ -333,6 +350,7 @@ export function createFakeStack() {
           admin_portal: state.flagOn && b.distinct_id === "admin-portal",
           admin_overview: state.overviewOn && b.distinct_id === "admin-portal",
           admin_leads: state.leadsFlagOn && b.distinct_id === "admin-portal",
+          admin_users: state.usersOn && b.distinct_id === "admin-portal",
         },
         featureFlagPayloads: {},
       });
@@ -356,6 +374,17 @@ export function createFakeStack() {
         );
       if (p === "/__control/legacy-leads")
         return ((state.legacyLeads = b.mode), send(res, 200, { mode: state.legacyLeads }));
+      if (p === "/__control/users-flag")
+        return ((state.usersOn = Boolean(b.enabled)), send(res, 200, { usersOn: state.usersOn }));
+      if (p === "/__control/staff-admin")
+        return ((state.staffAdmin = b.mode), send(res, 200, { mode: state.staffAdmin }));
+      if (p === "/__control/staff-list-down")
+        return (
+          (state.staffListDown = Boolean(b.enabled)),
+          send(res, 200, { staffListDown: state.staffListDown })
+        );
+      if (p === "/__control/audit") return send(res, 200, state.audit);
+      if (p === "/__control/function-log") return send(res, 200, state.functionLog);
       if (p === "/__control/markets-down")
         return (
           (state.marketsDown = Boolean(b.enabled)),
@@ -525,6 +554,26 @@ export function createFakeStack() {
 
     const claims = readJwt(req.headers.authorization);
 
+    // ---- staff-admin (A7a): the function itself, and the Auth admin calls only it makes
+    if (p === "/functions/v1/staff-admin") {
+      const chunks = [];
+      for await (const c of req) chunks.push(c);
+      const answer = await staffAdmin.serve(
+        new Request(url, {
+          method: m,
+          headers: Object.entries(req.headers).filter(([, v]) => typeof v === "string"),
+          body: m === "GET" ? undefined : Buffer.concat(chunks),
+        }),
+      );
+      if (!answer) return res.destroy();
+      res.writeHead(answer.status, Object.fromEntries(answer.headers));
+      return res.end(await answer.text());
+    }
+    if (p === "/auth/v1/invite" || p.startsWith("/auth/v1/admin/")) {
+      const answer = staffAdmin.auth(m, p, req.headers.apikey, m === "POST" ? await body(req) : {});
+      if (answer) return send(res, answer.status, answer.body);
+    }
+
     if (p === "/auth/v1/user") {
       const account =
         claims && state.sessions.has(claims.session_id) ? state.accounts.get(claims.sub) : null;
@@ -657,17 +706,34 @@ export function createFakeStack() {
         });
       const refusal = refusedRead("profiles", url, claims);
       if (refusal) return send(res, refusal.status, refusal.body);
-      const id = (url.searchParams.get("id") ?? "").replace(/^eq\./, "");
-      const account = state.accounts.get(id);
-      // profiles_self_read, for the caller's own row: id = auth.uid(). (The staff-wide reads of
-      // other rows aren't used by the admin yet.)
-      const rows = claims && claims.sub === id && account?.profile ? [account.profile] : [];
+      // profiles_self_read: your own row; staff and bare profiles for a role that reads the staff
+      // area. (Brand users' profiles, for the clients area, aren't used by the admin yet.)
+      const readsStaff = mayAccess(matrix, staffRole(claims), "staff", "r");
+      const id = url.searchParams.get("id")?.replace(/^eq\./, "");
+      const staffOnly = url.searchParams.get("platform_role") === "not.is.null";
+      if (staffOnly && state.staffListDown)
+        return send(res, 500, {
+          code: "XX000",
+          message: "internal error",
+          details: null,
+          hint: null,
+        });
+      const rows = [...state.accounts.values()]
+        .filter((a) => a.profile)
+        .filter((a) => claims?.sub === a.id || (readsStaff && a.profile.brand_id === null))
+        .filter((a) => id === undefined || a.id === id)
+        .filter((a) => !staffOnly || a.profile.platform_role !== null)
+        .map((a) => ({ id: a.id, ...a.profile }));
       const cols = (url.searchParams.get("select") ?? "*").split(",").map((c) => c.trim());
       return send(
         res,
         200,
         rows.map((r) => (cols[0] === "*" ? r : Object.fromEntries(cols.map((c) => [c, r[c]])))),
       );
+    }
+    if (p.startsWith("/rest/v1/rpc/staff_admin_") && m === "POST") {
+      const answer = staffAdmin.rpc(p.slice("/rest/v1/rpc/".length), claims, await body(req));
+      if (answer) return send(res, answer.status, answer.body);
     }
     if (p === "/rest/v1/rpc/staff_role_for" && m === "POST") {
       if (!claims)
