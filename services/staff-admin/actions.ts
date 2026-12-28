@@ -3,7 +3,14 @@
 import { z } from "zod";
 import { PLATFORM_ROLES } from "../shared/auth.ts";
 
-export const ACTION_NAMES = ["invite", "resend", "switch_off", "switch_on", "reset_totp"] as const;
+export const ACTION_NAMES = [
+  "invite",
+  "resend",
+  "switch_off",
+  "switch_on",
+  "reset_totp",
+  "change_role",
+] as const;
 export type ActionName = (typeof ACTION_NAMES)[number];
 
 const TRACE_ID = /^[A-Za-z0-9-]{8,64}$/;
@@ -13,6 +20,7 @@ const CONTROL = /[\u0000-\u001f\u007f]/;
 
 const userId = z.guid({ error: "user_id must be a UUID" });
 const target = z.strictObject({ user_id: userId });
+const role = z.enum(PLATFORM_ROLES, { error: `role must be one of: ${PLATFORM_ROLES.join(", ")}` });
 
 export const INPUTS = {
   invite: z.strictObject({
@@ -22,7 +30,7 @@ export const INPUTS = {
       .toLowerCase()
       .max(254, "email must be at most 254 characters")
       .pipe(z.email({ error: "email must be an email address" })),
-    role: z.enum(PLATFORM_ROLES, { error: `role must be one of: ${PLATFORM_ROLES.join(", ")}` }),
+    role,
     display_name: z
       .string({ error: "display_name must be a string" })
       .trim()
@@ -35,6 +43,7 @@ export const INPUTS = {
   switch_off: target,
   switch_on: target,
   reset_totp: target,
+  change_role: z.strictObject({ user_id: userId, role }),
 } satisfies Record<ActionName, z.ZodType>;
 
 export type Inputs = { [A in ActionName]: z.output<(typeof INPUTS)[A]> };

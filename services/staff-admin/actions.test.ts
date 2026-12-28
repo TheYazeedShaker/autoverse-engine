@@ -14,7 +14,14 @@ function issues(body: unknown) {
 
 describe("the envelope", () => {
   it("names a closed list of actions", () => {
-    expect(ACTION_NAMES).toEqual(["invite", "resend", "switch_off", "switch_on", "reset_totp"]);
+    expect(ACTION_NAMES).toEqual([
+      "invite",
+      "resend",
+      "switch_off",
+      "switch_on",
+      "reset_totp",
+      "change_role",
+    ]);
     expect(issues({ action: "delete", input: { user_id: ID } })[0]?.path).toBe("action");
     expect(issues({ action: "sign_out", input: { user_id: ID } })[0]?.path).toBe("action");
     expect(issues({ action: "switch_off", input: { user_id: ID }, extra: 1 })[0]?.path).toBe(
@@ -105,6 +112,23 @@ describe.each(["resend", "switch_off", "switch_on", "reset_totp"])("%s", (action
     expect(issues({ action, input: {} })[0]?.path).toBe("input.user_id");
     expect(issues({ action, input: { user_id: ID, role: "ops" } })[0]?.path).toBe("input");
     expect(issues({ action, input: null })[0]?.path).toBe("input");
+  });
+});
+
+describe("change_role", () => {
+  it("takes one user_id and one of the ten roles, and nothing else", () => {
+    for (const role of PLATFORM_ROLES)
+      expect(parseRequest({ action: "change_role", input: { user_id: ID, role } }).ok).toBe(true);
+    for (const role of ["owner", "viewer", "content_editor", "", null, undefined])
+      expect(issues({ action: "change_role", input: { user_id: ID, role } })[0]?.path).toBe(
+        "input.role",
+      );
+    expect(issues({ action: "change_role", input: { role: "ops" } })[0]?.path).toBe(
+      "input.user_id",
+    );
+    expect(
+      issues({ action: "change_role", input: { user_id: ID, role: "ops", active: true } })[0]?.path,
+    ).toBe("input");
   });
 });
 

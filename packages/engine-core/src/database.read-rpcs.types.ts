@@ -2,7 +2,8 @@
 // functions, from supabase/migrations/20261216120000_staff_read_wrappers.sql (A5, DB-3), and the
 // legacy leads read, from supabase/migrations/20261216180000_leads_expand.sql (A8, DB-4), and the
 // catalogue reads, from supabase/migrations/20261216220000_catalogue_expand.sql (A10, DB-5), and the
-// Overview's alerts and the change log, from supabase/migrations/20261228180000_overview_reads.sql (A6).
+// Overview's alerts and the change log, from supabase/migrations/20261228180000_overview_reads.sql (A6),
+// and the Users page's two, from supabase/migrations/20261229110000_staff_accounts.sql (A7b).
 //
 // HAND-WRITTEN, like database.types.ts, in the shape `supabase gen types typescript` writes under
 // `Database["public"]["Functions"]`: `Args` by parameter name (a parameter with a default is
@@ -10,7 +11,7 @@
 // Dates are `YYYY-MM-DD` strings; `bigint` and `numeric` come back from PostgREST as JSON numbers.
 // database.read-rpcs.types.test.ts checks every name and parameter here against the migrations.
 //
-// Who may call: a signed-in staff member at aal2 whose role reads the wrapper's area (D7's table).
+// Who may call (admin_role_matrix: any active staff member at aal2): a signed-in staff member at aal2 whose role reads the wrapper's area (D7's table).
 // Refusals are 42501 (HTTP 401/403); a bad argument is 22023 (HTTP 400).
 
 /** A count map as the rollups store it: key (a colour, trim, device, site, country or city) to count. */
@@ -41,6 +42,7 @@ export const READ_RPC_AREA = {
   admin_configurator_config: "catalogue",
   admin_ops_alerts: "system",
   admin_audit_log: "changes",
+  admin_staff_accounts: "staff",
 } as const;
 
 /** The most rows one call returns: admin_ops_alerts (default 10), admin_audit_log (default 50). */
@@ -228,7 +230,29 @@ export interface AuditLogRow {
   trace_id: string | null;
 }
 
+/** One staff member's sign-in account. Personal data: only roles that read the staff area get it. */
+export interface StaffAccountRow {
+  user_id: string;
+  email: string | null;
+  /** The last sign-in, or a later refresh of a session they still have; null: never. */
+  last_active_at: string | null;
+  /** pending: they have never signed in. */
+  invite_status: "pending" | "accepted";
+}
+
+/** One cell of the role x area table (D7), with its plain names. In order: roles, then areas. */
+export interface RoleMatrixRow {
+  role: string;
+  role_label: string;
+  role_description: string;
+  area: string;
+  area_label: string;
+  access: "rw" | "r" | "none";
+}
+
 export interface DatabaseReadFunctions {
+  admin_staff_accounts: { Args: Record<never, never>; Returns: StaffAccountRow[] };
+  admin_role_matrix: { Args: Record<never, never>; Returns: RoleMatrixRow[] };
   admin_ops_alerts: {
     /** Newest first; 1 to ALERTS_MAX_LIMIT. */
     Args: { p_limit?: number };

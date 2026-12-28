@@ -354,4 +354,9 @@ export interface StaffAdminFunctions {
     Args: { p_action: StaffAdminApplyAction; p_user_id: string; p_trace_id?: string };
     Returns: Json;
   };
+  /** 20261229110000_staff_accounts.sql (A7b). */
+  staff_admin_change_role: {
+    Args: { p_user_id: string; p_role: string; p_trace_id?: string };
+    Returns: Json;
+  };
 }
