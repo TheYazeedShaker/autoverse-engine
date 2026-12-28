@@ -2,24 +2,22 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
-import { A2_MIGRATION, readRoleMatrix } from "../../e2e/fake-stack/role-matrix.mjs";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  A2_MIGRATION,
+  readRoleMatrix as migrationMatrix,
+} from "../../e2e/fake-stack/role-matrix.mjs";
 import { AREA_LABELS, PLATFORM_ROLES, ROLE_LABELS, STAFF_AREAS } from "../../lib/auth/roles";
-import { RoleAccess } from "./role-access";
-import { accessOf } from "./role-access-data";
+import { RoleAccessTable } from "./role-access";
+import { readRoleMatrix, SEEDED } from "./role-access-data";
 
 afterEach(cleanup);
-const matrix = readRoleMatrix();
+const matrix = migrationMatrix();
 
-describe("the copy of the owner's table", () => {
+describe("the table for a database without admin_role_matrix", () => {
   it("is the migration's, cell for cell", () => {
-    const copy = Object.fromEntries(
-      PLATFORM_ROLES.map((role) => [
-        role,
-        Object.fromEntries(STAFF_AREAS.map((area) => [area, accessOf(role, area)])),
-      ]),
-    );
-    expect(copy).toEqual(matrix.access);
+    expect(SEEDED).toEqual(matrix.access);
   });
 
   it("no later migration changes the table (if one does, this copy has to follow it)", () => {
@@ -33,9 +31,33 @@ describe("the copy of the owner's table", () => {
   });
 });
 
+describe("the table from the database", () => {
+  const cells = PLATFORM_ROLES.flatMap((role) =>
+    STAFF_AREAS.map((area) => ({ role, area, access: role === "hr" ? "rw" : "none" })),
+  );
+  /** supabase.rpc(...).retry(...).abortSignal(...), answering this. */
+  const read = (answer: unknown) => {
+    const query = { retry: () => query, abortSignal: async () => answer };
+    return readRoleMatrix({ rpc: () => query } as unknown as SupabaseClient, vi.fn());
+  };
+
+  it("is what the page shows, not the seeded one", async () => {
+    const live = await read({ data: cells, error: null });
+    expect(live?.hr.finance).toBe("rw");
+    expect(live?.superadmin.finance).toBe("none");
+  });
+
+  it("a missing function gives the seeded one; a failure or a missing cell gives none", async () => {
+    expect(await read({ data: null, error: { code: "PGRST202" } })).toBe(SEEDED);
+    expect(await read({ data: null, error: { code: "42501" } })).toBeNull();
+    expect(await read({ data: cells.slice(1), error: null })).toBeNull();
+    expect(await read({ data: [{ ...cells[0], role: "owner" }], error: null })).toBeNull();
+  });
+});
+
 describe("RoleAccess", () => {
   it("shows every role and area, each cell in words", () => {
-    render(<RoleAccess />);
+    render(<RoleAccessTable matrix={SEEDED} />);
     const table = screen.getByRole("table", { name: "What each role can see" });
     expect(
       within(table)
@@ -49,12 +71,12 @@ describe("RoleAccess", () => {
         within(row)
           .getAllByRole("cell")
           .map((c) => c.textContent),
-      ).toEqual(PLATFORM_ROLES.map((r) => words[accessOf(r, area)]));
+      ).toEqual(PLATFORM_ROLES.map((r) => words[SEEDED[r][area]]));
     }
   });
 
   it("offers no way to change it", () => {
-    render(<RoleAccess />);
+    render(<RoleAccessTable matrix={SEEDED} />);
     for (const role of ["button", "link", "checkbox", "combobox", "textbox"])
       expect(screen.queryByRole(role)).toBeNull();
   });

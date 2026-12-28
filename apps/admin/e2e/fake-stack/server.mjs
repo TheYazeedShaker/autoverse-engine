@@ -76,6 +76,7 @@ export function createFakeStack() {
     changesOn: false, // the audit trail's own flag, admin_changes: off, as it ships
     usersOn: false, // the Users page's own flag, admin_users: off, as it ships
     staffAdmin: "ok", // how the staff-admin function answers (staff-admin.mjs, serve)
+    staffReads: "ok", // the Staff page's two later reads (staff-admin.mjs, read)
     staffListDown: false, // only the staff list's read answers 500 (the guard's own row still reads)
     audit: [], // the ops.audit_log rows staff-admin's RPCs write
     functionLog: [], // staff-admin's own log lines
@@ -110,6 +111,7 @@ export function createFakeStack() {
     state.changesOn = false;
     state.usersOn = false;
     state.staffAdmin = "ok";
+    state.staffReads = "ok";
     state.staffListDown = false;
     state.audit.length = 0;
     state.functionLog.length = 0;
@@ -288,6 +290,7 @@ export function createFakeStack() {
   const staffAdmin = staffAdminFake({
     state,
     staffRole,
+    matrix,
     canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
   });
 
@@ -398,6 +401,8 @@ export function createFakeStack() {
         return ((state.usersOn = Boolean(b.enabled)), send(res, 200, { usersOn: state.usersOn }));
       if (p === "/__control/staff-admin")
         return ((state.staffAdmin = b.mode), send(res, 200, { mode: state.staffAdmin }));
+      if (p === "/__control/staff-reads")
+        return ((state.staffReads = b.mode), send(res, 200, { mode: state.staffReads }));
       if (p === "/__control/staff-list-down")
         return (
           (state.staffListDown = Boolean(b.enabled)),
@@ -751,6 +756,10 @@ export function createFakeStack() {
         200,
         rows.map((r) => (cols[0] === "*" ? r : Object.fromEntries(cols.map((c) => [c, r[c]])))),
       );
+    }
+    if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST") {
+      const answer = staffAdmin.read(p.slice("/rest/v1/rpc/".length), claims);
+      if (answer) return send(res, answer.status, answer.body);
     }
     if (p.startsWith("/rest/v1/rpc/staff_admin_") && m === "POST") {
       const answer = staffAdmin.rpc(p.slice("/rest/v1/rpc/".length), claims, await body(req));

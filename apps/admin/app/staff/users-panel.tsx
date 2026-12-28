@@ -6,15 +6,17 @@ import { MoreHorizontal, Plus } from "lucide-react";
 import { useRef, useState } from "react";
 import { ROLE_LABELS } from "../../lib/auth/roles";
 import { initials } from "../../lib/shell/initials";
+import { ChangeRole } from "./change-role";
 import { ConfirmAction } from "./confirm-action";
-import type { StaffAction, StaffUser } from "./contract";
-import { actionCopy, usersCopy as copy } from "./copy";
+import type { RoleAreas, StaffAction, StaffUser } from "./contract";
+import { actionCopy, changeRoleCopy, usersCopy as copy } from "./copy";
 import { displayName } from "./display-name";
 import { InviteUser } from "./invite-user";
+import type { StaffList } from "./read-users";
 
 type PersonAction = Exclude<StaffAction, "invite">;
 type Open = { opener: HTMLElement | null } & (
-  { kind: "invite" } | { kind: "confirm"; action: PersonAction; user: StaffUser }
+  { kind: "invite" } | { kind: "person"; action: PersonAction; user: StaffUser }
 );
 
 // The staff list and its actions, as the approved design's "Users" panel. What a person may do is
@@ -22,10 +24,16 @@ type Open = { opener: HTMLElement | null } & (
 // themself, so an owner can't lock themself out, and the one acting is always an owner who stays.
 export function UsersPanel({
   users,
+  accounts,
+  areas,
   canManage,
   ready,
 }: {
   users: readonly StaffUser[];
+  /** Whether the sign-in accounts came too; "missing": the database can't change a role either. */
+  accounts: StaffList["accounts"];
+  /** What each role can do; null when it couldn't be read. */
+  areas: RoleAreas | null;
   /** The signed-in person is an owner. */
   canManage: boolean;
   /** staff-admin is deployed and has its settings. */
@@ -33,7 +41,8 @@ export function UsersPanel({
 }) {
   const [open, setOpen] = useState<Open | null>(null);
   const [notice, setNotice] = useState("");
-  const active = users.filter((u) => u.active).length;
+  const off = users.filter((u) => !u.active).length;
+  const pending = users.filter((u) => u.active && u.account?.pending).length;
   const close = () => setOpen(null);
   const done = (message: string) => {
     setOpen(null);
@@ -50,13 +59,13 @@ export function UsersPanel({
       <DenseTable
         title={copy.title}
         rows={users}
-        columns={COLUMNS}
+        columns={accounts === "ok" ? [...COLUMNS, LAST_ACTIVE] : COLUMNS}
         rowKey={(u) => u.id}
         empty={copy.empty}
         filters={
           <div className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto sm:flex-1">
             <p className="text-admin-ink-muted text-dense tabular-nums">
-              {copy.counts(active, users.length - active)}
+              {copy.counts(users.length - off - pending, pending, off)}
             </p>
             {canManage ? (
               <Button
@@ -77,7 +86,8 @@ export function UsersPanel({
                 user.you ? null : (
                   <PersonActions
                     user={user}
-                    onChoose={(action, opener) => begin({ kind: "confirm", action, user, opener })}
+                    canChangeRole={accounts !== "missing"}
+                    onChoose={(action, opener) => begin({ kind: "person", action, user, opener })}
                   />
                 )
             : undefined
@@ -90,13 +100,25 @@ export function UsersPanel({
         <p className="text-admin-ink-muted text-dense">
           {canManage ? copy.notReady : copy.ownerOnly}
         </p>
-      ) : (
+      ) : accounts === "missing" ? (
         <p className="text-admin-ink-muted text-dense">{copy.roleChangeMissing}</p>
-      )}
-      {open?.kind === "invite" ? (
-        <InviteUser opener={open.opener} onClose={close} onDone={done} />
       ) : null}
-      {open?.kind === "confirm" ? (
+      {accounts === "failed" ? (
+        <p className="text-admin-warning text-dense">{copy.accountsFailed}</p>
+      ) : null}
+      {open?.kind === "invite" ? (
+        <InviteUser areas={areas} opener={open.opener} onClose={close} onDone={done} />
+      ) : null}
+      {open?.kind === "person" && open.action === "change_role" ? (
+        <ChangeRole
+          user={open.user}
+          areas={areas}
+          opener={open.opener}
+          onClose={close}
+          onDone={done}
+        />
+      ) : null}
+      {open?.kind === "person" && open.action !== "change_role" ? (
         <ConfirmAction
           user={open.user}
           action={open.action}
@@ -134,9 +156,12 @@ const COLUMNS: readonly DenseColumn<StaffUser>[] = [
           <span className={u.active && u.name ? "break-words" : "text-admin-ink-muted break-words"}>
             {u.name ?? copy.noName}
           </span>
-          {u.you || u.shortId ? (
-            <span className="text-admin-ink-muted text-xs font-normal">
-              {[u.shortId ? copy.id(u.shortId) : null, u.you ? copy.you : null]
+          {u.you || u.shortId || u.account?.email ? (
+            <span className="text-admin-ink-muted text-xs font-normal wrap-anywhere">
+              {[
+                u.account?.email ?? (u.shortId ? copy.id(u.shortId) : null),
+                u.you ? copy.you : null,
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             </span>
@@ -174,18 +199,39 @@ const COLUMNS: readonly DenseColumn<StaffUser>[] = [
   },
 ];
 
+/** With the sign-in accounts: the design's last column. */
+const LAST_ACTIVE: DenseColumn<StaffUser> = {
+  key: "last-active",
+  header: copy.columns.lastActive,
+  kind: "number",
+  cell: (u) =>
+    u.account?.pending && u.active ? (
+      <span className={`${PILL} bg-admin-warning-bg text-admin-warning`}>{copy.pending}</span>
+    ) : (
+      <span className="text-admin-ink-muted">{u.account?.lastActive ?? copy.never}</span>
+    ),
+};
+
 function PersonActions({
   user,
+  canChangeRole,
   onChoose,
 }: {
   user: StaffUser;
+  canChangeRole: boolean;
   onChoose: (action: PersonAction, opener: HTMLElement | null) => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   // Someone switched off is switched on first: the other two would do nothing useful for them.
-  const actions: PersonAction[] = user.active
-    ? ["resend", "reset_totp", "switch_off"]
-    : ["switch_on"];
+  // An invite is sent again only to someone who hasn't signed in, and only someone who has can have a
+  // two-step sign-in to reset. When nobody knows which, both are offered and the server decides.
+  const pending = user.account?.pending;
+  const actions: PersonAction[] = [
+    ...(canChangeRole ? (["change_role"] as const) : []),
+    ...(user.active && pending !== false ? (["resend"] as const) : []),
+    ...(user.active && pending !== true ? (["reset_totp"] as const) : []),
+    user.active ? "switch_off" : "switch_on",
+  ];
   return (
     <Menu.Root modal={false}>
       <Menu.Trigger
@@ -207,7 +253,7 @@ function PersonActions({
               onSelect={() => onChoose(action, trigger.current)}
               className="text-dense data-[highlighted]:bg-admin-well flex min-h-11 cursor-pointer items-center rounded-sm px-3 outline-none select-none"
             >
-              {actionCopy[action].label}
+              {action === "change_role" ? changeRoleCopy.label : actionCopy[action].label}
             </Menu.Item>
           ))}
         </Menu.Content>

@@ -8,7 +8,14 @@ import { MAX_EMAIL, validName } from "./invite-rules";
 // against the function's own handler, so the two can't drift apart. Server
 // only at run time: the page's own code imports its types.
 
-export const STAFF_ACTIONS = ["invite", "resend", "switch_off", "switch_on", "reset_totp"] as const;
+export const STAFF_ACTIONS = [
+  "invite",
+  "resend",
+  "switch_off",
+  "switch_on",
+  "reset_totp",
+  "change_role",
+] as const;
 export type StaffAction = (typeof STAFF_ACTIONS)[number];
 
 const inviteName = z.string().trim().refine(validName);
@@ -33,6 +40,10 @@ export const StaffRequest = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("switch_off"), input: target }),
   z.strictObject({ action: z.literal("switch_on"), input: target }),
   z.strictObject({ action: z.literal("reset_totp"), input: target }),
+  z.strictObject({
+    action: z.literal("change_role"),
+    input: z.strictObject({ user_id: z.guid(), role: z.enum(PLATFORM_ROLES) }),
+  }),
 ]);
 export type StaffRequest = z.output<typeof StaffRequest>;
 
@@ -55,4 +66,17 @@ export interface StaffUser {
   you: boolean;
   /** Shown when the name alone doesn't say who it is (none, or shared): the end of their id. */
   shortId: string | null;
+  /** Their sign-in account; null when the database can't give it (yet). */
+  account: StaffAccount | null;
 }
+
+export interface StaffAccount {
+  email: string | null;
+  /** Already written out: "3h ago"; null when they never were. */
+  lastActive: string | null;
+  /** Invited, and has never signed in. */
+  pending: boolean;
+}
+
+/** What each role may do, by the areas' plain names. */
+export type RoleAreas = Record<PlatformRole, { change: string[]; view: string[] }>;

@@ -3,12 +3,29 @@ import { z } from "zod";
 import { AUTH_TIMEOUT_MS } from "../../lib/auth/config";
 import { PLATFORM_ROLES } from "../../lib/auth/roles";
 import type { Logger } from "../../lib/log";
-import type { StaffUser } from "./contract";
+import { rowsOf } from "../../lib/overview/read";
+import { ago } from "../../lib/overview/words";
+import type { StaffAccount, StaffUser } from "./contract";
 
 // The staff list, read as the signed-in person: profiles, whose policy (profiles_self_read) gives
-// every staff profile only to a role that may read the staff area. Only the columns the live
-// project grants by name. Emails, last sign-in and invite status live in Auth's own tables, which no
-// function hands to the admin yet, so they aren't here.
+// every staff profile only to a role that may read the staff area, and public.admin_staff_accounts,
+// which checks the same area, for the email, the last activity and the invite. Without the second the
+// list still stands: "missing" is a database that doesn't have it (nor the role change, which came in
+// the same migration), "failed" one that couldn't answer.
+
+export interface StaffList {
+  users: StaffUser[];
+  accounts: "ok" | "missing" | "failed";
+}
+
+const Accounts = z.array(
+  z.object({
+    user_id: z.guid(),
+    email: z.string().nullable(),
+    last_active_at: z.string().nullable(),
+    invite_status: z.enum(["pending", "accepted"]),
+  }),
+);
 
 const Rows = z.array(
   z.object({
@@ -24,32 +41,55 @@ export async function readUsers(
   supabase: SupabaseClient,
   selfId: string,
   log: Logger,
-): Promise<StaffUser[] | null> {
-  try {
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("id, platform_role, active, display_name")
-      .not("platform_role", "is", null)
-      .retry(false)
-      .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
-    if (error) {
-      log("error", "staff_list_failed", { reason: "lookup_failed" });
-      return null;
-    }
-    const rows = Rows.safeParse(data);
-    if (!rows.success) {
-      log("error", "staff_list_failed", { reason: "shape" });
-      return null;
-    }
-    return toUsers(rows.data, selfId);
-  } catch (err) {
-    log("error", "staff_list_failed", { reason: err instanceof Error ? err.name : "unknown" });
-    return null;
-  }
+  now: Date = new Date(),
+): Promise<StaffList | null> {
+  const [rows, accounts] = await Promise.all([
+    rowsOf(
+      "staff_list",
+      Rows,
+      log,
+      async () =>
+        await supabase
+          .from("profiles")
+          .select("id, platform_role, active, display_name")
+          .not("platform_role", "is", null)
+          .retry(false)
+          .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
+    ),
+    rowsOf(
+      "staff_accounts",
+      Accounts,
+      log,
+      async () =>
+        await supabase
+          .rpc("admin_staff_accounts")
+          .retry(false)
+          .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
+      "missing" as const,
+    ),
+  ]);
+  if (!rows) return null;
+  if (accounts === "missing") return { users: toUsers(rows, selfId), accounts };
+  if (!accounts) return { users: toUsers(rows, selfId), accounts: "failed" };
+  const byId = new Map(
+    accounts.map((a) => [
+      a.user_id,
+      {
+        email: a.email,
+        lastActive: a.last_active_at && ago(a.last_active_at, now),
+        pending: a.invite_status === "pending",
+      },
+    ]),
+  );
+  return { users: toUsers(rows, selfId, byId), accounts: "ok" };
 }
 
 /** The person themself first, then who is active, then by name. */
-export function toUsers(rows: z.output<typeof Rows>, selfId: string): StaffUser[] {
+export function toUsers(
+  rows: z.output<typeof Rows>,
+  selfId: string,
+  accounts?: ReadonlyMap<string, StaffAccount>,
+): StaffUser[] {
   const names = new Map<string, number>();
   const nameOf = (row: { display_name: string | null }) => row.display_name?.trim() || null;
   for (const row of rows) {
@@ -67,6 +107,7 @@ export function toUsers(rows: z.output<typeof Rows>, selfId: string): StaffUser[
         active: row.active,
         you: row.id === selfId,
         shortId: name === null || shared ? row.id.slice(-8) : null,
+        account: accounts?.get(row.id) ?? null,
       };
     })
     .sort(
