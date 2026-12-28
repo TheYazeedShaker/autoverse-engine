@@ -1,7 +1,8 @@
 // The staff read RPCs (PostgREST `/rest/v1/rpc/<name>`): the wrappers over the analytics and ops
 // functions, from supabase/migrations/20261216120000_staff_read_wrappers.sql (A5, DB-3), and the
 // legacy leads read, from supabase/migrations/20261216180000_leads_expand.sql (A8, DB-4), and the
-// catalogue reads, from supabase/migrations/20261216220000_catalogue_expand.sql (A10, DB-5).
+// catalogue reads, from supabase/migrations/20261216220000_catalogue_expand.sql (A10, DB-5), and the
+// Overview's alerts and the change log, from supabase/migrations/20261228180000_overview_reads.sql (A6).
 //
 // HAND-WRITTEN, like database.types.ts, in the shape `supabase gen types typescript` writes under
 // `Database["public"]["Functions"]`: `Args` by parameter name (a parameter with a default is
@@ -23,6 +24,7 @@ export const READ_RPC_MAX_DAYS = {
   admin_analytics_weekday_hour_opens: 93,
   admin_ops_uptime: 120,
   admin_legacy_leads: 400,
+  admin_audit_log: 400,
 } as const;
 
 /** The area each wrapper reads (app_auth.require_staff(area, 'r')). */
@@ -37,7 +39,13 @@ export const READ_RPC_AREA = {
   admin_catalogue_crosswalk: "catalogue",
   admin_configurator_config_versions: "catalogue",
   admin_configurator_config: "catalogue",
+  admin_ops_alerts: "system",
+  admin_audit_log: "changes",
 } as const;
+
+/** The most rows one call returns: admin_ops_alerts (default 10), admin_audit_log (default 50). */
+export const ALERTS_MAX_LIMIT = 50;
+export const AUDIT_LOG_MAX_LIMIT = 200;
 
 /** The legacy systems the crosswalk maps (public.legacy_ids.system). */
 export type LegacySystem = "nmesis" | "showcase";
@@ -183,7 +191,60 @@ export interface LegacyLeadRow {
   total_count: number;
 }
 
+/** One alert (ops.alerts), in the words it was written with. */
+export interface AlertRow {
+  id: number;
+  at: string;
+  kind: string;
+  level: "info" | "warning" | "bad";
+  title: string;
+  /** null: none, or withheld (an amount or a person's details the caller may not see). */
+  body: string | null;
+  read: boolean;
+}
+
+/** One change-log row, under app_auth.read_audit_log()'s rules (ADR 0031, 0032). */
+export interface AuditLogRow {
+  id: number;
+  at: string;
+  /** The row's area, or an Nmesis row's own kind ("other" when it has none). */
+  kind: string;
+  /** null: an Nmesis row, which only the owner reads. */
+  area: string | null;
+  /** The person's id as text or "server"; on an Nmesis row, the name it was written with. */
+  actor: string | null;
+  actor_id: string | null;
+  /** null unless the caller may read that person's profile. */
+  actor_name: string | null;
+  action: string;
+  target: string | null;
+  entity_type: string | null;
+  entity_id: string | null;
+  /** The brand's, model's or person's name today; null when unknown, gone or not the caller's to read. */
+  entity_label: string | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  trace_id: string | null;
+}
+
 export interface DatabaseReadFunctions {
+  admin_ops_alerts: {
+    /** Newest first; 1 to ALERTS_MAX_LIMIT. */
+    Args: { p_limit?: number };
+    Returns: AlertRow[];
+  };
+  admin_audit_log: {
+    /** Newest first. The period (Cairo days): both or neither. An actor or a kind needs one. */
+    Args: {
+      p_from?: string;
+      p_to?: string;
+      p_actor?: string;
+      p_kind?: string;
+      p_before_id?: number;
+      p_limit?: number;
+    };
+    Returns: AuditLogRow[];
+  };
   admin_analytics_brand_daily: {
     Args: { p_from: string; p_to: string; p_brand?: string };
     Returns: BrandDailyRow[];

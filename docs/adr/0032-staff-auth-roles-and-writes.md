@@ -169,5 +169,5 @@ The owner's Staff roles and access table (3 Dec 2026) replaces D7's roles and ar
 - the adopted tables' staff-read policies (still `is_autoverse_staff()`, pinned by test 0027), including `ops.audit_log`'s, which stays inert while `authenticated` holds no SELECT on it;
 - change-log rows for brand users' profiles are filed under the staff area, not clients;
 - `active` on a brand user's profile is not yet checked by `current_brand_id()`;
-- `app_auth` is not exposed by PostgREST, so the System page (A7b) adds a thin public wrapper for `role_matrix()` and `read_audit_log()`;
+- `app_auth` is not exposed by PostgREST, so the System page (A7b) adds a thin public wrapper for `role_matrix()` and `read_audit_log()` (`read_audit_log()`'s was built in A6, 2026-12-28: `public.admin_audit_log`, `20261228180000_overview_reads.sql`; `role_matrix()`'s is still to come);
 - markets and scopes on roles (Pipeline).
