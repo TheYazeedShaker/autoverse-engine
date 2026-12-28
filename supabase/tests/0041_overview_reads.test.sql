@@ -221,7 +221,7 @@ select '2025-06-10 12:00+03'::timestamptz + g * interval '1 minute', case when g
        'Old action ' || g, 'old-target', case when g % 2 = 0 then '{"kind":"brochure"}' else '{"kind":"finance","amount":"$41"}' end::jsonb
   from generate_series(1, 1100) g;
 insert into ops.audit_log (at, actor, action, details) values
-  ('2025-06-14 23:59:59+03', 'Midnight', 'before', null), ('2025-06-15 00:00:00+03', 'Midnight', 'after', null);
+  ('2025-06-14 23:59:59+03', 'Midnight', 'before', null), (null, 'Midnight', 'no time', null), ('2025-06-15 00:00:00+03', 'Midnight', 'after', null);
 
 -- ---- 3. exactly read_audit_log's rows and rules ----
 do $$
@@ -307,6 +307,9 @@ begin
   if (select string_agg(action, ',') from public.admin_audit_log('2025-06-14', '2025-06-14')) is distinct from 'before'
      or (select string_agg(action, ',') from public.admin_audit_log('2025-06-15', '2025-06-15')) is distinct from 'after' then
     raise exception 'FAIL: a day is not the Cairo day'; end if;
+  -- A row with no time (the column allows it) is in no period, even between rows that are.
+  if (select string_agg(action, ',') from public.admin_audit_log('2025-06-14', '2025-06-15')) is distinct from 'after,before' then
+    raise exception 'FAIL: a row with no time showed up in a period'; end if;
 
   foreach s in array array[
     'admin_audit_log(p_limit => 0)', 'admin_audit_log(p_limit => 201)', 'admin_audit_log(p_limit => null)',
