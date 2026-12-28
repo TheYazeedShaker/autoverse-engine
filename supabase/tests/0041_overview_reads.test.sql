@@ -307,6 +307,9 @@ begin
   if (select string_agg(action, ',') from public.admin_audit_log('2025-06-14', '2025-06-14')) is distinct from 'before'
      or (select string_agg(action, ',') from public.admin_audit_log('2025-06-15', '2025-06-15')) is distinct from 'after' then
     raise exception 'FAIL: a day is not the Cairo day'; end if;
+  -- A row with no time (the column allows it) is in no period, even between rows that are.
+  if (select string_agg(action, ',') from public.admin_audit_log('2025-06-14', '2025-06-15')) is distinct from 'after,before' then
+    raise exception 'FAIL: a row with no time showed up in a period'; end if;
 
   foreach s in array array[
     'admin_audit_log(p_limit => 0)', 'admin_audit_log(p_limit => 201)', 'admin_audit_log(p_limit => null)',

@@ -206,7 +206,8 @@ export interface AlertRow {
 /** One change-log row, under app_auth.read_audit_log()'s rules (ADR 0031, 0032). */
 export interface AuditLogRow {
   id: number;
-  at: string;
+  /** null on a row written without a time (the column allows it). */
+  at: string | null;
   /** The row's area, or an Nmesis row's own kind ("other" when it has none). */
   kind: string;
   /** null: an Nmesis row, which only the owner reads. */
