@@ -73,6 +73,7 @@ export function createFakeStack() {
     sections: "normal", // the same for its two lists; "missing": the database has no such function
     leadsFlagOn: false, // the Leads page's own flag (A9), off by default as on the live project
     legacyLeads: "ok", // the older leads read: "ok", "empty", "down" (500), or "unmasked" (a broken mask)
+    changesOn: false, // the audit trail's own flag, admin_changes: off, as it ships
     usersOn: false, // the Users page's own flag, admin_users: off, as it ships
     staffAdmin: "ok", // how the staff-admin function answers (staff-admin.mjs, serve)
     staffListDown: false, // only the staff list's read answers 500 (the guard's own row still reads)
@@ -106,6 +107,7 @@ export function createFakeStack() {
     state.sections = "normal";
     state.leadsFlagOn = false;
     state.legacyLeads = "ok";
+    state.changesOn = false;
     state.usersOn = false;
     state.staffAdmin = "ok";
     state.staffListDown = false;
@@ -357,6 +359,7 @@ export function createFakeStack() {
           admin_portal: state.flagOn && b.distinct_id === "admin-portal",
           admin_overview: state.overviewOn && b.distinct_id === "admin-portal",
           admin_leads: state.leadsFlagOn && b.distinct_id === "admin-portal",
+          admin_changes: state.changesOn && b.distinct_id === "admin-portal",
           admin_users: state.usersOn && b.distinct_id === "admin-portal",
         },
         featureFlagPayloads: {},
@@ -386,6 +389,11 @@ export function createFakeStack() {
         );
       if (p === "/__control/legacy-leads")
         return ((state.legacyLeads = b.mode), send(res, 200, { mode: state.legacyLeads }));
+      if (p === "/__control/changes-flag")
+        return (
+          (state.changesOn = Boolean(b.enabled)),
+          send(res, 200, { changesOn: state.changesOn })
+        );
       if (p === "/__control/users-flag")
         return ((state.usersOn = Boolean(b.enabled)), send(res, 200, { usersOn: state.usersOn }));
       if (p === "/__control/staff-admin")
@@ -722,6 +730,7 @@ export function createFakeStack() {
       // area. (Brand users' profiles, for the clients area, aren't used by the admin yet.)
       const readsStaff = mayAccess(matrix, staffRole(claims), "staff", "r");
       const id = url.searchParams.get("id")?.replace(/^eq\./, "");
+      const ids = (id ?? "").replace(/^in\.\(|\)$/g, "").split(",");
       const staffOnly = url.searchParams.get("platform_role") === "not.is.null";
       if (staffOnly && state.staffListDown)
         return send(res, 500, {
@@ -733,7 +742,7 @@ export function createFakeStack() {
       const rows = [...state.accounts.values()]
         .filter((a) => a.profile)
         .filter((a) => claims?.sub === a.id || (readsStaff && a.profile.brand_id === null))
-        .filter((a) => id === undefined || a.id === id)
+        .filter((a) => id === undefined || ids.includes(a.id))
         .filter((a) => !staffOnly || a.profile.platform_role !== null)
         .map((a) => ({ id: a.id, ...a.profile }));
       const cols = (url.searchParams.get("select") ?? "*").split(",").map((c) => c.trim());

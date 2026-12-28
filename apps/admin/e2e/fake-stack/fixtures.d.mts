@@ -29,7 +29,7 @@ export const SECTION_READS: Record<
   {
     area: string;
     rows: (
-      args: Record<string, number>,
+      args: Record<string, unknown>,
       role: string,
       mayRead: (area: string) => boolean,
     ) => Record<string, unknown>[];
