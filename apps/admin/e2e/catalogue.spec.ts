@@ -286,11 +286,13 @@ test("one car's brochures, in the markets shown", async ({ page }) => {
   await signInFully(page, OWNER);
   await page.goto(VELA);
   const where = region(page, "Where this car is");
-  await expect(where).toContainText("Published on 21 Dec 2026");
-  // The website can have one of its own, so the page never says there is none.
-  await expect(where).toContainText("Not made in the admin");
+  await expect(where).toContainText("Brochure, QXPublished");
+  await expect(where).toContainText("Brochure, QYIn progress");
   await page.goto(HYBRID);
-  await expect(where).toContainText("In progress");
+  await expect(where).toContainText("Not started");
+  // Live from the brochure site's own files, with a new version started.
+  await page.goto("/catalogue?car=ca400000-0000-4000-8000-000000000001");
+  await expect(where).toContainText("Brochure, QXPublishedNew version in progress");
   await chooseMarket(page, "QY");
   await page.goto(VELA);
   await expect(where).toContainText("Brochure, QY");
