@@ -3,10 +3,13 @@ import a5 from "../../../supabase/migrations/20261216120000_staff_read_wrappers.
 import a8 from "../../../supabase/migrations/20261216180000_leads_expand.sql?raw";
 import a10 from "../../../supabase/migrations/20261216220000_catalogue_expand.sql?raw";
 import a6 from "../../../supabase/migrations/20261228180000_overview_reads.sql?raw";
-import { CATALOGUE_WRITE_RPCS } from "./database.types";
+import a9 from "../../../supabase/migrations/20261229100000_leads_inbox.sql?raw";
+import { CATALOGUE_WRITE_RPCS, LEAD_WRITE_RPCS } from "./database.types";
 import {
   ALERTS_MAX_LIMIT,
   AUDIT_LOG_MAX_LIMIT,
+  LEADS_MAX_LIMIT,
+  LEADS_MAX_OFFSET,
   LEGACY_LEADS_MAX_LIMIT,
   LEGACY_LEADS_MAX_OFFSET,
   READ_RPC_AREA,
@@ -15,7 +18,7 @@ import {
 } from "./database.read-rpcs.types";
 
 // The migrations that create the read RPCs, read as one text.
-const migration = `${a5}\n${a8}\n${a10}\n${a6}`;
+const migration = `${a5}\n${a8}\n${a10}\n${a6}\n${a9}`;
 
 // Every wrapper's parameters, in order, as the types name them. `satisfies` keeps this list and
 // DatabaseReadFunctions' Args in step: a parameter added to or dropped from either fails typecheck.
@@ -30,6 +33,8 @@ const PARAMS = {
   admin_catalogue_crosswalk: ["p_brand_id", "p_model_id"],
   admin_configurator_config_versions: ["p_model_id"],
   admin_configurator_config: ["p_model_id", "p_version"],
+  admin_leads: ["p_market", "p_type", "p_status", "p_from", "p_to", "p_limit", "p_offset"],
+  admin_lead: ["p_id"],
   admin_ops_alerts: ["p_limit"],
   admin_audit_log: ["p_from", "p_to", "p_actor", "p_kind", "p_before_id", "p_limit"],
 } as const satisfies {
@@ -49,10 +54,10 @@ function sqlParams(name: string): string[] {
     .filter((p) => p !== "");
 }
 
-describe("staff read RPC types (A5, A6, A8, A10)", () => {
+describe("staff read RPC types (A5, A6, A8, A9, A10)", () => {
   it("name every wrapper the migration creates, with its parameters in order", () => {
-    // A10's writes are typed in database.types.ts (database.catalogue.types.test.ts checks them).
-    const writes: readonly string[] = CATALOGUE_WRITE_RPCS;
+    // A10's and A9's writes are typed in database.types.ts, each with its own test beside this one.
+    const writes: readonly string[] = [...CATALOGUE_WRITE_RPCS, ...LEAD_WRITE_RPCS];
     const created = [...migration.matchAll(/create or replace function public\.(\w+)\(/g)]
       .map((m) => m[1])
       .filter((name) => !writes.includes(name ?? ""));
@@ -89,6 +94,11 @@ describe("staff read RPC types (A5, A6, A8, A10)", () => {
   it("match the alerts' and the change log's row caps", () => {
     expect(a6).toContain(`p_limit not between 1 and ${ALERTS_MAX_LIMIT}`);
     expect(a6).toContain(`p_limit not between 1 and ${AUDIT_LOG_MAX_LIMIT}`);
+  });
+
+  it("match the new leads read's paging caps", () => {
+    expect(a9).toContain(`p_limit not between 1 and ${LEADS_MAX_LIMIT}`);
+    expect(a9).toContain(`p_offset not between 0 and ${LEADS_MAX_OFFSET}`);
   });
 
   it("match the legacy leads read's paging caps and source label", () => {

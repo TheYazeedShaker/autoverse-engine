@@ -23,6 +23,11 @@ export type {
   DatabaseFunctions,
   EventRow,
   Json,
+  LeadContactField,
+  LeadContactReveal,
+  LeadExport,
+  LeadExportRow,
+  LeadFilterArgs,
   LeadRow,
   LeadStatus,
   LeadType,
@@ -36,7 +41,12 @@ export type {
   TrimRow,
 } from "./database.types";
 
-export { CATALOGUE_WRITE_RPCS } from "./database.types";
+export {
+  CATALOGUE_WRITE_RPCS,
+  LEAD_EXPORT_MAX,
+  LEAD_NOTE_MAX_LENGTH,
+  LEAD_WRITE_RPCS,
+} from "./database.types";
 
 export {
   BrandRepository,
@@ -66,6 +76,11 @@ export type {
   DatabaseReadFunctions,
   FailingStreakRow,
   HourlyOpensRow,
+  LeadDetail,
+  LeadKpis,
+  LeadListRow,
+  LeadsPage,
+  LeadTimelineRow,
   LegacyKind,
   LegacyLeadRow,
   LegacySource,
@@ -75,6 +90,8 @@ export type {
   WeekdayHourOpensRow,
 } from "./database.read-rpcs.types";
 export {
+  LEADS_MAX_LIMIT,
+  LEADS_MAX_OFFSET,
   LEGACY_LEADS_MAX_LIMIT,
   LEGACY_LEADS_MAX_OFFSET,
   READ_RPC_AREA,

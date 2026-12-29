@@ -1,7 +1,15 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { ACTIONS, ACTION_NAMES, prepare, SOFT_DELETE_AREA, type ActionName } from "./registry.ts";
+import { LEAD_NOTE_MAX_LENGTH as DB_NOTE_MAX } from "../../packages/engine-core/src/database.types.ts";
+import {
+  ACTIONS,
+  ACTION_NAMES,
+  LEAD_NOTE_MAX_LENGTH,
+  prepare,
+  SOFT_DELETE_AREA,
+  type ActionName,
+} from "./registry.ts";
 
 const ID = "11111111-2222-3333-4444-555555555555";
 const ORG = "66666666-7777-8888-9999-000000000000";
@@ -110,6 +118,54 @@ describe("recycle_bin", () => {
   });
 });
 
+describe("the lead actions", () => {
+  const none = { market: null, type: null, status: null, from: null, to: null };
+
+  it("reveal takes one lead and one field", () => {
+    expect(ok("reveal_lead_contact", { id: ID, field: "email" }).args(TRACE)).toEqual({
+      p_id: ID,
+      p_field: "email",
+      p_trace_id: TRACE,
+    });
+    expect(issues("reveal_lead_contact", { id: ID, field: "full_name" })).toEqual([
+      { path: "input.field", message: "field must be phone or email" },
+    ]);
+    expect(issues("reveal_lead_contact", { id: [ID], field: "phone" })[0]?.path).toBe("input.id");
+  });
+
+  it("an export names every filter, so a missing one never widens it", () => {
+    const input = { ...none, market: "QX", type: "quote", from: "2026-01-01", to: "2026-01-31" };
+    expect(ok("export_leads", input).args(TRACE)).toEqual({
+      p_market: "QX",
+      p_type: "quote",
+      p_status: null,
+      p_from: "2026-01-01",
+      p_to: "2026-01-31",
+      p_trace_id: TRACE,
+    });
+    expect(issues("export_leads", {}).length).toBe(5);
+    for (const bad of [{ market: "qx" }, { type: "trade_in" }, { status: "x" }, { from: "1 Jan" }])
+      expect(issues("export_leads", { ...none, ...bad })[0]?.path).toBe(
+        `input.${Object.keys(bad)[0]}`,
+      );
+  });
+
+  it("status is a closed list, and is logged beside the HTTP status, not over it", () => {
+    const call = ok("set_lead_status", { id: ID, status: "won" });
+    expect(call.logIds).toEqual({ id: ID, lead_status: "won" });
+    expect(issues("set_lead_status", { id: ID, status: "nurture" })[0]?.path).toBe("input.status");
+  });
+
+  it("a note is trimmed, bounded as the database bounds it, and never logged", () => {
+    const call = ok("add_lead_note", { id: ID, note: "  Call back \n" });
+    expect(call.args(TRACE)).toEqual({ p_id: ID, p_note: "Call back", p_trace_id: TRACE });
+    expect(call.logIds).toEqual({ id: ID });
+    expect(LEAD_NOTE_MAX_LENGTH).toBe(DB_NOTE_MAX);
+    expect(issues("add_lead_note", { id: ID, note: " " })[0]?.path).toBe("input.note");
+    expect(issues("add_lead_note", { id: ID, note: "x".repeat(2001) })[0]?.path).toBe("input.note");
+  });
+});
+
 // The contract with the database: each RPC exists in the migrations with exactly the parameters the
 // registry sends (DatabaseFunctions is hand-written, so this ties it to the SQL), is granted to
 // authenticated, and checks the area the registry logs.
@@ -138,6 +194,10 @@ describe("contract with the migrations", () => {
     restore: { entity: "brand", id: ID },
     set_brand_link_market: { organisation_id: ORG, brand_id: "b", market: "eg" },
     recycle_bin: { entity: "brand" },
+    reveal_lead_contact: { id: ID, field: "phone" },
+    export_leads: { market: null, type: null, status: null, from: null, to: null },
+    set_lead_status: { id: ID, status: "won" },
+    add_lead_note: { id: ID, note: "n" },
   };
 
   it.each(ACTION_NAMES)("%s sends exactly its RPC's parameters", (action) => {
@@ -154,6 +214,16 @@ describe("contract with the migrations", () => {
     expect(sql).toContain(
       "select case p_entity when 'brand' then 'clients' when 'model' then 'catalogue' end",
     );
+    for (const rpc of [
+      "reveal_lead_contact",
+      "export_leads",
+      "set_lead_status",
+      "add_lead_note",
+    ] as const) {
+      const body = sql.split(`function public.${ACTIONS[rpc].rpc}(`)[1]?.split("$fn$;")[0];
+      expect(body, rpc).toContain("app_auth.require_staff('leads', 'w')");
+      expect(ok(rpc, sample[rpc])).toMatchObject({ area: "leads", access: "w" });
+    }
     expect(SOFT_DELETE_AREA).toEqual({ brand: "clients", model: "catalogue" });
     expect(sql).toMatch(
       /function public\.admin_set_brand_link_market[\s\S]*?app_auth\.require_staff\('clients', 'w'\)/,
@@ -166,9 +236,13 @@ describe("contract with the migrations", () => {
         .map((a) => a.rpc)
         .sort(),
     ).toEqual([
+      "admin_add_lead_note",
+      "admin_export_leads",
       "admin_recycle_bin",
       "admin_restore",
+      "admin_reveal_lead_contact",
       "admin_set_brand_link_market",
+      "admin_set_lead_status",
       "admin_soft_delete",
     ]);
   });

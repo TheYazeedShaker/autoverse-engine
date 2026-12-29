@@ -29,12 +29,20 @@ stay saved, and the answer lists each item as `done`, `failed` or `skipped`.
 
 ## Actions
 
-| Action                  | RPC                           | Area                                    | Input                                                            |
-| ----------------------- | ----------------------------- | --------------------------------------- | ---------------------------------------------------------------- |
-| `soft_delete`           | `admin_soft_delete`           | brand: clients; model: catalogue        | `entity` (`brand` or `model`), `id` (UUID)                       |
-| `restore`               | `admin_restore`               | brand: clients; model: catalogue        | `entity`, `id`                                                   |
-| `set_brand_link_market` | `admin_set_brand_link_market` | clients                                 | `organisation_id` (UUID), `brand_id` (1–200), `market` or `null` |
-| `recycle_bin` (read)    | `admin_recycle_bin`           | brand: clients; model: catalogue (read) | `entity`                                                         |
+| Action                  | RPC                           | Area                                    | Input                                                                    |
+| ----------------------- | ----------------------------- | --------------------------------------- | ------------------------------------------------------------------------ |
+| `soft_delete`           | `admin_soft_delete`           | brand: clients; model: catalogue        | `entity` (`brand` or `model`), `id` (UUID)                               |
+| `restore`               | `admin_restore`               | brand: clients; model: catalogue        | `entity`, `id`                                                           |
+| `set_brand_link_market` | `admin_set_brand_link_market` | clients                                 | `organisation_id` (UUID), `brand_id` (1–200), `market` or `null`         |
+| `recycle_bin` (read)    | `admin_recycle_bin`           | brand: clients; model: catalogue (read) | `entity`                                                                 |
+| `reveal_lead_contact`   | `admin_reveal_lead_contact`   | leads                                   | `id` (UUID), `field` (`phone` or `email`)                                |
+| `export_leads`          | `admin_export_leads`          | leads                                   | `market`, `type`, `status`, `from`, `to`: each required, `null` for none |
+| `set_lead_status`       | `admin_set_lead_status`       | leads                                   | `id`, `status`                                                           |
+| `add_lead_note`         | `admin_add_lead_note`         | leads                                   | `id`, `note` (1–2000)                                                    |
+
+The answers to `reveal_lead_contact` and `export_leads` hold full contact details. They go to the
+caller only: nothing of an answer is ever logged. The database caps both for each person (30 reveals an
+hour and 100 in 24 hours; 5 exports in 24 hours, 500 leads each) and answers 429 over them.
 
 The registry (`registry.ts`) builds each call's arguments against `DatabaseFunctions` in
 `packages/engine-core/src/database.types.ts`, so a changed RPC signature breaks the typecheck, and
@@ -63,7 +71,8 @@ No write is retried: the RPCs are not idempotent.
 ## Logs and alerts
 
 One JSON line per item, `admin_mutate_item` (`trace_id`, `action`, `rpc`, `area`, `access`,
-`outcome`, `status`, `code`, `ms`, and ids only: `entity`, `id`, `organisation_id`, `brand_id`),
+`outcome`, `status`, `code`, `ms`, and ids and closed-list values only: `entity`, `id`,
+`organisation_id`, `brand_id`, `field`, `lead_status`),
 and one per request, `admin_mutate_request` (`trace_id`, `outcome`, `status`, `items`, `done`,
 `ms`). Never a token, a market value or other input. Levels: `info` for success, `warn` for 4xx,
 `error` for 5xx.
@@ -86,5 +95,5 @@ supabase functions deploy admin-mutate
 ```
 
 `supabase/config.toml` sets `verify_jwt = false` for it: a browser preflight carries no token, and
-PostgREST verifies the caller's token on every RPC call. Nothing calls this function yet; the admin
-pages that do arrive later (A7b, A9, A12, A16).
+PostgREST verifies the caller's token on every RPC call. The admin's Leads
+page (A9) is its first caller.
