@@ -191,14 +191,27 @@ const cars = () => [
       document: {
         model: { totalFrames: 92 },
         lightings: [{ id: "Outdoor", label: "Outdoor", icon: "sun" }, { broken: true }],
-        dayNight: { day: {}, night: {} },
+        dayNight: {
+          day: { totalFrames: 122, framesPerSecond: 24 },
+          night: { totalFrames: 120, framesPerSecond: 24 },
+        },
         defaults: {
           gradeId: "top_line",
           colorId: "Pearl_White",
           interiorId: "Black_&_Tan",
           frameIndex: 12,
         },
-        ui: { showPrice: false, showBrandName: true, showModelName: true, dragSensitivity: 3 },
+        interactionBase: { exteriorColorId: "Pearl_White", folder: "Config-360" },
+        ui: {
+          showPrice: false,
+          showBrandName: true,
+          showModelName: true,
+          reverseDrag: true,
+          dragSensitivity: 3,
+          modelNameSize: 40,
+          iconMode: { modelName: true },
+          fonts: { ui: { family: "Fixture Sans", weight: "600", tracking: ".1em" } },
+        },
         interactions: [
           {
             id: "doors",
@@ -206,6 +219,14 @@ const cars = () => [
             totalFrames: 81,
             framesPerSecond: 30,
             visibleRange: [2, 16],
+            folder: "Config-Doors",
+            startFrame: 9,
+            positions: [
+              { frame: 2, x: 43.8, y: 47.6 },
+              { frame: 16, x: 23.3, y: 47.4 },
+            ],
+            reverse: false,
+            returnToBaseOnComplete: true,
           },
         ],
       },
@@ -260,6 +281,34 @@ const LINKS = [
   brand_name,
   model_name,
 }));
+
+const known = (brand_id, n, more) => ({ brand_id, model_id: `car-${n}`, ...more });
+const use = { avg_seconds: 30, used_avg_seconds: 40, used_timed_sessions: 1, seen: null };
+const places = { devices: {}, countries: {}, cities: {} };
+const used = (brand, n, opens, visits) =>
+  known(brand, n, { opens, sessions: opens, used: visits, ...use, ...places });
+
+/**
+ * What other areas' reads say of these cars, by today's brand and car ids. Added to their own fixtures
+ * only while the Cars pages are on, so those pages' tests keep their figures.
+ */
+export const CARS_ELSEWHERE = {
+  admin_analytics_period_totals: [
+    used("kestrane", 1, 300, 40),
+    used("lumora", 2, 5000, 900),
+    used("lumora-qy", 2, 60, 12),
+  ],
+  admin_ops_uptime: [
+    known("kestrane", 1, { checks: 2016, ok: 2016, percent: 100 }),
+    known("lumora", 2, { checks: 2000, ok: 1999, percent: 99.95 }),
+    known("lumora-qy", 2, { checks: 1000, ok: 900, percent: 90 }),
+  ],
+  admin_ops_failing_streaks: [
+    known("lumora-qy", 2, { fails: 1, since: "2026-12-29T09:00:00+00:00" }),
+  ],
+};
+/** The old brand ids of the first fixture client, on top of its own. */
+export const CLIENT_OF_CARS = ["kestrane"];
 
 export const CATALOGUE_READS = [
   "admin_catalogue_cars",

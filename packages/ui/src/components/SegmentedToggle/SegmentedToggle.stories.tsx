@@ -52,6 +52,8 @@ export const WithDisabledOption: Story = {
   },
 };
 
+export const Touch: Story = { args: { label: "View", size: "touch", options: MODES } };
+
 // On the dark surface the whole control inverts via the contextual fg/bg pair: the track + idle labels use
 // the light ink, and the selected segment becomes a light fill with dark text — AA throughout.
 export const OnDarkSurface: Story = {

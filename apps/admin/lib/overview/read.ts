@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
 import { AUTH_TIMEOUT_MS } from "../auth/config";
 import type { StaffMember } from "../auth/decide";
-import type { StaffArea } from "../auth/roles";
+import type { StaffAccess, StaffArea } from "../auth/roles";
 import { AreaRole } from "../auth/staff";
 import type { Logger } from "../log";
 
@@ -16,7 +16,7 @@ export type Loaded<T> = { state: "hidden" } | { state: "failed" } | { state: "ok
 const NO_SUCH_FUNCTION = "PGRST202";
 
 /** Whose read it is: the log events carry its name (overview_read_failed, analytics_read_failed). */
-type Page = "overview" | "analytics";
+type Page = "overview" | "analytics" | "catalogue";
 
 interface Answer {
   data: unknown;
@@ -53,13 +53,14 @@ export async function rowsOf<T, M = never>(
   }
 }
 
-/** Whether the person may read an area, asked of the database; null when it couldn't answer. */
+/** Whether the person may read an area (or change it), asked of the database; null when it couldn't answer. */
 export async function mayRead(
   supabase: SupabaseClient,
   staff: StaffMember,
   area: StaffArea,
   log: Logger,
   page: Page = "overview",
+  access: StaffAccess = "r",
 ): Promise<boolean | null> {
   const role = await rowsOf<{ value: string | null }>(
     `area_${area}`,
@@ -67,7 +68,7 @@ export async function mayRead(
     log,
     async () =>
       await supabase
-        .rpc("staff_role_for", { p_area: area, p_access: "r" })
+        .rpc("staff_role_for", { p_area: area, p_access: access })
         .retry(false)
         .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
     undefined,

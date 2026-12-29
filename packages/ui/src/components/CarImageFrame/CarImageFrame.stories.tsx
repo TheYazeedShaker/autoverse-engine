@@ -30,4 +30,6 @@ type Story = StoryObj<typeof meta>;
 
 export const Side: Story = {};
 export const SidePlaceholder: Story = { args: { image: null } };
+/** For lists, where "Image coming soon" would repeat on every card. */
+export const SideShape: Story = { args: { image: null, placeholder: "shape" } };
 export const FrontThreeQuarter: Story = { args: { view: "front-34" } };

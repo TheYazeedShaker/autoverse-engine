@@ -59,6 +59,15 @@ describe("CarImageFrame", () => {
     expect(c.querySelector("[data-placeholder]")).toHaveClass("rtl:-scale-x-100");
   });
 
+  it("can stand a neutral car in for a missing image, with the same name", () => {
+    const { getByRole } = render(
+      <CarImageFrame view="side" image={null} placeholder="shape" placeholderLabel="Vela, side" />,
+    );
+    const shape = getByRole("img", { name: "Vela, side" });
+    expect(shape.querySelector("svg")).not.toBeNull();
+    expect(shape).toHaveTextContent("");
+  });
+
   it("has no axe violations, in both directions", async () => {
     expect(
       await axe(render(<CarImageFrame view="side" image={img} placeholderLabel="x" />).container),

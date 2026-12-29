@@ -69,6 +69,16 @@ describe("SegmentedToggle", () => {
     expect(within(container).getByRole("radio", { name: "Comfort" })).toHaveClass("text-sm");
   });
 
+  it("has a size whose segments are full touch targets", () => {
+    const { container } = render(
+      <SegmentedToggle options={MODES} label="Drive mode" size="touch" />,
+    );
+    expect(within(container).getByRole("radio", { name: "Comfort" })).toHaveClass(
+      "min-h-11",
+      "min-w-11",
+    );
+  });
+
   it("has no axe violations (including a disabled option)", async () => {
     const { container } = render(
       <SegmentedToggle

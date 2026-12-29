@@ -1,10 +1,11 @@
-import { Button, Tabs } from "@autoverse/ui";
+import { pickTab, Tabs } from "@autoverse/ui";
 import Link from "next/link";
-import { CELL, HEAD, NUMBER } from "../analytics/parts";
 import { Badge } from "../leads/badge";
-import type { ConfiguratorLink } from "./configurator";
+import { CarOverview } from "./car-overview";
 import { carsCopy as copy } from "./copy";
-import { CAR_TABS, carsHref, type CarTab } from "./query";
+import type { CatalogueCar } from "./groups";
+import type { Catalogue } from "./load";
+import { CAR_TABS, carsHref, type CarPart, type CarTab } from "./query";
 import {
   OPTION_KINDS,
   type CarAnswer,
@@ -13,70 +14,66 @@ import {
   type SpecTab,
   type Trim,
 } from "./read";
-import { readSettings } from "./settings";
-import { Arabic, CarBadges, Fact, Facts, Panel, Quiet, SwatchChip } from "./view-parts";
-import { idWords, priceWords, statWords, STATE_TONES } from "./words";
+import { Interactions, Setup } from "./setup";
+import { Arabic, CarBadges, Fact, Facts, Panel, Quiet, SwatchChip, Trail } from "./view-parts";
+import { priceWords, statWords, STATE_TONES } from "./words";
 
-// One car, as the approved design's editor draws it, to look at only. Each part is at its own address.
-// Left out: every button that changes something, the change history link, Preview draft, the page
-// content tab, and the spec sheet import. docs/runbooks/admin-catalogue.md has the whole list.
+// One car: its overview (car-overview.tsx), its configurator (setup.tsx), and everything else recorded
+// about it, part by part, to look at only. Each is at its own address.
 
 export interface CarViewProps {
-  car: CarAnswer;
+  record: CarAnswer;
+  car: CatalogueCar;
+  catalogue: Catalogue;
   tab: CarTab;
-  brand: string | null;
-  configurator: readonly ConfiguratorLink[];
 }
 
-export function CarView({ car, tab, brand, configurator }: CarViewProps) {
+export function CarView({ record, car, catalogue, tab }: CarViewProps) {
   return (
     <>
-      <Link
-        href={carsHref({ brand })}
-        prefetch={false}
-        className="admin-link text-dense flex min-h-11 w-fit min-w-11 items-center"
-      >
-        {copy.back}
-      </Link>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 className="text-lg font-semibold break-words">{car.name_en}</h2>
-        <span className="text-admin-ink-muted text-dense">{car.brand_name}</span>
-        <CarBadges car={car} />
-        {configurator.length > 0 ? (
-          <div className="flex flex-wrap gap-2 sm:ms-auto">
-            {configurator.map((l) => (
-              <Button key={l.href} asChild variant="secondary" className="min-h-11">
-                <a
-                  href={l.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={copy.openOf(car.name_en, l.market)}
-                >
-                  {copy.openIn(l.market)}
-                </a>
-              </Button>
-            ))}
-          </div>
-        ) : null}
-      </div>
-      <p className="text-admin-ink-muted text-dense">{copy.viewOnly}</p>
+      <Trail
+        to={[
+          { label: copy.trail, href: "/catalogue" },
+          { label: car.brandName, href: carsHref({ brand: car.brand }) },
+        ]}
+        here={car.name}
+      />
+      {tab === "overview" ? null : (
+        // The overview has its own heading.
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="text-lg font-semibold break-words">{car.name}</p>
+          <CarBadges car={car} />
+        </div>
+      )}
       <Tabs
         label={copy.tabs.label}
         tabs={CAR_TABS.map((id) => ({
           id,
           // A short word is padded to the 44 px every target has.
           label: <span className="min-w-11 text-center">{copy.tabs[id]}</span>,
-          href: carsHref({ brand, car: car.id, tab: id }),
+          href: carsHref({ car: car.id, tab: id }),
         }))}
-        current={tab}
+        current={pickTab(tab, CAR_TABS)}
         link={Link}
       />
-      <Part car={car} tab={tab} />
+      {tab === "overview" ? (
+        <CarOverview record={record} car={car} catalogue={catalogue} />
+      ) : tab === "setup" ? (
+        <Setup record={record} car={car} catalogue={catalogue} />
+      ) : tab === "interactions" ? (
+        <Interactions record={record} car={car} catalogue={catalogue} />
+      ) : (
+        <>
+          <h2 className="text-base font-semibold">{copy.parts[tab]}</h2>
+          <Part car={record} tab={tab} />
+        </>
+      )}
+      <p className="text-admin-ink-muted text-dense">{copy.viewOnly}</p>
     </>
   );
 }
 
-function Part({ car, tab }: { car: CarAnswer; tab: CarTab }) {
+function Part({ car, tab }: { car: CarAnswer; tab: CarPart }) {
   switch (tab) {
     case "identity":
       return <Identity car={car} />;
@@ -90,8 +87,6 @@ function Part({ car, tab }: { car: CarAnswer; tab: CarTab }) {
       return <Specs specs={car.specs} trims={car.trims} />;
     case "media":
       return <Media pictures={car.pictures} trims={car.trims} />;
-    case "settings":
-      return <Settings car={car} />;
   }
 }
 
@@ -121,7 +116,6 @@ function Identity({ car }: { car: CarAnswer }) {
         <Facts>
           <Fact label={c.year}>{car.year}</Fact>
           <Fact label={c.body}>{car.body_type}</Fact>
-          <Fact label={c.fuel}>{car.fuel}</Fact>
           <Fact label={c.fuelCategory}>{car.fuel_category}</Fact>
           <Fact label={c.drive}>{car.drive}</Fact>
           <Fact label={c.transmission}>{car.transmission}</Fact>
@@ -132,21 +126,6 @@ function Identity({ car }: { car: CarAnswer }) {
       <Panel title={c.state}>
         <Facts>
           <Fact label={c.publish}>{copy.states[car.publish_state]}</Fact>
-          <Fact label={c.sale}>
-            {car.sale_status === "coming_soon" ? copy.comingSoon : c.onSale}
-          </Fact>
-          <Fact label={c.enhanced}>
-            {car.enhanced_url ? (
-              <a
-                href={car.enhanced_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="admin-link inline-flex min-h-11 items-center"
-              >
-                {c.enhancedOpen}
-              </a>
-            ) : null}
-          </Fact>
         </Facts>
         <Quiet>{c.stateHelp}</Quiet>
       </Panel>
@@ -198,7 +177,6 @@ function OneTrim({ trim, car }: { trim: Trim; car: CarAnswer }) {
         <Fact label={copy.identity.publish}>
           <Badge tone={STATE_TONES[trim.publish_state]}>{copy.states[trim.publish_state]}</Badge>
         </Fact>
-        <Fact label={c.fuel}>{trim.fuel ?? car.fuel}</Fact>
         <Fact label={c.drive}>{trim.drive ?? car.drive}</Fact>
         <Fact label={c.own}>
           {own.length === 0 ? c.inherits : own.map((f) => `${f.label} ${f.value}`).join(" · ")}
@@ -240,13 +218,10 @@ function Options({ car }: { car: CarAnswer }) {
   });
 }
 
+// Its price and whether it can be ordered are left out: today both are the showroom's display data.
 function OneOption({ option: o, car }: { option: Option; car: CarAnswer }) {
   const c = copy.options;
   const names = car.trims.filter((t) => o.trim_ids.includes(t.id)).map((t) => t.name_en);
-  const currency = new Map(car.markets.map((m) => [m.market_code, m.currency]));
-  const prices = o.prices.map(
-    (p) => `${p.market_code}: ${priceWords(p, currency.get(p.market_code) ?? "")}`,
-  );
   return (
     <li className="flex min-w-0 items-start gap-3">
       <SwatchChip first={o.swatch_hex} second={o.swatch_hex_2} />
@@ -260,12 +235,6 @@ function OneOption({ option: o, car }: { option: Option; car: CarAnswer }) {
         <span className="text-admin-ink-muted text-xs">
           {o.all_trims ? c.allTrims : c.onTrims(names.join(", "))}
         </span>
-        {prices.length > 0 ? <span className="text-xs">{prices.join(" · ")}</span> : null}
-        {o.selectable ? null : (
-          <span className="text-admin-warning text-xs">
-            {[c.notSelectable, o.unavailable_reason_en].filter(Boolean).join(": ")}
-          </span>
-        )}
       </div>
     </li>
   );
@@ -369,91 +338,5 @@ function Media({ pictures, trims }: { pictures: readonly Picture[]; trims: reado
         ))}
       </ul>
     </Panel>
-  );
-}
-
-const day = (at: string) =>
-  new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "Africa/Cairo" }).format(
-    new Date(at),
-  );
-
-function Settings({ car }: { car: CarAnswer }) {
-  const c = copy.settings;
-  if (!car.settings) return <Empty>{c.empty}</Empty>;
-  const s = readSettings(car.settings.document);
-  const named = (id: string | undefined) => (id ? idWords(id) : null);
-  const shown = Object.entries(c.ui).flatMap(([key, label]) => (s.ui[key] === true ? [label] : []));
-  const { dragSensitivity, reverseDrag } = s.ui;
-  return (
-    <>
-      <p className="text-admin-ink-muted text-dense">
-        {c.saved(car.settings.version, day(car.settings.saved_at))}
-      </p>
-      <Panel title={c.frames}>
-        <Facts>
-          <Fact label={c.turn}>{s.model.totalFrames}</Fact>
-          <Fact label={c.lightings}>{s.lightings.map((l) => l.label).join(", ") || null}</Fact>
-          <Fact label={c.dayNight}>{s.dayNight ? c.has : c.hasNot}</Fact>
-          <Fact label={c.folder}>{car.asset_base_path}</Fact>
-        </Facts>
-      </Panel>
-      <Panel title={c.opensOn}>
-        <Facts>
-          <Fact label={c.trim}>{named(s.defaults.gradeId)}</Fact>
-          <Fact label={c.colour}>{named(s.defaults.colorId)}</Fact>
-          <Fact label={c.interior}>{named(s.defaults.interiorId)}</Fact>
-          <Fact label={c.frame}>{s.defaults.frameIndex}</Fact>
-        </Facts>
-      </Panel>
-      <Panel title={c.drag}>
-        <Facts>
-          <Fact label={c.sensitivity}>
-            {typeof dragSensitivity === "number" ? dragSensitivity : c.usual}
-          </Fact>
-          <Fact label={c.direction}>{reverseDrag === true ? c.reversed : c.normal}</Fact>
-          <Fact label={c.shown}>{shown.join(", ") || c.nothingShown}</Fact>
-        </Facts>
-      </Panel>
-      <Panel title={c.interactions} note={String(s.interactions.length)}>
-        {s.interactions.length === 0 ? (
-          <Quiet>{c.noInteractions}</Quiet>
-        ) : (
-          <table className="-mx-4 border-collapse">
-            <thead>
-              <tr className="border-admin-line border-b text-start">
-                <th scope="col" className={`${HEAD} text-start`}>
-                  {c.action}
-                </th>
-                <th scope="col" className={`${HEAD} ${NUMBER}`}>
-                  {c.frames}
-                </th>
-                <th scope="col" className={`${HEAD} ${NUMBER} max-sm:hidden`}>
-                  {c.framesPerSecond}
-                </th>
-                <th scope="col" className={`${HEAD} ${NUMBER}`}>
-                  {c.visible}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {s.interactions.map((i) => (
-                <tr key={i.id} className="border-admin-line border-b last:border-b-0">
-                  <th scope="row" className={`${CELL} text-start font-semibold break-words`}>
-                    {i.label}
-                  </th>
-                  <td className={`${CELL} ${NUMBER}`}>{i.totalFrames ?? copy.none}</td>
-                  <td className={`${CELL} ${NUMBER} max-sm:hidden`}>
-                    {i.framesPerSecond ?? copy.none}
-                  </td>
-                  <td className={`${CELL} ${NUMBER}`}>
-                    {i.visibleRange ? i.visibleRange.join("–") : copy.none}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Panel>
-    </>
   );
 }
