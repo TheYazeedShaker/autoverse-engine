@@ -84,6 +84,9 @@ end $$;
 grant select on test_helpers.personas to anon, authenticated, service_role;
 grant execute on all functions in schema test_helpers to anon, authenticated, service_role;
 
+-- Supabase refuses a direct delete here unless this is on, as the Storage API sets it: on, only the policies
+-- stand in the way of one.
+select set_config('storage.allow_delete_query', 'true', true);
 insert into public.configurator_cars (brand_id, model_id, brand_key, model_key, is_main, brand_name, model_name) values
   ('00000000-0000-0000-0000-0000000054f1', '00000000-0000-0000-0000-0000000054f2', 'fx54',   'one', true,  'Fx', 'One'),
   ('00000000-0000-0000-0000-0000000054f1', '00000000-0000-0000-0000-0000000054f2', 'fx54-y', 'one', false, 'Fx', 'One');
