@@ -16,7 +16,7 @@ import { NativeSelect } from "../leads/inbox/native-select";
 import { carsCopy as copy } from "./copy";
 import { groupByBrand, marketCodes, type BrandGroup, type CatalogueCar, type Sort } from "./groups";
 import { NEEDS, carsHref, type Need } from "./query";
-import { CarBadges } from "./view-parts";
+import { CarBadges, NotOfficial } from "./view-parts";
 import { monogram, num } from "./words";
 
 // The Cars tab: what still needs work, the search, the order, and the brands as sections that open and
@@ -243,8 +243,9 @@ function Prices({ car }: { car: CatalogueCar }) {
   return (
     <span className="flex flex-col text-end font-semibold">
       {car.prices.map((p) => (
-        <span key={p} className="whitespace-nowrap">
-          {p}
+        <span key={p.text} className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
+          <span className="whitespace-nowrap">{p.text}</span>
+          {p.official ? null : <NotOfficial />}
         </span>
       ))}
     </span>
@@ -275,7 +276,15 @@ function CarCard({ car }: { car: CatalogueCar }) {
           </span>
         </div>
         <span className="text-admin-ink-muted">
-          {[copy.trims.count(car.trims), car.badge_label, car.year].filter(Boolean).join(" · ")}
+          {[
+            copy.trims.count(car.trims),
+            car.colours === null ? null : copy.colours(car.colours),
+            car.interiors === null ? null : copy.interiors(car.interiors),
+            car.badge_label,
+            car.year,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
         <div className="border-admin-line flex items-start justify-between gap-2 border-t pt-2">
           <span className="tabular-nums">{car.used === null ? null : c.used(num(car.used))}</span>
@@ -295,6 +304,11 @@ function CarCard({ car }: { car: CatalogueCar }) {
               </Badge>
             ) : null,
           )}
+          {car.showroom ? (
+            <Badge tone={car.showroom.length > 0 ? "success" : "neutral"}>
+              {car.showroom.length > 0 ? copy.showroom.in : copy.showroom.out}
+            </Badge>
+          ) : null}
         </span>
       </div>
       <div className="border-admin-line divide-admin-line flex divide-x border-t">

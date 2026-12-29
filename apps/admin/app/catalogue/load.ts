@@ -20,7 +20,9 @@ import {
   readCar,
   readCars,
   readLinks,
+  readSides,
   type CarAnswer,
+  type CarSides,
   type ListedCar,
   type Read,
   type ReadFailure,
@@ -38,7 +40,7 @@ const LINKED: Partial<Record<StaffArea, string>> = {
   changes: FLAGS.adminChanges,
 };
 
-export type Extra = "usage" | "health" | "clients";
+export type Extra = "usage" | "health" | "clients" | "sides";
 
 export interface Catalogue {
   cars: CatalogueCar[];
@@ -51,6 +53,8 @@ export interface Catalogue {
   editor: boolean;
   linker: boolean;
   origin: string | null;
+  /** One car's market sides with their settings, of the markets shown; null when they can't be read. */
+  sides: CarSides["sides"] | null;
   failed: Extra[];
 }
 
@@ -135,9 +139,10 @@ async function load(
     ]);
     return { open, usage, health, clients };
   });
-  const [cars, links, market, more, editor, linker] = await Promise.all([
+  const [cars, links, sides, market, more, editor, linker] = await Promise.all([
     readTheCars(supabase, log),
     readLinks(supabase, id, log),
+    readSides(supabase, id, log),
     chosenMarket(staff.userId),
     extras,
     mayRead(supabase, staff, "catalogue", log, "catalogue", "w"),
@@ -151,12 +156,16 @@ async function load(
   if (open.has("analytics") && !usage) failed.push("usage");
   if (open.has("system") && !health) failed.push("health");
   if (open.has("clients") && !clients) failed.push("clients");
+  // A database without the read yet is a page without what it shows, not a failure.
+  if (sides.kind !== "ok" && sides.kind !== "missing") failed.push("sides");
+  const told = sides.kind === "ok" ? sides.data : null;
   return {
     kind: "ok",
     data: {
       cars: buildCatalogue({
         cars: cars.data,
         links: known,
+        sides: told,
         market,
         origin,
         usage,
@@ -169,6 +178,8 @@ async function load(
       editor: editor === true && origin !== null,
       linker: linker === true && origin !== null,
       origin,
+      sides:
+        (id && told?.[0]?.sides.filter((s) => market === null || s.market_code === market)) || null,
       failed,
     },
   };

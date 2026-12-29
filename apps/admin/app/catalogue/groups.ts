@@ -1,5 +1,6 @@
 import type { Need } from "./query";
 import type { ListedCar } from "./read";
+import type { ShownPrice } from "./words";
 
 // The Catalogue's cars as the browser gets them, and how a page puts them in groups. model.ts makes them.
 
@@ -22,7 +23,7 @@ export interface Side {
 
 export interface CatalogueCar extends Pick<
   ListedCar,
-  "id" | "publish_state" | "trims" | "badge_label" | "year"
+  "id" | "publish_state" | "trims" | "colours" | "interiors" | "badge_label" | "year"
 > {
   name: string;
   brand: string;
@@ -30,7 +31,9 @@ export interface CatalogueCar extends Pick<
   sides: Side[];
   /** Every market it is in, whichever is chosen: the main side, whose settings are read, comes first. */
   everywhere: { marketName: string; brandKey: string }[];
-  prices: string[];
+  prices: ShownPrice[];
+  /** The markets whose showroom has it, of those shown; null when that isn't known. */
+  showroom: string[] | null;
   used: number | null;
   opens: number | null;
   clients: { id: string; name: string }[] | null;
