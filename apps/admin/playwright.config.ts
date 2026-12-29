@@ -48,6 +48,9 @@ export default defineConfig({
         NEXT_PUBLIC_POSTHOG_KEY: "phc_fixture",
         NEXT_PUBLIC_POSTHOG_HOST: FAKE_URL,
         ADMIN_GOOGLE_SIGNIN: "on",
+        POSTHOG_QUERY_HOST: FAKE_URL,
+        POSTHOG_QUERY_API_KEY: "phx_fixture",
+        POSTHOG_QUERY_PROJECT_ID: "1",
       },
     },
     {
@@ -61,6 +64,8 @@ export default defineConfig({
         NEXT_PUBLIC_POSTHOG_HOST: FAKE_URL,
         // Explicitly off, whatever the shell running the tests has set.
         ADMIN_GOOGLE_SIGNIN: "off",
+        // Page visits not connected, likewise.
+        POSTHOG_QUERY_API_KEY: "",
       },
     },
   ],

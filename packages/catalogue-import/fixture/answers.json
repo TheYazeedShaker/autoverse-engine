@@ -1,0 +1,22 @@
+{
+  "brands": {
+    "lumora": {
+      "configuratorMarket": "ZZ",
+      "markets": [
+        {
+          "code": "ZZ",
+          "currency": "ZZD",
+          "locale": "en-ZZ"
+        }
+      ],
+      "models": {
+        "vela-3": {
+          "nameAr": "فيلا 3",
+          "showroomTrims": {
+            "luxe": "top_line"
+          }
+        }
+      }
+    }
+  }
+}

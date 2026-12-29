@@ -10,6 +10,9 @@
         "ADMIN_GOOGLE_SIGNIN",
         "NEXT_PUBLIC_POSTHOG_KEY",
         "NEXT_PUBLIC_POSTHOG_HOST",
+        "POSTHOG_QUERY_API_KEY",
+        "POSTHOG_QUERY_PROJECT_ID",
+        "POSTHOG_QUERY_HOST",
         "CI",
         "VERCEL",
         "VERCEL_ENV"

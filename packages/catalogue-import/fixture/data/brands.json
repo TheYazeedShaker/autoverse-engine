@@ -1,0 +1,48 @@
+{
+  "brands": [
+    {
+      "id": "lumora",
+      "name": "Lumora",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "models": [
+        {
+          "id": "vela-3",
+          "name": "Vela 3",
+          "carBaseUrl": "https://frames.example.com/lumora/Vela_3/",
+          "hasInteraction": true
+        },
+        {
+          "id": "orin-hybrid",
+          "name": "Orin Hybrid",
+          "carBaseUrl": "https://frames.example.com/lumora/Orin_Hybrid/",
+          "hasInteraction": false
+        },
+        {
+          "id": "orin-electric",
+          "name": "Orin Electric",
+          "carBaseUrl": "https://frames.example.com/lumora/Orin_Electric/",
+          "hasInteraction": false
+        }
+      ]
+    },
+    {
+      "id": "kestrane",
+      "name": "Kestrane",
+      "createdAt": "2026-01-02T00:00:00.000Z",
+      "models": [
+        {
+          "id": "k-9",
+          "name": "K 9",
+          "carBaseUrl": "https://frames.example.com/kestrane/K_9/",
+          "hasInteraction": false
+        },
+        {
+          "id": "k-1",
+          "name": "K 1",
+          "carBaseUrl": "https://frames.example.com/kestrane/K_1/",
+          "hasInteraction": false
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "model": {
+    "brand": "lumora",
+    "car": "orin-hybrid",
+    "totalFrames": 92,
+    "framePadding": 4
+  },
+  "paths": {
+    "frames": "frames"
+  },
+  "lightings": [
+    {
+      "id": "Outdoor",
+      "label": "Outdoor",
+      "icon": "sun"
+    }
+  ],
+  "defaults_lighting": "Outdoor",
+  "colors": [
+    {
+      "id": "Pearl_White",
+      "label": "Pearl White",
+      "labelAr": "أبيض لؤلؤي",
+      "hex": "#F0F0EE",
+      "colorName": "Pearl_White",
+      "lightingFolders": {
+        "Outdoor": "Pearl_White",
+        "Indoor": "Pearl_White"
+      },
+      "available": true
+    }
+  ],
+  "interiors": [
+    {
+      "id": "Black",
+      "label": "Black",
+      "labelAr": "أسود",
+      "hex": "#101010",
+      "themes": {
+        "day": {
+          "label": "Day"
+        }
+      },
+      "scenes": {
+        "FrontSeat": {
+          "pitch": 0,
+          "yaw": 0,
+          "hotspots": []
+        }
+      }
+    }
+  ],
+  "grades": [
+    {
+      "id": "trim",
+      "label": "Trim",
+      "labelAr": "Trim",
+      "folder": "Trim",
+      "trimName": "Trim",
+      "price": "",
+      "colorIds": null,
+      "interiorIds": ["Black"],
+      "totalFrames": 92
+    }
+  ],
+  "defaults": {
+    "colorId": "Pearl_White"
+  },
+  "ui": {
+    "showPrice": false
+  },
+  "interactions": []
+}

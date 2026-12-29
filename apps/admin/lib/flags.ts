@@ -39,6 +39,8 @@ export const FLAGS = {
   adminChanges: "admin_changes",
   /** The Analytics page (A19b). Off, the shell with its one line, and no figure is read. */
   adminAnalytics: "admin_analytics",
+  /** Its second tab, visits to the brochures and the showroom. Off, no tab and PostHog isn't asked. */
+  adminPageVisits: "admin_page_visits",
 } as const;
 
 export const ADMIN_DISTINCT_ID = "admin-portal";

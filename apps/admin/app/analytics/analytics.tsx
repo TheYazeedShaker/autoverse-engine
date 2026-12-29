@@ -1,9 +1,6 @@
-import { Button, TextField } from "@autoverse/ui";
 import { cookies } from "next/headers";
-import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
-import { RefreshButton } from "../../components/overview/refresh-button";
 import type { StaffMember } from "../../lib/auth/decide";
 import { requestLogger, serverClient } from "../../lib/auth/server";
 import { dateIn } from "../../lib/overview/figures";
@@ -13,8 +10,9 @@ import { DaysTable, Devices, Funnel, GroupTable, Hours, Kpis, UptimeCard, Where 
 import { analyticsCopy as copy } from "./copy";
 import { DailyChart } from "./daily-chart";
 import { daysOf, totalsOf } from "./figures";
-import { FailedLine, Line, Opener, Panel } from "./parts";
-import { analyticsHref, MAX_HOUR_DAYS, PERIODS, type AnalyticsQuery } from "./query";
+import { FailedLine, Line, Panel } from "./parts";
+import { PeriodPicker } from "./period-picker";
+import { analyticsHref, MAX_HOUR_DAYS, type AnalyticsQuery } from "./query";
 import { readHours, readUptime, readVisits } from "./read";
 import { nameOf, rangeWords } from "./words";
 
@@ -23,73 +21,14 @@ import { nameOf, rangeWords } from "./words";
 // works before any script runs. Nothing is read again until somebody asks.
 //
 // Of the approved design, what has no data stays out (D11): campaigns, compare sessions, the Arabic
-// share, and leads against visits. Its second tab, Web analytics, has no approved design yet; when it
-// comes, this file becomes the first tab's content and page.tsx picks between them.
-
-const PILL = [
-  "border-admin-line-strong text-dense inline-flex min-h-11 items-center rounded-full border px-3",
-  "focus-visible:outline-admin-focus focus-visible:outline-2 focus-visible:outline-offset-2",
-].join(" ");
+// share, and leads against visits. The second tab, visits to
+// the brochures and the showroom, is web/web-visits.tsx; page.tsx picks between them.
 
 export function Analytics({ staff, query }: { staff: StaffMember; query: AnalyticsQuery }) {
-  const said = { dates: copy.badDates, range: copy.badRange, brand: copy.badBrand };
   const here = address(query);
   return (
     <>
-      <div className="flex flex-wrap items-start gap-2">
-        <nav aria-label={copy.periodLabel} className="flex flex-wrap gap-2">
-          {PERIODS.map((key) => (
-            <Link
-              key={key}
-              href={analyticsHref({ ...query, key }, query.brand)}
-              prefetch={false}
-              aria-current={key === query.key ? "true" : undefined}
-              className={`${PILL} ${key === query.key ? "bg-admin-ink text-admin-panel font-semibold" : "text-admin-ink-muted hover:text-admin-ink"}`}
-            >
-              {copy.periods[key]}
-            </Link>
-          ))}
-        </nav>
-        <div className="ms-auto">
-          <RefreshButton />
-        </div>
-      </div>
-      <details className="group" open={query.key === "custom" || undefined} key={`dates ${here}`}>
-        <summary className="text-admin-ink-muted hover:text-admin-ink focus-visible:outline-admin-focus text-dense inline-flex min-h-11 cursor-pointer items-center rounded-sm font-semibold focus-visible:outline-2">
-          <Opener>{copy.custom}</Opener>
-        </summary>
-        <Form
-          action="/analytics"
-          aria-label={copy.custom}
-          className="admin-card border-admin-line mt-2 flex flex-wrap items-end gap-3 rounded-lg border px-4 py-4"
-        >
-          <TextField
-            className="max-sm:w-full"
-            label={copy.from}
-            type="date"
-            name="from"
-            defaultValue={query.from}
-            required
-          />
-          <TextField
-            className="max-sm:w-full"
-            label={copy.to}
-            type="date"
-            name="to"
-            defaultValue={query.to}
-            required
-          />
-          {query.brand ? <input type="hidden" name="brand" value={query.brand} /> : null}
-          <Button type="submit" className="h-12">
-            {copy.show}
-          </Button>
-        </Form>
-      </details>
-      {query.problems.length > 0 ? (
-        <p role="status" className="text-admin-warning text-dense">
-          {query.problems.map((p) => said[p]).join(" ")}
-        </p>
-      ) : null}
+      <PeriodPicker query={query} />
       <div className="text-admin-ink-muted text-dense flex flex-wrap items-center gap-x-3">
         <p>
           <b className="text-admin-ink">{rangeWords(query)}</b> · {copy.utc}
