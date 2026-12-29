@@ -37,6 +37,8 @@ export const FLAGS = {
   adminUsers: "admin_users",
   /** The audit trail on /changes (A7b). Off, the shell with its one line, and the log isn't read. */
   adminChanges: "admin_changes",
+  /** The Analytics page (A19b). Off, the shell with its one line, and no figure is read. */
+  adminAnalytics: "admin_analytics",
 } as const;
 
 export const ADMIN_DISTINCT_ID = "admin-portal";
