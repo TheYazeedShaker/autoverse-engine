@@ -10,6 +10,7 @@ import a19b from "../../../supabase/migrations/20261230120000_analytics_gaps.sql
 import a12 from "../../../supabase/migrations/20261231100000_catalogue_reads.sql?raw";
 import carMarkets from "../../../supabase/migrations/20261231120000_analytics_car_markets.sql?raw";
 import a12Sides from "../../../supabase/migrations/20261231130000_catalogue_sides.sql?raw";
+import ngen from "../../../supabase/migrations/20261231170000_ngen_analytics.sql?raw";
 import { INVOICES_MAX_LIMIT, INVOICES_MAX_OFFSET } from "./database.commercial-reads.types";
 import { CATALOGUE_WRITE_RPCS, LEAD_WRITE_RPCS } from "./database.types";
 import {
@@ -19,13 +20,15 @@ import {
   LEADS_MAX_OFFSET,
   LEGACY_LEADS_MAX_LIMIT,
   LEGACY_LEADS_MAX_OFFSET,
+  NGEN_MAX_DAYS,
   READ_RPC_AREA,
   READ_RPC_MAX_DAYS,
   type DatabaseReadFunctions,
+  type NgenAnalytics,
 } from "./database.read-rpcs.types";
 
 // The migrations that create the read RPCs, read as one text.
-const migration = `${a5}\n${a8}\n${a10}\n${a6}\n${a9}\n${a7b}\n${a15}\n${a19b}\n${carMarkets}\n${a12}\n${a12Sides}`;
+const migration = `${a5}\n${a8}\n${a10}\n${a6}\n${a9}\n${a7b}\n${a15}\n${a19b}\n${carMarkets}\n${a12}\n${a12Sides}\n${ngen}`;
 
 // Every wrapper's parameters, in order, as the types name them. `satisfies` keeps this list and
 // DatabaseReadFunctions' Args in step: a parameter added to or dropped from either fails typecheck.
@@ -38,6 +41,7 @@ const PARAMS = {
   admin_analytics_cars: [],
   admin_analytics_car_daily: ["p_from", "p_to", "p_brand", "p_model"],
   admin_analytics_lead_counts: ["p_from", "p_to", "p_brand"],
+  admin_ngen_analytics: ["p_days", "p_org_id"],
   admin_ops_traffic: ["p_from", "p_to"],
   admin_ops_uptime: ["p_from", "p_to", "p_brand"],
   admin_ops_failing_streaks: ["p_min_fails", "p_brand"],
@@ -124,6 +128,25 @@ describe("staff read RPC types (A5, A6, A7b, A8, A9, A10, A12, A15, A19b)", () =
       expect(migration).toMatch(
         new RegExp(`grant\\s+execute on function public\\.${name}\\([^)]*\\)\\s+to authenticated;`),
       );
+    }
+  });
+
+  it("match N-Gen's days, and name every field of its answer", () => {
+    expect(ngen).toContain(`p_days not between 1 and ${NGEN_MAX_DAYS}`);
+    const fields = {
+      groups: ["day", "org", "actor", "action", "tool", "size", "wide", "car", "n", "tokens"],
+      failed: ["at", "org", "actor", "action", "reason"],
+      clients: ["id", "name", "internal", "status", "ends", "week", "used", "left", "period_to"],
+    } satisfies {
+      [K in "groups" | "failed" | "clients"]: (keyof NgenAnalytics[K][number])[];
+    };
+    for (const [part, names] of Object.entries(fields)) {
+      const start = ngen.indexOf(`'${part}', coalesce((`);
+      const body = ngen
+        .slice(start, ngen.indexOf("jsonb_array_elements", start))
+        .split("|| case")[0];
+      const built = [...(body ?? "").matchAll(/'(\w+)', (?:g|f|c|case)\b/g)].map((m) => m[1]);
+      expect(built, part).toEqual(names);
     }
   });
 

@@ -1,3 +1,7 @@
+- 2026-12-30: N-Gen's figures for Analytics (A19b, G-db), branch `feat/ngen-analytics-read`, one PR into `main`, database and types only; **merging applies it to the live project**, so it waits for the owner's yes.
+  - **Built** (migration `20261231170000_ngen_analytics.sql`, test 0056): `public.admin_ngen_analytics`, for staff who read the analytics area: the answer N-Gen's own function already gives today's admin, for all clients or one. Cost and token value only for owner and finance; names of clients and their people only for a role that reads clients. Neither is in the answer otherwise.
+  - **Proof:** local Postgres 17 stand-in, both default-privilege modes: 0056 passes and catches seventeen planted faults; N-Gen's own function text was run against it on made-up rows.
+  - **Next:** the owner runs `docs/runbooks/a19b-ngen-analytics-precheck.sql`, then merges; then the N-Gen tab, behind `admin_ngen_analytics`.
 - 2026-12-29: A6, the Overview by role (G-ui), branch `feat/admin-overview-your-list`, one PR into `main`. UI only: no migration, no function, no flag.
   - **Built:** "Your list" for the person's role, each line opening the page that lists it; "See this page as" for owners, which changes the list only; the 30-day figures and most used cars. The numbers come from the Leads, Clients, Catalogue and Analytics pages' own loaders, so they can't disagree with them.
   - **Left out:** invoices in draft, and brochures to finish or missing: the admin has no read of them yet.
