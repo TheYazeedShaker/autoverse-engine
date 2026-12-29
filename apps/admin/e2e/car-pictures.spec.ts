@@ -45,6 +45,9 @@ test("made once by somebody who may, then seen by every reader, kept by their br
     type: "image/webp",
     cache: "private, max-age=3600",
   });
+  // Only that address: the pages around it, and a picture that isn't there, are never kept.
+  for (const path of ["/", "/catalogue", "/catalogue/picture?brand=fxa&model=alpha-02"])
+    expect((await see(page, path)).cache).toBe("private, no-store");
   // As a picture on a page: the content policy lets it, and it has its size.
   const size = await page.evaluate(async (src) => {
     const img = new Image();
