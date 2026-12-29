@@ -3,8 +3,8 @@ import { marketName } from "../../lib/shell/markets";
 import { configuratorUrl, websiteCode } from "./configurator";
 import { carsCopy as copy } from "./copy";
 import { carsHref, NEEDS, type Need } from "./query";
-import type { CarAnswer, CarLink, ListedCar } from "./read";
-import { brandSides, total, type CatalogueCar, type Side } from "./groups";
+import type { CarAnswer, CarLink, CarSides, ListedCar } from "./read";
+import { total, type CatalogueCar, type Side } from "./groups";
 import { pricesFrom } from "./words";
 
 // The Catalogue's cars as its pages show them, for the market in the top bar: every list, count, price
@@ -36,6 +36,8 @@ export interface Sources {
   cars: readonly ListedCar[];
   /** null when they couldn't be read: then no car can be filtered by market. */
   links: readonly CarLink[] | null;
+  /** null when they couldn't be read, or the database can't say yet. */
+  sides: readonly CarSides[] | null;
   market: string | null;
   origin: string | null;
   usage: readonly UsageRow[] | null;
@@ -63,6 +65,9 @@ export function buildCatalogue(from: Sources): CatalogueCar[] {
         .map(({ id, name }) => ({ id, name }));
     const has: Record<Need, boolean> = {
       price: prices.length === 0,
+      unofficial: car.prices_from.some(
+        (p) => !p.is_official && (market === null || p.market_code === market),
+      ),
       client: clients?.length === 0,
       arabic: car.name_ar === car.name_en,
       broken: sides.some((s) => s.health === "failing"),
@@ -77,11 +82,14 @@ export function buildCatalogue(from: Sources): CatalogueCar[] {
         year: car.year,
         publish_state: car.publish_state,
         trims: car.trims,
+        colours: car.colours,
+        interiors: car.interiors,
         sides,
         everywhere: (from.links ?? [])
           .filter((l) => l.model_id === car.id)
           .map((l) => ({ marketName: nameOfMarket(l), brandKey: l.brand_key })),
         prices,
+        showroom: from.sides?.find((s) => s.model_id === car.id)?.showroom?.map(marketName) ?? null,
         used: from.usage && total(sides.map((s) => s.used)),
         opens: from.usage && total(sides.map((s) => s.opens)),
         clients,
@@ -122,17 +130,14 @@ export interface GoLink {
 }
 
 /** Where else a brand (or a car of it) is, only in areas this person can open and that are built. */
-export function goTo(cars: readonly CatalogueCar[], open: ReadonlySet<StaffArea>): GoLink[] {
+export function goTo(
+  cars: readonly CatalogueCar[],
+  open: ReadonlySet<StaffArea>,
+  about: "brand" | "car",
+): GoLink[] {
   const [first] = cars;
   if (!first) return [];
-  const sides = brandSides(cars);
   const c = copy.go;
-  const each = (label: string, note: string, href: (key: string) => string) =>
-    sides.map((s) => ({
-      label: sides.length > 1 ? `${label}, ${s.marketName}` : label,
-      note,
-      href: href(encodeURIComponent(s.brandKey)),
-    }));
   const clients = new Map(cars.flatMap((car) => car.clients ?? []).map((x) => [x.id, x.name]));
   const links: GoLink[] = [];
   if (open.has("clients") && first.clients) {
@@ -141,7 +146,15 @@ export function goTo(cars: readonly CatalogueCar[], open: ReadonlySet<StaffArea>
     if (clients.size === 0) links.push({ label: c.clients, note: c.noneLinked, href: "/clients" });
   }
   if (open.has("analytics"))
-    links.push(...each(c.analytics, c.analyticsNote, (k) => `/analytics?brand=${k}`));
+    // One link: Analytics knows the Catalogue's own ids, and follows the market in the top bar.
+    links.push({
+      label: c.analytics,
+      note: c.analyticsNote,
+      href:
+        about === "car"
+          ? `/analytics?car=${encodeURIComponent(first.id)}`
+          : `/analytics?brand=${encodeURIComponent(first.brand)}`,
+    });
   if (open.has("leads"))
     links.push({
       label: c.leads,
@@ -191,11 +204,16 @@ export function asListed(car: CarAnswer): ListedCar {
   return {
     ...car,
     trims: car.trims.length,
-    prices_from: car.markets.flatMap((m) => {
-      const amounts = car.trims
-        .flatMap((t) => t.prices)
-        .flatMap((p) => (p.market_code === m.market_code && p.amount !== null ? [p.amount] : []));
-      return amounts.length > 0 ? [{ ...m, amount: Math.min(...amounts) }] : [];
-    }),
+    colours: car.options.filter((o) => o.kind === "exterior_color").length,
+    interiors: car.options.filter((o) => o.kind === "interior_color").length,
+    prices_from: car.markets.flatMap((m) =>
+      [true, false].flatMap((is_official) => {
+        const amounts = car.trims
+          .flatMap((t) => t.prices)
+          .filter((p) => p.market_code === m.market_code && p.is_official === is_official)
+          .flatMap((p) => (p.amount === null ? [] : [p.amount]));
+        return amounts.length > 0 ? [{ ...m, amount: Math.min(...amounts), is_official }] : [];
+      }),
+    ),
   };
 }
