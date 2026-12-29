@@ -35,7 +35,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FIXTURE_BRAND_MARKETS, fixtureAccounts, SECTION_READS } from "./fixtures.mjs";
-import { ANALYTICS_READS, LATE_READS } from "./analytics.mjs";
+import { ANALYTICS_READS, CAR_READS, LATE_READS } from "./analytics.mjs";
 import { answerLive } from "./live-facts.mjs";
 import { answerCatalogue, CARS_ELSEWHERE, CATALOGUE_READS, CLIENT_OF_CARS } from "./catalogue.mjs";
 import { adminClient, adminClients } from "./clients.mjs";
@@ -90,6 +90,7 @@ export function createFakeStack() {
     clientsOn: false, // admin_clients (A16), off by default as on the live project
     clients: "normal", // what its reads answer: normal, empty, down, slow, missing or plans-down
     lateReads: "missing", // names, requests and speed: missing (a database without them), normal or down
+    carReads: "missing", // each car's market and days: missing, normal or down
     analytics: "normal", // what its reads answer: normal, empty, down, slow or hours-down
     sections: "normal", // the same for its two lists; "missing": the database has no such function
     plansOn: false, // admin_plans (A20), off by default as on the live project
@@ -139,6 +140,7 @@ export function createFakeStack() {
     state.protectionOn = false;
     state.live = "normal";
     state.lateReads = "missing";
+    state.carReads = "missing";
     state.brochuresOn = false;
     state.brochures = "normal";
     state.pageVisitsOn = false;
@@ -471,6 +473,7 @@ export function createFakeStack() {
         if ("enabled" in b) state.analyticsOn = Boolean(b.enabled);
         if ("mode" in b) state.analytics = b.mode;
         if ("late" in b) state.lateReads = b.late;
+        if ("cars" in b) state.carReads = b.cars;
         return send(res, 200, { analyticsOn: state.analyticsOn, mode: state.analytics });
       }
       if (p === "/__control/brochures") {
@@ -1001,17 +1004,19 @@ export function createFakeStack() {
       const args = await body(req);
       const isAnalytics = Object.hasOwn(ANALYTICS_READS, name);
       const mode =
-        LATE_READS.includes(name) && state.lateReads !== "normal"
-          ? state.lateReads
-          : isAnalytics
-            ? state.analytics === "hours-down"
-              ? name.endsWith("weekday_hour_opens")
-                ? "down"
-                : "normal"
-              : state.analytics
-            : isList
-              ? state.sections
-              : "normal";
+        CAR_READS.includes(name) && state.carReads !== "normal"
+          ? state.carReads
+          : LATE_READS.includes(name) && state.lateReads !== "normal"
+            ? state.lateReads
+            : isAnalytics
+              ? state.analytics === "hours-down"
+                ? name.endsWith("weekday_hour_opens")
+                  ? "down"
+                  : "normal"
+                : state.analytics
+              : isList
+                ? state.sections
+                : "normal";
       if (mode === "missing")
         return send(res, 404, {
           code: "PGRST202",

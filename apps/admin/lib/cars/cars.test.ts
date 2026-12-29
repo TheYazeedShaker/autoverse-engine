@@ -5,7 +5,7 @@ import { ROLE_ORDER, staffEmail } from "../../e2e/fake-stack/fixtures.mjs";
 import { mayAccess, readRoleMatrix } from "../../e2e/fake-stack/role-matrix.mjs";
 import { createFakeStack, type FakeStack } from "../../e2e/fake-stack/server.mjs";
 import * as session from "../../e2e/fake-stack/session";
-import { hourCalls, viewOf } from "../../app/analytics/view";
+import { dayCalls, hourCalls, viewOf } from "../../app/analytics/view";
 import { namesOf } from "../../app/analytics/words";
 import type { StaffMember } from "../auth/decide";
 import type { Change } from "../overview/sections";
@@ -77,7 +77,7 @@ describe("the address", () => {
   const names = namesOf([
     { brand_id: "fxa", model_id: "one", brand_name: "FXA own", model_name: "One" },
   ]);
-  const map = { state: "ok" as const, sides: SIDES, cars: [] };
+  const map = { state: "ok" as const, sides: SIDES, cars: [], opens: true };
   const view = (query: { brand?: string; car?: string }, market: string | null = null) =>
     viewOf({ map, market, linked: true }, names, { brand: null, car: null, ...query });
 
@@ -118,6 +118,21 @@ describe("the address", () => {
   });
 });
 
+describe("the days", () => {
+  it("are asked car by car for one car, or for a brand sold in two markets, and otherwise not at all", () => {
+    const cars = (more: Partial<typeof EVERYTHING>) => dayCalls(scope(more), SIDES);
+    expect(cars({})).toEqual([]);
+    expect(cars({ market: "QX" })).toEqual([{ brand: "mix" }]);
+    expect(cars({ cars: new Set(["fxa/one", "fxa-y/one"]) })).toEqual([
+      { brand: "fxa", model: "one" },
+      { brand: "fxa-y", model: "one" },
+    ]);
+    expect(cars({ cars: new Set(["fxa/one", "fxa-y/one"]), market: "QY" })).toEqual([
+      { brand: "fxa-y", model: "one" },
+    ]);
+  });
+});
+
 describe("the names' links", () => {
   it("go to the Catalogue, name a brand held twice once, and tell a car's two sides apart", () => {
     const d = directoryOf(SIDES, true);
@@ -133,7 +148,7 @@ describe("the names' links", () => {
 
   it("are found in a change and at the start of an alert, or not at all", () => {
     const cars = [{ id: ID(1), name: "One", brand: FXA }];
-    const links = catalogueLinks({ state: "ok", sides: SIDES, cars }, true);
+    const links = catalogueLinks({ state: "ok", sides: SIDES, cars, opens: true }, true);
     const change = (more: Partial<Change>) => links.ofChange(more as Change);
     expect(change({ entity_type: "public.models", entity_id: ID(1) })).toBe(
       `/catalogue?car=${ID(1)}`,
@@ -187,6 +202,22 @@ describe("the read", () => {
     const may = mayAccess(matrix, role, "catalogue", "r");
     expect(map.state).toBe(may ? "ok" : "hidden");
     expect(asked).toBe(may);
+  });
+
+  it("gives finance the markets and names, from its own area's read, and no page to open", async () => {
+    await session.control(url, "analytics", { cars: "normal" });
+    const { map, asked } = await read("finance", "figures");
+    expect(asked).toBe(false);
+    expect(map).toMatchObject({ state: "ok", opens: false, cars: [] });
+    const own = await read("ops", "figures");
+    const markets = (m: typeof map) =>
+      m.state === "ok" && m.sides.map((x) => [x.brandKey, x.modelKey, x.market, x.brand?.slug]);
+    expect(markets(map)).toEqual(markets(own.map));
+    // hr reads neither area.
+    expect((await read("hr", "figures")).map.state).toBe("hidden");
+    await session.control(url, "analytics", { cars: "down" });
+    expect((await read("finance", "figures")).map.state).toBe("failed");
+    await session.control(url, "analytics", { cars: "missing" });
   });
 
   it("knows each side's market and brand", async () => {
