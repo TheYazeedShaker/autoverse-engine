@@ -70,13 +70,17 @@ describe("the fifteen areas", () => {
     expect(routes).toEqual([{ path: entry.path, area: entry.area, access: "r" }]);
   });
 
-  it.each(AREAS)("$area's page renders the shell for its own area", (entry) => {
-    const [key] = Object.entries(STAFF_ROUTES).find(([, r]) => r.area === entry.area) ?? [];
-    const file = path.join(APP, entry.path === "/" ? "" : entry.path.slice(1), "page.tsx");
-    const source = readFileSync(file, "utf8");
-    expect(source).toContain(`requireStaff(STAFF_ROUTES.${key})`);
-    expect(source).toContain(`area="${entry.area}"`);
-  });
+  it.each(AREAS)(
+    "$area's page renders the shell for its own area, or leads to the page it is inside",
+    (entry) => {
+      const [key] = Object.entries(STAFF_ROUTES).find(([, r]) => r.area === entry.area) ?? [];
+      const file = path.join(APP, entry.path === "/" ? "" : entry.path.slice(1), "page.tsx");
+      const source = readFileSync(file, "utf8");
+      expect(source).toContain(`requireStaff(STAFF_ROUTES.${key})`);
+      // One inside another page sends people there, after its own guard.
+      expect(source).toContain(entry.inside ? "redirect(" : `area="${entry.area}"`);
+    },
+  );
 });
 
 describe("every server action", () => {

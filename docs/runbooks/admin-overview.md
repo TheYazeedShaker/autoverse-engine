@@ -17,7 +17,7 @@ Each role has its own lines (`apps/admin/lib/overview/todo.ts`), and each line o
 | Trials with no end date; ending in 60 days | `admin_clients`                                            | clients      |
 | Cars with no client                        | `admin_clients` against the Catalogue                      | clients      |
 | Cars without a price or an Arabic name     | `admin_catalogue_cars`                                     | catalogue    |
-| Configurators with unprotected pictures    | today's configurator server, as Protection reads it        | protection   |
+| Cars with unprotected pictures             | today's configurator server, as the Catalogue reads it     | protection   |
 | Websites to check                          | the same server's lists and 30 days of opens               | distribution |
 
 **Not on it, because the admin has no read of them yet:** invoices in draft, brochures to finish or missing.

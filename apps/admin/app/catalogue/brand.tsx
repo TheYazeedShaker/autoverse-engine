@@ -1,11 +1,10 @@
 import { KpiCard } from "@autoverse/ui";
-import { CarsTable } from "./cars-browser";
 import { currentAdmin } from "./configurator";
 import { carsCopy as copy } from "./copy";
 import { brandSides, groupByBrand, healthOf, type CatalogueCar } from "./groups";
 import type { Catalogue } from "./load";
 import { goTo } from "./model";
-import { carsHref, NEEDS } from "./query";
+import { BrandCars, BrandNeeds, ProtectedCard } from "./pictures-parts";
 import { CurrentAdminLink, FigureRow, LineList, Trail } from "./view-parts";
 import { HealthCard } from "./figures";
 import { list, monogram, num } from "./words";
@@ -64,6 +63,7 @@ export function Brand({ cars, catalogue }: { cars: CatalogueCar[]; catalogue: Ca
       </div>
       <FigureRow>
         <HealthCard health={healthOf(cars.flatMap((c) => c.sides))} />
+        <ProtectedCard sides={cars.flatMap((c) => c.sides)} later={catalogue.pictures} />
         {group.used === null ? null : (
           <KpiCard label={copy.figures.used} value={num(group.used)} meta={copy.figures.days} />
         )}
@@ -77,31 +77,15 @@ export function Brand({ cars, catalogue }: { cars: CatalogueCar[]; catalogue: Ca
       </FigureRow>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <div className="min-w-0 lg:flex-[3]">
-          <CarsTable
+          <BrandCars
+            later={catalogue.pictures}
             title={hasUsage ? copy.brands.carsOf : copy.brands.carsByName}
             cars={group.cars}
             hasUsage={hasUsage}
-            bars
           />
         </div>
         <aside className="flex min-w-0 flex-col gap-4 lg:flex-1">
-          <LineList
-            title={copy.needs.title}
-            empty={copy.needs.nothing}
-            lines={NEEDS.flatMap((need) => {
-              const count = cars.filter((c) => c.needs.includes(need)).length;
-              return count > 0
-                ? [
-                    {
-                      key: need,
-                      count,
-                      label: copy.needs.ofBrand[need],
-                      href: carsHref({ need, q: group.name }),
-                    },
-                  ]
-                : [];
-            })}
-          />
+          <BrandNeeds name={group.name} cars={cars} later={catalogue.pictures} />
           <LineList
             title={copy.go.title}
             lines={goTo(cars, open, "brand").map((g) => ({ ...g, key: g.href }))}

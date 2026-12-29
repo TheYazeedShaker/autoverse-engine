@@ -38,6 +38,8 @@ export interface CatalogueCar extends Pick<
   opens: number | null;
   clients: { id: string; name: string }[] | null;
   needs: Need[];
+  /** The markets where its pictures aren't protected, once that is known (pictures.ts). */
+  unprotected?: (string | null)[];
 }
 
 /** The sum, or null when any part of it isn't known. */

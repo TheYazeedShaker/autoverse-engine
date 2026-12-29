@@ -110,9 +110,9 @@ test("tech: unprotected pictures and websites to check, each opening only those"
   await control("cars", { mode: "normal" });
   await control("live", { distribution: true, protection: true });
   await signInFully(page, staffEmail("tech"));
-  const pictures = inList(page, "Configurators with unprotected pictures");
+  const pictures = inList(page, "Cars with unprotected pictures");
   await expect(pictures).toContainText("2");
-  await expect(pictures).toHaveAttribute("href", "/protection?view=cars&show=no");
+  await expect(pictures).toHaveAttribute("href", "/catalogue?need=unprotected");
   await expect(inList(page, "Website to check")).toContainText("news.stranger");
   await inList(page, "Website to check").click();
   await expect(page).toHaveURL(/\/distribution\?show=new$/);

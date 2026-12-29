@@ -14,17 +14,18 @@ Until today's cars are imported (`docs/runbooks/catalogue-import.md`) the page s
 
 ## The reads
 
-| Part                                 | Read                                               | Area      |
-| ------------------------------------ | -------------------------------------------------- | --------- |
-| Every list and brand                 | `admin_catalogue_cars`                             | catalogue |
-| One car                              | `admin_catalogue_car`, for every tab of that car   | catalogue |
-| Markets and links                    | `admin_catalogue_links`                            | catalogue |
-| Each market's settings, the showroom | `admin_catalogue_sides`                            | catalogue |
-| Brochures, on one car                | `admin_brochures`                                  | brochures |
-| Used and opens, 30 days              | `admin_analytics_period_totals`                    | analytics |
-| Working or not, 7 days               | `admin_ops_uptime`, `admin_ops_failing_streaks(1)` | system    |
-| Client                               | `admin_clients`                                    | clients   |
-| May change cars, or clients          | `staff_role_for(area, 'w')`                        | any       |
+| Part                                 | Read                                               | Area       |
+| ------------------------------------ | -------------------------------------------------- | ---------- |
+| Every list and brand                 | `admin_catalogue_cars`                             | catalogue  |
+| One car                              | `admin_catalogue_car`, for every tab of that car   | catalogue  |
+| Markets and links                    | `admin_catalogue_links`                            | catalogue  |
+| Each market's settings, the showroom | `admin_catalogue_sides`                            | catalogue  |
+| Brochures, on one car                | `admin_brochures`                                  | brochures  |
+| Used and opens, 30 days              | `admin_analytics_period_totals`                    | analytics  |
+| Working or not, 7 days               | `admin_ops_uptime`, `admin_ops_failing_streaks(1)` | system     |
+| Client                               | `admin_clients`                                    | clients    |
+| Pictures protected or not            | today's configurator server, live                  | protection |
+| May change cars, clients, protection | `staff_role_for(area, 'w')`                        | any        |
 
 - **Used, health and clients** are asked for only when the person's role reads that area and that page's own flag is on. Otherwise the page leaves them out. When one fails, one line says which.
 - **The market in the top bar** filters the cars, counts, prices, figures and links of every catalogue page. A car's markets are its sides in `admin_catalogue_links`. If that read fails, every car is shown and the page says so.
@@ -37,6 +38,14 @@ Until today's cars are imported (`docs/runbooks/catalogue-import.md`) the page s
 - **Prices** are the cars' public ones: everyone who can open the catalogue sees them (owner, 2026-12-29). What clients pay stays under the money rule.
 - **The showroom's data is display data** (owner, 2026-12-29), so what came from it isn't shown: option prices, coming soon, the Enhanced link, fuel, and "can't be ordered".
 - **The drawn car** stands in for a picture: the frames are protected and are never made public.
+
+## Whether the pictures are protected
+
+Part of these pages (owner, 2026-12-29), for a role that reads the protection area, behind `admin_protection`. Setting it up, its limits and its log events: `docs/runbooks/admin-where-and-protection.md`.
+
+- **A car's page** has a card for each market: protected or not, why not, the key's version, and when the key and the pictures were made. "Protect a car" opens the current admin, only for a role that may change it.
+- **The lists** mark a car that isn't protected in a market shown, and "Not protected" is a filter (`?need=unprotected`), which the Overview's line and the old address `/protection` open. **A brand's page** says "n of m", counting configurators: a car in two markets has pictures for each.
+- **The page never waits for that server.** The cars are sent first and these parts fill in. Slow: "Checking…". Away, not set up or just started: "Not known", with why, and the filter shows every car.
 
 ## Where a price came from
 

@@ -42,7 +42,7 @@ export const overviewCopy = {
     client: ["Car with no client", "Cars with no client"],
     price: ["Car without a price", "Cars without a price"],
     arabic: ["Car with no Arabic name", "Cars with no Arabic name"],
-    pictures: ["Configurator with unprotected pictures", "Configurators with unprotected pictures"],
+    pictures: ["Car with unprotected pictures", "Cars with unprotected pictures"],
     websites: ["Website to check", "Websites to check"],
   } satisfies Record<Todo, [one: string, many: string]>,
   detail: {

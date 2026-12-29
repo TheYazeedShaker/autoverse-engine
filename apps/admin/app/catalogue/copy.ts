@@ -1,3 +1,5 @@
+import type { ProtectedCar } from "../../lib/live/read";
+
 /** The Cars pages' words (A12, view only). */
 export const carsCopy = {
   viewOnly:
@@ -73,6 +75,7 @@ export const carsCopy = {
       client: "No client linked",
       arabic: "No Arabic name",
       broken: "Configurator not working",
+      unprotected: "Not protected",
     },
     /** After a number: "4 cars without a price". */
     ofBrand: {
@@ -81,6 +84,7 @@ export const carsCopy = {
       client: "without a client",
       arabic: "without an Arabic name",
       broken: "with a configurator that isn't working",
+      unprotected: "with pictures that aren't protected",
     },
     ofCar: {
       client: "Link a client",
@@ -88,6 +92,8 @@ export const carsCopy = {
       broken: "The configurator isn't working",
       price: (market: string) => `Add the price for ${market}`,
       unofficial: (market: string) => `Find the official price for ${market}`,
+      unprotected: (market: string | null) =>
+        market ? `Protect its pictures, ${market}` : "Protect its pictures",
     },
   },
   browse: {
@@ -126,6 +132,45 @@ export const carsCopy = {
       price: "Price from",
       state: "State",
     },
+  },
+  /** Whether a car's pictures are protected, asked of today's configurator server after the page. */
+  pictures: {
+    title: "Protection",
+    figure: "Pictures protected",
+    asking: "Checking…",
+    askingAll: "Checking which cars' pictures are protected…",
+    left: (n: number) => `${n} not protected`,
+    unknown: (n: number) => `${n} not known`,
+    allDone: "All protected",
+    /** On a car in a list; the market is named only when the car has more than one. */
+    mark: (markets: string) =>
+      markets ? `${markets} pictures not protected` : "Pictures not protected",
+    states: { protected: "Protected", not: "Not protected", unknown: "Not known" },
+    reasons: {
+      off: "Not switched on",
+      waiting: "Waiting its turn",
+      being_made: "Being protected now",
+      not_made: "Switched on, not started",
+      unfinished: "Not finished",
+      failed: "The last try failed",
+      server_not_set_up: "The server isn't set up for it",
+    } satisfies Record<NonNullable<ProtectedCar["reason"]>, string>,
+    gone: "Not in today's configurator",
+    retry: "Some pictures need another try",
+    version: "Key version",
+    made: "Key made",
+    at: "Pictures protected",
+    noKeyDates: "When each key was made couldn't be read just now.",
+    change: "Protect a car ↗",
+    why: {
+      not_connected:
+        "Whether the pictures are protected isn't known: this isn't connected to today's configurator yet.",
+      failed:
+        "Whether the pictures are protected isn't known: today's configurator couldn't be asked just now.",
+      not_known:
+        "Whether the pictures are protected isn't known: today's configurator has just started.",
+    },
+    everyCar: "Every car is shown.",
   },
   source: {
     notOfficial: "Not official",
@@ -211,8 +256,6 @@ export const carsCopy = {
     linksNote: "configurators and website code",
     where: "Where it's shown",
     whereNote: "websites and opens",
-    protection: "Protection",
-    protectionNote: "of its pictures",
     changes: "Changes",
     changesNote: "to every car and brand",
   },
