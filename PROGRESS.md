@@ -1,7 +1,18 @@
+<<<<<<< HEAD
+
 - 2026-12-29: A12's reads (G-db), branch `feat/catalogue-reads`, one PR into `main`, database and types only; **merging applies it to the live project**, so it waits for the owner's yes.
   - **Built** (migration `20261231100000_catalogue_reads.sql`, test 0049): `public.admin_catalogue_cars` (every car, drafts included, with its lowest price in each market) and `public.admin_catalogue_car` (one car whole), for staff who read the catalogue area at aal2, and one helper nobody can call. Nothing existing is changed and nothing writes.
   - **Decided (owner, 2026-12-29):** a car's retail price is public, so everyone who can open the catalogue sees it (D7 rule 1, `docs/merge-map/decisions.md`).
   - **Next:** the owner runs `docs/runbooks/a12-catalogue-reads-precheck.sql`, then merges; then the Cars pages (`feat/admin-cars-view`).
+    \=======
+- 2026-12-29: the Analytics page's three missing reads (A19b, G-db), branch `feat/analytics-gaps`, one PR into `main`, database and types only; **merging applies it to the live project**, so it waits for the owner's yes.
+  - **Built** (migration `20261230120000_analytics_gaps.sql`, test 0048): `admin_analytics_car_names` (brand and model names by id) and `admin_analytics_lead_counts` (test-drive and price requests per car, counts only) for the analytics area; `admin_ops_traffic` (requests, problems and speed, by hour up to two days, else by day) for the system area. UTC days, as the current admin counts them. Three functions only: nothing existing changes.
+  - **Proof:** local Postgres 17 stand-in, both default-privilege modes: 0048 passes and catches eight planted faults; the current admin's own code gives the same figures on made-up data (960 compared).
+  - **To know:** the current admin says 0 for a traffic figure that wasn't recorded; this says null.
+  - **Next:** the owner runs `docs/runbooks/a19b-analytics-gaps-precheck.sql` and says yes; then a UI PR shows the three on `/analytics`.
+
+> > > > > > > origin/main
+
 - 2026-12-29: A20, the Plans page and the price book, view only (G-ui + `security-review`), branch `feat/admin-plans-view`, one PR into `main`. UI only: no migration, no write. Behind one flag, `admin_plans`.
   - **Built** from the system's own pieces (no approved design, D10), on A15's reads: `/plans` (price, contracts on it, what each includes) and `/prices` (the price book in groups). Prices and bank details are withheld by the database. `docs/runbooks/admin-plans.md`.
   - **Left out:** every edit and "copy a plan", until A15 part 2.

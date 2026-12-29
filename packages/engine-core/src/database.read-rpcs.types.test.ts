@@ -6,6 +6,7 @@ import a6 from "../../../supabase/migrations/20261228180000_overview_reads.sql?r
 import a9 from "../../../supabase/migrations/20261229100000_leads_inbox.sql?raw";
 import a7b from "../../../supabase/migrations/20261229110000_staff_accounts.sql?raw";
 import a15 from "../../../supabase/migrations/20261230100000_commercial_reads.sql?raw";
+import a19b from "../../../supabase/migrations/20261230120000_analytics_gaps.sql?raw";
 import a12 from "../../../supabase/migrations/20261231100000_catalogue_reads.sql?raw";
 import { INVOICES_MAX_LIMIT, INVOICES_MAX_OFFSET } from "./database.commercial-reads.types";
 import { CATALOGUE_WRITE_RPCS, LEAD_WRITE_RPCS } from "./database.types";
@@ -22,7 +23,7 @@ import {
 } from "./database.read-rpcs.types";
 
 // The migrations that create the read RPCs, read as one text.
-const migration = `${a5}\n${a8}\n${a10}\n${a6}\n${a9}\n${a7b}\n${a15}\n${a12}`;
+const migration = `${a5}\n${a8}\n${a10}\n${a6}\n${a9}\n${a7b}\n${a15}\n${a19b}\n${a12}`;
 
 // Every wrapper's parameters, in order, as the types name them. `satisfies` keeps this list and
 // DatabaseReadFunctions' Args in step: a parameter added to or dropped from either fails typecheck.
@@ -31,6 +32,9 @@ const PARAMS = {
   admin_analytics_period_totals: ["p_from", "p_to", "p_brand"],
   admin_analytics_hourly_opens: ["p_from", "p_to", "p_brand"],
   admin_analytics_weekday_hour_opens: ["p_from", "p_to", "p_brand", "p_model"],
+  admin_analytics_car_names: [],
+  admin_analytics_lead_counts: ["p_from", "p_to", "p_brand"],
+  admin_ops_traffic: ["p_from", "p_to"],
   admin_ops_uptime: ["p_from", "p_to", "p_brand"],
   admin_ops_failing_streaks: ["p_min_fails", "p_brand"],
   admin_legacy_leads: ["p_from", "p_to", "p_brand", "p_limit", "p_offset"],
@@ -74,7 +78,7 @@ function sqlParams(name: string): string[] {
     .filter((p) => p !== "");
 }
 
-describe("staff read RPC types (A5, A6, A7b, A8, A9, A10, A12, A15)", () => {
+describe("staff read RPC types (A5, A6, A7b, A8, A9, A10, A12, A15, A19b)", () => {
   it("name every wrapper the migration creates, with its parameters in order", () => {
     // A10's and A9's writes are typed in database.types.ts, each with its own test beside this one.
     // staff-admin's change_role is too (its own contract test checks it).
@@ -135,5 +139,6 @@ describe("staff read RPC types (A5, A6, A7b, A8, A9, A10, A12, A15)", () => {
     expect(a8).toContain(`p_limit not between 1 and ${LEGACY_LEADS_MAX_LIMIT}`);
     expect(a8).toContain(`p_offset not between 0 and ${LEGACY_LEADS_MAX_OFFSET}`);
     expect(a8).toContain("select 'legacy-configurator'::text,");
+    expect(a19b).toContain("select 'legacy-configurator'::text,");
   });
 });
