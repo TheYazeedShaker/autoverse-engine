@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 
 - 2026-12-29: A12's reads (G-db), branch `feat/catalogue-reads`, one PR into `main`, database and types only; **merging applies it to the live project**, so it waits for the owner's yes.
   - **Built** (migration `20261231100000_catalogue_reads.sql`, test 0049): `public.admin_catalogue_cars` (every car, drafts included, with its lowest price in each market) and `public.admin_catalogue_car` (one car whole), for staff who read the catalogue area at aal2, and one helper nobody can call. Nothing existing is changed and nothing writes.
