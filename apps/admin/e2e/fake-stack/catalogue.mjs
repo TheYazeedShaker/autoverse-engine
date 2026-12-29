@@ -1,5 +1,5 @@
 // The Cars pages' reads (A12: supabase/migrations/20261231100000_catalogue_reads.sql and
-// 20261231130000_catalogue_sides.sql; admin_brochures is the Brochures area's), as the
+// 20261231130000_catalogue_sides.sql), as the
 // contract fake answers them: the same shapes, order and refusals, made-up cars.
 // catalogue.contract.test.ts parses every answer with the page's own schemas.
 
@@ -331,18 +331,6 @@ function sidesOf(stored, whole) {
 /** The showroom has Vela 3 in one market; nobody can say for K 9. */
 const SHOWROOM = { [id(1)]: null, [id(2)]: ["QX"] };
 
-const BROCHURES = [
-  [2, "QX", "published", "2026-12-21T10:00:00Z"],
-  [2, "QY", "none", null],
-  [3, null, "in_progress", null],
-  [null, "QX", "taken_down", "2026-12-01T10:00:00Z"],
-].map(([n, market_code, state, published_at]) => ({
-  model_id: n && id(n),
-  market_code,
-  state,
-  published_at,
-}));
-
 /**
  * The cars the Overview's and the Analytics page's figures are about (fixtures.mjs, analytics.mjs), for
  * the tests that need the two to meet: two brands in one market, one in the other. gamma-10 isn't here,
@@ -412,20 +400,15 @@ export const CATALOGUE_READS = [
   "admin_catalogue_car",
   "admin_catalogue_links",
   "admin_catalogue_sides",
-  "admin_brochures",
 ];
 
 /** One call's answer. `role`: the caller's staff role when it may read the area, else null. */
 export function answerCatalogue(mode, name, args, role) {
   if (mode === "missing") return refusal(404, "PGRST202", "no such function");
-  if (mode === "before-sides" && ["admin_catalogue_sides", "admin_brochures"].includes(name))
+  if (mode === "before-sides" && name === "admin_catalogue_sides")
     return refusal(404, "PGRST202", "no such function");
   if (!role) return refusal(403, "42501", "not allowed");
   if (mode === "down") return refusal(500, "XX000", "down");
-  if (name === "admin_brochures") {
-    const rows = BROCHURES.filter((b) => !args.p_model_id || b.model_id === args.p_model_id);
-    return { status: 200, body: mode === "normal" ? rows : [] };
-  }
   if (name === "admin_catalogue_sides") {
     const some = ["empty", "figures"].includes(mode) ? [] : cars();
     const asked = some.filter((c) => !args.p_model_id || c.id === args.p_model_id);

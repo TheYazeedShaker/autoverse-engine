@@ -5,6 +5,7 @@
 - 2026-12-29: finance follows the market, and one car has its own days (A19b, A6, G-ui), branch `feat/analytics-finance-and-car-days`, one PR into `main`. UI only, behind the same flags.
   - **Built:** on the two reads of `20261231120000_analytics_car_markets.sql`: finance's figures follow the top bar's market on Analytics, the Overview and Clients, with no link to the Catalogue; "Day by day" works for one car, and for a brand sold in two markets. A database without the reads gives the page as it was.
   - **Next:** nothing; it shows as soon as it is deployed.
+- 2026-12-30: a car's brochures say what the Brochures page says (A12, G-ui), branch `feat/car-brochures-shared`, one PR into `main`. UI only: no migration, no function, no flag. A page the brochure site draws from its own files is "Published" on the car's page too, with "New version in progress" when there is one. The Catalogue's own reader is gone: it uses `lib/brochures/`.
 - 2026-12-29: A12, the catalogue's sources and sides (G-ui), branch `feat/catalogue-sources`, one PR into `main`. UI only: no migration, no function. Behind `admin_cars`.
   - **Built:** "Not official" beside every price that isn't, with its source and day on the car's page, and "Price not official" to filter by; each market's own Setup and Interactions with what differs; colour and interior counts; in the showroom or not; one car's brochures (`admin_brochures`); one link to Analytics by the catalogue's own ids.
   - **Next:** the unofficial prices are loaded once this is deployed; protection moves into the Catalogue.
