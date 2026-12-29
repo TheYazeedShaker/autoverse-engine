@@ -1,0 +1,300 @@
+import { Button, CarImageFrame, CopyButton } from "@autoverse/ui";
+import { marketName } from "../../lib/shell/markets";
+import { currentAdmin } from "./configurator";
+import { carsCopy as copy } from "./copy";
+import { brandSides, type CatalogueCar, type Side } from "./groups";
+import type { Catalogue } from "./load";
+import { goTo } from "./model";
+import { CAR_PARTS, carsHref } from "./query";
+import type { CarAnswer } from "./read";
+import { TrimPrices } from "./trim-prices";
+import {
+  CarBadges,
+  CurrentAdminLink,
+  LineList,
+  Panel,
+  Quiet,
+  SwatchChip,
+  type ListLine,
+} from "./view-parts";
+import { list, num, priceWords } from "./words";
+
+// One car at a glance: how much it is used, where it is, its prices, its colours, the links to give a
+// client, what is still missing, and where to go next.
+
+const o = copy.overview;
+const h = copy.handOut;
+
+interface Props {
+  record: CarAnswer;
+  car: CatalogueCar;
+  catalogue: Catalogue;
+}
+
+export function CarOverview({ record, car, catalogue }: Props) {
+  const several = car.sides.length > 1;
+  return (
+    <>
+      <Hero record={record} car={car} catalogue={catalogue} />
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+        <div className="flex min-w-0 flex-col gap-4 lg:flex-[3]">
+          {car.sides.length > 0 ? <Where sides={car.sides} /> : null}
+          <TrimPrices
+            markets={record.markets.map((m) => ({
+              code: m.market_code,
+              name: marketName(m.market_code),
+            }))}
+            trims={record.trims.map((t) => ({
+              id: t.id,
+              name: t.name_en,
+              prices: Object.fromEntries(
+                record.markets.map((m) => {
+                  const price = t.prices.find((p) => p.market_code === m.market_code);
+                  return [m.market_code, price ? priceWords(price, m.currency) : null];
+                }),
+              ),
+            }))}
+          />
+          <Colours record={record} />
+          <HandOut car={car} several={several} hasOrigin={catalogue.origin !== null} />
+        </div>
+        <aside className="flex min-w-0 flex-col gap-4 lg:flex-1">
+          <LineList
+            title={copy.needs.title}
+            lines={missing(record, car, catalogue)}
+            empty={copy.needs.nothing}
+          />
+          <LineList
+            title={copy.go.title}
+            lines={goTo([car], catalogue.open).map((g) => ({ ...g, key: g.href }))}
+          />
+          <LineList
+            title={copy.parts.title}
+            lines={CAR_PARTS.map((part) => ({
+              key: part,
+              label: copy.parts[part],
+              href: carsHref({ car: car.id, tab: part }),
+            }))}
+          />
+        </aside>
+      </div>
+    </>
+  );
+}
+
+function Figure({ value, children }: { value: string; children: string }) {
+  return (
+    <div className="flex min-w-0 flex-col-reverse justify-end">
+      <dt className="text-admin-ink-muted text-xs">{children}</dt>
+      <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+function Hero({ record, car, catalogue: { origin, editor } }: Props) {
+  const colours = record.options.filter((x) => x.kind === "exterior_color").length;
+  const interiors = record.options.filter((x) => x.kind === "interior_color").length;
+  const checks = car.sides.reduce((n, s) => n + s.checks, 0);
+  const ok = car.sides.reduce((n, s) => n + s.ok, 0);
+  const markets = car.sides.flatMap((s) => (s.market ? [s.marketName] : []));
+  const several = car.sides.length > 1;
+  const brands = brandSides([car]);
+  return (
+    <section
+      aria-labelledby="car-name"
+      className="admin-card border-admin-line text-dense flex flex-col overflow-hidden rounded-lg border lg:flex-row"
+    >
+      <div className="bg-admin-well flex items-center justify-center px-8 py-8 lg:flex-1">
+        <CarImageFrame
+          view="side"
+          image={null}
+          placeholder="shape"
+          placeholderLabel={copy.car.side(car.name)}
+          className="max-w-md"
+        />
+      </div>
+      <div className="flex min-w-0 flex-col gap-4 px-5 py-5 lg:flex-1">
+        <div className="flex flex-col gap-1">
+          <h2 id="car-name" className="text-2xl leading-tight font-semibold break-words">
+            {car.name}
+          </h2>
+          <p className="text-admin-ink-muted">
+            {[
+              car.brandName,
+              markets.length > 0 ? o.sold(list(markets)) : null,
+              copy.trims.count(car.trims),
+              copy.colours(colours),
+              copy.interiors(interiors),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          <CarBadges car={car} />
+        </div>
+        {car.used !== null || checks > 0 ? (
+          <dl className="border-admin-line grid grid-cols-3 gap-3 border-t pt-4">
+            {car.used === null ? null : <Figure value={num(car.used)}>{o.usedMeta}</Figure>}
+            {car.opens === null ? null : <Figure value={num(car.opens)}>{o.opens}</Figure>}
+            {checks > 0 ? (
+              // Rounded down: "100%" is only ever every check.
+              <Figure value={`${Math.floor((1000 * ok) / checks) / 10}%`}>{o.working}</Figure>
+            ) : null}
+          </dl>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {editor && origin
+            ? brands.map((s, i) => (
+                <CurrentAdminLink
+                  key={s.brandKey}
+                  primary={i === 0}
+                  href={currentAdmin.cars(origin, s.brandKey)}
+                >
+                  {copy.current.edit(brands.length > 1 ? s.marketName : null)}
+                </CurrentAdminLink>
+              ))
+            : null}
+          {car.sides.map((s) =>
+            s.href ? (
+              <Button key={s.key} asChild size="sm" variant="secondary" className="min-h-11">
+                <a
+                  href={s.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={copy.openOf(car.name, several ? s.marketName : null)}
+                >
+                  {`${several ? o.configurator(s.marketName) : copy.car.configurator} ↗`}
+                </a>
+              </Button>
+            ) : null,
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const HEALTH_INK = {
+  working: "text-admin-success font-semibold",
+  failing: "text-admin-error font-semibold",
+  unchecked: "text-admin-ink-muted",
+} as const;
+
+function Where({ sides }: { sides: readonly Side[] }) {
+  return (
+    <Panel title={o.where}>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {sides.map((s) => (
+          <li
+            key={s.key}
+            className="border-admin-line flex min-w-0 flex-col gap-1 rounded-md border px-3 py-2"
+          >
+            <b className="font-semibold">{o.configurator(s.marketName)}</b>
+            {s.health ? <span className={HEALTH_INK[s.health]}>{h.states[s.health]}</span> : null}
+            {s.used === null ? null : (
+              <span className="text-admin-ink-muted">{`${num(s.used)} ${o.usedMeta}`}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+function Colours({ record }: { record: CarAnswer }) {
+  if (record.options.length === 0) return null;
+  return (
+    <Panel title={o.options}>
+      <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-3">
+        {record.options.map((x) => (
+          <li key={x.id} className="flex min-w-0 items-center gap-3">
+            <SwatchChip first={x.swatch_hex} second={x.swatch_hex_2} />
+            <span className="flex min-w-0 flex-col">
+              <b className="font-semibold break-words">{x.name_en}</b>
+              <span className="text-admin-ink-muted text-xs">{copy.options.one[x.kind]}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+function HandOut({
+  car,
+  several,
+  hasOrigin,
+}: {
+  car: CatalogueCar;
+  several: boolean;
+  hasOrigin: boolean;
+}) {
+  const lines = car.sides.flatMap((s) =>
+    s.href && s.code
+      ? [
+          {
+            key: `${s.key} link`,
+            label: several ? h.linkIn(s.marketName) : copy.car.configurator,
+            note: h.linkNote,
+            text: s.href,
+            button: h.copyLink,
+            name: h.copyLinkOf(car.name, s.marketName),
+          },
+          {
+            key: `${s.key} code`,
+            label: several ? h.codeIn(s.marketName) : h.code,
+            note: h.codeNote,
+            text: s.code,
+            button: h.copyCode,
+            name: h.copyCodeOf(car.name, s.marketName),
+          },
+        ]
+      : [],
+  );
+  return (
+    <Panel title={copy.views.links}>
+      {lines.length === 0 ? <Quiet>{hasOrigin ? h.none : h.noOrigin}</Quiet> : null}
+      <ul>
+        {lines.map((l) => (
+          <li
+            key={l.key}
+            className="border-admin-line flex flex-wrap items-center gap-x-3 gap-y-1 border-t py-2"
+          >
+            <span className="flex min-w-0 flex-1 basis-52 flex-col">
+              <b className="font-semibold">{l.label}</b>
+              <span className="text-admin-ink-muted">{l.note}</span>
+            </span>
+            <CopyButton text={l.text} label={l.button} name={l.name} />
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+/** What this car still lacks. Only a client can be linked somewhere today, so only that is a link. */
+function missing(record: CarAnswer, car: CatalogueCar, catalogue: Catalogue): ListLine[] {
+  const c = copy.needs.ofCar;
+  const lines: ListLine[] = record.markets
+    .filter(
+      (m) =>
+        !record.trims.some((t) =>
+          t.prices.some(
+            (p) => p.market_code === m.market_code && (p.on_request || p.amount !== null),
+          ),
+        ),
+    )
+    .map((m) => ({ key: `price ${m.market_code}`, label: c.price(marketName(m.market_code)) }));
+  if (car.needs.includes("broken")) lines.unshift({ key: "broken", label: c.broken });
+  if (car.needs.includes("client")) {
+    const key = car.sides[0]?.brandKey;
+    lines.push({
+      key: "client",
+      label: c.client,
+      ...(catalogue.linker && catalogue.origin && key
+        ? { href: currentAdmin.client(catalogue.origin, key), outside: true }
+        : {}),
+    });
+  }
+  if (car.needs.includes("arabic")) lines.push({ key: "arabic", label: c.arabic });
+  return lines;
+}

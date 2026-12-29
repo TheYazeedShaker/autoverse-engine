@@ -1,3 +1,5 @@
+import { Button } from "@autoverse/ui";
+import Link from "next/link";
 import { useId, type ReactNode } from "react";
 import { Badge } from "../leads/badge";
 import { carsCopy as copy } from "./copy";
@@ -53,11 +55,10 @@ export const Arabic = ({ children }: { children: string }) => (
   </span>
 );
 
-export function CarBadges({ car }: { car: Pick<ListedCar, "publish_state" | "sale_status"> }) {
+export function CarBadges({ car }: { car: Pick<ListedCar, "publish_state"> }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <Badge tone={STATE_TONES[car.publish_state]}>{copy.states[car.publish_state]}</Badge>
-      {car.sale_status === "coming_soon" ? <Badge tone="warning">{copy.comingSoon}</Badge> : null}
     </span>
   );
 }
@@ -81,5 +82,153 @@ export function SwatchChip({ first, second }: { first: string | null; second: st
         background: second ? `linear-gradient(135deg, ${first} 50%, ${second} 50%)` : first,
       }}
     />
+  );
+}
+
+/** A link into today's admin, in a new tab. Its accessible name says where it goes. */
+export function CurrentAdminLink({
+  href,
+  primary = false,
+  children,
+}: {
+  href: string;
+  primary?: boolean;
+  children: string;
+}) {
+  return (
+    <Button asChild size="sm" variant={primary ? "primary" : "secondary"} className="min-h-11">
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={copy.current.note}
+        aria-label={`${children.replace(" ↗", "")}. ${copy.current.note}`}
+      >
+        {children}
+      </a>
+    </Button>
+  );
+}
+
+export interface ListLine {
+  key: string;
+  /** Before the words: a count. */
+  count?: number;
+  label: string;
+  note?: string;
+  /** Without one, the line is only words. */
+  href?: string;
+  /** The link leaves this admin: a new tab. */
+  outside?: boolean;
+}
+
+const LINE = "border-admin-line flex min-h-11 items-center gap-3 border-t py-1";
+
+/** A short list beside a page: what still needs work, or where to go next. */
+export function LineList({
+  title,
+  lines,
+  empty,
+}: {
+  title: string;
+  lines: ListLine[];
+  empty?: string;
+}) {
+  const id = useId();
+  return (
+    <section
+      aria-labelledby={id}
+      className="admin-card border-admin-line text-dense min-w-0 rounded-lg border px-4 pb-2"
+    >
+      <h3 id={id} className="flex min-h-11 items-center font-semibold">
+        {title}
+      </h3>
+      {lines.length === 0 ? (
+        <p className={`${LINE} text-admin-ink-muted`}>{empty}</p>
+      ) : (
+        <ul>
+          {lines.map((l) => {
+            const words = (
+              <>
+                {l.count === undefined ? null : (
+                  <b className="min-w-5 font-bold tabular-nums">{l.count}</b>
+                )}
+                <span className="min-w-0 flex-1 break-words">
+                  <span className={l.note ? "font-semibold" : undefined}>{l.label}</span>
+                  {l.note ? <span className="text-admin-ink-muted"> {l.note}</span> : null}
+                </span>
+              </>
+            );
+            const focus =
+              "hover:bg-admin-well focus-visible:outline-admin-focus focus-visible:outline-2 focus-visible:-outline-offset-2";
+            return (
+              <li key={l.key}>
+                {!l.href ? (
+                  <p className={LINE}>{words}</p>
+                ) : l.outside ? (
+                  <a
+                    href={l.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${l.label}. ${copy.current.note}`}
+                    className={`${LINE} ${focus}`}
+                  >
+                    {words}
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                ) : (
+                  <Link href={l.href} prefetch={false} className={`${LINE} ${focus}`}>
+                    {words}
+                    <span aria-hidden="true">›</span>
+                  </Link>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export const FigureRow = ({ children }: { children: ReactNode }) => (
+  <section
+    aria-label={copy.figures.label}
+    className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-3"
+  >
+    {children}
+  </section>
+);
+
+/** Where the page is inside the catalogue. */
+export function Trail({
+  to,
+  here,
+}: {
+  to: readonly { label: string; href: string }[];
+  here: string;
+}) {
+  return (
+    <nav aria-label="Breadcrumb">
+      <ol className="text-dense flex flex-wrap items-center gap-x-2">
+        {to.map((t) => (
+          <li key={t.href} className="flex items-center gap-x-2">
+            <Link
+              href={t.href}
+              prefetch={false}
+              className="admin-link inline-flex min-h-11 min-w-11 items-center"
+            >
+              {t.label}
+            </Link>
+            <span aria-hidden="true" className="text-admin-ink-muted">
+              /
+            </span>
+          </li>
+        ))}
+        <li aria-current="page" className="font-semibold">
+          {here}
+        </li>
+      </ol>
+    </nav>
   );
 }

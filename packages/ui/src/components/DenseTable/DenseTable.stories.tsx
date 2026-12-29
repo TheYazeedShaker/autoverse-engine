@@ -78,6 +78,11 @@ export const WithAFilter: Story = {
 /** No rows: one line, nothing else. */
 export const Empty: Story = { args: { rows: [] } };
 
+/** Inside a section that already names it. */
+export const InASection: Story = {
+  args: { rows: ROWS.slice(0, 3), titleHidden: true, footer: "paged", search: undefined },
+};
+
 /** One page: no page buttons. */
 export const OnePage: Story = { args: { rows: ROWS.slice(0, 6) } };
 

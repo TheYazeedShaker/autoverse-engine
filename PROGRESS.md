@@ -1,5 +1,9 @@
 - 2026-12-29: A11: the planner takes no figure from the showroom (G-db), branch `feat/planner-no-showroom`, one PR into `main`. A tool and its tests only.
   - **Owner's decision:** the showroom's data is display data. Only its ids are used, for the crosswalk. `priceFrom` is gone from the answers file. A price this import didn't write is never changed.
+- 2026-12-29: A12, the real catalogue (G-ui), branch `feat/catalogue-real`, one PR into `main`. UI only: no migration, no function. Behind `admin_cars`.
+  - **Built:** the cars by brand (cards or table, search, sort, "What still needs work"), the brands, one brand, one car with its Setup and Interactions, and the links to hand out. The top bar's market filters all of it. Use, health and clients come from the existing reads, only for a role that may call them. Shared: `DisclosureCard`, `CopyButton`, a neutral car in `CarImageFrame`, a touch size of `SegmentedToggle`, `DenseTable` inside a section.
+  - **Left out:** what the showroom's display data says (option prices, coming soon, Enhanced link, fuel).
+  - **Next:** one PR for the database (brochure, showroom, protection, the second market's settings, where a price comes from), waiting for the owner; then a PR that shows them.
 - 2026-12-29: A11/A12: the configurator's links for each market, and the planner that made the copy (G-ui), branch `feat/configurator-links`, one PR into `main`. No migration, no function, no flag.
   - **Owner's decision:** no import button. Today's cars were copied in once with the reviewed plan, so the job, the page and their flag are not built. The database's stored check and approval stay, unused.
   - **Built:** "Open the configurator" comes from `admin_catalogue_links`, one link for each market; a price that is missing reads "No price yet". The planner joins a brand the configurator holds twice (`partOf`), leaves out prices the configurator hides and prices of 0, and no longer connects to a database.

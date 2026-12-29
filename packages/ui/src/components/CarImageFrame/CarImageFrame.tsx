@@ -42,6 +42,11 @@ export interface CarImageFrameProps {
   image: ReactNode | null;
   /** Accessible name of the placeholder, e.g. "Image coming soon". */
   placeholderLabel: string;
+  /**
+   * What stands in for a missing image: "notice" (default) draws an icon and the label; "shape" draws a
+   * neutral car, for lists where the label would repeat on every card (it stays the accessible name).
+   */
+  placeholder?: "notice" | "shape";
   /** Where the placeholder draws its fill inside the box, e.g. inset to a card's content width. */
   placeholderClassName?: string;
   /** The car drives in as the frame scrolls into view (slice 8: the cards). */
@@ -53,6 +58,7 @@ export function CarImageFrame({
   view,
   image,
   placeholderLabel,
+  placeholder = "notice",
   placeholderClassName,
   entrance = false,
   className,
@@ -70,6 +76,15 @@ export function CarImageFrame({
         <div data-car-image className={cn("absolute drop-shadow-xl", IMAGE_LAYER[view])}>
           {image}
         </div>
+      ) : placeholder === "shape" ? (
+        <div
+          role="img"
+          aria-label={placeholderLabel}
+          data-placeholder="shape"
+          className={cn("absolute", IMAGE_LAYER[view], placeholderClassName)}
+        >
+          <CarShape />
+        </div>
       ) : (
         <div
           role="img"
@@ -86,5 +101,27 @@ export function CarImageFrame({
         </div>
       )}
     </div>
+  );
+}
+
+/** No model's outline: a neutral car seen from the side, facing right like every master. */
+function CarShape() {
+  return (
+    <svg viewBox="0 0 220 74" aria-hidden="true" className="size-full" focusable="false">
+      <path
+        className="fill-fg/25"
+        d="M12 54c-3-1-5-4-4-9 1-7 6-10 15-12l27-4c14-11 26-17 46-17h28c17 0 30 7 42 18 15 2 30 5 37 11 5 4 6 9 3 13z"
+      />
+      <path
+        className="fill-bg/80"
+        d="M60 29c11-7 20-10 34-10h8v12H57zM109 19h14c14 0 24 5 33 12h-47z"
+      />
+      {[52, 166].map((x) => (
+        <g key={x}>
+          <circle className="fill-fg" cx={x} cy="54" r="14" />
+          <circle className="fill-bg" cx={x} cy="54" r="7" />
+        </g>
+      ))}
+    </svg>
   );
 }

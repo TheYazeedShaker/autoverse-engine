@@ -127,6 +127,16 @@ describe("DenseTable", () => {
     expect(within(cards).getAllByText("Leads")).toHaveLength(20);
   });
 
+  it("can leave its title and its footer to the page around it", () => {
+    setup({ rows: rows(3), titleHidden: true, footer: "paged", search: undefined });
+    expect(screen.getByRole("region", { name: "Fixtures" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Fixtures" })).toHaveClass("sr-only");
+    expect(screen.queryByText(/^Showing/)).toBeNull();
+    cleanup();
+    setup({ footer: "paged" });
+    expect(screen.getByText("Showing 1–20 of 43")).toBeInTheDocument();
+  });
+
   it("has no axe violations, with rows and when empty", async () => {
     const { container } = setup();
     expect(await axe(container)).toHaveNoViolations();
