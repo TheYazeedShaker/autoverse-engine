@@ -18,6 +18,8 @@ const Option = z.looseObject({
 });
 
 export const CarConfig = z.looseObject({
+  /** showPrice false: visitors never see the prices in the file. */
+  ui: z.looseObject({ showPrice: z.boolean().nullish() }).nullish(),
   colors: z.array(Option).nullish(),
   interiors: z.array(Option).nullish(),
   grades: z

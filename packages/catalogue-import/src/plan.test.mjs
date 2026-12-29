@@ -140,9 +140,9 @@ describe("the first import", () => {
   it("writes no price the sources disagree on until the owner chooses", () => {
     const inMarket = (p) =>
       p.inserts.trim_prices.filter((t) => t.market_code === "ZZ").map((t) => t.price_amount);
-    expect(inMarket(plan)).toEqual([1200000]);
+    expect(inMarket(plan)).toEqual([1200000, 990000]);
     const chosen = planImport(files(), source(), { ...answers(), priceFrom: "showroom" });
-    expect(inMarket(chosen)).toEqual([1200000, 1500000]);
+    expect(inMarket(chosen)).toEqual([1200000, 1500000, 990000]);
   });
 
   it("writes no price with no market", () => {
@@ -261,6 +261,62 @@ describe("running it again", () => {
       expect.objectContaining({ kind: "model", legacy_key: "vela-3", model_id: "m" }),
     );
     expect(car(plan.inserts.models, "orin-hybrid").brand_id).toBe("b");
+  });
+});
+
+describe("the configurator's hidden prices, and zeros", () => {
+  const hybrid = (plan) => {
+    const id = car(plan.inserts.models, "orin-hybrid").id;
+    const trims = plan.inserts.trims.filter((t) => t.model_id === id).map((t) => t.id);
+    return plan.inserts.trim_prices.filter((p) => trims.includes(p.trim_id));
+  };
+  const said = (plan) =>
+    Object.values(plan.report)
+      .flat()
+      .filter((l) => typeof l === "string")
+      .join("\n");
+
+  it("leaves a hidden price out, and says how many once for the brand", () => {
+    const db = { ...source(), showroom: undefined };
+    const plan = planImport(files(), db, answers());
+    expect(hybrid(plan)).toEqual([]);
+    expect(said(plan).match(/hidden in the configurator/g)).toHaveLength(1);
+    expect(plan.report.notes).toContain(
+      "lumora: 1 price is hidden in the configurator, so it was not brought in",
+    );
+    expect(said(plan)).not.toContain("2000000");
+  });
+
+  it.each([[true], [null], [undefined]])("brings a price in when showPrice is %s", (showPrice) => {
+    const shown = files();
+    shown.brands[0].models[1].car.ui = { showPrice };
+    const plan = planImport(shown, { ...source(), showroom: undefined }, answers());
+    expect(hybrid(plan).map((p) => p.price_amount)).toEqual([2000000]);
+    expect(plan.report.notes).toContain("lumora: 3 trim prices in ZZ, from the configurator");
+  });
+
+  it("takes the showroom's price over a hidden one, with no disagreement to settle", () => {
+    const plan = planImport(files(), source(), answers());
+    expect(hybrid(plan).map((p) => `${p.market_code} ${p.price_amount}`)).toEqual(["ZZ 990000"]);
+    expect(plan.report.disagreements.join("\n")).not.toMatch(/orin-hybrid.*price/);
+    expect(plan.report.notes).toContain("lumora: 1 trim price in ZZ, from the showroom");
+  });
+
+  it("never asks for a market for prices nobody sees", () => {
+    const plan = planImport(files(), source(), parseAnswers(undefined));
+    expect(plan.report.needsOwner.join("\n")).toMatch(/lumora: 2 prices have no market/);
+  });
+
+  it("never brings in a 0, of a trim or of an option", () => {
+    const plan = planImport(files(), source(), answers());
+    const all = [...plan.inserts.trim_prices, ...plan.inserts.option_prices];
+    expect(all.every((p) => p.price_amount > 0)).toBe(true);
+    expect(plan.report.unmapped.join("\n")).toMatch(
+      /orin, trim ev: its ZZ price is 0, which is no price/,
+    );
+    expect(plan.report.unmapped.join("\n")).toMatch(
+      /Black_&_Tan: its ZZ price is 0, which is no price/,
+    );
   });
 });
 

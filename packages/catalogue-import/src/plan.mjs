@@ -5,6 +5,7 @@
 //   - it adds rows and updates rows it added itself. It never deletes, and never touches a row made
 //     in the Engine, a published car or a deleted one;
 //   - everything it adds is draft, and a market it adds is not live;
+//   - a price the configurator hides is never read, and 0 is never a price;
 //   - what it can't place is listed, never guessed;
 //   - a brand the configurator holds twice, once for each market (partOf in the answers), is one brand
 //     here, and a car both hold is one car with a price in each market. The tables have no place for a
@@ -26,7 +27,7 @@ import { canonical, isSlug, looseKey, stableId, toSlug } from "./ids.mjs";
  * @typedef {{ row: Row, before: Row | undefined, legacyKey: string }} StagedTrim
  * @typedef {{ row: Row & { vocabulary_id: string, kind: string }, legacyKey: string, label: string, swatch: string, trimIds: string[] }} StagedOption
  * @typedef {import("./sources.mjs").SourceBrand} SourceBrand
- * @typedef {{ brand: SourceBrand, brandKey: string, brandId: string, market: string | null, unpriced: number }} Side
+ * @typedef {{ brand: SourceBrand, brandKey: string, brandId: string, market: string | null, unpriced: number, hidden: number }} Side
  * @typedef {{ label: string, source: Car | null, brandId: string, brandKey: string, modelKey: string, modelId: string, row: Row, before: Row | undefined, open: boolean, trims: StagedTrim[], options: StagedOption[], prices: Map<string, { trim: StagedTrim, market: string, configurator?: number, showroom?: number }> }} StagedCar
  */
 
@@ -335,9 +336,10 @@ export function planImport(files, db, answers) {
       brandId,
       market: priced ? market : null,
       unpriced: 0,
+      hidden: 0,
     };
     brand.models.forEach((model, index) => stageCar(side, model, index));
-    sayUnpriced(side);
+    sayPrices(side);
   }
   for (const key of Object.keys(answers.brands)) {
     if (!files.brands.some((b) => b.id === key)) {
@@ -423,7 +425,7 @@ export function planImport(files, db, answers) {
     stageDocument(car, model.car);
     for (const g of model.car.grades ?? []) {
       const trim = car.trims.find((t) => t.legacyKey === g.id);
-      if (trim) stagePrice(side, car, trim, g.price, `${label}, trim ${g.id}`);
+      if (trim) stagePrice(side, car, trim, model.car, g.price, `${label}, trim ${g.id}`);
     }
   }
 
@@ -481,11 +483,20 @@ export function planImport(files, db, answers) {
     ]);
   }
 
-  /** @param {Side} side @param {StagedCar} car @param {StagedTrim} trim @param {string | number | null | undefined} price @param {string} label */
-  function stagePrice(side, car, trim, price, label) {
+  /**
+   * A trim's price in the configurator. A car that hides its prices (ui.showPrice is false) has a filler
+   * there that no visitor sees: it is counted, never read, and never compared with the showroom's.
+   * @param {Side} side @param {StagedCar} car @param {StagedTrim} trim @param {Car} source
+   * @param {string | number | null | undefined} price @param {string} label
+   */
+  function stagePrice(side, car, trim, source, price, label) {
     const amount = readPrice(price);
     if (amount === null) return;
     report.counts["trim prices"].found += 1;
+    if (source.ui?.showPrice === false) {
+      side.hidden += 1;
+      return;
+    }
     if (amount === undefined) {
       unmapped.push(`${label}: the price ${JSON.stringify(price)} can't be read as an amount`);
       return;
@@ -513,7 +524,12 @@ export function planImport(files, db, answers) {
   }
 
   /** @param {Side} side */
-  function sayUnpriced({ brand, unpriced }) {
+  function sayPrices({ brand, unpriced, hidden }) {
+    if (hidden > 0) {
+      notes.push(
+        `${brand.id}: ${hidden} ${hidden === 1 ? "price is" : "prices are"} hidden in the configurator, so ${hidden === 1 ? "it was" : "they were"} not brought in`,
+      );
+    }
     if (unpriced === 0) return;
     needsOwner.push(
       `${brand.id}: ${unpriced} prices have no market or currency in today's data, so they are not imported. Say which market they are for (configuratorMarket)`,
@@ -553,7 +569,14 @@ export function planImport(files, db, answers) {
       );
     }
     /** @type {Side} */
-    const side = { brand, brandKey: parent, brandId, market: known ? market : null, unpriced: 0 };
+    const side = {
+      brand,
+      brandKey: parent,
+      brandId,
+      market: known ? market : null,
+      unpriced: 0,
+      hidden: 0,
+    };
     let index = files.brands.find((b) => b.id === parent)?.models.length ?? 0;
     for (const model of brand.models) {
       const car = cars.get(`${parent}/${model.id}`);
@@ -565,7 +588,7 @@ export function planImport(files, db, answers) {
         );
       } else joinCar(side, model, car);
     }
-    sayUnpriced(side);
+    sayPrices(side);
   }
 
   /**
@@ -615,7 +638,7 @@ export function planImport(files, db, answers) {
         continue;
       }
       if (g.label !== trim.row.name_en) differs(`${at}, name: "${trim.row.name_en}", "${g.label}"`);
-      if (car.open) stagePrice(side, car, trim, g.price, `${label}, ${at}`);
+      if (car.open) stagePrice(side, car, trim, source, g.price, `${label}, ${at}`);
     }
     for (const t of first.grades ?? []) {
       if (!(source.grades ?? []).some((g) => g.id === t.id))
@@ -917,6 +940,13 @@ export function planImport(files, db, answers) {
 
     for (const p of from.prices.filter((x) => x.model_id === key && x.option_id === null)) {
       const hit = trims.get(p.trim_id);
+      if (p.amount === 0) {
+        report.counts["trim prices"].found += 1;
+        unmapped.push(
+          `${name}, trim ${p.trim_id}: its ${p.market_code} price is 0, which is no price`,
+        );
+        continue;
+      }
       // A price both sources hold is one price.
       if (!hit?.car.prices.has(`${hit.trim.row.id}|${p.market_code}`)) {
         report.counts["trim prices"].found += 1;
@@ -1015,7 +1045,9 @@ export function planImport(files, db, answers) {
           const here = prices.filter((p) => p.market_code === market);
           const amounts = new Set(here.map((p) => p.amount));
           const [amount] = amounts;
-          if (amount === undefined || amounts.size > 1 || here.length < rules.length) {
+          if (amounts.has(0)) {
+            unmapped.push(`${at}: its ${market} price is 0, which is no price`);
+          } else if (amount === undefined || amounts.size > 1 || here.length < rules.length) {
             unmapped.push(
               `${at}: its ${market} price differs from trim to trim. The Engine holds one price for the whole car`,
             );
@@ -1047,6 +1079,8 @@ export function planImport(files, db, answers) {
   }
 
   // ----- write it all down -----
+  /** brand | market | source -> how many trim prices. @type {Map<string, number>} */
+  const priceSources = new Map();
   for (const car of cars.values()) {
     if (!car.open) continue;
     put("models", "models", car.label, car.row, car.before, [
@@ -1115,6 +1149,9 @@ export function planImport(files, db, answers) {
         );
       }
       if (amount === undefined) continue;
+      const source = amount === p.configurator ? "the configurator" : "the showroom";
+      const kind = `${car.brandKey}|${p.market}|${source}`;
+      priceSources.set(kind, (priceSources.get(kind) ?? 0) + 1);
       const before = db.trimPrices.find(
         (x) => x.trim_id === p.trim.row.id && x.market_code === p.market,
       );
@@ -1173,6 +1210,11 @@ export function planImport(files, db, answers) {
     notes.push(
       `${inserts.brand_markets.length} markets are added, not live. The public can't see them; staff will see them in the admin's market menu`,
     );
+  }
+
+  for (const [kind, n] of priceSources) {
+    const [brand, market, source] = kind.split("|");
+    notes.push(`${brand}: ${n} trim ${n === 1 ? "price" : "prices"} in ${market}, from ${source}`);
   }
 
   // ----- what is left over -----

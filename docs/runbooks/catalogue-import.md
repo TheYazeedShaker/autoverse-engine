@@ -72,6 +72,8 @@ Log events: `catalogue_check_stored` (commit and counts), `catalogue_check_faile
 
 - **Ids.** Every key of today's data goes into `legacy_ids` exactly as it is written now, `ops.frame_keys` names included. The Engine's slug is the same word where it is valid; a trim, colour or interior id is turned into one (`Pearl_White` is `ext-pearl-white`; an interior starts with `int-`).
 - **Which source wins.** The configurator, for names, swatches and which trim offers what. The showroom, for what only it knows: coming soon, the Enhanced link, fuel, "can't be ordered", option prices.
+- **Hidden prices.** A car whose file says `ui.showPrice: false` has a filler price that no visitor sees. It is not imported and never counts as a disagreement: the showroom's price for that market comes in. The report says once per brand how many were hidden.
+- **A price of 0** is never imported. The showroom's price is its newest row that has started; if that row is 0 it is listed as left out, and no older row takes its place.
 - **One figure in two currencies** is a price copied, not two prices: the second is left out and listed.
 - **Arabic names.** A car has none today, so its English name stands in until you give one or somebody writes it in the Engine.
 - **The settings document** is the car's whole file, so anything without a column of its own is kept.
