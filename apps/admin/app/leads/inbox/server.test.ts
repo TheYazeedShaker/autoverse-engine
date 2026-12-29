@@ -17,8 +17,13 @@ import { createFakeStack, type FakeStack } from "../../../e2e/fake-stack/server.
 import * as session from "../../../e2e/fake-stack/session";
 import { failureCopy, NOTE_MAX_LENGTH } from "./copy";
 import type { ExportAnswer } from "./export-file";
-import { readInbox, readLead, type LeadDetailRow, type LeadsPage } from "./inbox-read";
-import { INBOX_PAGE_SIZE, parseInboxQuery } from "./query";
+import {
+  NEW_READ_SIZE,
+  readLead,
+  readNewLeads,
+  type LeadDetailRow,
+  type LeadsPage,
+} from "./inbox-read";
 
 const next = vi.hoisted(() => ({ jar: new Map<string, string>(), revalidated: [] as string[] }));
 vi.mock("server-only", () => ({}));
@@ -91,7 +96,7 @@ describe("the contract with the database's types", () => {
     expectTypeOf<LeadDetailRow>().toEqualTypeOf<DbLead>();
     expectTypeOf<ExportAnswer>().toEqualTypeOf<LeadExport>();
     expect(NOTE_MAX_LENGTH).toBe(LEAD_NOTE_MAX_LENGTH);
-    expect(INBOX_PAGE_SIZE).toBeLessThanOrEqual(LEADS_MAX_LIMIT);
+    expect(NEW_READ_SIZE).toBe(LEADS_MAX_LIMIT);
   });
 });
 
@@ -99,7 +104,7 @@ describe("the reads", () => {
   it.each(ROLE_ORDER)("%s: as the role table says, and masked", async (role) => {
     await signIn(role);
     const log = vi.fn();
-    const list = await readInbox(client(), parseInboxQuery({}), null, log);
+    const list = await readNewLeads(client(), ALL, {}, log);
     const lead = await readLead(client(), ID, log);
     const allowed = ["superadmin", "ops", "sales", "marketing"].includes(role);
     expect([list.kind, lead.kind]).toEqual(allowed ? ["ok", "ok"] : ["refused", "refused"]);
@@ -109,7 +114,7 @@ describe("the reads", () => {
 
   it("filter by market, and say when the function isn't there, fails or stops masking", async () => {
     await signIn("sales");
-    const read = () => readInbox(client(), parseInboxQuery({}), "QX", vi.fn());
+    const read = () => readNewLeads(client(), { ...ALL, market: "QX" }, {}, vi.fn());
     const list = await read();
     expect(list.kind === "ok" && new Set(list.data.leads.map((l) => l.market_code))).toEqual(
       new Set(["QX"]),

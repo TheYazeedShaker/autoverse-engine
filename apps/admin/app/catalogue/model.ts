@@ -143,10 +143,11 @@ export function goTo(cars: readonly CatalogueCar[], open: ReadonlySet<StaffArea>
   if (open.has("analytics"))
     links.push(...each(c.analytics, c.analyticsNote, (k) => `/analytics?brand=${k}`));
   if (open.has("leads"))
-    links.push(
-      { label: c.leads, note: c.leadsNote, href: "/leads" },
-      ...each(c.older, c.olderNote, (k) => `/leads?tab=older&brand=${k}`),
-    );
+    links.push({
+      label: c.leads,
+      note: c.leadsNote,
+      href: `/leads?brand=${encodeURIComponent(first.brand)}`,
+    });
   links.push({
     label: c.links,
     note: c.linksNote,

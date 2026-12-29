@@ -1,6 +1,6 @@
-// How the new leads' screens write times, in the zone the database counts days in.
+import { LEADS_TIME_ZONE } from "../query";
 
-export const LEADS_TIME_ZONE = "Africa/Cairo";
+// How the leads' screens write times, in the zone the database counts days in.
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -32,5 +32,15 @@ export function shortTime(at: string): string {
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
+  }).format(new Date(at));
+}
+
+/** "28 Dec 2026". */
+export function shortDay(at: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: LEADS_TIME_ZONE,
+    year: "numeric",
+    day: "numeric",
+    month: "short",
   }).format(new Date(at));
 }

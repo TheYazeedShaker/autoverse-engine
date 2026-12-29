@@ -2,7 +2,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { AUTH_TIMEOUT_MS } from "../../lib/auth/config";
 import type { Logger } from "../../lib/log";
-import { OLDER_PAGE_SIZE, type OlderQuery } from "./older-query";
 
 // The older leads (A8's public.admin_legacy_leads; D22 = B), read as the signed-in person. The
 // database checks the person's role itself and masks every phone and email before they leave it, for
@@ -42,24 +41,29 @@ export const OlderLeadRow = z.object({
 });
 export type OlderLead = z.output<typeof OlderLeadRow>;
 
-const OlderLeadRows = z.array(OlderLeadRow).max(OLDER_PAGE_SIZE);
+/** The most one read gives, and the furthest it reaches (older-read.test.ts keeps them in step). */
+export const OLDER_READ_SIZE = 200;
+export const OLDER_MAX_OFFSET = 10_000;
+
+const OlderLeadRows = z.array(OlderLeadRow).max(OLDER_READ_SIZE);
 
 export type OlderResult =
   { kind: "ok"; leads: OlderLead[]; total: number } | { kind: "refused" } | { kind: "failed" };
 
 export async function readOlderLeads(
   supabase: SupabaseClient,
-  query: OlderQuery,
+  { from, to }: { from: string; to: string },
+  offset: number,
   log: Logger,
 ): Promise<OlderResult> {
   try {
     const { data, error } = await supabase
       .rpc("admin_legacy_leads", {
-        p_from: query.from,
-        p_to: query.to,
-        p_brand: query.brand,
-        p_limit: OLDER_PAGE_SIZE,
-        p_offset: (query.page - 1) * OLDER_PAGE_SIZE,
+        p_from: from,
+        p_to: to,
+        p_brand: null,
+        p_limit: OLDER_READ_SIZE,
+        p_offset: offset,
       })
       .retry(false)
       .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
