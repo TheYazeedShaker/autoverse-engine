@@ -176,6 +176,8 @@ export const carsCopy = {
     analyticsNote: "visits and colours",
     leads: "Leads",
     leadsNote: "this brand",
+    brochures: "Brochures",
+    brochuresNote: "published, in progress or not started",
     links: "Links to hand out",
     linksNote: "configurators and website code",
     where: "Where it's shown",

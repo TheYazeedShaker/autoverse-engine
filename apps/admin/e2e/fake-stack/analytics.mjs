@@ -5,6 +5,11 @@ import { FIGURE_CARS } from "./catalogue.mjs";
 
 const DAY_MS = 86_400_000;
 const dayAt = (time) => new Date(time).toISOString().slice(0, 10);
+/** Cairo's clock, read as if it were UTC: the page asks up to today in Cairo, which starts before UTC's. */
+const cairoNow = () =>
+  Date.parse(
+    `${new Date().toLocaleString("sv-SE", { timeZone: "Africa/Cairo" }).replace(" ", "T")}Z`,
+  );
 
 const MODELS = [
   { brand_id: "fxa", model_id: "alpha-01", weight: 40, usedRate: 0.02 },
@@ -26,7 +31,7 @@ export const historyStart = (now = Date.now()) => dayAt(now - 100 * DAY_MS);
 function daily(from, to) {
   const rows = [];
   const start = historyStart();
-  const today = dayAt(Date.now());
+  const today = dayAt(cairoNow());
   for (let t = Date.parse(`${from}T00:00:00Z`); t <= Date.parse(`${to}T00:00:00Z`); t += DAY_MS) {
     const day = dayAt(t);
     if (day < start || day > today) continue;
@@ -153,7 +158,7 @@ export const ANALYTICS_READS = {
     area: "system",
     rows: ({ p_from, p_to }) => {
       const start = Date.parse(`${p_from}T00:00:00Z`);
-      const end = Math.min(Date.parse(`${p_to}T00:00:00Z`) + DAY_MS, Date.now());
+      const end = Math.min(Date.parse(`${p_to}T00:00:00Z`) + DAY_MS, cairoNow());
       const step = p_to > dayAt(start + DAY_MS) ? DAY_MS : DAY_MS / 24;
       const rows = [];
       for (let t = start, i = 0; t < end; t += step, i++) {

@@ -44,6 +44,7 @@ import { readGrants } from "./grants.mjs";
 import { adminLegacyLeads, legacyLeads } from "./legacy-leads.mjs";
 import { adminPriceBook } from "./price-book.mjs";
 import { newLeadsFake } from "./new-leads.mjs";
+import { answerBrochures, OPEN_LIST } from "./brochures.mjs";
 import { answerQuery } from "./page-visits.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
 import { staffAdminFake } from "./staff-admin.mjs";
@@ -82,6 +83,8 @@ export function createFakeStack() {
     distributionOn: false, // admin_distribution (A17), off by default as on the live project
     protectionOn: false, // admin_protection (A19), likewise
     live: "normal", // today's configurator server: normal, empty, down, slow, starting, or not-enforced
+    brochuresOn: false, // admin_brochures, off as on the live project
+    brochures: "normal", // what admin_brochures answers: normal, empty, down, missing or slow
     pageVisitsOn: false, // admin_page_visits, its second tab's own flag, off as on the live project
     pageVisits: "normal", // what PostHog's query API answers: normal, empty or down
     clientsOn: false, // admin_clients (A16), off by default as on the live project
@@ -138,6 +141,8 @@ export function createFakeStack() {
     state.live = "normal";
     state.lateReads = "missing";
     state.carReads = "missing";
+    state.brochuresOn = false;
+    state.brochures = "normal";
     state.pageVisitsOn = false;
     state.pageVisits = "normal";
     state.sections = "normal";
@@ -417,6 +422,7 @@ export function createFakeStack() {
       return send(res, 200, {
         featureFlags: {
           admin_portal: state.flagOn && b.distinct_id === "admin-portal",
+          admin_brochures: state.brochuresOn && b.distinct_id === "admin-portal",
           admin_page_visits: state.pageVisitsOn && b.distinct_id === "admin-portal",
           admin_cars: state.carsOn && b.distinct_id === "admin-portal",
           admin_distribution: state.distributionOn && b.distinct_id === "admin-portal",
@@ -443,6 +449,9 @@ export function createFakeStack() {
       return send(res, answer.status, answer.body);
     }
 
+    // ---- the brochure site's open list
+    if (p === "/data/brochures/open-list.json" && m === "GET") return send(res, 200, OPEN_LIST);
+
     // ---- control
     if (p.startsWith("/__control/")) {
       const b = m === "POST" ? await body(req) : {};
@@ -466,6 +475,11 @@ export function createFakeStack() {
         if ("late" in b) state.lateReads = b.late;
         if ("cars" in b) state.carReads = b.cars;
         return send(res, 200, { analyticsOn: state.analyticsOn, mode: state.analytics });
+      }
+      if (p === "/__control/brochures") {
+        if ("enabled" in b) state.brochuresOn = Boolean(b.enabled);
+        if ("mode" in b) state.brochures = b.mode;
+        return send(res, 200, { brochuresOn: state.brochuresOn, mode: state.brochures });
       }
       if (p === "/__control/page-visits") {
         if ("enabled" in b) state.pageVisitsOn = Boolean(b.enabled);
@@ -934,6 +948,16 @@ export function createFakeStack() {
     // The new leads (A9), read directly and through admin-mutate.
     if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && newLeads.handles(p.slice(13))) {
       const answer = newLeads.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
+    }
+    // The Brochures page's read (A26), while that page is on.
+    if (state.brochuresOn && p === "/rest/v1/rpc/admin_brochures" && m === "POST") {
+      const role = claims && staffRole(claims);
+      const allowed =
+        grants[roleOf(claims)].canExecute("public.admin_brochures") &&
+        mayAccess(matrix, role, "brochures", "r");
+      if (state.brochures === "slow") await new Promise((done) => setTimeout(done, 1500));
+      const answer = answerBrochures(state.brochures, await body(req), Boolean(allowed));
       return send(res, answer.status, answer.body);
     }
     // The Cars pages' reads (A12).
