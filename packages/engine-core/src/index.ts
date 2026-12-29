@@ -98,6 +98,19 @@ export {
   READ_RPC_MAX_DAYS,
 } from "./database.read-rpcs.types";
 export type {
+  CatalogueCar,
+  CatalogueCarRow,
+  CatalogueCars,
+  CatalogueOption,
+  CataloguePicture,
+  CataloguePrice,
+  CatalogueReadFunctions,
+  CatalogueSpecRow,
+  CatalogueSpecTab,
+  CatalogueStats,
+  CatalogueTrim,
+} from "./database.catalogue-reads.types";
+export type {
   AccountsCurrency,
   BillingCycle,
   ClientDetail,
