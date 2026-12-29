@@ -112,10 +112,13 @@ export type {
   CataloguePicture,
   CataloguePrice,
   CatalogueReadFunctions,
+  CatalogueSide,
+  CatalogueSides,
   CatalogueSpecRow,
   CatalogueSpecTab,
   CatalogueStats,
   CatalogueTrim,
+  CatalogueTrimPrice,
 } from "./database.catalogue-reads.types";
 export type {
   AccountsCurrency,

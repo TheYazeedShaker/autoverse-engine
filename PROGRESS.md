@@ -15,6 +15,10 @@
   - **Next:** new and older leads in one list; then the Overview by role.
 - 2026-12-29: A11: the planner takes no figure from the showroom (G-db), branch `feat/planner-no-showroom`, one PR into `main`. A tool and its tests only.
   - **Owner's decision:** the showroom's data is display data. Only its ids are used, for the crosswalk. `priceFrom` is gone from the answers file. A price this import didn't write is never changed.
+- 2026-12-29: A12, the second part of the database: where a price came from, and each market side (G-db + `security-review`), branch `feat/catalogue-sides`, one PR into `main`, database and types only; **merging applies it to the live project**, so it waits for the owner's yes.
+  - **Built** (migration `20261231130000_catalogue_sides.sql`, test 0052): `trim_prices` gains `is_official`, `source_url` and `seen_on`; an unofficial price is for staff only, by a restrictive policy and in `showroom_catalog`; one new read, `admin_catalogue_sides`; the two Cars reads and the import's snapshot say where a price came from.
+  - **Not here:** brochure state (its own read, `admin_brochures`) and protection (asked of the configurator server, because the database alone can be wrong).
+  - **Next:** the owner runs `docs/runbooks/a12-catalogue-sides-precheck.sql`; then the pages that show it, and only then the unofficial prices are loaded.
 - 2026-12-29: the market, on Analytics and the Overview (owner's request; A6, A19b, G-ui), branch `feat/market-on-figures`, one PR into `main`. UI only: no migration, no function, no flag.
   - **Built** (`apps/admin/lib/cars/`): the top bar's market now changes every figure, chart and list kept by car or brand, from rows already read and `admin_catalogue_links`. Brand and car names open the Catalogue (role and `admin_cars` permitting). `/analytics` takes `?brand=<slug>` and `?car=<id>`. Cars are ranked by use, with opens second; the Overview starts with Used.
   - **Can't be split:** page speed, one car's days, and on the second tab all but the lists of pages. Each says so beside itself.

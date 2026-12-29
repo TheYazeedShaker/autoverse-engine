@@ -9,6 +9,7 @@ import a15 from "../../../supabase/migrations/20261230100000_commercial_reads.sq
 import a19b from "../../../supabase/migrations/20261230120000_analytics_gaps.sql?raw";
 import a12 from "../../../supabase/migrations/20261231100000_catalogue_reads.sql?raw";
 import carMarkets from "../../../supabase/migrations/20261231120000_analytics_car_markets.sql?raw";
+import a12Sides from "../../../supabase/migrations/20261231130000_catalogue_sides.sql?raw";
 import { INVOICES_MAX_LIMIT, INVOICES_MAX_OFFSET } from "./database.commercial-reads.types";
 import { CATALOGUE_WRITE_RPCS, LEAD_WRITE_RPCS } from "./database.types";
 import {
@@ -24,7 +25,7 @@ import {
 } from "./database.read-rpcs.types";
 
 // The migrations that create the read RPCs, read as one text.
-const migration = `${a5}\n${a8}\n${a10}\n${a6}\n${a9}\n${a7b}\n${a15}\n${a19b}\n${carMarkets}\n${a12}`;
+const migration = `${a5}\n${a8}\n${a10}\n${a6}\n${a9}\n${a7b}\n${a15}\n${a19b}\n${carMarkets}\n${a12}\n${a12Sides}`;
 
 // Every wrapper's parameters, in order, as the types name them. `satisfies` keeps this list and
 // DatabaseReadFunctions' Args in step: a parameter added to or dropped from either fails typecheck.
@@ -46,6 +47,7 @@ const PARAMS = {
   admin_configurator_config: ["p_model_id", "p_version"],
   admin_catalogue_cars: [],
   admin_catalogue_car: ["p_model_id"],
+  admin_catalogue_sides: ["p_model_id"],
   admin_leads: ["p_market", "p_type", "p_status", "p_from", "p_to", "p_limit", "p_offset"],
   admin_lead: ["p_id"],
   admin_ops_alerts: ["p_limit"],
@@ -70,7 +72,7 @@ const PARAMS = {
 
 /** The parameter names of `create or replace function public.<name>(...)` in the migration. */
 function sqlParams(name: string): string[] {
-  const start = migration.indexOf(`create or replace function public.${name}(`);
+  const start = migration.lastIndexOf(`create or replace function public.${name}(`);
   if (start === -1) return [];
   const open = migration.indexOf("(", start);
   const close = migration.indexOf(")", open);
@@ -90,10 +92,12 @@ describe("staff read RPC types (A5, A6, A7b, A8, A9, A10, A12, A15, A19b)", () =
       ...LEAD_WRITE_RPCS,
       "staff_admin_change_role",
     ];
+    // The public showroom's read is there too, replaced; it isn't a staff read. A function a later
+    // migration replaces is there twice, and its last version is the one checked below.
     const created = [...migration.matchAll(/create or replace function public\.(\w+)\(/g)]
       .map((m) => m[1])
-      .filter((name) => !writes.includes(name ?? ""));
-    expect(created.sort()).toEqual(Object.keys(PARAMS).sort());
+      .filter((name) => !writes.includes(name ?? "") && name !== "showroom_catalog");
+    expect([...new Set(created)].sort()).toEqual(Object.keys(PARAMS).sort());
     for (const [name, params] of Object.entries(PARAMS)) {
       expect(sqlParams(name), name).toEqual([...params]);
     }
@@ -101,7 +105,7 @@ describe("staff read RPC types (A5, A6, A7b, A8, A9, A10, A12, A15, A19b)", () =
 
   it("match each wrapper's area and day cap", () => {
     for (const [name, area] of Object.entries(READ_RPC_AREA)) {
-      const start = migration.indexOf(`create or replace function public.${name}(`);
+      const start = migration.lastIndexOf(`create or replace function public.${name}(`);
       const body = migration.slice(start, migration.indexOf("end $fn$;", start));
       expect(body, name).toContain(`app_auth.require_staff('${area}', 'r')`);
       const cap = (READ_RPC_MAX_DAYS as Record<string, number>)[name];
