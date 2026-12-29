@@ -3,6 +3,7 @@
 // axe at 390, 768 and 1440 px in both themes. Fixture brands and figures only.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { FIGURE_CAR_ID } from "./fake-stack/catalogue.mjs";
 import { control, expectShell, proof, requestLog, signInFully, staffEmail } from "./helpers";
 
 const VIEWER = staffEmail("read_only");
@@ -11,6 +12,9 @@ const region = (page: Page, name: string) => page.getByRole("region", { name, ex
 const figures = (page: Page) => region(page, "Figures for the period");
 const reads = async () => (await requestLog()).filter((r) => r.path.includes("/rpc/admin_")).length;
 const loaded = (page: Page) => expect(region(page, "Most used models")).toBeVisible();
+
+const late = (mode: string) => control("analytics", { late: mode });
+const week = "/analytics?period=7d";
 
 test.beforeEach(async () => {
   await control("reset");
@@ -24,10 +28,10 @@ test("the journey: the figures, a period, one brand and back, other dates, a ref
   await expectShell(page, "Fixture read only, Viewer", "Analytics");
   await loaded(page);
   await expect(figures(page).getByRole("term")).toHaveText([
-    "Sessions",
-    "Opened",
-    "Seen",
     "Used",
+    "Seen",
+    "Opened",
+    "Sessions",
     "Time spent",
   ]);
   await expect(page.getByText("Days are UTC.")).toBeVisible();
@@ -39,8 +43,9 @@ test("the journey: the figures, a period, one brand and back, other dates, a ref
 
   // The chart: another measure, and a day's number on pointing at it.
   const chart = region(page, "Day by day");
-  await chart.getByRole("button", { name: "Used" }).click();
   await expect(chart.getByRole("img", { name: /^Used per day/ })).toBeVisible();
+  await chart.getByRole("button", { name: "Opened" }).click();
+  await expect(chart.getByRole("img", { name: /^Opened per day/ })).toBeVisible();
   await chart.getByRole("img").hover();
   await expect(chart.getByText(/^\d+ \w+: [\d,]+/)).toBeVisible();
   await chart.getByText("Show as a table").click();
@@ -51,7 +56,7 @@ test("the journey: the figures, a period, one brand and back, other dates, a ref
   await expect(models.getByRole("row")).toHaveCount(12);
   await models.getByRole("button", { name: "Show all 13" }).click();
   await expect(models.getByRole("row")).toHaveCount(15);
-  await region(page, "Brands").getByRole("link", { name: "FXA" }).click();
+  await region(page, "Brands").getByRole("link", { name: "Figures for FXA" }).click();
   await expect(page).toHaveURL(/brand=fxa/);
   await expect(page.getByText("Showing FXA only.")).toBeVisible();
   await expect(models.getByRole("row")).toHaveCount(3);
@@ -64,7 +69,7 @@ test("the journey: the figures, a period, one brand and back, other dates, a ref
       .getByText(/vs the previous 7 days$/)
       .first(),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Show all brands" }).click();
+  await page.getByRole("link", { name: "Show every car" }).click();
   await expect(region(page, "Brands")).toBeVisible();
 
   // Other dates; past 93 days the hours say why they aren't there.
@@ -84,11 +89,97 @@ test("the journey: the figures, a period, one brand and back, other dates, a ref
   await expect.poll(reads).toBeGreaterThan(before);
 });
 
-test("a market chosen says the figures cover every one", async ({ page }) => {
-  await signInFully(page, VIEWER, "/analytics");
+const choose = async (page: Page, market: string) => {
   await page.getByRole("button", { name: /^Market: / }).click();
-  await page.getByRole("menuitemradio", { name: "QY" }).click();
-  await expect(page.getByText("These figures cover every market.")).toBeVisible();
+  await page.getByRole("menuitemradio", { name: market }).click();
+};
+/** The figure under a name: the cards are a list of terms. */
+const figure = async (page: Page, name: string) => {
+  const card = figures(page)
+    .locator("dl, div")
+    .filter({ has: page.getByText(name, { exact: true }) });
+  const words = await card.last().innerText();
+  return Number(/^[\d,]+$/m.exec(words)?.[0].replaceAll(",", ""));
+};
+
+test("a market changes every figure and list, and the two add up to all of them", async ({
+  page,
+}) => {
+  await control("cars", { enabled: true, mode: "figures" });
+  await late("normal");
+  await signInFully(page, OPS);
+  await page.goto(week);
+  await loaded(page);
+  const models = region(page, "Most used models");
+  await expect(models.getByRole("button", { name: "Show all 13" })).toBeVisible();
+  const names = ["Used", "Opened", "Sessions", "Test-drive requests"];
+  const all = await Promise.all(names.map((n) => figure(page, n)));
+  // Used ranks the cars: the most opened one is not first.
+  await expect(models.getByRole("row").nth(1)).toContainText("Beta Official");
+  await proof(page, "market-all");
+
+  await choose(page, "QX");
+  await expect(page.getByText("Only cars sold in QX.")).toBeVisible();
+  await expect(models.getByRole("row")).toHaveCount(3);
+  await expect(region(page, "Brands").getByRole("row")).toHaveCount(2);
+  await expect(figures(page).getByText("7,992 of 8,000 checks, last 30 days")).toBeVisible();
+  await expect(
+    region(page, "Day by day").getByRole("img", { name: /^Used per day/ }),
+  ).toBeVisible();
+  await expect(region(page, "When they come").getByText("Busiest")).toBeVisible();
+  await expect(
+    region(page, "Page speed").getByText(/every brand and market together/),
+  ).toBeVisible();
+  const qx = await Promise.all(names.map((n) => figure(page, n)));
+  await proof(page, "market-qx");
+
+  await choose(page, "QY");
+  await expect(page.getByText("Only cars sold in QY.")).toBeVisible();
+  const qy = await Promise.all(names.map((n) => figure(page, n)));
+  expect(all.every((n) => n > 0)).toBe(true);
+  expect(qx.map((n, i) => n + (qy[i] ?? 0))).toEqual(all);
+});
+
+test("names open the Catalogue, and the Catalogue can open one brand or one car", async ({
+  page,
+}) => {
+  await control("cars", { enabled: true, mode: "figures" });
+  await signInFully(page, OPS);
+  await page.goto(week);
+  const models = region(page, "Most used models");
+  await expect(models.getByRole("link", { name: "Alpha 01", exact: true })).toHaveAttribute(
+    "href",
+    `/catalogue?car=${FIGURE_CAR_ID}`,
+  );
+  await expect(
+    region(page, "Brands").getByRole("link", { name: "FXA", exact: true }),
+  ).toHaveAttribute("href", "/catalogue?brand=fxa");
+  await models.getByRole("link", { name: "Figures for Alpha 01" }).click();
+  await expect(page).toHaveURL(new RegExp(`car=${FIGURE_CAR_ID}$`));
+  await expect(page.getByText("Showing Alpha 01 only.")).toBeVisible();
+  await expect(models.getByRole("row")).toHaveCount(2);
+  await expect(page.getByText("These days are kept by brand, not by car")).toBeVisible();
+  await expect(region(page, "Brands")).toHaveCount(0);
+  await page.goto("/analytics?car=ca400000-0000-4000-8000-0000000fffff");
+  await expect(page.getByText("That car couldn't be found in the Catalogue")).toBeVisible();
+
+  // The Catalogue's own switch off: no link leads to a page that isn't there.
+  await control("cars", { enabled: false });
+  await page.goto(week);
+  await expect(models.getByText("Alpha 01")).toBeVisible();
+  await expect(models.getByRole("link", { name: "Alpha 01", exact: true })).toHaveCount(0);
+});
+
+test("finance, which can't open the Catalogue, is told the figures cover every market", async ({
+  page,
+}) => {
+  await control("cars", { enabled: true, mode: "figures" });
+  await signInFully(page, staffEmail("finance"), "/analytics");
+  await choose(page, "QY");
+  await expect(page.getByText("your role can't open the Catalogue")).toBeVisible();
+  await expect(region(page, "Most used models").getByRole("row")).toHaveCount(12);
+  await expect(page.locator('main a[href^="/catalogue"]')).toHaveCount(0);
+  expect((await requestLog()).some((r) => r.path.includes("admin_catalogue"))).toBe(false);
 });
 
 test("the picture checks are there for operations, and never asked for a viewer", async ({
@@ -103,9 +194,6 @@ test("the picture checks are there for operations, and never asked for a viewer"
   await expect(figures(page).getByText("9,990 of 10,000 checks, last 30 days")).toBeVisible();
 });
 
-const late = (mode: string) => control("analytics", { late: mode });
-const week = "/analytics?period=7d";
-
 test("official names, test-drive requests and page speed, once the database has them", async ({
   page,
 }) => {
@@ -115,7 +203,7 @@ test("official names, test-drive requests and page speed, once the database has 
   // Without the three functions the page is as it was before them.
   await expect(figures(page).getByRole("term")).toHaveCount(6);
   await expect(region(page, "Page speed")).toHaveCount(0);
-  await expect(region(page, "Brands").getByRole("link", { name: "FXA" })).toBeVisible();
+  await expect(region(page, "Brands").getByText(/^FXA/)).toBeVisible();
 
   await late("normal");
   await page.getByRole("button", { name: "Refresh" }).click();
@@ -125,12 +213,12 @@ test("official names, test-drive requests and page speed, once the database has 
   const models = region(page, "Most used models");
   await expect(models.getByText("Alpha One")).toBeVisible();
   await expect(models.getByText("Alpha 02")).toBeVisible(); // no official name
-  await region(page, "Brands").getByRole("link", { name: "Fixture A" }).click();
+  await region(page, "Brands").getByRole("link", { name: "Figures for Fixture A" }).click();
   await expect(page.getByText("Showing Fixture A only.")).toBeVisible();
   // One brand's requests; the speed stays every brand's, and says so.
   await expect(figures(page).getByText("56", { exact: true })).toBeVisible();
   const speed = region(page, "Page speed");
-  await expect(speed.getByText(/every brand together/)).toBeVisible();
+  await expect(speed.getByText(/every brand and market together/)).toBeVisible();
   await expect(
     speed.getByText(/^The middle page was fast in \d of 6 recorded days\./),
   ).toBeVisible();
@@ -210,6 +298,7 @@ for (const [width, height] of [
         }) => {
           await page.emulateMedia({ reducedMotion: "reduce", colorScheme });
           await late(mode);
+          if (mode === "normal") await control("cars", { enabled: true, mode: "figures" });
           await signInFully(page, OPS, "/analytics");
           await loaded(page);
           await expect(page.getByText("Busiest: Thursday")).toBeVisible();

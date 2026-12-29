@@ -51,23 +51,16 @@ export const FailedLine = ({ children }: { children: ReactNode }) => (
 );
 
 /** 0 to 100 as a bar; a little of it always shows when there is something. */
-export function Bar({ value, inner }: { value: number; inner?: number }) {
-  const width = (n: number) => `${n > 0 ? Math.min(100, Math.max(1.5, n)) : 0}%`;
+export function Bar({ value }: { value: number }) {
   return (
     <span
       aria-hidden="true"
       className="bg-admin-line relative block h-2 w-full overflow-hidden rounded-full"
     >
       <span
-        className={`absolute inset-y-0 start-0 rounded-full ${inner === undefined ? "bg-admin-ink" : "bg-admin-ink/40"}`}
-        style={{ width: width(value) }}
+        className="bg-admin-ink absolute inset-y-0 start-0 rounded-full"
+        style={{ width: `${value > 0 ? Math.min(100, Math.max(1.5, value)) : 0}%` }}
       />
-      {inner === undefined ? null : (
-        <span
-          className="bg-admin-ink absolute inset-y-0 start-0 rounded-full"
-          style={{ width: width(inner) }}
-        />
-      )}
     </span>
   );
 }

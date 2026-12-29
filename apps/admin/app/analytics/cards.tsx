@@ -1,6 +1,9 @@
 import { KpiCard } from "@autoverse/ui";
 import Link from "next/link";
+import { NameLink } from "../../components/name-link";
+import type { Directory } from "../../lib/cars/directory";
 import type { Loaded } from "../../lib/overview/read";
+import { marketName } from "../../lib/shell/markets";
 import { analyticsCopy as copy } from "./copy";
 import {
   changeOf,
@@ -69,8 +72,7 @@ export function Kpis({
   const change = (a: number | null, b: number | null) => changeOf(a, b, comparable);
   return (
     <>
-      {card("sessions", num(now.sessions), change(now.sessions, before.sessions))}
-      {card("opened", num(now.opens), change(now.opens, before.opens))}
+      {card("used", num(now.used), change(now.used, before.used))}
       <KpiCard
         label={copy.kpis.seen.label}
         value={now.seen === null ? copy.missing : num(now.seen)}
@@ -83,7 +85,8 @@ export function Kpis({
         }
         help={help("seen")}
       />
-      {card("used", num(now.used), change(now.used, before.used))}
+      {card("opened", num(now.opens), change(now.opens, before.opens))}
+      {card("sessions", num(now.sessions), change(now.sessions, before.sessions))}
       {card("time", duration(now.usedSeconds), change(now.usedSeconds, before.usedSeconds))}
     </>
   );
@@ -190,9 +193,9 @@ export function DaysTable({ days, before }: { days: readonly Day[]; before: read
             <tr>
               {[
                 copy.daily.day,
-                copy.kpis.opened.label,
-                copy.kpis.seen.label,
                 copy.kpis.used.label,
+                copy.kpis.seen.label,
+                copy.kpis.opened.label,
                 copy.kpis.sessions.label,
               ].map((h, i) => (
                 <th
@@ -215,12 +218,12 @@ export function DaysTable({ days, before }: { days: readonly Day[]; before: read
                   <span className="max-md:hidden">{fullDay(d.day)}</span>
                   <span className="md:hidden">{dayWords(d.day)}</span>
                 </th>
-                {cell(d.opens)}
-                {cell(d.seen)}
                 {cell(d.used)}
+                {cell(d.seen)}
+                {cell(d.opens)}
                 {cell(d.sessions)}
                 <td className={`${CELL} ${NUMBER} text-admin-ink-muted max-md:hidden`}>
-                  {before[i]?.opens == null ? copy.missing : num(before[i].opens)}
+                  {before[i]?.used == null ? copy.missing : num(before[i].used)}
                 </td>
               </tr>
             ))}
@@ -264,6 +267,7 @@ export function GroupTable({
   comparable,
   query,
   names,
+  directory,
   days,
 }: {
   by: "brand" | "model";
@@ -272,57 +276,66 @@ export function GroupTable({
   comparable: boolean;
   query: AnalyticsQuery;
   names: Names;
-  /** A brand's opens per day; null when the days couldn't be read. */
-  days?: (brandId: string) => readonly (number | null)[] | null;
+  directory: Directory;
+  /** Uses per day of a brand (its address value); null when they can't be shown. */
+  days?: (brand: string) => readonly (number | null)[] | null;
 }) {
   const words = by === "brand" ? copy.brands : copy.models;
   const id = `analytics-${by}s`;
-  const rows = groups(by, now, before, comparable);
-  const most = Math.max(1, ...rows.map((r) => r.opens));
+  const rows = groups(by, now, before, comparable, directory.brandParam);
+  const most = Math.max(1, ...rows.map((r) => r.used));
   const spark = by === "brand" && query.days > 1;
-  const total = rows.reduce((n, r) => n + r.opens, 0);
+  const total = rows.reduce((n, r) => n + r.used, 0);
   const side = "max-md:hidden";
 
   const draw = (r: GroupFigures) => {
-    const brand = names.brand(r.brandId);
+    const own = names.brand(r.brandId);
+    const brand = by === "brand" ? (directory.sharedBrand(r.brandId) ?? own) : own;
     const name = r.modelId === null ? brand : names.model(r.brandId, r.modelId);
-    const values = spark ? days?.(r.brandId) : null;
+    const market = r.modelId === null ? null : directory.sideMarket(r.brandId, r.modelId);
+    const values = spark ? days?.(directory.brandParam(r.brandId)) : null;
     return (
       <tr key={`${r.brandId}/${r.modelId ?? ""}`} className="border-admin-line border-t">
         <th scope="row" className={`${CELL} text-start font-semibold break-words`}>
-          {by === "brand" ? (
-            <Link
-              href={analyticsHref(query, r.brandId)}
-              prefetch={false}
-              className="focus-visible:outline-admin-focus inline-flex min-h-11 min-w-11 items-center rounded-sm underline underline-offset-4 focus-visible:outline-2"
-            >
-              {name}
-            </Link>
-          ) : (
-            name
-          )}
-          {by === "model" && !query.brand ? (
-            <span className="text-admin-ink-muted text-xs font-normal"> · {brand}</span>
+          <NameLink
+            name={name}
+            href={
+              r.modelId === null
+                ? directory.brandHref(r.brandId)
+                : directory.carHref(r.brandId, r.modelId)
+            }
+          />
+          {by === "model" && !query.brand && !query.car ? (
+            <span className="text-admin-ink-muted text-xs font-normal">
+              {" · "}
+              <NameLink name={brand} href={directory.brandHref(r.brandId)} />
+            </span>
+          ) : null}
+          {market ? (
+            <span className="text-admin-ink-muted text-xs font-normal">
+              {" "}
+              · {marketName(market)}
+            </span>
           ) : null}
           <span className={`block text-xs md:hidden ${trendInk(r.change)}`}>
             {shortChange(r.change)}
           </span>
         </th>
-        <td className={`${CELL} ${NUMBER}`}>{num(r.opens)}</td>
-        <td className={`${CELL} ${side} w-1/5`}>
+        <td className={`${CELL} ${NUMBER} font-semibold`}>{num(r.used)}</td>
+        <td className={`${CELL} ${side} w-1/6`}>
           <span className="flex items-center gap-2">
-            <Bar value={(r.opens / most) * 100} inner={(r.used / most) * 100} />
+            <Bar value={(r.used / most) * 100} />
             <span className="text-admin-ink-muted w-10 shrink-0 text-end text-xs tabular-nums">
-              {percent(total > 0 ? (r.opens / total) * 100 : null)}
+              {percent(total > 0 ? (r.used / total) * 100 : null)}
             </span>
           </span>
         </td>
-        <td className={`${CELL} ${NUMBER} ${side}`}>
+        <td className={`${CELL} ${NUMBER} ${side}`}>{percent(r.usedRate)}</td>
+        <td className={`${CELL} ${NUMBER} max-lg:hidden`}>
           {r.seen === null ? copy.missing : num(r.seen)}
         </td>
-        <td className={`${CELL} ${NUMBER}`}>{num(r.used)}</td>
-        <td className={`${CELL} ${NUMBER} max-md:pe-4`}>{percent(r.usedRate)}</td>
-        <td className={`${CELL} ${NUMBER} ${side}`}>{duration(r.visitSeconds)}</td>
+        <td className={`${CELL} ${NUMBER} text-admin-ink-muted`}>{num(r.opens)}</td>
+        <td className={`${CELL} ${NUMBER} max-lg:hidden`}>{duration(r.visitSeconds)}</td>
         {spark ? (
           <td className={`${CELL} w-1/6 max-lg:hidden`}>
             {values ? <Spark values={values} /> : copy.missing}
@@ -330,6 +343,21 @@ export function GroupTable({
         ) : null}
         <td className={`${CELL} ${NUMBER} ${side} whitespace-nowrap ${trendInk(r.change)}`}>
           {shortChange(r.change)}
+        </td>
+        <td className={`${CELL} text-end`}>
+          <Link
+            href={analyticsHref(
+              query,
+              r.modelId === null
+                ? { brand: directory.brandParam(r.brandId) }
+                : { car: directory.carParam(r.brandId, r.modelId) },
+            )}
+            prefetch={false}
+            aria-label={copy.models.figuresOf(name)}
+            className="admin-link inline-flex min-h-11 min-w-11 items-center justify-end text-xs"
+          >
+            {copy.models.figures}
+          </Link>
         </td>
       </tr>
     );
@@ -350,14 +378,17 @@ export function GroupTable({
           <thead>
             <tr>
               {head(by === "brand" ? copy.brands.brand : copy.models.model, "text-start")}
-              {head(copy.kpis.opened.label, "text-end")}
-              {head(copy.models.share, `text-start ${side}`)}
-              {head(copy.kpis.seen.label, `text-end ${side}`)}
               {head(copy.kpis.used.label, "text-end")}
-              {head(copy.models.rate, "text-end max-md:pe-4")}
-              {head(copy.models.time, `text-end ${side}`)}
+              {head(copy.models.share, `text-start ${side}`)}
+              {head(copy.models.rate, `text-end ${side}`)}
+              {head(copy.kpis.seen.label, "text-end max-lg:hidden")}
+              {head(copy.kpis.opened.label, "text-end")}
+              {head(copy.models.time, "text-end max-lg:hidden")}
               {spark ? head(copy.brands.overTime, "text-start max-lg:hidden") : null}
               {head(copy.models.trend, `text-end ${side}`)}
+              <th scope="col" className={HEAD}>
+                <span className="sr-only">{copy.models.figures}</span>
+              </th>
             </tr>
           </thead>
           {rows.length > first.length ? (
@@ -366,7 +397,7 @@ export function GroupTable({
               rest={rows.slice(first.length).map(draw)}
               more={copy.models.all(rows.length)}
               fewer={copy.models.fewer}
-              columns={8}
+              columns={9}
             />
           ) : (
             <tbody>{first}</tbody>

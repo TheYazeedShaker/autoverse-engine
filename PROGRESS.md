@@ -1,3 +1,7 @@
+- 2026-12-29: the market, on Analytics and the Overview (owner's request; A6, A19b, G-ui), branch `feat/market-on-figures`, one PR into `main`. UI only: no migration, no function, no flag.
+  - **Built** (`apps/admin/lib/cars/`): the top bar's market now changes every figure, chart and list kept by car or brand, from rows already read and `admin_catalogue_links`. Brand and car names open the Catalogue (role and `admin_cars` permitting). `/analytics` takes `?brand=<slug>` and `?car=<id>`. Cars are ranked by use, with opens second; the Overview starts with Used.
+  - **Can't be split:** page speed, one car's days, and on the second tab all but the lists of pages. Each says so beside itself.
+  - **Next:** finance can't read which market a car is in, and days are kept by brand: a small database PR gives both.
 - 2026-12-29: A12, the real catalogue (G-ui), branch `feat/catalogue-real`, one PR into `main`. UI only: no migration, no function. Behind `admin_cars`.
   - **Built:** the cars by brand (cards or table, search, sort, "What still needs work"), the brands, one brand, one car with its Setup and Interactions, and the links to hand out. The top bar's market filters all of it. Use, health and clients come from the existing reads, only for a role that may call them. Shared: `DisclosureCard`, `CopyButton`, a neutral car in `CarImageFrame`, a touch size of `SegmentedToggle`, `DenseTable` inside a section.
   - **Left out:** what the showroom's display data says (option prices, coming soon, Enhanced link, fuel).

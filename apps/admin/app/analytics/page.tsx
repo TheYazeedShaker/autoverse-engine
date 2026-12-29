@@ -49,7 +49,7 @@ export default async function AnalyticsPage({
           tabs={TABS.map((id) => ({
             id,
             label: webCopy.tabs[id],
-            href: analyticsHref(query, query.brand, id),
+            href: analyticsHref(query, query, id),
           }))}
           current={tab}
           link={Link}
@@ -59,7 +59,7 @@ export default async function AnalyticsPage({
         <>
           <PeriodPicker query={query} tab="visits" />
           <p className="text-dense font-semibold">{rangeWords(query)}</p>
-          <WebVisits query={query} />
+          <WebVisits staff={staff} query={query} />
         </>
       ) : (
         <Analytics staff={staff} query={query} />

@@ -35,6 +35,14 @@ export const webCopy = {
   buttons: "Button clicked",
   trend: "Trend",
   all: "All together",
+  everyCar: "every car and market",
+  wholeVisits:
+    "These four cover every car and market: one visit can open several cars' pages, so it can't be given to one.",
+  noPages: "No page of what you chose was visited in this period.",
+  otherPages: (n: number) =>
+    n === 1
+      ? "1 page isn't about one car in the Catalogue, so it is only under every car and All markets."
+      : `${n} pages aren't about one car in the Catalogue, so they are only under every car and All markets.`,
   tableHelp:
     "The number of visits in which it happened. A visit to several pages counts once in “All together”.",
   brandPage: "Brand page",
