@@ -1,3 +1,6 @@
+- 2026-12-29: finance follows the market, and one car has its own days (A19b, A6, G-ui), branch `feat/analytics-finance-and-car-days`, one PR into `main`. UI only, behind the same flags.
+  - **Built:** on the two reads of `20261231120000_analytics_car_markets.sql`: finance's figures follow the top bar's market on Analytics and the Overview, with no link to the Catalogue; "Day by day" works for one car, and for a brand sold in two markets. A database without the reads gives the page as it was.
+  - **Next:** nothing; it shows as soon as it is deployed.
 - 2026-12-29: the market, on Analytics and the Overview (owner's request; A6, A19b, G-ui), branch `feat/market-on-figures`, one PR into `main`. UI only: no migration, no function, no flag.
   - **Built** (`apps/admin/lib/cars/`): the top bar's market now changes every figure, chart and list kept by car or brand, from rows already read and `admin_catalogue_links`. Brand and car names open the Catalogue (role and `admin_cars` permitting). `/analytics` takes `?brand=<slug>` and `?car=<id>`. Cars are ranked by use, with opens second; the Overview starts with Used.
   - **Can't be split:** page speed, one car's days, and on the second tab all but the lists of pages. Each says so beside itself.

@@ -16,7 +16,7 @@ The home page of the admin: today's KPI cards, recent activity and alerts. Read 
 
 `public.leads` is not counted: no function gives the admin that count yet.
 
-**A chosen market** keeps the cars sold there (`admin_catalogue_links`, the catalogue area; code: `apps/admin/lib/cars/`). The averages and the leads are only counted by brand: if a brand's own cars are in two markets, that card says it can't be split. Finance can't open the Catalogue, so its figures cover every market and the page says so. Failures of these two reads are logged here as `car_markets` and `cars`, for Analytics too.
+**A chosen market** keeps the cars sold there (`admin_catalogue_links`, the catalogue area; code: `apps/admin/lib/cars/`). The averages and the leads are only counted by brand: if a brand's own cars are in two markets, that card says it can't be split. Finance can't open the Catalogue and has `admin_analytics_cars` instead; without it, its figures cover every market and the page says so. Failures of these reads are logged here as `car_markets`, `cars` and `analytics_cars`, for Analytics too.
 
 Brand and car names in the two lists open the Catalogue, for a role that can open it and only while `admin_cars` is on.
 

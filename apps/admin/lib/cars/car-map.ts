@@ -14,12 +14,14 @@ import type { CatalogueCar, CarSide } from "./directory";
 
 // Which market each of the configurator's cars is sold in, and which catalogue car it is: what lets the
 // figures, kept by the configurator's own ids, follow the top bar's market and link to the Catalogue.
-// Two reads of the catalogue area (public.admin_catalogue_links and admin_catalogue_cars), so a role
-// without that area has neither. Read once for each request; nothing is read again until somebody asks.
+// Two reads of the catalogue area (public.admin_catalogue_links and admin_catalogue_cars); a role that reads
+// the figures but not the Catalogue (finance) has the analytics area's own, admin_analytics_cars, which says
+// the market and the names and no more. Read once for each request; nothing is read again until somebody asks.
 
 export type CarMap =
-  | { state: "ok"; sides: CarSide[]; cars: CatalogueCar[] }
-  /** hidden: the role can't open the Catalogue. failed: it couldn't be read, or holds no car yet. */
+  /** opens: the role may open the Catalogue's pages, so its names can be links. */
+  | { state: "ok"; sides: CarSide[]; cars: CatalogueCar[]; opens: boolean }
+  /** hidden: the role may not know where a car is sold. failed: it couldn't be read, or holds no car yet. */
   | { state: "hidden" | "failed" };
 
 /** PostgREST's own row cap: a full answer may have been cut, and a missing car would lose its figures. */
@@ -48,6 +50,58 @@ const Cars = z.object({
   ),
 });
 
+const AnalyticsCars = z
+  .array(
+    z.object({
+      brand_key: z.string(),
+      model_key: z.string(),
+      market_code: z.string().nullable(),
+      car_id: z.string(),
+      car_name: z.string(),
+      brand_slug: z.string(),
+      brand_name: z.string(),
+    }),
+  )
+  .max(ROWS - 1);
+
+/** The same map for somebody who can't open the Catalogue; hidden while the database has no such read. */
+async function readAnalyticsCars(
+  supabase: SupabaseClient,
+  staff: StaffMember,
+  log: Logger,
+): Promise<CarMap> {
+  const allowed = await mayRead(supabase, staff, "analytics", log);
+  if (allowed === null) return { state: "failed" };
+  if (!allowed) return { state: "hidden" };
+  const rows = await rowsOf<z.output<typeof AnalyticsCars>, "missing">(
+    "analytics_cars",
+    AnalyticsCars,
+    log,
+    async () =>
+      await supabase
+        .rpc("admin_analytics_cars")
+        .retry(false)
+        .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
+    "missing",
+  );
+  if (rows === "missing") return { state: "hidden" };
+  if (!rows || rows.length === 0) return { state: "failed" };
+  return {
+    state: "ok",
+    opens: false,
+    cars: [],
+    sides: rows.map((r) => ({
+      id: r.car_id,
+      brandKey: r.brand_key,
+      modelKey: r.model_key,
+      market: r.market_code,
+      brandName: r.brand_name,
+      modelName: r.car_name,
+      brand: { slug: r.brand_slug, name: r.brand_name },
+    })),
+  };
+}
+
 export async function readCarMap(
   supabase: SupabaseClient,
   staff: StaffMember,
@@ -55,7 +109,7 @@ export async function readCarMap(
 ): Promise<CarMap> {
   const allowed = await mayRead(supabase, staff, "catalogue", log);
   if (allowed === null) return { state: "failed" };
-  if (!allowed) return { state: "hidden" };
+  if (!allowed) return readAnalyticsCars(supabase, staff, log);
   const [sides, listed] = await Promise.all([
     rowsOf<z.output<typeof Sides>, "missing">(
       "car_markets",
@@ -86,6 +140,7 @@ export async function readCarMap(
   const byId = new Map(cars.map((c) => [c.id, c]));
   return {
     state: "ok",
+    opens: true,
     cars: cars.map((c) => ({
       id: c.id,
       name: c.name_en,
@@ -122,7 +177,7 @@ export const requestCars = cache(
       map,
       market: choice === ALL_MARKETS ? null : choice,
       // A link to a page that isn't switched on would lead nowhere.
-      linked: map.state === "ok" && cataloguePage,
+      linked: map.state === "ok" && map.opens && cataloguePage,
     };
   },
 );

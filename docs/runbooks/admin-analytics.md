@@ -31,9 +31,9 @@ The top bar's market keeps the cars sold there; the brand or car is in the addre
 - `/analytics?car=<id>`: the Catalogue's car, every side of it;
 - add `&tab=visits` for the brochures and showroom, `&period=today`, `7d`, `30d`, `month` or `lastmonth`, or `&from=2026-12-01&to=2026-12-10`.
 
-A car the Catalogue doesn't have counts in its brand's market when that brand sells in only one. What can't be split says so beside itself: the days for one car (they are kept by brand), page speed (the whole server), and on the second tab everything but the lists of pages. Those pages are matched to cars by the names in their addresses. Models and brands are ranked by use, not by opens.
+A car the Catalogue doesn't have counts in its brand's market when that brand sells in only one. What can't be split says so beside itself: page speed (the whole server), and on the second tab everything but the lists of pages. Those pages are matched to cars by the names in their addresses. Models and brands are ranked by use, not by opens.
 
-Without the catalogue area (finance) a market can't be followed, and one line says so.
+Finance can't open the Catalogue, so it reads each car's market from `admin_analytics_cars` instead, with no links. One car's days, and those of a brand sold in two markets, come from `admin_analytics_car_daily`. Both are in `20261231120000_analytics_car_markets.sql`; a database without them says that finance's figures cover every market, and that days are kept by brand.
 
 ## Log events
 

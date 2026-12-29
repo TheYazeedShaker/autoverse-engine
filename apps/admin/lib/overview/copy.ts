@@ -6,7 +6,7 @@ export const overviewCopy = {
   refresh: "Refresh",
   soldIn: (market: string) => `Only cars sold in ${market}.`,
   everyMarket: {
-    role: "These figures cover every market: your role can't open the Catalogue, which says where each car is sold.",
+    role: "These figures cover every market: where each car is sold isn't shown to your role yet.",
     failed:
       "These figures cover every market: where each car is sold couldn't be read. Refresh to try again.",
   },

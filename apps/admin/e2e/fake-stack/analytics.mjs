@@ -1,6 +1,8 @@
 // The Analytics page's reads (A19b), as A5's wrappers answer: rows that depend on the dates asked for, so
 // a period and the one before it differ. Fixture brands and models only, no real one.
 
+import { FIGURE_CARS } from "./catalogue.mjs";
+
 const DAY_MS = 86_400_000;
 const dayAt = (time) => new Date(time).toISOString().slice(0, 10);
 
@@ -168,6 +170,34 @@ export const ANALYTICS_READS = {
     },
   },
   admin_ops_failing_streaks: { area: "system", rows: () => [] },
+  admin_analytics_cars: {
+    area: "analytics",
+    rows: () =>
+      FIGURE_CARS.map((c) => ({
+        brand_key: c.brand_key,
+        model_key: c.model_key,
+        market_code: c.market_code,
+        car_id: c.model_id,
+        car_name: c.model_name,
+        brand_slug: c.brand_key,
+        brand_name: c.brand_name,
+      })),
+  },
+  admin_analytics_car_daily: {
+    area: "analytics",
+    rows: ({ p_from, p_to, p_brand, p_model }) =>
+      daily(p_from, p_to)
+        .filter((r) => (!p_brand || r.brand_id === p_brand) && (!p_model || r.model_id === p_model))
+        .map(({ brand_id, model_id, day, opens, sessions, seen, used }) => ({
+          brand_id,
+          model_id,
+          day,
+          opens,
+          sessions,
+          seen,
+          used,
+        })),
+  },
   admin_ops_uptime: {
     area: "system",
     rows: () => [
@@ -183,6 +213,9 @@ export const LATE_READS = [
   "admin_analytics_lead_counts",
   "admin_ops_traffic",
 ];
+
+/** The two reads of 20261231120000_analytics_car_markets.sql, later still. */
+export const CAR_READS = ["admin_analytics_cars", "admin_analytics_car_daily"];
 
 /** Whether a call is this page's: the Overview (A6) reads two of the same functions its own way. */
 export function isAnalyticsRead(name, args, url) {

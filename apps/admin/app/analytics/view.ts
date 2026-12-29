@@ -74,6 +74,14 @@ export interface HourCall {
   brand?: string;
   model?: string;
 }
+/** The cars or brands to ask the days of, one by one, because analytics.brand_daily can't tell them apart. */
+export function dayCalls(scope: Scope, sides: readonly CarSide[]): HourCall[] {
+  if (scope.cars) return hourCalls(scope, sides, null) ?? [];
+  return [...new Set(sides.map((s) => s.brandKey))]
+    .filter((brand) => scope.brand(brand) === "some")
+    .map((brand) => ({ brand }));
+}
+
 /** More than this many questions of the raw events for one card is too many. */
 const MAX_HOUR_CALLS = 12;
 

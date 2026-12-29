@@ -287,7 +287,7 @@ const LINKS = [
  * the tests that need the two to meet: two brands in one market, one in the other. gamma-10 isn't here,
  * as a car nobody has copied in yet.
  */
-const FIGURE_CARS = [
+export const FIGURE_CARS = [
   ["fxa", "FXA QX", "QX", "alpha-01", "Alpha One"],
   ["fxa", "FXA QX", "QX", "alpha-02", "Alpha Two"],
   ["fixture-two", "Fixture Two", "QY", "beta", "Beta 9"],
