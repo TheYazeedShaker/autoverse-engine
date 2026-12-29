@@ -20,9 +20,16 @@ import { changeOf, daysOf, testDrivesOf, totalsOf } from "./figures";
 import { FailedLine, Line, Panel } from "./parts";
 import { PeriodPicker } from "./period-picker";
 import { analyticsHref, MAX_HOUR_DAYS, type AnalyticsQuery } from "./query";
-import { readHours, readLeadCounts, readTraffic, readUptime, readVisits } from "./read";
+import {
+  readCarDays,
+  readHours,
+  readLeadCounts,
+  readTraffic,
+  readUptime,
+  readVisits,
+} from "./read";
 import { Speed } from "./speed";
-import { analyticsView, hourCalls } from "./view";
+import { analyticsView, dayCalls, hourCalls } from "./view";
 import { rangeWords } from "./words";
 
 // Analytics (A19b): how the configurators are used, across every brand or for one, from the
@@ -93,9 +100,10 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
   const log = await requestLogger();
   const supabase = await serverClient();
   const at = new Date();
-  const { scope, directory, names } = await analyticsView(staff, query);
-  const [data, uptime, leads] = await Promise.all([
+  const { scope, directory, names, sides } = await analyticsView(staff, query);
+  const [data, carDays, uptime, leads] = await Promise.all([
     readVisits(supabase, query, log),
+    readCarDays(supabase, query, dayCalls(scope, sides), log),
     readUptime(supabase, staff, scope.has, at, log),
     readLeadCounts(supabase, query, log),
   ]);
@@ -144,18 +152,21 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
   const totals = totalsOf(now);
   const { comparable, historyStart } = data;
   const today = dateIn("UTC", at);
-  // The days are kept by brand: a brand that is only partly in what was chosen has none to show.
+  // A brand only partly in what was chosen: its days come car by car, where the database keeps them so.
   const split = [...new Set(data.now.concat(data.before).map((r) => r.brand_id))].filter(
     (b) => scope.brand(b) === "some",
   );
+  const byBrandOnly = carDays === "missing" && (scope.cars !== null || split.length > 0);
+  const ownDays =
+    data.days && carDays && carDays !== "missing"
+      ? [...data.days.filter((r) => scope.brand(r.brand_id) === "all"), ...ours(carDays)]
+      : data.days && carDays === "missing"
+        ? data.days.filter((r) => scope.brand(r.brand_id) === "all")
+        : null;
   const days = (from: string, to: string, brand?: string) =>
-    data.days
+    ownDays
       ? daysOf(
-          data.days.filter(
-            (r) =>
-              scope.brand(r.brand_id) === "all" &&
-              (brand === undefined || directory.brandParam(r.brand_id) === brand),
-          ),
+          ownDays.filter((r) => brand === undefined || directory.brandParam(r.brand_id) === brand),
           from,
           to,
           historyStart,
@@ -196,7 +207,7 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
         <>
           <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
             <Panel id="analytics-daily" title={copy.daily.title} note={copy.daily.legend}>
-              {scope.cars || split.length > 0 ? (
+              {byBrandOnly ? (
                 <Line>
                   {scope.cars
                     ? copy.daily.byBrand
@@ -237,7 +248,7 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
               names={names}
               directory={directory}
               days={(brand) =>
-                split.some((b) => directory.brandParam(b) === brand)
+                byBrandOnly && split.some((b) => directory.brandParam(b) === brand)
                   ? null
                   : (days(query.from, query.to, brand)?.map((d) => d.used) ?? null)
               }

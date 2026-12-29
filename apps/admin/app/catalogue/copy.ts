@@ -144,12 +144,13 @@ export const carsCopy = {
     title: (market: string | null) => (market ? `Brochure, ${market}` : "Brochure"),
     states: {
       published: "Published",
-      in_progress: "In progress",
-      taken_down: "Taken down",
-      /** The website can still have one of its own, so this never says there is none. */
-      none: "Not made in the admin",
+      work: "In progress",
+      down: "Taken down",
+      none: "Not started",
     },
-    on: (state: string, day: string) => `${state} on ${day}`,
+    /** The brochure site couldn't be asked, and it can have one of its own. */
+    unsure: "Not made in the admin",
+    newVersion: "New version in progress",
   },
   brands: {
     title: "Brands",

@@ -12,6 +12,7 @@ import { audienceOf, buttonsOf, leadsTo, pageOf, pagesOf, sectionsOf } from "./f
 import { QUERIES, readWebRows, webConfig, WebReadError, type WebRows } from "./posthog";
 import { EVERYTHING, scopeOf, directoryOf, type CarSide } from "../../../lib/cars/directory";
 import { pageCars } from "./page-cars";
+import { Figures } from "./web-visits";
 import { startOfDay, windowOf } from "./window";
 
 vi.mock("server-only", () => ({}));
@@ -227,8 +228,7 @@ describe("the figures", () => {
     expect(audienceOf("country", [["country ", 30]])).toEqual([]);
   });
 
-  it("draw a page with no number, address or key in it", async () => {
-    const { Figures } = await import("./web-visits");
+  it("draw a page with no number, address or key in it", () => {
     const html = renderToStaticMarkup(
       <Figures rows={rows} query={query("2026-12-20", "2026-12-26")} view={all} />,
     );

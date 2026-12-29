@@ -6,6 +6,8 @@ import type { StaffArea } from "../../lib/auth/roles";
 import { requestLogger, serverClient } from "../../lib/auth/server";
 import { listPictures } from "../../lib/car-pictures/store";
 import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
+import { readOpenList } from "../../lib/brochures/open-list";
+import { readBrochures } from "../../lib/brochures/read";
 import type { Logger } from "../../lib/log";
 import { dateIn } from "../../lib/overview/figures";
 import { mayRead, rowsOf } from "../../lib/overview/read";
@@ -13,16 +15,15 @@ import { chosenMarket, shellAreas } from "../../lib/shell/context";
 import { openAreas } from "../../lib/shell/open-areas";
 import { requestUsage } from "../analytics/request";
 import { requestClients } from "../clients/request";
+import { brochuresOf, type Brochure } from "./brochures";
 import { configuratorOrigin } from "./configurator";
 import type { CatalogueCar } from "./groups";
 import { asListed, buildCatalogue, inItsMarkets, type ClientOf, type Health } from "./model";
 import {
-  readBrochures,
   readCar,
   readCars,
   readLinks,
   readSides,
-  type Brochure,
   type CarAnswer,
   type CarSides,
   type ListedCar,
@@ -117,7 +118,7 @@ async function load(
       when("system", () => readHealth(supabase, log)),
       when("clients", readClientsOf),
       id && (await shellAreas(staff)).areas.includes("brochures")
-        ? readBrochures(supabase, id, log)
+        ? Promise.all([readBrochures(supabase, log, id), readOpenList(log)])
         : null,
     ]);
     return { open, usage, health, clients, brochures };
@@ -144,8 +145,8 @@ async function load(
   if (open.has("clients") && !clients) failed.push("clients");
   // A database without the read yet is a page without what it shows, not a failure.
   if (sides.kind !== "ok" && sides.kind !== "missing") failed.push("sides");
-  if (brochures && brochures.kind !== "ok" && brochures.kind !== "missing")
-    failed.push("brochures");
+  const [rows, siteList] = brochures ?? [];
+  if (rows === null) failed.push("brochures");
   const told = sides.kind === "ok" ? sides.data : null;
   return {
     kind: "ok",
@@ -170,10 +171,8 @@ async function load(
       sides:
         (id && told?.[0]?.sides.filter((s) => market === null || s.market_code === market)) || null,
       brochures:
-        brochures?.kind === "ok"
-          ? brochures.data.filter(
-              (b) => b.model_id === id && (market === null || (b.market_code ?? market) === market),
-            )
+        rows && rows !== "missing"
+          ? brochuresOf(cars.data[0], rows, siteList ?? null, known ?? [], market)
           : null,
       failed,
     },
