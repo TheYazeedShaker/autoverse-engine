@@ -11,6 +11,7 @@ import a12 from "../../../supabase/migrations/20261231100000_catalogue_reads.sql
 import carMarkets from "../../../supabase/migrations/20261231120000_analytics_car_markets.sql?raw";
 import a12Sides from "../../../supabase/migrations/20261231130000_catalogue_sides.sql?raw";
 import ngen from "../../../supabase/migrations/20261231170000_ngen_analytics.sql?raw";
+import a22 from "../../../supabase/migrations/20261231180000_finance_exceptions.sql?raw";
 import { INVOICES_MAX_LIMIT, INVOICES_MAX_OFFSET } from "./database.commercial-reads.types";
 import { CATALOGUE_WRITE_RPCS, LEAD_WRITE_RPCS } from "./database.types";
 import {
@@ -28,7 +29,7 @@ import {
 } from "./database.read-rpcs.types";
 
 // The migrations that create the read RPCs, read as one text.
-const migration = `${a5}\n${a8}\n${a10}\n${a6}\n${a9}\n${a7b}\n${a15}\n${a19b}\n${carMarkets}\n${a12}\n${a12Sides}\n${ngen}`;
+const migration = `${a5}\n${a8}\n${a10}\n${a6}\n${a9}\n${a7b}\n${a15}\n${a19b}\n${carMarkets}\n${a12}\n${a12Sides}\n${ngen}\n${a22}`;
 
 // Every wrapper's parameters, in order, as the types name them. `satisfies` keeps this list and
 // DatabaseReadFunctions' Args in step: a parameter added to or dropped from either fails typecheck.
@@ -62,6 +63,7 @@ const PARAMS = {
   admin_finance_direct_costs: ["p_from", "p_to"],
   admin_finance_revenue_by_product: ["p_from", "p_to"],
   admin_finance_costs: ["p_from", "p_to"],
+  admin_finance_exceptions: ["p_days"],
   admin_finance_fx_rates: [],
   admin_invoices: ["p_status", "p_org_id", "p_from", "p_to", "p_limit", "p_offset"],
   admin_invoice: ["p_id"],
