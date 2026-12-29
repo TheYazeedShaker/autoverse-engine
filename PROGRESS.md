@@ -1,3 +1,7 @@
+- 2026-12-29: official names, test-drive requests and page speed on `/analytics` (A19b, G-ui), branch `feat/analytics-names-leads-speed`, one PR into `main`. UI only, behind `admin_analytics` as before.
+  - **Built:** the cars' official names (the id's own words for a car without one), a "Test-drive requests" figure against the period before, and a "Page speed" card for the system area. A database without the three functions of `20261230120000_analytics_gaps.sql` gives the page exactly as it was: 12 screenshots, none different.
+  - **To know:** the grants check fails until that migration is on `main`, so it merges first.
+  - **Next:** the owner merges the database PR, then this one.
 - 2026-12-29: the Analytics page's three missing reads (A19b, G-db), branch `feat/analytics-gaps`, one PR into `main`, database and types only; **merging applies it to the live project**, so it waits for the owner's yes.
   - **Built** (migration `20261230120000_analytics_gaps.sql`, test 0048): `admin_analytics_car_names` (brand and model names by id) and `admin_analytics_lead_counts` (test-drive and price requests per car, counts only) for the analytics area; `admin_ops_traffic` (requests, problems and speed, by hour up to two days, else by day) for the system area. UTC days, as the current admin counts them. Three functions only: nothing existing changes.
   - **Proof:** local Postgres 17 stand-in, both default-privilege modes: 0048 passes and catches eight planted faults; the current admin's own code gives the same figures on made-up data (960 compared).

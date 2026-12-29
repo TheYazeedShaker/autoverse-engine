@@ -40,7 +40,7 @@ import {
   OVERVIEW_READS,
   SECTION_READS,
 } from "./fixtures.mjs";
-import { ANALYTICS_READS, isAnalyticsRead } from "./analytics.mjs";
+import { ANALYTICS_READS, isAnalyticsRead, LATE_READS } from "./analytics.mjs";
 import { adminClient, adminClients } from "./clients.mjs";
 import { adminPlans } from "./plans.mjs";
 import { readGrants } from "./grants.mjs";
@@ -81,6 +81,7 @@ export function createFakeStack() {
     pageVisits: "normal", // what PostHog's query API answers: normal, empty or down
     clientsOn: false, // admin_clients (A16), off by default as on the live project
     clients: "normal", // what its reads answer: normal, empty, down, slow, missing or plans-down
+    lateReads: "missing", // names, requests and speed: missing (a database without them), normal or down
     analytics: "normal", // what its reads answer: normal, empty, down, slow or hours-down
     figures: "normal", // what the Overview's reads answer: normal, empty, down or slow
     sections: "normal", // the same for its two lists; "missing": the database has no such function
@@ -126,6 +127,7 @@ export function createFakeStack() {
     state.clientsOn = false;
     state.clients = "normal";
     state.analytics = "normal";
+    state.lateReads = "missing";
     state.pageVisitsOn = false;
     state.pageVisits = "normal";
     state.sections = "normal";
@@ -426,6 +428,7 @@ export function createFakeStack() {
       if (p === "/__control/analytics") {
         if ("enabled" in b) state.analyticsOn = Boolean(b.enabled);
         if ("mode" in b) state.analytics = b.mode;
+        if ("late" in b) state.lateReads = b.late;
         return send(res, 200, { analyticsOn: state.analyticsOn, mode: state.analytics });
       }
       if (p === "/__control/page-visits") {
@@ -927,15 +930,18 @@ export function createFakeStack() {
     if (m === "POST" && known.some((reads) => Object.hasOwn(reads, name))) {
       const args = await body(req);
       const isAnalytics = isAnalyticsRead(name, args, url);
-      const mode = isAnalytics
-        ? state.analytics === "hours-down"
-          ? name.endsWith("weekday_hour_opens")
-            ? "down"
-            : "normal"
-          : state.analytics
-        : isList
-          ? state.sections
-          : state.figures;
+      const mode =
+        LATE_READS.includes(name) && state.lateReads !== "normal"
+          ? state.lateReads
+          : isAnalytics
+            ? state.analytics === "hours-down"
+              ? name.endsWith("weekday_hour_opens")
+                ? "down"
+                : "normal"
+              : state.analytics
+            : isList
+              ? state.sections
+              : state.figures;
       if (mode === "missing")
         return send(res, 404, {
           code: "PGRST202",
