@@ -217,7 +217,8 @@ export interface ContractRecord {
 
 /**
  * accounts.credits_balance's answer. `monthly` is the allowance of the period, whatever its length: a
- * year on a yearly contract, and on a trial the trial's whole allowance.
+ * year on a yearly contract, and on a trial the trial's whole allowance. A trial with no end date has
+ * one period from its first day: `period_to` is null and nothing renews.
  */
 export interface CreditsBalance {
   period_from: string | null;

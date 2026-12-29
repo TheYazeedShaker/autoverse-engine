@@ -303,7 +303,7 @@ begin
      or j #>> '{subscription,trial_ended}' <> 'false' or j #>> '{subscription,billing_cycle}' <> 'yearly' or j #>> '{entitlements,features,studio.enabled}' <> 'true'
      or (j #>> '{credits,monthly}')::numeric <> 3000 or (j #>> '{credits,used}')::numeric <> 250 or (j #>> '{credits,total}')::numeric <> 2750
      or (j #>> '{credits,packs}')::numeric <> 0 or (j #>> '{credits,period_from}')::date <> t - 40
-     or (j #>> '{credits,period_to}')::date <> (t - 40 + interval '1 year')::date - 1 then raise exception 'FAIL: the open trial %', j; end if;
+     or j #> '{credits,period_to}' <> 'null' then raise exception 'FAIL: the open trial %', j; end if;
   j := public.admin_client((org || '0e')::uuid);
   if j #>> '{subscription,trial_ended}' <> 'true' or j #>> '{entitlements,trial_ended}' <> 'true' or (j #>> '{credits,total}')::numeric <> 0 then
     raise exception 'FAIL: the trial that is over %', j; end if;
