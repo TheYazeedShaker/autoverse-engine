@@ -130,6 +130,7 @@ function fixtures() {
     {
       id: CLIENT_IDS.late,
       name: "Late Cars",
+      brands: [["fixture-one", null]],
       currency: "EGP",
       live: contract(6, "starter", "past_due", {
         currency: "EGP",
