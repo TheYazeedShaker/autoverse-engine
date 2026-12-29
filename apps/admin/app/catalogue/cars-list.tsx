@@ -133,7 +133,7 @@ export function CarsList({
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={carsCopy.openOf(r.name_en)}
-                  className="admin-link inline-flex min-h-11 min-w-11 items-center justify-end whitespace-nowrap"
+                  className="admin-link text-dense inline-flex min-h-11 min-w-11 items-center justify-end whitespace-nowrap"
                 >
                   {copy.openShort}
                 </a>

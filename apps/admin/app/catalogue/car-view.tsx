@@ -247,14 +247,18 @@ function OneOption({ option: o, car }: { option: Option; car: CarAnswer }) {
   const names = car.trims.filter((t) => o.trim_ids.includes(t.id)).map((t) => t.name_en);
   const currency = new Map(car.markets.map((m) => [m.market_code, m.currency]));
   const prices = (o.prices ?? []).map(
-    (p) => `${p.market_code} ${priceWords(p, currency.get(p.market_code) ?? "")}`,
+    (p) => `${p.market_code}: ${priceWords(p, currency.get(p.market_code) ?? "")}`,
   );
   return (
     <li className="flex min-w-0 items-start gap-3">
       <SwatchChip first={o.swatch_hex} second={o.swatch_hex_2} />
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="font-semibold break-words">{o.name_en}</span>
-        {o.name_ar === o.name_en ? null : <Arabic>{o.name_ar}</Arabic>}
+        {o.name_ar === o.name_en ? null : (
+          <span className="w-fit">
+            <Arabic>{o.name_ar}</Arabic>
+          </span>
+        )}
         <span className="text-admin-ink-muted text-xs">
           {o.all_trims ? c.allTrims : c.onTrims(names.join(", "))}
         </span>
