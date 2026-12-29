@@ -10,6 +10,8 @@ import * as session from "../../../e2e/fake-stack/session";
 import { parseAnalyticsQuery } from "../query";
 import { audienceOf, buttonsOf, leadsTo, pageOf, pagesOf, sectionsOf } from "./figures";
 import { QUERIES, readWebRows, webConfig, WebReadError, type WebRows } from "./posthog";
+import { EVERYTHING, scopeOf, directoryOf, type CarSide } from "../../../lib/cars/directory";
+import { pageCars } from "./page-cars";
 import { startOfDay, windowOf } from "./window";
 
 vi.mock("server-only", () => ({}));
@@ -118,6 +120,44 @@ describe("the reads", () => {
   });
 });
 
+const all = { sides: [], scope: scopeOf([], EVERYTHING), directory: directoryOf([], true) };
+
+describe("whose page it is", () => {
+  const side = (id: string, brandKey: string, modelKey: string, market: string): CarSide => ({
+    id,
+    brandKey,
+    modelKey,
+    market,
+    brandName: brandKey,
+    modelName: modelKey,
+    brand: { slug: "fxa", name: "Fixture A" },
+  });
+  const sides = [
+    side("1", "fxa", "alpha_01", "QX"),
+    side("1", "fxa-y", "alpha_01", "QY"),
+    side("2", "fxa", "beta", "QX"),
+    { ...side("3", "other", "beta", "QX"), brand: { slug: "other", name: "Other" } },
+  ];
+  const of = (market: string) =>
+    pageCars(sides, scopeOf(sides, { ...EVERYTHING, market }), directoryOf(sides, true));
+
+  it("is read from the address, however its short name is written", () => {
+    expect(of("QY")("brochure", "/brands/fxa/alpha-01")).toEqual({
+      inScope: true, // sold in both
+      carHref: "/catalogue?car=1",
+      brandHref: "/catalogue?brand=fxa",
+    });
+    expect(of("QY")("brochure", "/brands/fxa/beta").inScope).toBe(false);
+    expect(of("QY")("brochure", "/brands/fxa").inScope).toBe(true);
+    expect(of("QX")("showroom", "/brochure/alpha-01").carHref).toBe("/catalogue?car=1");
+  });
+
+  it("is nobody's when the address doesn't say, or fits two cars", () => {
+    for (const path of ["/", "/brochure/beta", "/brands/fxa/new", "/brands/nobody/beta"])
+      expect(of("QX")("showroom", path)).toMatchObject({ inScope: null, carHref: null });
+  });
+});
+
 describe("the figures", () => {
   let rows: WebRows;
   beforeAll(async () => {
@@ -190,13 +230,15 @@ describe("the figures", () => {
   it("draw a page with no number, address or key in it", async () => {
     const { Figures } = await import("./web-visits");
     const html = renderToStaticMarkup(
-      <Figures rows={rows} query={query("2026-12-20", "2026-12-26")} />,
+      <Figures rows={rows} query={query("2026-12-20", "2026-12-26")} view={all} />,
     );
     expect(html).toContain("ALPHA 1");
     expect(html).toContain("Up 36% vs the previous 7 days");
     expect(html).not.toMatch(/000000000041|Fixture\+Person|phx_|<script/);
     expect(
-      renderToStaticMarkup(<Figures rows={rows} query={query("2026-12-01", "2026-12-26")} />),
+      renderToStaticMarkup(
+        <Figures rows={rows} query={query("2026-12-01", "2026-12-26")} view={all} />,
+      ),
     ).toContain("No full comparison");
   });
 });

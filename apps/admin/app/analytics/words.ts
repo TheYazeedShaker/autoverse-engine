@@ -95,6 +95,8 @@ export interface CarNamesRow {
 export interface Names {
   brand: (brandId: string) => string;
   model: (brandId: string, modelId: string) => string;
+  /** The brands the database knows; null when they couldn't be read. */
+  known: ReadonlySet<string> | null;
 }
 
 /** The official names, and the id's own words for a car that has none or when they couldn't be read. */
@@ -108,6 +110,7 @@ export function namesOf(rows: readonly CarNamesRow[] | null): Names {
   return {
     brand: (brand) => brands.get(brand) ?? nameOf(brand, "brand"),
     model: (brand, model) => models.get(`${brand}/${model}`) ?? nameOf(model, "model"),
+    known: rows && new Set(rows.map((r) => r.brand_id)),
   };
 }
 

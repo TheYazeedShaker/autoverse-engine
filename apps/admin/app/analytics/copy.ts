@@ -14,12 +14,22 @@ export const analyticsCopy = {
   show: "Show",
   badDates: "Those dates can't be read, so this is the usual period.",
   badRange: "Choose a start before the end, and at most 400 days.",
+  badCar: "That car can't be read, so this is every car.",
   badBrand: "That brand can't be read, so this is every brand.",
   utc: "Days are UTC. Updated about once an hour.",
-  allBrands: "All brands",
-  onlyBrand: (name: string) => `Showing ${name} only.`,
-  showAllBrands: "Show all brands",
-  everyMarket: "These figures cover every market. They can't be split by market yet.",
+  onlyBrand: ["Showing ", " only."],
+  showAllBrands: "Show every car",
+  soldIn: (market: string) => `Only cars sold in ${market}.`,
+  everyMarket: {
+    role: "These figures cover every market: your role can't open the Catalogue, which says where each car is sold.",
+    failed:
+      "These figures cover every market: where each car is sold couldn't be read. Refresh to try again.",
+  },
+  noSuchCar: "That car couldn't be found in the Catalogue, so this is every car.",
+  noMarket: (n: number) =>
+    n === 1
+      ? "1 car visitors opened has no market in the Catalogue, so it is only under All markets."
+      : `${n} cars visitors opened have no market in the Catalogue, so they are only under All markets.`,
   loading: "Loading the figures…",
   loadingHours: "Loading when they come…",
   failed: "The figures couldn't be loaded. Refresh to try again.",
@@ -38,7 +48,7 @@ export const analyticsCopy = {
     },
     opened: {
       label: "Opened",
-      help: "Page loads with a configurator on them, including ones where nobody scrolled to it.",
+      help: "Page loads with a configurator on them, including ones where nobody scrolled to it. Used says more about a car.",
     },
     seen: {
       label: "Seen",
@@ -72,7 +82,10 @@ export const analyticsCopy = {
     legend: "solid: this period · dashed: the period before",
     metric: "What to draw",
     day: "Day",
-    before: "Opened before",
+    before: "Used before",
+    byBrand: "These days are kept by brand, not by car, so they can't be shown for one car.",
+    mixed: (brands: string) =>
+      `These days are kept by brand, not by car, and ${brands} sells in more than one market, so they can't be split by market.`,
     failed: "The days couldn't be loaded. Refresh to try again.",
     pick: "Point at a day to see its number.",
     label: (metric: string, range: string) => `${metric} per day, ${range}`,
@@ -83,14 +96,17 @@ export const analyticsCopy = {
     title: "Most used models",
     model: "Model",
     share: "Share",
-    shareHelp: "The bar is opened; its dark part is used.",
+    shareHelp:
+      "Most used first. The bar is each one's part of all the visits that used a configurator.",
+    figures: "Figures",
+    figuresOf: (name: string) => `Figures for ${name}`,
     rate: "Used rate",
     time: "Time per visit",
     trend: "Trend",
     all: (n: number) => `Show all ${n}`,
     fewer: "Show fewer",
   },
-  brands: { title: "Brands", brand: "Brand", overTime: "Opened per day" },
+  brands: { title: "Brands", brand: "Brand", overTime: "Used per day" },
   where: {
     title: "Where visitors are",
     cities: "Cities",
@@ -109,7 +125,7 @@ export const analyticsCopy = {
   speed: {
     title: "Page speed",
     help: "How long the configurator server took to send a page: the middle page, and the slowest 1 in 20.",
-    note: "every brand together · solid: middle page · dashed: slowest 1 in 20",
+    note: "the whole server: every brand and market together · solid: middle page · dashed: slowest 1 in 20",
     scale: (fast: string, fine: string) =>
       `Up to ${fast} is fast for this site; up to ${fine} is still fine.`,
     fast: (n: string, of: string, unit: string) =>
@@ -130,6 +146,7 @@ export const analyticsCopy = {
     title: "When they come",
     zone: "Opens by hour, Cairo time.",
     busiest: (day: string, hour: string, n: string) => `Busiest: ${day} at ${hour}, ${n} opens.`,
+    tooMany: "Too many brands to add up. Choose one brand to see its hours.",
     tooLong: "Choose 93 days or fewer to see the hours.",
     failed: "The hours couldn't be loaded. Refresh to try again.",
     hour: "Hour",

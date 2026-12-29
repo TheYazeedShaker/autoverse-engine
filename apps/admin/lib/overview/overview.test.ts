@@ -7,8 +7,9 @@ import { mayAccess, readRoleMatrix } from "../../e2e/fake-stack/role-matrix.mjs"
 import { createFakeStack, type FakeStack } from "../../e2e/fake-stack/server.mjs";
 import * as session from "../../e2e/fake-stack/session";
 import type { StaffMember } from "../auth/decide";
+import type { CarSide } from "../cars/directory";
 import { duration, overviewCards } from "./cards";
-import { averageOpens, dateIn, readOverview, sumVisits } from "./figures";
+import { averageUsed, dateIn, readOverview, sumVisits } from "./figures";
 
 const COOKIE = "sb-fixture-auth-token";
 const matrix = readRoleMatrix();
@@ -22,14 +23,24 @@ beforeAll(async () => {
 afterAll(() => stack.close());
 beforeEach(() => session.control(url, "reset"));
 
-async function read(role: string, now?: Date) {
+async function read(
+  role: string,
+  now?: Date,
+  chosen?: { market: string | null; sides: readonly CarSide[] },
+) {
   const email = staffEmail(role);
   const jar = await session.signInWithTotp(url, email, COOKIE);
   const { id } = session.account(email);
   const staff = { userId: id, role, name: "Fixture" } as StaffMember;
   const log = vi.fn();
   const before = stack.state.log.length;
-  const figures = await readOverview(session.sessionClient(url, jar, COOKIE), staff, log, now);
+  const figures = await readOverview(
+    session.sessionClient(url, jar, COOKIE),
+    staff,
+    log,
+    now,
+    chosen,
+  );
   const calls = stack.state.log.slice(before).map((r) => r.path.replace("/rest/v1/rpc/", ""));
   return { figures, cards: overviewCards(figures), log, calls };
 }
@@ -47,6 +58,7 @@ describe("dates", () => {
 describe("the sums", () => {
   const row = {
     brand_id: "a",
+    model_id: "x",
     opens: 10,
     sessions: 10,
     used: 0,
@@ -57,7 +69,7 @@ describe("the sums", () => {
 
   it("has no figures, not zeros, without rows", () => {
     expect(sumVisits([])).toBeNull();
-    expect(averageOpens([])).toBeNull();
+    expect(averageUsed([])).toBeNull();
   });
 
   it("keeps what wasn't recorded apart from 0", () => {
@@ -81,10 +93,10 @@ describe("the sums", () => {
 
   it("averages over the days that have figures, not over brands", () => {
     expect(
-      averageOpens([
-        { day: "2026-01-01", opens: 10 },
-        { day: "2026-01-01", opens: 20 },
-        { day: "2026-01-02", opens: 30 },
+      averageUsed([
+        { brand_id: "a", day: "2026-01-01", used: 10 },
+        { brand_id: "b", day: "2026-01-01", used: 20 },
+        { brand_id: "a", day: "2026-01-02", used: 30 },
       ]),
     ).toBe(30);
   });
@@ -98,9 +110,9 @@ describe("the cards", () => {
   it("are the design's four, with Nmesis's figures, for a role that reads both areas", async () => {
     const { cards } = await read("ops");
     expect(cards.map((c) => [c.label, c.value, c.meta])).toEqual([
-      ["Opened today", "1,234", "2 brands · 7-day average 1,000"],
-      ["Used today", "300", "2 models · 650 seen"],
+      ["Used today", "300", "2 models · 7-day average 280"],
       ["Leads today", "12", "7-day average 9"],
+      ["Opened today", "1,234", "2 brands · 650 seen"],
       ["Sessions today", "900", "avg 2m 55s · 56% on phones"],
     ]);
   });
@@ -114,9 +126,9 @@ describe("the cards", () => {
       expect(figures.visits.state).toBe(analytics ? "ok" : "hidden");
       expect(figures.leads.state).toBe(leads ? "ok" : "hidden");
       expect(cards.map((c) => c.key)).toEqual([
-        ...(analytics ? ["opened", "used"] : []),
+        ...(analytics ? ["used"] : []),
         ...(leads ? ["leads"] : []),
-        ...(analytics ? ["sessions"] : []),
+        ...(analytics ? ["opened", "sessions"] : []),
       ]);
       expect(calls.some((c) => c.startsWith("admin_analytics_"))).toBe(analytics);
       expect(calls.includes("admin_legacy_leads")).toBe(leads);
@@ -135,8 +147,8 @@ describe("the cards", () => {
     const { cards } = await read("ops");
     expect(cards.map((c) => [c.value, c.meta])).toEqual([
       ["—", "No figures yet today"],
-      ["—", "No figures yet today"],
       ["0", "7-day average 0"],
+      ["—", "No figures yet today"],
       ["—", "No figures yet today"],
     ]);
   });
@@ -149,5 +161,53 @@ describe("the cards", () => {
       source: "period_totals",
       reason: "XX000",
     });
+  });
+});
+
+describe("one market", () => {
+  const side = (brandKey: string, modelKey: string, market: string | null): CarSide => ({
+    id: `${brandKey} ${modelKey}`,
+    brandKey,
+    modelKey,
+    market,
+    brandName: brandKey,
+    modelName: modelKey,
+    brand: null,
+  });
+  const sides = [
+    side("fixture-one", "m1", "QX"),
+    side("fixture-one", "m2", "QX"),
+    side("fixture-two", "m3", "QY"),
+  ];
+  const values = async (market: string, all: CarSide[] = sides) =>
+    (await read("ops", undefined, { market, sides: all })).cards.map((c) => [c.value, c.meta]);
+
+  it("follows it on every card, and the two markets add up to all of them", async () => {
+    expect(await values("QX")).toEqual([
+      ["300", "2 models · 7-day average 210"],
+      ["9", "7-day average 7"],
+      ["1,100", "1 brand · 650 seen"],
+      ["800", "avg 2m 55s · 63% on phones"],
+    ]);
+    expect(await values("QY")).toEqual([
+      ["0", "0 models · 7-day average 70"],
+      ["3", "7-day average 2"],
+      ["134", "1 brand"],
+      ["100", "0% on phones"],
+    ]);
+  });
+
+  it("is 0, not missing, in a market where nobody came", async () => {
+    expect((await values("QZ")).map(([value]) => value)).toEqual(["0", "0", "0", "0"]);
+  });
+
+  it("says beside what is only counted by brand that it can't be split", async () => {
+    const mixed = [...sides, side("fixture-one", "m9", "QY")];
+    expect(await values("QX", mixed)).toEqual([
+      ["300", "2 models · no average for one market"],
+      ["—", "Counted by brand, so they can't be split by market"],
+      ["1,100", "1 brand · 650 seen"],
+      ["800", "avg 2m 55s · 63% on phones"],
+    ]);
   });
 });
