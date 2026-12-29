@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mayAccess, readRoleMatrix } from "../../e2e/fake-stack/role-matrix.mjs";
+import type { NgenClient } from "../../app/analytics/ngen/figures";
 import type { Line } from "../../app/brochures/line";
 import type { InvoiceRow } from "../../app/finance/read";
 import type { CatalogueCar } from "../../app/catalogue/groups";
@@ -24,6 +25,20 @@ const client = (name: string, more: Partial<ClientRow>) =>
   }) as ClientRow;
 const brochure = (name: string, work: boolean) =>
   ({ name, brandName: "FXA", marketName: "QX", work }) as Line;
+/** A client's tokens left. */
+const having = (left: number) => ({ left });
+const ngenClient = (name: string, more: Partial<NgenClient>): NgenClient => ({
+  id: `id-${name}`,
+  name,
+  internal: false,
+  status: "trial",
+  ends: null,
+  week: 70,
+  used: 10,
+  left: null,
+  period_to: null,
+  ...more,
+});
 const longest = {
   name: "Fixture Person",
   brand: { name: "FXA" },
@@ -66,6 +81,27 @@ const FACTS: Facts = {
     invoice("paid", "2026-12-01"),
   ],
   newSites: ["news.example.test"],
+  ngen: {
+    today: "2026-12-29",
+    clients: [
+      ngenClient("Slow", { ...having(5000) }),
+      ngenClient("Quick", { ...having(60) }),
+      ngenClient("Us", { ...having(0), internal: true }),
+    ],
+    failed: [
+      { at: "", client: "", person: "", tool: "", why: "It took too long" },
+      { at: "", client: "", person: "", tool: "", why: null },
+    ],
+    totals: {
+      tokens: 0,
+      pictures: 80,
+      people: 0,
+      users: 0,
+      failed: 20,
+      failedShare: 20,
+      asked: 100,
+    },
+  },
 };
 
 describe("the lists", () => {
@@ -132,6 +168,16 @@ describe("the lists", () => {
       detail: "1 in draft, 1 late, in every market",
       href: "/finance?invoices=todo#invoices",
     });
+    expect(by.tokens).toMatchObject({
+      count: 1,
+      detail: "First: Quick. About 4 Jan 2027",
+      href: "/analytics?tab=ngen&client=id-Quick",
+    });
+    expect(by.unfinished).toMatchObject({
+      count: 20,
+      detail: "20% of 100 in the last 7 days. Most often: It took too long",
+      href: "/analytics?tab=ngen&days=7",
+    });
     expect(JSON.stringify(by)).not.toContain("Fixture Person");
   });
 
@@ -144,11 +190,12 @@ describe("the lists", () => {
       brochures: null,
       invoices: null,
       newSites: null,
+      ngen: null,
     };
     for (const role of PLATFORM_ROLES) expect(linesFor(role, nothing)).toEqual([]);
-    expect(linesFor("sales", { ...FACTS, cars: [], leads: null }).map((l) => l.key)).toEqual([
-      "ending",
-    ]);
+    expect(
+      linesFor("sales", { ...FACTS, cars: [], leads: null, ngen: null }).map((l) => l.key),
+    ).toEqual(["ending"]);
   });
 });
 

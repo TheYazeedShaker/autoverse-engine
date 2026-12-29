@@ -1,3 +1,7 @@
+- 2026-12-30: N-Gen's figures in the admin (A19b, G-ui), branch `feat/admin-ngen-analytics`, one PR into `main`, after the database one. UI only, behind the new flag `admin_ngen_analytics` (default off; off, nothing of it is there or read).
+  - **Built** (`apps/admin/app/analytics/ngen/`): Analytics' third tab (tokens by client and how long they last, pictures by day, person, car, size and tool, what didn't finish and why; cost, token value and margin for owner and finance), the same for one client on its AI Studio tab, and two lines of the Overview (tokens gone within 14 days; at least 10 requests and 1 in 10 not finished in a week). The rules are the current admin's own, tested with its cases.
+  - **Left out:** Studio access, limits and settings: they belong to System.
+  - **Next:** the owner turns the flag on after checking the tab against today's Studio analytics.
 - 2026-12-30: "Invoices in draft or late" and "Brochures to finish" on the Overview's list (A6, G-ui), branch `feat/overview-brochures-to-finish`, one PR into `main`. UI only: no migration, no function, no flag.
   - **Invoices** for owner and finance, while the Finance page is on: how many are in draft and how many late, never an amount, opening that page's new filter "Draft or late". Invoices have no market, so the line says it covers every market.
   - **Brochures** for owner and marketing, while the Brochures page is on: that page's "In progress" for the market in the top bar, new versions of live ones included, opening that filter.

@@ -35,6 +35,8 @@ export const overviewCopy = {
       `Couldn't be read, so not on the list: ${areas.map((a) => AREA_LABELS[a]).join(", ")}. Refresh to try again.`,
   },
   todo: {
+    tokens: ["Client's tokens run out within 14 days", "Clients' tokens run out within 14 days"],
+    unfinished: ["Request in N-Gen didn't finish", "Requests in N-Gen didn't finish"],
     waiting: ["Lead waiting for a first call", "Leads waiting for a first call"],
     broken: ["Configurator not working", "Configurators not working"],
     brochures: ["Brochure to finish", "Brochures to finish"],
@@ -55,6 +57,9 @@ export const overviewCopy = {
     openTrial: (name: string) => `${name}, until you end it`,
     first: (name: string, note: string) => `First: ${name}. ${note}`,
     websites: (names: string) => `On no list, and shows our cars: ${names}`,
+    tokens: (name: string, until: string) => `First: ${name}. ${until}`,
+    unfinished: (share: string, asked: number, why: string | null) =>
+      `${share} of ${asked} in the last 7 days${why ? `. Most often: ${why}` : ""}`,
     client: "Link the brand to the company that sells it",
     price: (withPrice: number) => `${withPrice} have a price`,
     and: (names: readonly string[], more: number) =>

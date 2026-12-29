@@ -9,6 +9,7 @@ import { requestCars } from "../../lib/cars/car-map";
 import { readPlans, type PlansDocument } from "../../lib/commercial/plans-read";
 import { openAreas } from "../../lib/shell/open-areas";
 import { count, dayWords, featureWords, money } from "../../lib/commercial/words";
+import { NgenOnClient } from "../analytics/ngen/on-client";
 import { Bar, CELL, HEAD, Line, NUMBER, Panel } from "../analytics/parts";
 import { nameOf } from "../analytics/words";
 import { LineList } from "../catalogue/view-parts";
@@ -96,7 +97,10 @@ async function Record({ id, tab, staff }: { id: string; tab: string; staff: Staf
           {tab === "plan" ? (
             <Billing r={r} plans={plans?.kind === "ok" ? plans.data : null} />
           ) : tab === "studio" ? (
-            <Studio r={r} />
+            <>
+              <Studio r={r} />
+              <NgenOnClient staff={staff} client={id} map={map} linked={linked} />
+            </>
           ) : (
             <Profile r={r} brands={brands} />
           )}
