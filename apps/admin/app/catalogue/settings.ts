@@ -98,3 +98,15 @@ export const isShown = (ui: SettingsView["ui"], key: (typeof SWITCHES)[number]) 
 
 /** Pixels of dragging for each picture, when nobody set it. */
 export const USUAL_DRAG = 8;
+
+/** One side's settings as words, for telling two sides apart. */
+type Told = Record<string, string>;
+
+/** What two markets' settings say differently: each with its name and both values. */
+export function differences(a: Told, b: Told): { what: string; a: string; b: string }[] {
+  // What only one of them has at all (an interaction, with its parts) is told by the list of names.
+  return Object.entries(a).flatMap(([what, x]) => {
+    const y = b[what];
+    return y === undefined || x === y ? [] : [{ what, a: x, b: y }];
+  });
+}

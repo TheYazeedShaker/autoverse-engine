@@ -13,9 +13,20 @@ import {
   type Picture,
   type SpecTab,
   type Trim,
+  type TrimPrice,
 } from "./read";
 import { Interactions, Setup } from "./setup";
-import { Arabic, CarBadges, Fact, Facts, Panel, Quiet, SwatchChip, Trail } from "./view-parts";
+import {
+  Arabic,
+  CarBadges,
+  Fact,
+  Facts,
+  NotOfficial,
+  Panel,
+  Quiet,
+  SwatchChip,
+  Trail,
+} from "./view-parts";
 import { priceWords, statWords, STATE_TONES } from "./words";
 
 // One car: its overview (car-overview.tsx), its configurator (setup.tsx), and everything else recorded
@@ -26,9 +37,10 @@ export interface CarViewProps {
   car: CatalogueCar;
   catalogue: Catalogue;
   tab: CarTab;
+  side: string | null;
 }
 
-export function CarView({ record, car, catalogue, tab }: CarViewProps) {
+export function CarView({ record, car, catalogue, tab, side }: CarViewProps) {
   return (
     <>
       <Trail
@@ -51,7 +63,8 @@ export function CarView({ record, car, catalogue, tab }: CarViewProps) {
           id,
           // A short word is padded to the 44 px every target has.
           label: <span className="min-w-11 text-center">{copy.tabs[id]}</span>,
-          href: carsHref({ car: car.id, tab: id }),
+          // The side stays while moving between Setup and Interactions.
+          href: carsHref({ car: car.id, tab: id, side: id === "overview" ? null : side }),
         }))}
         current={pickTab(tab, CAR_TABS)}
         link={Link}
@@ -59,9 +72,9 @@ export function CarView({ record, car, catalogue, tab }: CarViewProps) {
       {tab === "overview" ? (
         <CarOverview record={record} car={car} catalogue={catalogue} />
       ) : tab === "setup" ? (
-        <Setup record={record} car={car} catalogue={catalogue} />
+        <Setup record={record} car={car} catalogue={catalogue} side={side} />
       ) : tab === "interactions" ? (
-        <Interactions record={record} car={car} catalogue={catalogue} />
+        <Interactions record={record} car={car} catalogue={catalogue} side={side} />
       ) : (
         <>
           <h2 className="text-base font-semibold">{copy.parts[tab]}</h2>
@@ -189,15 +202,24 @@ function OneTrim({ trim, car }: { trim: Trim; car: CarAnswer }) {
         <Facts>
           {car.markets.map((m) => (
             <Fact key={m.market_code} label={m.market_code}>
-              {priceWords(
-                trim.prices.find((p) => p.market_code === m.market_code),
-                m.currency,
-              )}
+              <PriceOf
+                price={trim.prices.find((p) => p.market_code === m.market_code)}
+                currency={m.currency}
+              />
             </Fact>
           ))}
         </Facts>
       )}
     </Panel>
+  );
+}
+
+function PriceOf({ price, currency }: { price: TrimPrice | undefined; currency: string }) {
+  return (
+    <span className="flex flex-wrap items-center gap-x-2">
+      {priceWords(price, currency)}
+      {price && !price.is_official ? <NotOfficial /> : null}
+    </span>
   );
 }
 
