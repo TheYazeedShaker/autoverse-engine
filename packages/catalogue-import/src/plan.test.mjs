@@ -222,6 +222,10 @@ describe("running it again", () => {
     const plan = planImport(files(), db, answers());
     expect(isEmpty(plan)).toBe(true);
     expect(plan.report.kept.join("\n")).toMatch(/its price was set in the Engine/);
+    // Its own price, once somebody has said where a figure for it came from.
+    const own = after(first);
+    Object.assign(own.trimPrices[0], { source_url: "https://p.example.com", price_amount: 777 });
+    expect(isEmpty(planImport(files(), own, answers()))).toBe(true);
   });
 
   it.each([

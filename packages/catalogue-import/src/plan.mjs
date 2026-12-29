@@ -257,7 +257,7 @@ export function planImport(files, db, answers) {
       );
       continue;
     }
-    if (before && before.id !== id) {
+    if (before && (before.id !== id || before.source_url)) {
       report.counts.brands.same += 1;
       notes.push(`${brand.id}: the Engine already has this brand. It is linked, not changed`);
     } else {
@@ -1003,7 +1003,7 @@ export function planImport(files, db, answers) {
       const id = stableId("trim-price", p.trim.row.id, p.market);
       if (before && before.id !== id) {
         report.counts["trim prices"].same += 1;
-        kept.push(`${label}: its price was set in the Engine, so it is not changed`);
+        kept.push(`${label}: its price was set in the Engine, or says where it came from, so it is not changed`);
         continue;
       }
       const row = {

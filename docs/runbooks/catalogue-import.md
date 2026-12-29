@@ -60,7 +60,7 @@ What the data files don't say goes in `import/answers.json` in the private data 
 - **One source.** The configurator's files. The showroom's own tables (`catalog.*`) are display data, controlled from its backend page (owner, 2026-12-29): only its ids are used, to record which of its cars, trims and colours is which of ours. No price, option price, stock number, "coming soon", Enhanced link, fuel or "can't be ordered" is read from them. What an earlier run copied stays as it is.
 - **Hidden prices.** A car whose file says `ui.showPrice: false` has a filler price that no visitor sees. It is not imported. The report says once per brand how many were hidden.
 - **A price of 0** is never imported.
-- **A price set in the Engine** (any price this import didn't write itself) is never changed or removed.
+- **A price set in the Engine** (any price this import didn't write itself, or that says where it came from) is never changed or removed.
 - **One figure in two currencies** is a price copied, not two prices: the second is left out and listed.
 - **Arabic names.** A car has none today, so its English name stands in until you give one or somebody writes it in the Engine.
 - **The settings document** is the car's whole file, so anything without a column of its own is kept.
