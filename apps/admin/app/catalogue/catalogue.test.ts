@@ -1,38 +1,64 @@
 import { describe, expect, it, vi } from "vitest";
-import { answerCatalogue } from "../../e2e/fake-stack/catalogue.mjs";
-import { configuratorLinks, configuratorOrigin, configuratorUrl } from "./configurator";
+import { answerCatalogue, CARS_ELSEWHERE } from "../../e2e/fake-stack/catalogue.mjs";
+import type { StaffArea } from "../../lib/auth/roles";
+import { configuratorOrigin, configuratorUrl, currentAdmin, websiteCode } from "./configurator";
+import { groupByBrand, healthOf, type Sort } from "./groups";
+import {
+  asListed,
+  buildCatalogue,
+  goTo,
+  inItsMarkets,
+  type Health,
+  type Sources,
+  type UsageRow,
+} from "./model";
 import { carsHref, parseCarsQuery } from "./query";
-import { CarAnswer, CarsAnswer, readCar, readCars } from "./read";
-import { readSettings } from "./settings";
+import { CarAnswer, CarsAnswer, readCar, readCars, type CarLink } from "./read";
+import { isShown, readSettings } from "./settings";
 import { idWords, money, pricesFrom, priceWords, statWords } from "./words";
 
 const VELA = "ca400000-0000-4000-8000-000000000002";
 
 describe("the address", () => {
-  it("keeps a brand, a car and a tab, and drops anything else", () => {
-    expect(parseCarsQuery({ brand: "lumora", car: VELA, tab: "trims" })).toEqual({
+  it("keeps what it knows and drops the rest", () => {
+    expect(parseCarsQuery({ brand: "lumora", car: VELA, tab: "trims" })).toMatchObject({
       brand: "lumora",
       car: VELA,
       tab: "trims",
     });
-    expect(parseCarsQuery({ brand: "../x", car: "1", tab: ["trims", "media"] })).toEqual({
-      brand: null,
-      car: null,
-      tab: "identity",
-    });
+    expect(
+      parseCarsQuery({
+        brand: "../x",
+        car: "1",
+        tab: ["trims"],
+        view: "x",
+        need: "money",
+        q: ["a"],
+      }),
+    ).toEqual({ view: "cars", brand: null, car: null, tab: "overview", need: null, q: "" });
   });
 
   it("writes what it reads", () => {
     expect(carsHref({})).toBe("/catalogue");
-    expect(carsHref({ brand: "lumora", tab: "trims" })).toBe("/catalogue?brand=lumora");
-    expect(carsHref({ car: VELA, tab: "identity" })).toBe(`/catalogue?car=${VELA}`);
-    expect(carsHref({ car: VELA, tab: "media" })).toBe(`/catalogue?car=${VELA}&tab=media`);
+    for (const query of [
+      { view: "links", brand: "lumora" },
+      { view: "brands" },
+      { need: "price", q: "Two Words & more" },
+      { car: VELA, tab: "specs" },
+    ] as const) {
+      const params = Object.fromEntries(
+        new URL(carsHref(query), "https://a.example.test").searchParams,
+      );
+      expect(parseCarsQuery(params)).toMatchObject(query);
+    }
   });
 });
 
+const ORIGIN = "https://c.example.test";
+
 describe("the configurator's links", () => {
   const url = (brand_name: string, model_name: string) =>
-    configuratorUrl({ brand_name, model_name }, "https://c.example.test");
+    configuratorUrl({ brand_name, model_name }, ORIGIN);
 
   it("name a car as the configurator server does", () => {
     expect(url("Lumora", "Vela 3")).toBe("https://c.example.test/Lumora/Lumoravela3/");
@@ -42,30 +68,134 @@ describe("the configurator's links", () => {
     expect(url("A/B", "?x")).toBe("https://c.example.test/A%2FB/A%2FB%3Fx/");
   });
 
-  const link = (model_id: string, market_code: string | null, brand_name: string) => ({
-    model_id,
-    market_code,
-    brand_name,
-    model_name: "Vela 3",
-  });
-
-  it("one brand that is two there: each market's link has its own old brand in it", () => {
-    const links = configuratorLinks(
-      [link("a", "QX", "Lumora"), link("a", "QY", "Lumora qy"), link("b", "QX", "Lumora")],
-      "https://c.example.test",
-    );
-    expect(links.get("a")).toEqual([
-      { href: "https://c.example.test/Lumora/Lumoravela3/", market: "QX" },
-      { href: "https://c.example.test/Lumoraqy/Lumora%20qyvela3/", market: "QY" },
-    ]);
-    // One side only: no market to tell apart.
-    expect(links.get("b")?.[0]?.market).toBeNull();
-  });
-
-  it("are absent without the setting, or with one that isn't https", () => {
+  it("need the setting, and need it to be https", () => {
     for (const bad of ["", "not a url", "http://c.example.test", "javascript:alert(1)"])
-      expect(configuratorLinks([link("a", null, "L")], configuratorOrigin(bad)).size).toBe(0);
-    expect(configuratorOrigin("https://c.example.test/any/path")).toBe("https://c.example.test");
+      expect(configuratorOrigin(bad)).toBeNull();
+    expect(configuratorOrigin("https://c.example.test/any/path")).toBe(ORIGIN);
+  });
+
+  it("the website code is today's admin's, letter for letter", () => {
+    const code = (brand_name: string, model_name: string) =>
+      websiteCode({ brand_name, model_name }, ORIGIN);
+    expect(code("Lumora qy", "Vela_3")).toBe(
+      `<iframe src="https://c.example.test/Lumoraqy/Lumora qyvela_3/"
+        title="Lumora qy Vela_3 configurator"
+        style="width:100%;aspect-ratio:16/9;border:0"
+        loading="lazy"
+        allow="fullscreen"></iframe>`,
+    );
+    expect(code("KX", "KX 5")).toContain(`title="KX 5 configurator"`);
+    // A name can't close the attribute or open a tag.
+    expect(code(`A"><b`, "x")).not.toMatch(/"><b/);
+  });
+
+  it("open the brand's own page in today's admin", () => {
+    expect(currentAdmin.cars(ORIGIN)).toBe("https://c.example.test/admin");
+    expect(currentAdmin.cars(ORIGIN, "lumora-qy")).toBe(
+      "https://c.example.test/admin?brand=lumora-qy",
+    );
+  });
+});
+
+describe("the market in the top bar", () => {
+  const { cars } = CarsAnswer.parse(
+    answerCatalogue("normal", "admin_catalogue_cars", {}, "superadmin").body,
+  );
+  const links = answerCatalogue("normal", "admin_catalogue_links", {}, "superadmin")
+    .body as CarLink[];
+  const elsewhere = CARS_ELSEWHERE as unknown as Record<string, UsageRow[]>;
+  const from: Sources = {
+    cars,
+    links,
+    market: null,
+    origin: ORIGIN,
+    usage: elsewhere.admin_analytics_period_totals ?? [],
+    health: {
+      checks: (CARS_ELSEWHERE.admin_ops_uptime ?? []) as unknown as Health["checks"],
+      failing: (CARS_ELSEWHERE.admin_ops_failing_streaks ?? []) as unknown as Health["failing"],
+    },
+    clients: [{ id: "c1", name: "Fixture Motors", brandKeys: ["kestrane"] }],
+  };
+  const one = (sources: Partial<Sources>, name = "Vela 3") => {
+    const car = buildCatalogue({ ...from, ...sources }).find((c) => c.name === name);
+    if (!car) throw new Error(`no ${name}`);
+    return car;
+  };
+
+  it("filters the cars, their prices, links and figures together", () => {
+    const all = one({});
+    expect(all.sides.map((s) => s.market)).toEqual(["QX", "QY"]);
+    expect(all.prices).toEqual(["QXD 129,900", "QYD 88,000.50"]);
+    expect([all.used, all.opens]).toEqual([912, 5060]);
+
+    const qy = buildCatalogue({ ...from, market: "QY" });
+    expect(qy.map((c) => c.name)).toEqual(["Vela 3"]);
+    expect(qy[0]).toMatchObject({
+      prices: ["QYD 88,000.50"],
+      used: 12,
+      needs: ["client", "broken"],
+    });
+    expect(qy[0]?.sides.map((s) => s.href)).toEqual([
+      "https://c.example.test/Lumoraqy/Lumora%20qyvela_3/",
+    ]);
+    expect(buildCatalogue({ ...from, market: "QX" }).map((c) => c.name)).toEqual(["K 9", "Vela 3"]);
+  });
+
+  it("shows every car when the markets couldn't be read", () => {
+    expect(buildCatalogue({ ...from, links: null, market: "QY" })).toHaveLength(cars.length);
+  });
+
+  it("never shows what isn't known as 0, as missing, or as working", () => {
+    const car = one({ usage: null, health: null, clients: null });
+    expect([car.used, car.opens, car.clients]).toEqual([null, null, null]);
+    expect(car.needs).toEqual([]);
+    expect(healthOf(car.sides)).toBeNull();
+    // Known, and nobody opened it.
+    expect(one({}, "Orin Hybrid").used).toBe(0);
+    expect(one({}, "Orin Hybrid").sides[0]?.health).toBe("unchecked");
+  });
+
+  it("orders brands and cars by use, name or work left", () => {
+    const list = buildCatalogue(from);
+    const order = (sort: Sort) => groupByBrand(list, sort).map((g) => g.name);
+    expect(order("used")).toEqual(["Lumora", "Kestrane"]);
+    expect(order("name")).toEqual(["Kestrane", "Lumora"]);
+    expect(groupByBrand(list, "work")[0]?.cars.at(-1)?.name).toBe("Vela 3");
+  });
+
+  it("links on only to areas that are open, with today's brand in the address", () => {
+    const vela = [one({})];
+    const hrefs = (...areas: StaffArea[]) => goTo(vela, new Set(areas)).map((l) => l.href);
+    expect(hrefs()).toEqual(["/catalogue?view=links&brand=lumora"]);
+    expect(hrefs("analytics", "clients", "leads", "changes")).toEqual([
+      "/clients",
+      "/analytics?brand=lumora",
+      "/analytics?brand=lumora-qy",
+      "/leads",
+      "/leads?tab=older&brand=lumora",
+      "/leads?tab=older&brand=lumora-qy",
+      "/catalogue?view=links&brand=lumora",
+      "/changes?area=catalogue",
+    ]);
+    expect(goTo([one({}, "K 9")], new Set(["clients"]))[0]).toMatchObject({
+      note: "Fixture Motors",
+      href: "/clients?client=c1",
+    });
+  });
+
+  it("one car says what the list says, in its own markets only", () => {
+    const record = CarAnswer.parse(
+      answerCatalogue("normal", "admin_catalogue_car", { p_model_id: VELA }, "ops").body,
+    );
+    const listed = cars.find((c) => c.id === VELA);
+    expect(asListed(record)).toMatchObject({
+      trims: listed?.trims,
+      prices_from: listed?.prices_from,
+    });
+    const inQy = inItsMarkets(record, one({ market: "QY" }));
+    expect(inQy.markets.map((m) => m.market_code)).toEqual(["QY"]);
+    expect(inQy.trims.flatMap((t) => t.prices.map((p) => p.market_code))).toEqual(["QY", "QY"]);
+    expect(inItsMarkets(record, undefined)).toBe(record);
   });
 });
 
@@ -100,16 +230,33 @@ describe("the settings document", () => {
   it("is read loosely: what can't be read is left out, never a failed page", () => {
     for (const document of [
       {},
-      { model: 1, lightings: 2, defaults: null, ui: [], interactions: {} },
+      { lightings: 2, defaults: null, ui: [], interactions: {}, dayNight: 1, interactionBase: "x" },
     ])
-      expect(readSettings(document)).toMatchObject({ model: {}, lightings: [], interactions: [] });
+      expect(readSettings(document)).toMatchObject({ ui: {}, lightings: [], interactions: [] });
     const read = readSettings({
       lightings: [{ label: "Outdoor" }, 5],
-      interactions: [{ id: "a", label: "Doors", totalFrames: "x", visibleRange: [1] }],
+      ui: {
+        showPrice: "yes",
+        dragSensitivity: 21,
+        fonts: { trim: "Old Font", ui: { weight: 600 } },
+      },
+      interactions: [
+        { id: "a", label: "Doors", totalFrames: "x", visibleRange: [1], positions: [{ x: 5 }, 7] },
+      ],
     });
     expect(read.lightings).toEqual([{ label: "Outdoor" }]);
-    expect(read.interactions[0]?.label).toBe("Doors");
+    expect(read.ui.dragSensitivity).toBe(21);
+    expect(read.ui.fonts.trim?.family).toBe("Old Font");
+    expect(read.ui.fonts.ui?.weight).toBe(600);
+    expect(read.interactions[0]).toMatchObject({ label: "Doors", positions: [{ x: 5 }] });
     expect(read.interactions[0]?.totalFrames).toBeUndefined();
+  });
+
+  it("a switch nobody set is what the configurator makes of it", () => {
+    const { ui } = readSettings({ ui: { showPrice: false } });
+    expect(isShown(ui, "showPrice")).toBe(false);
+    expect(isShown(ui, "showTestDrive")).toBe(true);
+    expect(isShown(ui, "showShare")).toBe(false);
   });
 });
 

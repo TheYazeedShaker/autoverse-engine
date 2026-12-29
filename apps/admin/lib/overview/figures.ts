@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { AUTH_TIMEOUT_MS } from "../auth/config";
 import type { StaffMember } from "../auth/decide";
+import { EVERYTHING, scopeOf, type CarSide, type Scope } from "../cars/directory";
 import type { Logger } from "../log";
 import { ifAllowed, mayRead, rowsOf, type Loaded } from "./read";
 
@@ -13,6 +14,9 @@ import { ifAllowed, mayRead, rowsOf, type Loaded } from "./read";
 //   - leads (area leads): the row count of public.admin_legacy_leads (ops.leads, which the
 //     configurators' own form writes) for today and the seven days before it, in Cairo days, as that
 //     function counts them. Only total_count leaves this file: a row also carries a person's name.
+// A chosen market is followed with the same rows: a car's by its own market, and what is only counted by
+// brand (the seven days, the leads) when the whole brand is in that market; otherwise it says it can't be.
+//
 // Which of the two the person gets is the database's answer (staff_role_for), asked first, so an area
 // they may not read is never requested and nothing about it is in the page. None of the four returns an
 // amount of money.
@@ -38,8 +42,12 @@ export interface VisitFigures {
 
 export interface OverviewFigures {
   /** `today` is null when the rollup has no row for today yet. */
-  visits: Loaded<{ today: VisitFigures | null; averageOpens: number | null }>;
-  leads: Loaded<{ today: number; dailyAverage: number | null }>;
+  visits: Loaded<{
+    today: VisitFigures | null;
+    /** Visits that used a configurator, a day. "mixed": a brand here sells in other markets too. */
+    averageUsed: number | "mixed" | null;
+  }>;
+  leads: Loaded<{ today: number; dailyAverage: number | null } | "mixed">;
 }
 
 const DAY_MS = 86_400_000;
@@ -52,6 +60,7 @@ const Totals = z
   .array(
     z.object({
       brand_id: z.string(),
+      model_id: z.string(),
       opens: count,
       sessions: count,
       used: count,
@@ -61,11 +70,15 @@ const Totals = z
     }),
   )
   .max(ROW_LIMIT - 1);
-const BrandDays = z.array(z.object({ day: z.string(), opens: count })).max(ROW_LIMIT - 1);
+const BrandDays = z
+  .array(z.object({ brand_id: z.string(), day: z.string(), used: count }))
+  .max(ROW_LIMIT - 1);
 /** Every other column (a name among them) is dropped here. */
 const LeadCount = z.array(z.object({ total_count: count })).max(1);
 
 type TotalsRow = z.infer<typeof Totals>[number];
+type BrandDay = z.infer<typeof BrandDays>[number];
+const ALL = scopeOf([], EVERYTHING);
 
 /** The calendar date at `at` in a time zone, moved by whole days: "2026-01-31". */
 export function dateIn(timeZone: string, at: Date, addDays = 0): string {
@@ -101,16 +114,38 @@ export function sumVisits(rows: readonly TotalsRow[]): VisitFigures | null {
   };
 }
 
-/** Opens per day over the days that have figures; null when none has. */
-export function averageOpens(rows: readonly { day: string; opens: number }[]): number | null {
+/** Uses per day over the days that have figures for anything; null when none has. */
+export function averageUsed(
+  rows: readonly BrandDay[],
+  scope: Scope = ALL,
+): number | "mixed" | null {
+  if (rows.some((r) => scope.brand(r.brand_id) === "some")) return "mixed";
   const days = new Set(rows.map((r) => r.day)).size;
-  return days > 0 ? sum(rows.map((r) => r.opens)) / days : null;
+  const mine = rows.filter((r) => scope.brand(r.brand_id) === "all");
+  return days > 0 ? sum(mine.map((r) => r.used)) / days : null;
 }
+
+/** Null only when today has no row at all: a market nobody visited yet is a true 0. */
+function visitsToday(rows: readonly TotalsRow[], scope: Scope): VisitFigures | null {
+  const mine = rows.filter((r) => scope.has(r.brand_id, r.model_id));
+  return rows.length > 0 && mine.length === 0 ? NOBODY : sumVisits(mine);
+}
+const NOBODY: VisitFigures = {
+  opens: 0,
+  sessions: 0,
+  used: 0,
+  seen: null,
+  brandsOpened: 0,
+  modelsUsed: 0,
+  averageSeconds: null,
+  phoneShare: null,
+};
 
 async function loadVisits(
   supabase: SupabaseClient,
   now: Date,
   log: Logger,
+  scope: Scope,
 ): Promise<OverviewFigures["visits"]> {
   const today = dateIn("UTC", now);
   const [totals, days] = await Promise.all([
@@ -141,7 +176,10 @@ async function loadVisits(
   if (!totals) return { state: "failed" };
   return {
     state: "ok",
-    data: { today: sumVisits(totals), averageOpens: days && averageOpens(days) },
+    data: {
+      today: visitsToday(totals, scope),
+      averageUsed: days && averageUsed(days, scope),
+    },
   };
 }
 
@@ -151,6 +189,7 @@ async function countLeads(
   from: string,
   to: string,
   log: Logger,
+  brand?: string,
 ): Promise<number | null> {
   const rows = await rowsOf(
     source,
@@ -158,7 +197,12 @@ async function countLeads(
     log,
     async () =>
       await supabase
-        .rpc("admin_legacy_leads", { p_from: from, p_to: to, p_limit: 1 })
+        .rpc("admin_legacy_leads", {
+          p_from: from,
+          p_to: to,
+          p_limit: 1,
+          ...(brand ? { p_brand: brand } : {}),
+        })
         .retry(false)
         .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
   );
@@ -166,15 +210,35 @@ async function countLeads(
   return rows && (rows[0]?.total_count ?? 0);
 }
 
+/** More brands than this in one market is too many questions for one card. */
+const MAX_BRANDS = 12;
+
 async function loadLeads(
   supabase: SupabaseClient,
   now: Date,
   log: Logger,
+  scope: Scope,
+  sides: readonly CarSide[],
 ): Promise<OverviewFigures["leads"]> {
   const day = (add = 0) => dateIn("Africa/Cairo", now, add);
+  // The list counts for everything or for one brand, so a market is its brands added up.
+  let brands: (string | undefined)[] = [undefined];
+  if (scope.market) {
+    const keys = [...new Set(sides.map((s) => s.brandKey))];
+    brands = keys.filter((b) => scope.brand(b) === "all");
+    if (keys.some((b) => scope.brand(b) === "some") || brands.length > MAX_BRANDS)
+      return { state: "ok", data: "mixed" };
+  }
+  const total = async (source: string, from: string, to: string) => {
+    const counts = await Promise.all(
+      brands.map((brand) => countLeads(supabase, source, from, to, log, brand)),
+    );
+    const known = counts.filter((n) => n !== null);
+    return known.length === counts.length ? sum(known) : null;
+  };
   const [today, before] = await Promise.all([
-    countLeads(supabase, "leads_today", day(), day(), log),
-    countLeads(supabase, "leads_before", day(-AVERAGE_DAYS), day(-1), log),
+    total("leads_today", day(), day()),
+    total("leads_before", day(-AVERAGE_DAYS), day(-1)),
   ]);
   if (today === null) return { state: "failed" };
   return {
@@ -188,15 +252,20 @@ export async function readOverview(
   staff: StaffMember,
   log: Logger,
   now: Date = new Date(),
+  { market, sides }: { market: string | null; sides: readonly CarSide[] } = {
+    market: null,
+    sides: [],
+  },
 ): Promise<OverviewFigures> {
+  const scope = scopeOf(sides, { ...EVERYTHING, market });
   const started = Date.now();
   const [analytics, leadsArea] = await Promise.all([
     mayRead(supabase, staff, "analytics", log),
     mayRead(supabase, staff, "leads", log),
   ]);
   const [visits, leads] = await Promise.all([
-    ifAllowed(analytics, () => loadVisits(supabase, now, log)),
-    ifAllowed(leadsArea, () => loadLeads(supabase, now, log)),
+    ifAllowed(analytics, () => loadVisits(supabase, now, log, scope)),
+    ifAllowed(leadsArea, () => loadLeads(supabase, now, log, scope, sides)),
   ]);
   log("info", "overview_read", {
     visits: visits.state,

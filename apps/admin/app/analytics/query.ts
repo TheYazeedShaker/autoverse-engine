@@ -1,7 +1,7 @@
 import { dateIn } from "../../lib/overview/figures";
 
 // What /analytics shows, from the address: a period (`?period=7d`, or `?from=…&to=…`) and one brand
-// (`&brand=…`). The periods, and the one each is compared with, are the current admin's
+// or car (`&brand=…`, `&car=…`: the Catalogue's own values). The periods, and the one each is compared with, are the current admin's
 // (NMESIS assets/ui/period-picker.js and backend/analytics.js, parsePeriod), so the same choice gives
 // the same dates in both. "Today" is the day in Cairo; the rollup's days are UTC, which the page says.
 
@@ -27,7 +27,9 @@ export interface AnalyticsQuery {
   previousFrom: string;
   previousTo: string;
   brand: string | null;
-  problems: ("dates" | "range" | "brand")[];
+  /** One car; its brand is dropped, since the car says it. */
+  car: string | null;
+  problems: ("dates" | "range" | "brand" | "car")[];
 }
 
 export const shiftDay = (day: string, by: number) =>
@@ -61,6 +63,9 @@ function preset(key: PeriodKey, today: string): [string, string] {
 
 /** A brand's id as the catalogue has it: nothing else is ever sent to the database. */
 const BRAND = /^[a-z0-9][a-z0-9_-]{0,99}$/i;
+/** The Catalogue's id of a car, or the configurator's own two ids: "<brand>/<model>". */
+const CAR =
+  /^(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[a-z0-9][a-z0-9_-]{0,99}\/[a-z0-9][a-z0-9._-]{0,99})$/i;
 
 export function parseAnalyticsQuery(params: SearchParams, now: Date): AnalyticsQuery {
   const problems: AnalyticsQuery["problems"] = [];
@@ -72,8 +77,11 @@ export function parseAnalyticsQuery(params: SearchParams, now: Date): AnalyticsQ
       problems.push("range");
     else [key, from, to] = ["custom", params.from, params.to];
   }
-  const brand = typeof params.brand === "string" && BRAND.test(params.brand) ? params.brand : null;
-  if (params.brand && !brand) problems.push("brand");
+  const car = typeof params.car === "string" && CAR.test(params.car) ? params.car : null;
+  if (params.car && !car) problems.push("car");
+  const named = typeof params.brand === "string" && BRAND.test(params.brand) ? params.brand : null;
+  if (params.brand && !named) problems.push("brand");
+  const brand = car ? null : named;
   const days = daysBetween(from, to);
   const previousTo = shiftDay(from, -1);
   return {
@@ -84,6 +92,7 @@ export function parseAnalyticsQuery(params: SearchParams, now: Date): AnalyticsQ
     previousFrom: shiftDay(previousTo, 1 - days),
     previousTo,
     brand,
+    car,
     problems,
   };
 }
@@ -92,16 +101,20 @@ export function parseAnalyticsQuery(params: SearchParams, now: Date): AnalyticsQ
 export const TABS = ["configurators", "visits"] as const;
 export type Tab = (typeof TABS)[number];
 
-/** The address of a period and a brand, on the first tab unless told otherwise. */
+/** What the page is about: one brand, one car, or everything. */
+export type Subject = Partial<Pick<AnalyticsQuery, "brand" | "car">>;
+
+/** The address of a period and a brand or car, on the first tab unless told otherwise. */
 export function analyticsHref(
   query: Pick<AnalyticsQuery, "key" | "from" | "to">,
-  brand: string | null,
+  { brand, car }: Subject,
   tab: Tab = "configurators",
 ): string {
   const params = new URLSearchParams(
     query.key === "custom" ? { from: query.from, to: query.to } : { period: query.key },
   );
-  if (brand) params.set("brand", brand);
+  if (car) params.set("car", car);
+  else if (brand) params.set("brand", brand);
   if (tab === "visits") params.set("tab", tab);
   return `/analytics?${params}`;
 }

@@ -1,7 +1,8 @@
 import type { OverviewFigures } from "./figures";
 import { overviewCopy as copy } from "./copy";
 
-// The figures as the design's KPI cards: four at most, in the design's order, each formatted. A card
+// The figures as the design's KPI cards: four at most, each formatted. Used comes first and opened after
+// the leads: a page can open a configurator nobody touches. A card
 // the person may not see isn't in the list, so it isn't in the page either.
 
 export interface OverviewCard {
@@ -42,27 +43,28 @@ export function overviewCards({ visits, leads }: OverviewFigures): OverviewCard[
     if (visits.state === "hidden") return {};
     if (visits.state === "failed")
       return { opened: failed("opened"), used: failed("used"), sessions: failed("sessions") };
-    const { today, averageOpens } = visits.data;
-    const averageLine = averageOpens === null ? null : average(averageOpens);
+    const { today, averageUsed } = visits.data;
+    const averageLine =
+      averageUsed === null ? null : averageUsed === "mixed" ? copy.mixed : average(averageUsed);
     if (!today)
       return {
-        opened: { ...base("opened"), meta: line(copy.notYet, averageLine) },
-        used: { ...base("used"), meta: copy.notYet },
+        opened: { ...base("opened"), meta: copy.notYet },
+        used: { ...base("used"), meta: line(copy.notYet, averageLine) },
         sessions: { ...base("sessions"), meta: copy.notYet },
       };
     return {
       opened: {
         ...base("opened"),
         value: number.format(today.opens),
-        meta: line(copy.opened.brands(today.brandsOpened), averageLine),
+        meta: line(
+          copy.opened.brands(today.brandsOpened),
+          today.seen === null ? null : copy.opened.seen(number.format(today.seen)),
+        ),
       },
       used: {
         ...base("used"),
         value: number.format(today.used),
-        meta: line(
-          copy.used.models(today.modelsUsed),
-          today.seen === null ? null : copy.used.seen(number.format(today.seen)),
-        ),
+        meta: line(copy.used.models(today.modelsUsed), averageLine),
       },
       sessions: {
         ...base("sessions"),
@@ -80,6 +82,7 @@ export function overviewCards({ visits, leads }: OverviewFigures): OverviewCard[
   const leadsCard = (): OverviewCard | undefined => {
     if (leads.state === "hidden") return undefined;
     if (leads.state === "failed") return failed("leads");
+    if (leads.data === "mixed") return { ...base("leads"), meta: copy.leads.mixed };
     const { today, dailyAverage } = leads.data;
     return {
       ...base("leads"),
@@ -89,5 +92,5 @@ export function overviewCards({ visits, leads }: OverviewFigures): OverviewCard[
   };
 
   const v = visitCards();
-  return [v.opened, v.used, leadsCard(), v.sessions].filter((c) => c !== undefined);
+  return [v.used, leadsCard(), v.opened, v.sessions].filter((c) => c !== undefined);
 }

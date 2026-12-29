@@ -52,6 +52,8 @@ export const DENSE_TABLE_LABELS: DenseTableLabels = {
 export interface DenseTableProps<Row> {
   /** The list's name: the panel's heading and the table's caption. */
   title: string;
+  /** Keep the title for assistive technology only, where the heading above the table already says it. */
+  titleHidden?: boolean;
   rows: readonly Row[];
   columns: readonly DenseColumn<Row>[];
   rowKey: (row: Row) => string;
@@ -65,12 +67,15 @@ export interface DenseTableProps<Row> {
   rowActions?: (row: Row) => ReactNode;
   /** Rows per page. Default 20. */
   pageSize?: number;
+  /** "paged" leaves out "Showing 1–3 of 3" while every row is on the page. Default "always". */
+  footer?: "always" | "paged";
   labels?: Partial<DenseTableLabels>;
   className?: string;
 }
 
 export function DenseTable<Row>({
   title,
+  titleHidden = false,
   rows,
   columns,
   rowKey,
@@ -79,6 +84,7 @@ export function DenseTable<Row>({
   filters,
   rowActions,
   pageSize = 20,
+  footer = "always",
   labels: labelOverrides,
   className,
 }: DenseTableProps<Row>) {
@@ -113,8 +119,13 @@ export function DenseTable<Row>({
         className,
       )}
     >
-      <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-        <h2 id={headingId} className="text-dense me-auto font-semibold">
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-3",
+          titleHidden && !search && !filters ? null : "px-4 py-3",
+        )}
+      >
+        <h2 id={headingId} className={titleHidden ? "sr-only" : "text-dense me-auto font-semibold"}>
           {title}
         </h2>
         {search ? (
@@ -227,29 +238,34 @@ export function DenseTable<Row>({
             ))}
           </ul>
 
-          <div className="border-admin-line flex flex-wrap items-center gap-3 border-t px-4 py-2">
-            <p aria-live="polite" className="text-admin-ink-muted text-dense me-auto tabular-nums">
-              {labels.showing(start + 1, start + shown.length, matching.length)}
-            </p>
-            {pages > 1 ? (
-              <div className="flex gap-2">
-                <PageButton
-                  label={labels.previous}
-                  disabled={current === 0}
-                  onClick={() => setPage(current - 1)}
-                >
-                  <Icon icon={ChevronLeft} size="sm" className="rtl:-scale-x-100" />
-                </PageButton>
-                <PageButton
-                  label={labels.next}
-                  disabled={current >= pages - 1}
-                  onClick={() => setPage(current + 1)}
-                >
-                  <Icon icon={ChevronRight} size="sm" className="rtl:-scale-x-100" />
-                </PageButton>
-              </div>
-            ) : null}
-          </div>
+          {footer === "always" || pages > 1 ? (
+            <div className="border-admin-line flex flex-wrap items-center gap-3 border-t px-4 py-2">
+              <p
+                aria-live="polite"
+                className="text-admin-ink-muted text-dense me-auto tabular-nums"
+              >
+                {labels.showing(start + 1, start + shown.length, matching.length)}
+              </p>
+              {pages > 1 ? (
+                <div className="flex gap-2">
+                  <PageButton
+                    label={labels.previous}
+                    disabled={current === 0}
+                    onClick={() => setPage(current - 1)}
+                  >
+                    <Icon icon={ChevronLeft} size="sm" className="rtl:-scale-x-100" />
+                  </PageButton>
+                  <PageButton
+                    label={labels.next}
+                    disabled={current >= pages - 1}
+                    onClick={() => setPage(current + 1)}
+                  >
+                    <Icon icon={ChevronRight} size="sm" className="rtl:-scale-x-100" />
+                  </PageButton>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </>
       )}
     </section>

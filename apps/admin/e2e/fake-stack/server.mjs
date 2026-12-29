@@ -41,7 +41,7 @@ import {
   SECTION_READS,
 } from "./fixtures.mjs";
 import { ANALYTICS_READS, isAnalyticsRead, LATE_READS } from "./analytics.mjs";
-import { answerCatalogue, CATALOGUE_READS } from "./catalogue.mjs";
+import { answerCatalogue, CARS_ELSEWHERE, CATALOGUE_READS, CLIENT_OF_CARS } from "./catalogue.mjs";
 import { adminClient, adminClients } from "./clients.mjs";
 import { adminPlans } from "./plans.mjs";
 import { readGrants } from "./grants.mjs";
@@ -943,6 +943,8 @@ export function createFakeStack() {
       if (state.clients === "down" || (state.clients === "plans-down" && area === "plans"))
         return error(500, "XX000");
       const found = answer(role, args);
+      if (state.carsOn && p.endsWith("/admin_clients"))
+        found.find((o) => o.name === "Fixture Motors")?.brand_ids.push(...CLIENT_OF_CARS);
       return found ? send(res, 200, found) : error(404, "PT404");
     }
     // The Overview's (A6) and the Analytics page's (A19b) reads: role-checked functions, which check the area first (require_staff:
@@ -993,6 +995,9 @@ export function createFakeStack() {
       if (mode === "down")
         return send(res, 500, { code: "XX000", message: "down", details: null, hint: null });
       const answer = mode === "empty" ? [] : rows(args, role, reads);
+      // With "figures", these reads are already about the cars the catalogue has.
+      if (state.carsOn && state.cars !== "figures" && mode === "normal")
+        answer.push(...(CARS_ELSEWHERE[name] ?? []));
       // PostgREST's own limit and offset, and its 1000-row cap.
       const offset = Number(url.searchParams.get("offset") ?? 0);
       const limit = Math.min(1000, Number(url.searchParams.get("limit") ?? 1000));
