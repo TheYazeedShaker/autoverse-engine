@@ -7,8 +7,7 @@
 --      allowed or refused as the owner's table says (typed here, and compared with A2's table);
 --   2. the cars: their order, drafts included, a deleted car and a deleted brand's cars left out, the
 --      lowest price in each market, and one car whole (trims, options, specs, pictures, settings);
---   3. prices: only for the roles that may see amounts (can_see_money); null everywhere for the rest,
---      the settings document included, and money_withheld says so;
+--   3. prices: every role that reads the catalogue gets the same ones (owner, 2026-12-29);
 --   4. the refused arguments (22023, PT404), after the access check;
 --   5. nothing is written; owners, SECURITY DEFINER, STABLE, search_path, EXECUTE; the tables stay
 --      closed, and the public showroom read answers as before; another apply changes nothing.
@@ -205,18 +204,17 @@ end $$;
 
 -- ---- 3. prices ----
 do $$
-declare p record; c record; j jsonb; sees boolean;
+declare p record; c record; owner_sees jsonb;
 begin
-  for p in select who from test_helpers.personas where role in ('superadmin', 'ops', 'sales', 'artist', 'tech', 'advisor', 'marketing', 'read_only') loop
-    sees := p.who in ('superadmin', 'advisor');
-    for c in select * from test_helpers.calls loop
-      j := test_helpers.answer(p.who, c.call);
-      if (j ->> 'money_withheld')::boolean is distinct from not sees then raise exception 'FAIL: money_withheld for %', p.who; end if;
-      if (j::text ~ '"amount": 777|77,702') is distinct from sees then
-        raise exception 'CRITICAL: % and the prices in %: seen %', p.who, c.name, not sees; end if;
+  for c in select * from test_helpers.calls loop
+    owner_sees := test_helpers.answer('superadmin', c.call);
+    if owner_sees::text !~ '"amount": 777' then raise exception 'FAIL: % gives no price', c.name; end if;
+    for p in select who from test_helpers.personas where role in ('ops', 'sales', 'artist', 'tech', 'advisor', 'marketing', 'read_only') loop
+      if test_helpers.answer(p.who, c.call) is distinct from owner_sees then
+        raise exception 'FAIL: % and the owner get different answers from %', p.who, c.name; end if;
     end loop;
   end loop;
-  raise notice 'PASS: prices reach only the roles that may see amounts';
+  raise notice 'PASS: every role that reads the catalogue sees the same cars and prices';
 end $$;
 
 -- ---- 4. arguments ----

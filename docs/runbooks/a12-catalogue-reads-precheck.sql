@@ -10,11 +10,10 @@ select check_name, ok, found from (
       or (s.nspname = 'app_auth' and p.proname = 'catalogue_car_record')
   union all
   -- Line endings don't count: a function pasted from Windows carries \r.
-  select 2, 'the helpers it calls are the repository''s', count(*) = 4, count(*) || ' of 4 match'
+  select 2, 'the helpers it calls are the repository''s', count(*) = 3, count(*) || ' of 3 match'
     from (values
       ('app_auth.require_staff(text,text)', 'bf74750e2eacc0c10a0d6ffcf8ffe2d0'),
       ('app_auth.staff_may(text,text)', 'c8d1d4b343c7d4eb97fef4659b62e9e2'),
-      ('app_auth.can_see_money()', '1ad20ef6d552bd10c30135941dff799d'),
       ('app_auth.browser_table_dml()', '63ca2d83936a0603b807e4721eab922b')) v(sig, h)
     join pg_proc p on p.oid = to_regprocedure(v.sig) and md5(replace(p.prosrc, E'\r', '')) = v.h
   union all

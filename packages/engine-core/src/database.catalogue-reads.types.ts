@@ -1,8 +1,8 @@
 // What the Cars pages' reads return (A12: supabase/migrations/20261231100000_catalogue_reads.sql). Their
 // arguments and area are in database.read-rpcs.types.ts, with every other staff read.
 //
-// Drafts are included; deleted cars and brands are not. Where the caller may not see amounts, every
-// price is null and `money_withheld` is true (D7 rule 1).
+// Drafts are included; deleted cars and brands are not. Prices are the cars' public ones, for everyone who
+// reads the catalogue.
 
 import type { PublishState, SaleStatus } from "./database.types";
 
@@ -33,12 +33,11 @@ export interface CataloguePrice {
 }
 
 export interface CatalogueCars {
-  money_withheld: boolean;
   /** By brand name, then the car's order. */
   cars: (CatalogueCarRow & {
     trims: number;
-    /** The lowest trim price in each market; null when withheld. */
-    prices_from: { market_code: string; currency: string; amount: number }[] | null;
+    /** The lowest trim price in each market. */
+    prices_from: { market_code: string; currency: string; amount: number }[];
   })[];
 }
 
@@ -58,7 +57,7 @@ export interface CatalogueTrim extends CatalogueStats {
   publish_state: PublishState;
   fuel: string | null;
   drive: string | null;
-  prices: CataloguePrice[] | null;
+  prices: CataloguePrice[];
 }
 
 export interface CatalogueOption {
@@ -73,7 +72,7 @@ export interface CatalogueOption {
   trim_ids: string[];
   selectable: boolean;
   unavailable_reason_en: string | null;
-  prices: CataloguePrice[] | null;
+  prices: CataloguePrice[];
 }
 
 export interface CatalogueSpecRow {
@@ -111,7 +110,6 @@ export interface CataloguePicture {
 }
 
 export interface CatalogueCar extends CatalogueCarRow, CatalogueStats {
-  money_withheld: boolean;
   fuel_category: string | null;
   drive: string | null;
   transmission: string | null;
