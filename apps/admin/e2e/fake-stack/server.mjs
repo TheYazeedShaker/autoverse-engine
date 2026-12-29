@@ -34,13 +34,8 @@ import {
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  FIXTURE_BRAND_MARKETS,
-  fixtureAccounts,
-  OVERVIEW_READS,
-  SECTION_READS,
-} from "./fixtures.mjs";
-import { ANALYTICS_READS, isAnalyticsRead, LATE_READS } from "./analytics.mjs";
+import { FIXTURE_BRAND_MARKETS, fixtureAccounts, SECTION_READS } from "./fixtures.mjs";
+import { ANALYTICS_READS, LATE_READS } from "./analytics.mjs";
 import { answerLive } from "./live-facts.mjs";
 import { answerCatalogue, CARS_ELSEWHERE, CATALOGUE_READS, CLIENT_OF_CARS } from "./catalogue.mjs";
 import { adminClient, adminClients } from "./clients.mjs";
@@ -53,6 +48,9 @@ import { answerQuery } from "./page-visits.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
 import { staffAdminFake } from "./staff-admin.mjs";
 import { randomSecret, verifyTotp } from "./totp.mjs";
+
+/** The older leads (legacy-leads.mjs answers them). */
+const OLDER_LEADS = { admin_legacy_leads: { area: "leads" } };
 
 const b64url = (buf) => Buffer.from(buf).toString("base64url");
 const now = () => Math.floor(Date.now() / 1000);
@@ -90,7 +88,6 @@ export function createFakeStack() {
     clients: "normal", // what its reads answer: normal, empty, down, slow, missing or plans-down
     lateReads: "missing", // names, requests and speed: missing (a database without them), normal or down
     analytics: "normal", // what its reads answer: normal, empty, down, slow or hours-down
-    figures: "normal", // what the Overview's reads answer: normal, empty, down or slow
     sections: "normal", // the same for its two lists; "missing": the database has no such function
     plansOn: false, // admin_plans (A20), off by default as on the live project
     plans: "normal", // what its two reads answer: normal, empty, down, slow or missing
@@ -129,7 +126,6 @@ export function createFakeStack() {
   function reset() {
     state.flagOn = true;
     state.overviewOn = false;
-    state.figures = "normal";
     state.analyticsOn = false;
     state.clientsOn = false;
     state.clients = "normal";
@@ -480,11 +476,9 @@ export function createFakeStack() {
       }
       if (p === "/__control/overview") {
         if ("enabled" in b) state.overviewOn = Boolean(b.enabled);
-        if ("figures" in b) state.figures = b.figures;
         if ("sections" in b) state.sections = b.sections;
         return send(res, 200, {
           overviewOn: state.overviewOn,
-          figures: state.figures,
           sections: state.sections,
         });
       }
@@ -977,10 +971,10 @@ export function createFakeStack() {
     // aal2, active, a role that may read it), then answer. The rows are fixtures.
     const name = /^\/rest\/v1\/rpc\/(admin_\w+)$/.exec(p)?.[1] ?? "";
     const isList = Object.hasOwn(SECTION_READS, name);
-    const known = [SECTION_READS, OVERVIEW_READS, ANALYTICS_READS];
+    const known = [SECTION_READS, OLDER_LEADS, ANALYTICS_READS];
     if (m === "POST" && known.some((reads) => Object.hasOwn(reads, name))) {
       const args = await body(req);
-      const isAnalytics = isAnalyticsRead(name, args, url);
+      const isAnalytics = Object.hasOwn(ANALYTICS_READS, name);
       const mode =
         LATE_READS.includes(name) && state.lateReads !== "normal"
           ? state.lateReads
@@ -992,7 +986,7 @@ export function createFakeStack() {
               : state.analytics
             : isList
               ? state.sections
-              : state.figures;
+              : "normal";
       if (mode === "missing")
         return send(res, 404, {
           code: "PGRST202",
@@ -1001,14 +995,13 @@ export function createFakeStack() {
           hint: null,
         });
       const role = claims && staffRole(claims);
-      const { area, rows } = (
-        isAnalytics ? ANALYTICS_READS : isList ? SECTION_READS : OVERVIEW_READS
-      )[name];
+      const { area, rows } = (isAnalytics ? ANALYTICS_READS : isList ? SECTION_READS : OLDER_LEADS)[
+        name
+      ];
       const reads = (a) => mayAccess(matrix, role, a, "r");
       if (!grants[roleOf(claims)].canExecute(`public.${name}`) || !role || !reads(area))
         return send(res, 403, { code: "42501", message: "not allowed", details: null, hint: null });
-      // The Leads page (A9) reads pages of the older leads; the Overview reads one row, for its count.
-      if (name === "admin_legacy_leads" && args.p_limit !== 1) {
+      if (name === "admin_legacy_leads") {
         if (state.legacyLeads === "down")
           return send(res, 500, { code: "XX000", message: "down", details: null, hint: null });
         const stored =

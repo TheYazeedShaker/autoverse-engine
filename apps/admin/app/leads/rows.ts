@@ -201,22 +201,28 @@ export interface LeadFigures {
   waiting: number;
   /** Whole days the one waiting longest has waited; null: nobody waits. */
   oldestDays: number | null;
+  /** The one waiting longest. */
+  longest: LeadRow | null;
   lastWeek: number;
   lastWeekTestDrives: number;
+  /** The last 30 days. */
+  lastMonth: number;
   all: number;
   /** When the first of them came. */
   since: string | null;
 }
 
 export function figuresOf(rows: readonly LeadRow[], now: number): LeadFigures {
-  const waiting = rows.filter((r) => r.status === "new").map((r) => Date.parse(r.at));
+  const waiting = newestFirst(rows).filter((r) => r.status === "new");
+  const longest = waiting.at(-1) ?? null;
   const week = rows.filter((r) => now - Date.parse(r.at) < 7 * DAY_MS);
   return {
     waiting: waiting.length,
-    oldestDays:
-      waiting.length > 0 ? Math.max(0, Math.floor((now - Math.min(...waiting)) / DAY_MS)) : null,
+    oldestDays: longest && Math.max(0, Math.floor((now - Date.parse(longest.at)) / DAY_MS)),
+    longest,
     lastWeek: week.length,
     lastWeekTestDrives: week.filter((r) => r.type === "test_drive").length,
+    lastMonth: rows.filter((r) => now - Date.parse(r.at) < 30 * DAY_MS).length,
     all: rows.length,
     since: newestFirst(rows).at(-1)?.at ?? null,
   };

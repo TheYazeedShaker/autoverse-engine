@@ -154,8 +154,10 @@ it("counts who waits, for how long, and the last seven days", () => {
   expect(figuresOf(rows, now)).toEqual({
     waiting: 1,
     oldestDays: 8,
+    longest: rows[0],
     lastWeek: 1,
     lastWeekTestDrives: 0,
+    lastMonth: 2,
     all: 2,
     since: "2026-12-20T10:00:00Z",
   });

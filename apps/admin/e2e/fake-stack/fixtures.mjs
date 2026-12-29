@@ -129,49 +129,6 @@ export const FIXTURE_BRAND_MARKETS = [
   { brand_id: "00000000-0000-4000-8000-00000000b002", market_code: "QZ" },
 ];
 
-/** A name only in the fake's lead rows: the Overview counts leads and must never show one. */
-export const FIXTURE_LEAD_NAME = "Fixture Lead Person";
-
-const totals = (brand_id, model_id, opens, sessions, used, seen, avg_seconds, devices) => ({
-  brand_id,
-  model_id,
-  opens,
-  sessions,
-  used,
-  seen,
-  avg_seconds,
-  devices,
-  countries: { QX: sessions },
-});
-
-/** The Overview's reads (A6): each wrapper's area, and its rows for the arguments it is called with. */
-export const OVERVIEW_READS = {
-  admin_analytics_period_totals: {
-    area: "analytics",
-    rows: () => [
-      totals("fixture-one", "m1", 800, 600, 240, 500, 200, { phone: 400, desktop: 200 }),
-      totals("fixture-one", "m2", 300, 200, 60, 150, 100, { phone: 100, tablet: 100 }),
-      totals("fixture-two", "m3", 134, 100, 0, null, null, { desktop: 100 }),
-    ],
-  },
-  admin_analytics_brand_daily: {
-    area: "analytics",
-    rows: ({ p_from }) => [
-      { brand_id: "fixture-one", day: p_from, opens: 900, sessions: 1, seen: null, used: 210 },
-      { brand_id: "fixture-two", day: p_from, opens: 100, sessions: 1, seen: null, used: 70 },
-    ],
-  },
-  admin_legacy_leads: {
-    area: "leads",
-    rows: ({ p_from, p_to, p_brand }) => {
-      const [today, week] = { "fixture-one": [9, 49], "fixture-two": [3, 14] }[p_brand] ?? [12, 63];
-      if (p_brand && p_brand !== "fixture-one" && p_brand !== "fixture-two") return [];
-      const total_count = p_from === p_to ? today : week;
-      return [{ full_name: FIXTURE_LEAD_NAME, phone_masked: "***", total_count }];
-    },
-  },
-};
-
 const minutesAgo = (n) => new Date(Date.now() - n * 60_000).toISOString();
 const change = (id, minutes, area, more) => ({
   id: id + 100,
