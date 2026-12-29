@@ -1,80 +1,71 @@
-# Runbook: import today's cars into the Engine's tables (A11, first part)
+# Runbook: bring today's cars into the Engine's tables (A11)
 
-**What it does.** Reads the configurator's data files and the showroom's `catalog.*`, says what it would write, and writes it only when you say so. The tool is `packages/catalogue-import`.
+**What it does.** Reads the configurator's data files and the showroom's `catalog.*`, says what it would write, and makes a named plan. The database applies a plan in one transaction, or nothing.
+
+**It has run.** Today's cars were copied in once, on 2026-12-29. There is no button for it (owner's decision): the current admin stays the place to change cars until the switch-over.
 
 **What it never does.** It never deletes. It never publishes: brands, cars and trims arrive as drafts, and a market it adds is not live. It never changes a car that is published, deleted or made in the Engine. It never touches `ops.*`, bookings or leads. The current admin stays the only place cars are edited.
 
-**Who can see the result.** Not the public, and not brands. Staff can see two things: the change log gains one entry per brand, car, option and settings document (on the Changes page and in the Overview's latest changes, where those are switched on), and a market you add appears in the admin's market menu.
+**Who can see the result.** Not the public, and not brands. Staff can see the cars on the Cars page, one change-log entry per brand, car, option and settings document, and a market you add in the admin's market menu.
 
-## Before you start
+## If the cars must be copied again
 
-- A machine with this repository (`pnpm install` done), Node 22 and `psql`.
-- The data files, as files, in a folder outside this repository. In a clone of the Nmesis repository: `mkdir -p <folder> && git archive origin/<data branch> backend/data | tar -x -C <folder>`.
-- `export CATALOGUE_DB_URL=...`: the project's connection string, as `postgres`. Never write it in a file here.
-- The report names brands and prices. Keep it out of this repository, which is public.
+An engineer does this, with the owner's yes. The database part is `20261231110000_catalogue_import.sql`.
 
-## Steps
+1. Save what `public.catalogue_import_snapshot()` returns as a JSON file. The files and the answers are in the private data repository.
+2. In `packages/catalogue-import`: `node src/cli.mjs --data <folder> --answers <file> --snapshot <file>` prints the report and the plan's name. It has no connection to anything.
+3. Read it: the counts, what needs an answer, where two sides differ, what is left out.
+4. `checkCars` (`src/check.mjs`) returns that plan. Take a new snapshot first: if its hash changed, start again. Then give the plan to `app_auth.apply_catalogue_plan`.
+5. Make a new snapshot and report. It should say there is nothing to import.
 
-1. **Dry run.** It opens the database read-only.
+The migration also holds a stored check and an owner's approval (`admin_catalogue_import*`). Nothing calls them.
 
-   ```sh
-   pnpm --filter @autoverse/catalogue-import import --data <folder>/backend/data --report <folder>/report.txt
-   ```
+A later run carries over what changed in today's admin, saves changed settings as a new version, and keeps what has gone.
 
-2. **Read the report.** The table at the top counts what was found, what is new, and what won't be imported. Then come the lists: what needs your answer, where the two sources disagree, and what doesn't map.
-3. **Answer what you can** in a file outside this repository, and do the dry run again with `--answers <file>`. Everything in it is optional:
+## The answers file
 
-   ```json
-   {
-     "priceFrom": "configurator",
-     "brands": {
-       "lumora": {
-         "configuratorMarket": "ZZ",
-         "markets": [{ "code": "ZZ", "currency": "ZZD", "locale": "en-ZZ" }],
-         "models": {
-           "vela-3": {
-             "nameAr": "...",
-             "showroomModel": "vela-three",
-             "showroomTrims": { "luxe": "top_line" }
-           }
-         }
-       }
-     }
-   }
-   ```
+What the data files don't say goes in `import/answers.json` in the private data repository. It names brands: never put it here. Everything in it is optional:
 
-   - `configuratorMarket`: the market the brand's configurator prices are for. The files don't say, so without it no price of that brand is imported.
-   - `priceFrom`: `configurator` or `showroom`, for a price the two hold differently. Without it, neither is written.
-   - `showroomTrims`: the showroom's trim id, then the configurator's.
+```json
+{
+  "priceFrom": "configurator",
+  "brands": {
+    "lumora": {
+      "configuratorMarket": "ZZ",
+      "markets": [
+        { "code": "ZZ", "currency": "ZZD", "locale": "en-ZZ" },
+        { "code": "ZY", "currency": "ZYD", "locale": "en-ZY" }
+      ],
+      "models": {
+        "vela-3": {
+          "nameAr": "...",
+          "showroomModel": "vela-three",
+          "showroomTrims": { "luxe": "top_line" }
+        }
+      }
+    },
+    "lumora-zy": { "partOf": "lumora", "configuratorMarket": "ZY" }
+  }
+}
+```
 
-4. **Import.** The dry run ends with the plan's name. Run the same command with `--apply <name>`. It writes everything in one transaction, or nothing. If the files or the database changed since you read the plan, it stops and gives you the new one to read.
-5. **Run the dry run once more.** It should end with "Nothing to import".
+- `configuratorMarket`: the market the brand's configurator prices are for. Without it no price of that brand is imported.
+- `partOf`: this brand is that one in another market. Its markets and cars are written under the main brand.
+- `priceFrom`: `configurator` or `showroom`, for a price the two hold differently. Without it, neither is written.
+- `showroomTrims`: the showroom's trim id, then the configurator's.
 
-Run it again whenever you like: it carries over what changed in today's admin, saves changed settings as a new version, and keeps what has gone (the report lists it). If it stops half way, nothing was written.
-
-**Undo.** While nothing reads these tables, leaving the rows is safe.
+**One brand in several markets.** The tables can't hold two versions of a car's trims, colours, names, frames address or settings. `configurator_cars` keeps each side as it is today, the second side with its whole settings document, and the report lists every difference. The live configurator's address is made from today's names, so the admin builds each side's link from `admin_catalogue_links`, not from the Engine's brand name.
 
 ## The rules it follows
 
 - **Ids.** Every key of today's data goes into `legacy_ids` exactly as it is written now, `ops.frame_keys` names included. The Engine's slug is the same word where it is valid; a trim, colour or interior id is turned into one (`Pearl_White` is `ext-pearl-white`; an interior starts with `int-`).
 - **Which source wins.** The configurator, for names, swatches and which trim offers what. The showroom, for what only it knows: coming soon, the Enhanced link, fuel, "can't be ordered", option prices.
+- **Hidden prices.** A car whose file says `ui.showPrice: false` has a filler price that no visitor sees. It is not imported and never counts as a disagreement: the showroom's price for that market comes in. The report says once per brand how many were hidden.
+- **A price of 0** is never imported. The showroom's price is its newest row that has started; if that row is 0 it is listed as left out, and no older row takes its place.
+- **One figure in two currencies** is a price copied, not two prices: the second is left out and listed.
 - **Arabic names.** A car has none today, so its English name stands in until you give one or somebody writes it in the Engine.
 - **The settings document** is the car's whole file, so anything without a column of its own is kept.
 - **Not imported:** colours no trim offers (they stay in the settings document), packages (the crosswalk has no kind for one), the websites lists (one list for every brand; the Engine's are per brand), demo stock, and frame manifests.
-
-## The one-button import (being built)
-
-So that nobody needs a terminal. An owner asks for a check in the admin; the job worker reads the data files from the private repository and stores the plan and its report; the owner reads the report and approves that plan by its name.
-
-| Part        | What                                                                                                                         | Where                                                                                 |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| 1. Database | `catalogue_imports` (each check, its plan and report), `configurator_cars`, the owner's three functions and the worker's two | `20261231110000_catalogue_import.sql`, test 0050, `a11-catalogue-import-precheck.sql` |
-| 2. Job      | `catalogue-check` in `job-worker`: reads, plans, stores. It never writes a car                                               | Next                                                                                  |
-| 3. Page     | On Cars, owners only, behind its own flag                                                                                    | After that                                                                            |
-
-The approval writes the stored plan itself, in the database, in one transaction. So there is one job kind, not two: nothing is read or worked out again after the owner has read the report.
-
-**One brand in several markets.** A brand that the configurator holds twice, once for each market, is one brand in the Engine, and a car it holds twice is one car with a price per market. The tables can't hold two versions of a car's trims, colours, names, frames address or settings. `configurator_cars` keeps each side as it is today, the second side with its whole settings document, and the report lists every difference. The live configurator's address is made from today's names, so the admin builds each side's link from `admin_catalogue_links`, not from the Engine's brand name.
 
 ## What comes next (planned, not built)
 

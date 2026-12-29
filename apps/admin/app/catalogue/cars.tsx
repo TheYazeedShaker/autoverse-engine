@@ -7,10 +7,10 @@ import { ALL_MARKETS, MARKET_COOKIE, readChoice } from "../../lib/shell/market-c
 import { readMarkets } from "../../lib/shell/markets";
 import { CarView } from "./car-view";
 import { CarsList } from "./cars-list";
-import { configuratorOrigin, configuratorUrl } from "./configurator";
+import { configuratorLinks, configuratorOrigin, type ConfiguratorLink } from "./configurator";
 import { carsCopy as copy } from "./copy";
 import { carsHref, type CarsQuery } from "./query";
-import { readCar, readCars, type CarsAnswer, type ReadFailure } from "./read";
+import { readCar, readCars, readLinks, type CarsAnswer, type ReadFailure } from "./read";
 import { pricesFrom } from "./words";
 
 // The Cars pages (A12), view only: the list, or one car when the address names one. Each loads behind
@@ -42,8 +42,10 @@ async function chosenMarket(userId: string): Promise<string | null> {
 }
 
 async function List({ query, userId }: { query: CarsQuery; userId: string }) {
-  const [read, market] = await Promise.all([
-    readCars(await serverClient(), await requestLogger()),
+  const [supabase, log] = [await serverClient(), await requestLogger()];
+  const [read, links, market] = await Promise.all([
+    readCars(supabase, log),
+    readLinks(supabase, null, log),
     chosenMarket(userId),
   ]);
   if (read.kind !== "ok") return <Failure kind={read.kind} query={query} />;
@@ -65,13 +67,21 @@ async function List({ query, userId }: { query: CarsQuery; userId: string }) {
           {copy.list.badBrand}
         </p>
       ) : null}
-      <CarsList key={brand} rows={toRows(shown, market)} brands={brands} brand={brand} />
+      <CarsList
+        key={brand}
+        rows={toRows(shown, configuratorLinks(links, configuratorOrigin()), market)}
+        brands={brands}
+        brand={brand}
+      />
     </>
   );
 }
 
-function toRows(cars: CarsAnswer["cars"], market: string | null) {
-  const origin = configuratorOrigin();
+function toRows(
+  cars: CarsAnswer["cars"],
+  links: ReadonlyMap<string, ConfiguratorLink[]>,
+  market: string | null,
+) {
   return cars.map((c) => ({
     id: c.id,
     name_en: c.name_en,
@@ -85,19 +95,23 @@ function toRows(cars: CarsAnswer["cars"], market: string | null) {
     sale_status: c.sale_status,
     place: c.order_index + 1,
     prices: pricesFrom(c.prices_from, market),
-    configurator: configuratorUrl(c, origin),
+    configurator: links.get(c.id) ?? [],
   }));
 }
 
 async function OneCar({ id, query }: { id: string; query: CarsQuery }) {
-  const read = await readCar(await serverClient(), id, await requestLogger());
+  const [supabase, log] = [await serverClient(), await requestLogger()];
+  const [read, links] = await Promise.all([
+    readCar(supabase, id, log),
+    readLinks(supabase, id, log),
+  ]);
   if (read.kind !== "ok") return <Failure kind={read.kind} query={query} />;
   return (
     <CarView
       car={read.data}
       tab={query.tab}
       brand={query.brand}
-      configurator={configuratorUrl(read.data, configuratorOrigin())}
+      configurator={configuratorLinks(links, configuratorOrigin()).get(id) ?? []}
     />
   );
 }

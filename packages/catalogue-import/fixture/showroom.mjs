@@ -106,6 +106,15 @@ export const showroom = () => ({
     },
   ],
   prices: [
+    { market_code: "ZZ", model_id: "orin", trim_id: "dm", option_id: null, amount: 990000 },
+    { market_code: "ZZ", model_id: "orin", trim_id: "ev", option_id: null, amount: 0 },
+    {
+      market_code: "ZZ",
+      model_id: "vela-three",
+      trim_id: "base",
+      option_id: "black-and-tan",
+      amount: 0,
+    },
     {
       market_code: "ZZ",
       model_id: "vela-three",

@@ -43,6 +43,25 @@
           "hasInteraction": false
         }
       ]
+    },
+    {
+      "id": "lumora-zy",
+      "name": "Lumora zy",
+      "createdAt": "2026-01-03T00:00:00.000Z",
+      "models": [
+        {
+          "id": "vela-3",
+          "name": "Vela_3",
+          "carBaseUrl": "https://frames.example.com/lumorazy/Vela_3/",
+          "hasInteraction": true
+        },
+        {
+          "id": "vela-9",
+          "name": "Vela 9",
+          "carBaseUrl": "https://frames.example.com/lumorazy/Vela_9/",
+          "hasInteraction": false
+        }
+      ]
     }
   ]
 }

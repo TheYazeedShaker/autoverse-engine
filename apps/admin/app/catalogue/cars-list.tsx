@@ -4,6 +4,7 @@ import { Button, DenseTable, type DenseColumn } from "@autoverse/ui";
 import Form from "next/form";
 import Link from "next/link";
 import { NativeSelect } from "../leads/inbox/native-select";
+import type { ConfiguratorLink } from "./configurator";
 import { carsCopy } from "./copy";
 import { carsHref } from "./query";
 import type { ListedCar } from "./read";
@@ -30,7 +31,7 @@ export interface CarRow extends Pick<
   /** Its place in the brand's order, from 1. */
   place: number;
   prices: string[];
-  configurator: string | null;
+  configurator: ConfiguratorLink[];
 }
 
 const Muted = ({ children }: { children: string }) => (
@@ -80,7 +81,7 @@ export function CarsList({
       kind: "number",
       cell: (r) =>
         r.prices.length === 0 ? (
-          carsCopy.none
+          <Muted>{carsCopy.trims.notSet}</Muted>
         ) : (
           <span className="flex flex-col">
             {r.prices.map((p) => (
@@ -119,19 +120,24 @@ export function CarsList({
         </Form>
       }
       rowActions={
-        rows.some((r) => r.configurator)
-          ? (r) =>
-              r.configurator ? (
-                <a
-                  href={r.configurator}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={carsCopy.openOf(r.name_en)}
-                  className="admin-link text-dense inline-flex min-h-11 min-w-11 items-center justify-end whitespace-nowrap"
-                >
-                  {copy.openShort}
-                </a>
-              ) : null
+        rows.some((r) => r.configurator.length > 0)
+          ? (r) => (
+              // One under the other: two markets side by side don't fit a tablet.
+              <span className="flex flex-col items-end">
+                {r.configurator.map((l) => (
+                  <a
+                    key={l.href}
+                    href={l.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={carsCopy.openOf(r.name_en, l.market)}
+                    className="admin-link text-dense inline-flex min-h-11 min-w-11 items-center justify-end whitespace-nowrap"
+                  >
+                    {copy.openShort(l.market)}
+                  </a>
+                ))}
+              </span>
+            )
           : undefined
       }
     />

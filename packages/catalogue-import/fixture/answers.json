@@ -7,6 +7,11 @@
           "code": "ZZ",
           "currency": "ZZD",
           "locale": "en-ZZ"
+        },
+        {
+          "code": "ZY",
+          "currency": "ZYD",
+          "locale": "en-ZY"
         }
       ],
       "models": {
@@ -17,6 +22,10 @@
           }
         }
       }
+    },
+    "lumora-zy": {
+      "partOf": "lumora",
+      "configuratorMarket": "ZY"
     }
   }
 }

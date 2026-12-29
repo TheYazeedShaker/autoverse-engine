@@ -48,7 +48,7 @@
     "colorId": "Pearl_White"
   },
   "ui": {
-    "showPrice": false
+    "showPrice": true
   },
   "interactions": []
 }
