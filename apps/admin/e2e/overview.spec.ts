@@ -48,6 +48,14 @@ test("operations: what needs doing, each line on to its page, then the figures",
   // Whoever is waiting is not named here.
   expect(await page.content()).not.toMatch(/Fixture (Person|Lead) \d/);
 
+  // Each opens the page with only what it counted.
+  const trials = inList(page, "Trials with no end date");
+  await expect(trials).toHaveAttribute("href", "/clients?show=open-trial");
+  await expect(trials).toContainText("2");
+  await trials.click();
+  await expect(page.getByText("Only trials with no end date.")).toBeVisible();
+  await expect(region(page, "Clients").getByRole("table").getByRole("row")).toHaveCount(3);
+  await page.goBack();
   await inList(page, "Leads waiting for a first call").click();
   await expect(page).toHaveURL(/\/leads\?status=new$/);
   await expect(page.getByText(`Showing 1–${WAITING} of ${WAITING}`)).toBeVisible();

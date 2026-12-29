@@ -1,7 +1,7 @@
 import { carsHref } from "../../app/catalogue/query";
 import type { CatalogueCar } from "../../app/catalogue/groups";
 import type { ClientRow } from "../../app/clients/read";
-import { byWhatEndsFirst, isDue, standing } from "../../app/clients/words";
+import { byWhatEndsFirst, SHOWS, standing, type Show } from "../../app/clients/words";
 import { TYPE_WORDS } from "../../app/leads/lead-words";
 import { shortDay } from "../../app/leads/inbox/when";
 import { leadsHref } from "../../app/leads/query";
@@ -79,11 +79,11 @@ function carsLine(cars: Facts["cars"], need: "price" | "client" | "arabic" | "br
   };
 }
 
-function clientsLine(rows: readonly ClientRow[]) {
+function clientsLine(rows: readonly ClientRow[], show: Show) {
   const [only] = rows;
   return {
     count: rows.length,
-    href: only && rows.length === 1 ? `/clients?client=${only.org_id}` : "/clients",
+    href: only && rows.length === 1 ? `/clients?client=${only.org_id}` : `/clients?show=${show}`,
   };
 }
 
@@ -122,13 +122,11 @@ const MAKERS: Record<Todo, (facts: Facts) => Omit<TodoLine, "key" | "title">> = 
     const { count, href } = carsLine(cars, "price");
     return { count, href, detail: copy.detail.price((cars ?? []).length - count) };
   },
-  openTrial: ({ clients }) => {
-    const open = (clients ?? []).filter(
-      (c) => c.subscription_status === "trial" && !c.trial_ends_on,
-    );
+  openTrial: ({ clients, today }) => {
+    const open = (clients ?? []).filter((c) => SHOWS["open-trial"](c, today));
     const names = open.map((c) => c.name);
     return {
-      ...clientsLine(open),
+      ...clientsLine(open, "open-trial"),
       detail: copy.detail.openTrial(
         copy.detail.and(names.slice(0, NAMED), Math.max(0, names.length - NAMED)),
       ),
@@ -136,13 +134,13 @@ const MAKERS: Record<Todo, (facts: Facts) => Omit<TodoLine, "key" | "title">> = 
   },
   ending: ({ clients, today }) => {
     const dates = (c: ClientRow) => ({ ...c, status: c.subscription_status });
-    const due = (clients ?? []).filter((c) => isDue(dates(c), today));
+    const due = (clients ?? []).filter((c) => SHOWS.ending(c, today));
     const first = byWhatEndsFirst(
       due.map((row) => ({ row })),
       today,
     )[0]?.row;
     return {
-      ...clientsLine(due),
+      ...clientsLine(due, "ending"),
       detail: first
         ? copy.detail.first(first.name, standing(dates(first), today).note ?? "")
         : null,

@@ -82,7 +82,7 @@ describe("the lists", () => {
       detail: "Open, until you end it",
       href: "/clients?client=id-Open",
     });
-    expect(by.ending).toMatchObject({ count: 2, href: "/clients" });
+    expect(by.ending).toMatchObject({ count: 2, href: "/clients?show=ending" });
     expect(by.ending?.detail).toMatch(/^First: Soon\. Ends 2 Jan 2027/);
     expect(by.price).toMatchObject({
       count: 2,
