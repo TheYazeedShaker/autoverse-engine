@@ -1,11 +1,8 @@
-import { cookies } from "next/headers";
-import Link from "next/link";
-import { cache, Suspense } from "react";
+import { Suspense } from "react";
 import type { StaffMember } from "../../lib/auth/decide";
 import { requestLogger, serverClient } from "../../lib/auth/server";
 import { dateIn } from "../../lib/overview/figures";
-import { ALL_MARKETS, MARKET_COOKIE, readChoice } from "../../lib/shell/market-choice";
-import { readMarkets } from "../../lib/shell/markets";
+import { About } from "./about";
 import {
   DaysTable,
   Devices,
@@ -23,16 +20,10 @@ import { changeOf, daysOf, testDrivesOf, totalsOf } from "./figures";
 import { FailedLine, Line, Panel } from "./parts";
 import { PeriodPicker } from "./period-picker";
 import { analyticsHref, MAX_HOUR_DAYS, type AnalyticsQuery } from "./query";
-import {
-  readCarNames,
-  readHours,
-  readLeadCounts,
-  readTraffic,
-  readUptime,
-  readVisits,
-} from "./read";
+import { readHours, readLeadCounts, readTraffic, readUptime, readVisits } from "./read";
 import { Speed } from "./speed";
-import { nameOf, namesOf, rangeWords } from "./words";
+import { analyticsView, hourCalls } from "./view";
+import { rangeWords } from "./words";
 
 // Analytics (A19b): how the configurators are used, across every brand or for one, from the
 // configurator's own rollups. The period and the brand are in the address, so a view can be shared and
@@ -41,11 +32,6 @@ import { nameOf, namesOf, rangeWords } from "./words";
 // Of the approved design, what has no data stays out (D11): campaigns, compare sessions, the Arabic
 // share, and leads against visits. The second tab, visits to
 // the brochures and the showroom, is web/web-visits.tsx; page.tsx picks between them.
-
-/** The official names, read once for each request. */
-const carNames = cache(async () =>
-  namesOf(await readCarNames(await serverClient(), await requestLogger())),
-);
 
 export function Analytics({ staff, query }: { staff: StaffMember; query: AnalyticsQuery }) {
   const here = address(query);
@@ -56,24 +42,10 @@ export function Analytics({ staff, query }: { staff: StaffMember; query: Analyti
         <p>
           <b className="text-admin-ink">{rangeWords(query)}</b> · {copy.utc}
         </p>
-        {query.brand ? (
-          <p className="flex items-center gap-x-3">
-            <Suspense fallback={copy.onlyBrand(nameOf(query.brand, "brand"))}>
-              <OnlyBrand brand={query.brand} />
-            </Suspense>
-            <Link
-              href={analyticsHref(query, null)}
-              prefetch={false}
-              className="admin-link inline-flex min-h-11 items-center"
-            >
-              {copy.showAllBrands}
-            </Link>
-          </p>
-        ) : null}
+        <Suspense>
+          <WhatItIsAbout staff={staff} query={query} />
+        </Suspense>
       </div>
-      <Suspense>
-        <MarketNote staff={staff} />
-      </Suspense>
       <Suspense
         key={`visits ${here}`}
         fallback={
@@ -102,7 +74,7 @@ export function Analytics({ staff, query }: { staff: StaffMember; query: Analyti
               </p>
             }
           >
-            <WhenTheyCome query={query} />
+            <WhenTheyCome staff={staff} query={query} />
           </Suspense>
         )}
       </Panel>
@@ -110,18 +82,8 @@ export function Analytics({ staff, query }: { staff: StaffMember; query: Analyti
   );
 }
 
-async function OnlyBrand({ brand }: { brand: string }) {
-  return copy.onlyBrand((await carNames()).brand(brand));
-}
-
-/** No figure has a market (D32), so a chosen market gets a line saying so. */
-async function MarketNote({ staff }: { staff: StaffMember }) {
-  const cookie = (await cookies()).get(MARKET_COOKIE)?.value;
-  if (!cookie || cookie.endsWith(`.${ALL_MARKETS}`)) return null;
-  const markets = await readMarkets(await serverClient(), await requestLogger());
-  return readChoice(cookie, staff.userId, markets) === ALL_MARKETS ? null : (
-    <p className="text-admin-ink-muted text-dense">{copy.everyMarket}</p>
-  );
+async function WhatItIsAbout({ staff, query }: { staff: StaffMember; query: AnalyticsQuery }) {
+  return <About view={await analyticsView(staff, query)} query={query} />;
 }
 
 /** Five figures in a row, six with one more, and two rows with both. */
@@ -131,11 +93,11 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
   const log = await requestLogger();
   const supabase = await serverClient();
   const at = new Date();
-  const [data, uptime, leads, names] = await Promise.all([
+  const { scope, directory, names } = await analyticsView(staff, query);
+  const [data, uptime, leads] = await Promise.all([
     readVisits(supabase, query, log),
-    readUptime(supabase, staff, query.brand, at, log),
+    readUptime(supabase, staff, scope.has, at, log),
     readLeadCounts(supabase, query, log),
-    carNames(),
   ]);
   log("info", "analytics_read", {
     days: query.days,
@@ -143,8 +105,8 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
     uptime: uptime.state,
   });
   const uptimeCard = uptime.state === "hidden" ? null : <UptimeCard uptime={uptime} />;
-  const ours = <Row extends { brand_id: string }>(rows: readonly Row[], brand = query.brand) =>
-    brand ? rows.filter((r) => r.brand_id === brand) : rows;
+  const ours = <Row extends { brand_id: string; model_id: string }>(rows: readonly Row[]) =>
+    rows.filter((r) => scope.has(r.brand_id, r.model_id));
   const requests = leads && leads !== "missing" ? testDrivesOf(ours(leads.now)) : null;
   const testDrives =
     leads === "missing" ? null : (
@@ -182,10 +144,34 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
   const totals = totalsOf(now);
   const { comparable, historyStart } = data;
   const today = dateIn("UTC", at);
-  const days = (brand: string | null, from: string, to: string) =>
-    data.days ? daysOf(ours(data.days, brand), from, to, historyStart, today) : null;
-  const current = days(query.brand, query.from, query.to);
-  const previous = days(query.brand, query.previousFrom, query.previousTo);
+  // The days are kept by brand: a brand that is only partly in what was chosen has none to show.
+  const split = [...new Set(data.now.concat(data.before).map((r) => r.brand_id))].filter(
+    (b) => scope.brand(b) === "some",
+  );
+  const days = (from: string, to: string, brand?: string) =>
+    data.days
+      ? daysOf(
+          data.days.filter(
+            (r) =>
+              scope.brand(r.brand_id) === "all" &&
+              (brand === undefined || directory.brandParam(r.brand_id) === brand),
+          ),
+          from,
+          to,
+          historyStart,
+          today,
+        )
+      : null;
+  const current = days(query.from, query.to);
+  const previous = days(query.previousFrom, query.previousTo);
+  const noMarket = scope.market
+    ? data.now.filter(
+        (r) =>
+          r.opens > 0 &&
+          scope.marketOf(r.brand_id, r.model_id) === null &&
+          (!scope.brands || scope.brands.has(r.brand_id)),
+      ).length
+    : 0;
 
   return (
     <>
@@ -199,6 +185,9 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
         {testDrives}
         {uptimeCard}
       </section>
+      {noMarket > 0 ? (
+        <p className="text-admin-ink-muted text-dense">{copy.noMarket(noMarket)}</p>
+      ) : null}
       {now.length === 0 ? (
         <p className="admin-card border-admin-line text-admin-ink-muted text-dense rounded-lg border px-4 py-4">
           {copy.nothing}
@@ -207,7 +196,13 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
         <>
           <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
             <Panel id="analytics-daily" title={copy.daily.title} note={copy.daily.legend}>
-              {current && previous ? (
+              {scope.cars || split.length > 0 ? (
+                <Line>
+                  {scope.cars
+                    ? copy.daily.byBrand
+                    : copy.daily.mixed(split.map((b) => names.brand(b)).join(", "))}
+                </Line>
+              ) : current && previous ? (
                 <>
                   <DailyChart
                     key={address(query)}
@@ -230,8 +225,9 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
             comparable={comparable}
             query={query}
             names={names}
+            directory={directory}
           />
-          {query.brand ? null : (
+          {scope.brands || scope.cars ? null : (
             <GroupTable
               by="brand"
               now={now}
@@ -239,7 +235,12 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
               comparable={comparable}
               query={query}
               names={names}
-              days={(brand) => days(brand, query.from, query.to)?.map((d) => d.opens) ?? null}
+              directory={directory}
+              days={(brand) =>
+                split.some((b) => directory.brandParam(b) === brand)
+                  ? null
+                  : (days(query.from, query.to, brand)?.map((d) => d.used) ?? null)
+              }
             />
           )}
           <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
@@ -252,7 +253,7 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
   );
 }
 
-const address = (query: AnalyticsQuery) => analyticsHref(query, query.brand);
+const address = (query: AnalyticsQuery) => analyticsHref(query, query);
 
 /** Not there at all for somebody without the system area, or while the database can't give it. */
 async function PageSpeed({ staff, query }: { staff: StaffMember; query: AnalyticsQuery }) {
@@ -274,7 +275,10 @@ async function PageSpeed({ staff, query }: { staff: StaffMember; query: Analytic
   );
 }
 
-async function WhenTheyCome({ query }: { query: AnalyticsQuery }) {
-  const hours = await readHours(await serverClient(), query, await requestLogger());
+async function WhenTheyCome({ staff, query }: { staff: StaffMember; query: AnalyticsQuery }) {
+  const { scope, sides, names } = await analyticsView(staff, query);
+  const calls = hourCalls(scope, sides, names.known);
+  if (!calls) return <Line>{copy.hours.tooMany}</Line>;
+  const hours = await readHours(await serverClient(), query, calls, await requestLogger());
   return hours ? <Hours hours={hours} /> : <FailedLine>{copy.hours.failed}</FailedLine>;
 }

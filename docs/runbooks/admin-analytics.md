@@ -23,6 +23,18 @@ The last three come from `20261230120000_analytics_gaps.sql`. A database without
 
 The sums are in `apps/admin/app/analytics/figures.ts`. "—" or "Not recorded" is never 0: `seen` began on 18 November 2026.
 
+## Market, brand and car
+
+The top bar's market keeps the cars sold there; the brand or car is in the address:
+
+- `/analytics?brand=<slug>`: the Catalogue's brand, every side of it (`fxa` and its twin in another market);
+- `/analytics?car=<id>`: the Catalogue's car, every side of it;
+- add `&tab=visits` for the brochures and showroom, `&period=today`, `7d`, `30d`, `month` or `lastmonth`, or `&from=2026-12-01&to=2026-12-10`.
+
+A car the Catalogue doesn't have counts in its brand's market when that brand sells in only one. What can't be split says so beside itself: the days for one car (they are kept by brand), page speed (the whole server), and on the second tab everything but the lists of pages. Those pages are matched to cars by the names in their addresses. Models and brands are ranked by use, not by opens.
+
+Without the catalogue area (finance) a market can't be followed, and one line says so.
+
 ## Log events
 
 | Event                    | Level | Meaning                                                                                                                                 |

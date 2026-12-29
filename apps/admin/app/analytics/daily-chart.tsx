@@ -11,7 +11,7 @@ import { dayWords, num } from "./words";
 // chart; the table under it has every number for a keyboard or a screen reader.
 
 const copy = analyticsCopy.daily;
-const METRICS = ["opens", "seen", "used", "sessions"] as const;
+const METRICS = ["used", "seen", "opens", "sessions"] as const;
 type Metric = (typeof METRICS)[number];
 const NAMES: Record<Metric, string> = {
   opens: analyticsCopy.kpis.opened.label,
@@ -29,7 +29,7 @@ export function DailyChart({
   before: readonly Day[];
   range: string;
 }) {
-  const [metric, setMetric] = useState<Metric>("opens");
+  const [metric, setMetric] = useState<Metric>("used");
   const [at, setAt] = useState<number | null>(null);
   const now = days.map((d) => d[metric]);
   const was = before.map((d) => d[metric]);

@@ -4,7 +4,13 @@ export const overviewCopy = {
   loading: "Loading today's figures…",
   loadedAt: (when: string) => `${when}, Cairo time`,
   refresh: "Refresh",
-  everyMarket: "These figures cover every market. They can't be split by market yet.",
+  soldIn: (market: string) => `Only cars sold in ${market}.`,
+  everyMarket: {
+    role: "These figures cover every market: your role can't open the Catalogue, which says where each car is sold.",
+    failed:
+      "These figures cover every market: where each car is sold couldn't be read. Refresh to try again.",
+  },
+  mixed: "no average for one market",
   someFailed: "Some figures couldn't be loaded. Refresh to try again.",
   noneForRole: "Your role has no figures on this page.",
   missing: "—",
@@ -33,18 +39,19 @@ export const overviewCopy = {
   },
   opened: {
     label: "Opened today",
-    help: "Times a configurator was opened. Days are UTC. Updated about once an hour.",
+    help: "Times a page with a configurator was opened, even if nobody touched it. Days are UTC. Updated about once an hour.",
+    seen: (n: string) => `${n} seen`,
     brands: (n: number) => `${n} ${n === 1 ? "brand" : "brands"}`,
   },
   used: {
     label: "Used today",
     help: "Visits that did something: turned the car, changed a colour or trim, or looked inside. Days are UTC.",
     models: (n: number) => `${n} ${n === 1 ? "model" : "models"}`,
-    seen: (n: string) => `${n} seen`,
   },
   leads: {
     label: "Leads today",
     help: "Test drive and price requests sent from the configurators. Days are Cairo time.",
+    mixed: "Counted by brand, so they can't be split by market",
   },
   sessions: {
     label: "Sessions today",

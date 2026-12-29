@@ -282,6 +282,35 @@ const LINKS = [
   model_name,
 }));
 
+/**
+ * The cars the Overview's and the Analytics page's figures are about (fixtures.mjs, analytics.mjs), for
+ * the tests that need the two to meet: two brands in one market, one in the other. gamma-10 isn't here,
+ * as a car nobody has copied in yet.
+ */
+const FIGURE_CARS = [
+  ["fxa", "FXA QX", "QX", "alpha-01", "Alpha One"],
+  ["fxa", "FXA QX", "QX", "alpha-02", "Alpha Two"],
+  ["fixture-two", "Fixture Two", "QY", "beta", "Beta 9"],
+  ...Array.from({ length: 9 }, (_, i) => [
+    "fixture-two",
+    "Fixture Two",
+    "QY",
+    `gamma-${i + 1}`,
+    `Gamma ${i + 1}`,
+  ]),
+  ["fixture-one", "Fixture One", "QX", "m1", "M1"],
+  ["fixture-one", "Fixture One", "QX", "m2", "M2"],
+  ["fixture-two", "Fixture Two", "QY", "m3", "M3"],
+].map(([brand_key, brand_name, market_code, model_key, model_name], i) => ({
+  model_id: id(900 + i),
+  market_code,
+  is_main: true,
+  brand_key,
+  model_key,
+  brand_name,
+  model_name,
+}));
+export const FIGURE_CAR_ID = FIGURE_CARS[0].model_id;
 const known = (brand_id, n, more) => ({ brand_id, model_id: `car-${n}`, ...more });
 const use = { avg_seconds: 30, used_avg_seconds: 40, used_timed_sessions: 1, seen: null };
 const places = { devices: {}, countries: {}, cities: {} };
@@ -321,6 +350,15 @@ export function answerCatalogue(mode, name, args, role) {
   if (mode === "missing") return refusal(404, "PGRST202", "no such function");
   if (!role) return refusal(403, "42501", "not allowed");
   if (mode === "down") return refusal(500, "XX000", "down");
+  if (mode === "figures" && name !== "admin_catalogue_car") {
+    const cars = FIGURE_CARS.map((c, i) =>
+      car(900 + i, c.brand_key, i, c.model_name, { brand_name: c.brand_name }),
+    );
+    return {
+      status: 200,
+      body: name === "admin_catalogue_links" ? FIGURE_CARS : { cars: cars.map(listed) },
+    };
+  }
   const all = mode === "empty" ? [] : cars();
   if (name === "admin_catalogue_links") {
     const links = LINKS.filter((l) => !args.p_model_id || l.model_id === args.p_model_id);

@@ -85,10 +85,27 @@ describe("the period", () => {
     expect(problems({ brand: "a' or 1=1" })).toEqual(["brand"]);
   });
 
+  it("takes a brand or a car, as the Catalogue writes them, and a car says its own brand", () => {
+    const of = (params: Record<string, string>) => {
+      const { brand, car, problems } = parseAnalyticsQuery(params, NOW);
+      return [brand, car, problems];
+    };
+    const id = "ca400000-0000-4000-8000-000000000001";
+    expect(of({ car: id, brand: "fxa" })).toEqual([null, id, []]);
+    expect(of({ car: "fxa/alpha-01" })).toEqual([null, "fxa/alpha-01", []]);
+    expect(of({ car: "fxa" })).toEqual([null, null, ["car"]]);
+    expect(of({ car: "fxa/a' or 1=1" })).toEqual([null, null, ["car"]]);
+    expect(analyticsHref(parseAnalyticsQuery({ car: id }, NOW), { car: id }, "visits")).toBe(
+      `/analytics?period=30d&car=${id}&tab=visits`,
+    );
+  });
+
   it("goes in the address with the brand", () => {
     const custom = parseAnalyticsQuery({ from: "2026-12-01", to: "2026-12-10" }, NOW);
-    expect(analyticsHref(custom, "fxa")).toBe("/analytics?from=2026-12-01&to=2026-12-10&brand=fxa");
-    expect(analyticsHref({ ...custom, key: "7d" }, null)).toBe("/analytics?period=7d");
+    expect(analyticsHref(custom, { brand: "fxa" })).toBe(
+      "/analytics?from=2026-12-01&to=2026-12-10&brand=fxa",
+    );
+    expect(analyticsHref({ ...custom, key: "7d" }, {})).toBe("/analytics?period=7d");
   });
 });
 
@@ -245,7 +262,12 @@ describe("names, test drives and speed", () => {
   });
 
   it("count test drives, not price requests", () => {
-    const of = (kind: string, requests: number) => ({ brand_id: "a", kind, requests });
+    const of = (kind: string, requests: number) => ({
+      brand_id: "a",
+      model_id: "x",
+      kind,
+      requests,
+    });
     expect(testDrivesOf([of("test_drive", 3), of("build_price", 9), of("test_drive", 2)])).toBe(5);
     expect(testDrivesOf([])).toBe(0);
   });
@@ -345,8 +367,10 @@ describe("the reads", () => {
     await session.control(url, "analytics", { mode: "down" });
     const { supabase, staff, log } = await as("ops");
     expect(await readVisits(supabase, custom("2026-12-01", "2026-12-02"), log)).toBeNull();
-    expect(await readHours(supabase, custom("2026-12-01", "2026-12-02"), log)).toBeNull();
-    expect(await readUptime(supabase, staff, null, new Date(), log)).toEqual({ state: "failed" });
+    expect(await readHours(supabase, custom("2026-12-01", "2026-12-02"), [{}], log)).toBeNull();
+    expect(await readUptime(supabase, staff, () => true, new Date(), log)).toEqual({
+      state: "failed",
+    });
     expect(log).toHaveBeenCalledWith("error", "analytics_read_failed", {
       source: "period_totals",
       reason: "XX000",
@@ -399,7 +423,7 @@ describe("the reads", () => {
   it.each(ROLE_ORDER)("give %s the picture checks only with the system area", async (role) => {
     const { supabase, staff, log } = await as(role);
     const before = stack.state.log.length;
-    const uptime = await readUptime(supabase, staff, null, new Date(), log);
+    const uptime = await readUptime(supabase, staff, () => true, new Date(), log);
     const asked = stack.state.log.slice(before).some((r) => r.path.endsWith("admin_ops_uptime"));
     const may = mayAccess(matrix, role, "system", "r");
     expect(asked).toBe(may);
