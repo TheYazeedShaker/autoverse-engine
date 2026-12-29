@@ -117,6 +117,7 @@ async function Everything({ query, staff }: { query: CarsQuery; staff: StaffMemb
 function answerable(cars: readonly CatalogueCar[]): Need[] {
   const known: Record<Need, boolean> = {
     price: true,
+    unofficial: cars.some((c) => c.needs.includes("unofficial")),
     arabic: true,
     client: cars.some((c) => c.clients !== null),
     broken: cars.some((c) => c.sides.some((s) => s.health !== null)),
@@ -130,7 +131,7 @@ function brandLinks(cars: readonly CatalogueCar[], { open }: Catalogue) {
   return Object.fromEntries(
     groupByBrand(cars, "name").map((g) => [
       g.slug,
-      goTo(g.cars, open)
+      goTo(g.cars, open, "brand")
         .filter((l) => onHeader.has(l.href.split("?")[0] ?? ""))
         .map((l) => ({
           label:
@@ -171,7 +172,7 @@ async function OneCar({ id, query, staff }: { id: string; query: CarsQuery; staf
   return (
     <>
       <Gaps catalogue={catalogue} />
-      <CarView record={record} car={car} catalogue={catalogue} tab={query.tab} />
+      <CarView record={record} car={car} catalogue={catalogue} tab={query.tab} side={query.side} />
     </>
   );
 }

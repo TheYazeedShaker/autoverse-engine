@@ -8,26 +8,32 @@ Every car by brand, one brand, one car with its configurator's setup and interac
 2. In the admin's Vercel project, set `ADMIN_CONFIGURATOR_URL` to the live configurator's address (`https://…`), then redeploy. Without it there are no configurator links, no website code and no buttons into the current admin; everything else works.
 3. Switch `admin_cars` on in PostHog (distinct id `admin-portal`). Off, missing or unreachable: `/catalogue` shows "Catalogue arrives in A12." and no car is read.
 
+Unofficial prices are loaded only once these pages are deployed: an older page would show one without its mark.
+
 Until today's cars are imported (`docs/runbooks/catalogue-import.md`) the page says "Today's cars haven't been brought in yet."
 
 ## The reads
 
-| Part                        | Read                                               | Area      |
-| --------------------------- | -------------------------------------------------- | --------- |
-| Every list and brand        | `admin_catalogue_cars`                             | catalogue |
-| One car                     | `admin_catalogue_car`, for every tab of that car   | catalogue |
-| Markets and links           | `admin_catalogue_links`                            | catalogue |
-| Used and opens, 30 days     | `admin_analytics_period_totals`                    | analytics |
-| Working or not, 7 days      | `admin_ops_uptime`, `admin_ops_failing_streaks(1)` | system    |
-| Client                      | `admin_clients`                                    | clients   |
-| May change cars, or clients | `staff_role_for(area, 'w')`                        | any       |
+| Part                                 | Read                                               | Area      |
+| ------------------------------------ | -------------------------------------------------- | --------- |
+| Every list and brand                 | `admin_catalogue_cars`                             | catalogue |
+| One car                              | `admin_catalogue_car`, for every tab of that car   | catalogue |
+| Markets and links                    | `admin_catalogue_links`                            | catalogue |
+| Each market's settings, the showroom | `admin_catalogue_sides`                            | catalogue |
+| Brochures, on one car                | `admin_brochures`                                  | brochures |
+| Used and opens, 30 days              | `admin_analytics_period_totals`                    | analytics |
+| Working or not, 7 days               | `admin_ops_uptime`, `admin_ops_failing_streaks(1)` | system    |
+| Client                               | `admin_clients`                                    | clients   |
+| May change cars, or clients          | `staff_role_for(area, 'w')`                        | any       |
 
-- **The last three figures** are asked for only when the person's role reads that area and that page's own flag is on. Otherwise the page leaves them out. When one fails, one line says which.
+- **Used, health and clients** are asked for only when the person's role reads that area and that page's own flag is on. Otherwise the page leaves them out. When one fails, one line says which.
 - **The market in the top bar** filters the cars, counts, prices, figures and links of every catalogue page. A car's markets are its sides in `admin_catalogue_links`. If that read fails, every car is shown and the page says so.
 - **"Used it"** counts visits that used the configurator, as on Analytics. **"Working"** is the newest check of each configurator.
-- **Links onward** go only to areas the person can open whose page is built and switched on, with the brand's id from today's configurator.
+- **Links onward** go only to areas the person can open whose page is built and switched on, with the brand's id from today's configurator. Analytics gets one link, by the catalogue's own brand or car id; its market is the top bar's.
 - **The website code** is letter for letter what the current admin copies. No address is made or changed here.
-- **Setup and Interactions** show the main market's settings. A car sold in two markets has its own for the other, which no read returns yet; the page says so.
+- **Setup and Interactions** show one market's settings at a time (`&side=QX`), and list what the other market has differently. Without `admin_catalogue_sides` they show the main market's and say so.
+- **"In the showroom"** is only yes or no and which market. No figure of the showroom is shown.
+- **Brochures** are asked for on a car's page, only for a role that reads them. "Not made in the admin" isn't "no brochure": the website can have one of its own.
 - **Prices** are the cars' public ones: everyone who can open the catalogue sees them (owner, 2026-12-29). What clients pay stays under the money rule.
 - **The showroom's data is display data** (owner, 2026-12-29), so what came from it isn't shown: option prices, coming soon, the Enhanced link, fuel, and "can't be ordered".
 - **The drawn car** stands in for a picture: the frames are protected and are never made public.
@@ -37,9 +43,8 @@ Until today's cars are imported (`docs/runbooks/catalogue-import.md`) the page s
 `public.trim_prices` says whether a price is official (`is_official`, true unless somebody says otherwise), the page it was seen on and the day (`20261231130000_catalogue_sides.sql`, after `docs/runbooks/a12-catalogue-sides-precheck.sql`). A price that isn't official always has both.
 
 - **The public never gets an unofficial price.** `public.showroom_catalog` leaves it out, and a restrictive policy on the table hides it from everyone but staff, a brand's own people included.
-- **`admin_catalogue_cars`** gives an official and an unofficial "from" price as two rows. A page must mark the second.
+- **`admin_catalogue_cars`** gives an official and an unofficial "from" price as two rows. The pages show the official one alone, or the other with "Not official" beside it. The car's page also says where and when it was seen, and "Price not official" is a filter.
 - **The import** never changes a price that has a source, or that it didn't write itself.
-- **`admin_catalogue_sides`** gives each market side with its own settings, the pictures of each trim, the ambient light's type, and which markets' showroom has the car. The pages don't use it yet.
 
 ## Left out, and why
 
@@ -58,10 +63,10 @@ Until today's cars are imported (`docs/runbooks/catalogue-import.md`) the page s
 
 ## Log events
 
-| Event                   | Level | Meaning                                                                                                                                                                     |
-| ----------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `catalogue_read`        | info  | the list loaded, with how many `cars`                                                                                                                                       |
-| `catalogue_read_failed` | error | `read` is `cars`, `car`, `links`, or a `source` of `uptime` or `failing`; `reason` is `failed` with the database's `code`, `shape`, or an error name such as `TimeoutError` |
-| `catalogue_read_failed` | warn  | `reason` is `missing` (the migration isn't live), `refused` or `not_found`                                                                                                  |
+| Event                   | Level | Meaning                                                                                                                                                                                           |
+| ----------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `catalogue_read`        | info  | the list loaded, with how many `cars`                                                                                                                                                             |
+| `catalogue_read_failed` | error | `read` is `cars`, `car`, `links`, `sides`, `brochures`, or a `source` of `uptime` or `failing`; `reason` is `failed` with the database's `code`, `shape`, or an error name such as `TimeoutError` |
+| `catalogue_read_failed` | warn  | `reason` is `missing` (the migration isn't live), `refused` or `not_found`                                                                                                                        |
 
 **Alerts:** any `shape`, `missing` or `refused` pages someone; more than 10 others in 5 minutes goes to ops.

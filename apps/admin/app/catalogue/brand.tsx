@@ -104,7 +104,7 @@ export function Brand({ cars, catalogue }: { cars: CatalogueCar[]; catalogue: Ca
           />
           <LineList
             title={copy.go.title}
-            lines={goTo(cars, open).map((g) => ({ ...g, key: g.href }))}
+            lines={goTo(cars, open, "brand").map((g) => ({ ...g, key: g.href }))}
           />
         </aside>
       </div>
