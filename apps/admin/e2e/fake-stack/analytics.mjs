@@ -110,6 +110,63 @@ export const ANALYTICS_READS = {
         return { dow, hour, opens: p_brand ? Math.ceil(opens / 2) : opens };
       }),
   },
+  admin_analytics_car_names: {
+    area: "analytics",
+    rows: () =>
+      [
+        { brand_id: "fxa", model_id: "alpha-01", brand_name: "Fixture A", model_name: "Alpha One" },
+        { brand_id: "fxa", model_id: "alpha-02", brand_name: "Fixture A", model_name: null },
+        {
+          brand_id: "fixture-two",
+          model_id: "beta",
+          brand_name: null,
+          model_name: "Beta Official",
+        },
+      ].map((r) => ({ ...r, model_name_ar: null })),
+  },
+  // Four a day for one brand and one for the other, and price requests that don't count.
+  admin_analytics_lead_counts: {
+    area: "analytics",
+    rows: ({ p_from, p_to }) => {
+      const days = daily(p_from, p_to).length / MODELS.length;
+      const recent = p_to >= dayAt(Date.now() - DAY_MS) ? 2 : 1;
+      const row = (brand_id, model_id, kind, requests) => ({
+        source: "legacy-configurator",
+        brand_id,
+        model_id,
+        kind,
+        requests,
+      });
+      return days === 0
+        ? []
+        : [
+            row("fixture-two", "beta", "test_drive", days),
+            row("fxa", "alpha-01", "build_price", 777),
+            row("fxa", "alpha-01", "test_drive", 4 * days * recent),
+          ];
+    },
+  },
+  admin_ops_traffic: {
+    area: "system",
+    rows: ({ p_from, p_to }) => {
+      const start = Date.parse(`${p_from}T00:00:00Z`);
+      const end = Math.min(Date.parse(`${p_to}T00:00:00Z`) + DAY_MS, Date.now());
+      const step = p_to > dayAt(start + DAY_MS) ? DAY_MS : DAY_MS / 24;
+      const rows = [];
+      for (let t = start, i = 0; t < end; t += step, i++) {
+        if (i === 3) continue; // one that wasn't recorded
+        rows.push({
+          at: new Date(t).toISOString().replace(".000Z", "+00:00"),
+          requests: 4000 + i,
+          problems: i % 5,
+          opens: 300,
+          median_ms: i % 4 === 0 ? 260 : 90 + i,
+          slow_ms: 700 + (i % 6) * 90,
+        });
+      }
+      return rows;
+    },
+  },
   admin_ops_uptime: {
     area: "system",
     rows: () => [
@@ -118,6 +175,13 @@ export const ANALYTICS_READS = {
     ],
   },
 };
+
+/** The three reads the live project gets last: the fake can be without them, or fail them alone. */
+export const LATE_READS = [
+  "admin_analytics_car_names",
+  "admin_analytics_lead_counts",
+  "admin_ops_traffic",
+];
 
 /** Whether a call is this page's: the Overview (A6) reads two of the same functions its own way. */
 export function isAnalyticsRead(name, args, url) {

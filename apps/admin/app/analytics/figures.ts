@@ -97,6 +97,17 @@ export function changeOf(now: number | null, before: number | null, comparable: 
   return { kind: percent > 0 ? "up" : "down", percent: Math.abs(percent) };
 }
 
+/** One car's requests of one kind (public.admin_analytics_lead_counts). */
+export interface LeadCountRow {
+  brand_id: string;
+  kind: string;
+  requests: number;
+}
+
+/** Test drives only, as the current admin counts them: a price request is a different question. */
+export const testDrivesOf = (rows: readonly LeadCountRow[]) =>
+  sum(rows.filter((r) => r.kind === "test_drive").map((r) => r.requests));
+
 export interface Ranked {
   name: string;
   count: number;
@@ -242,6 +253,51 @@ export function hourGrid(rows: readonly { dow: number; hour: number; opens: numb
     if (opens > most) [most, busiest] = [opens, { dow, hour }];
   }
   return { grid, most, total: sum(grid.flat()), busiest };
+}
+
+/** The configurator server's traffic in one hour or one UTC day (public.admin_ops_traffic). */
+export interface TrafficRow {
+  at: string;
+  requests: number | null;
+  problems: number | null;
+  median_ms: number | null;
+  slow_ms: number | null;
+}
+
+/** The current admin's own bands: up to the first is fast, up to the second still fine. */
+export const FAST_MS = 200;
+export const FINE_MS = FAST_MS * 4;
+
+export interface SpeedPoint {
+  /** The hour or day it began, UTC, as an ISO time. */
+  at: string;
+  requests: number | null;
+  problems: number | null;
+  middle: number | null;
+  slow: number | null;
+}
+
+/** By hour for one or two days, by day for more: the function's own rule. */
+export const speedGrain = (days: number) => (days <= 2 ? "hour" : "day");
+
+/** Every hour or day of the range, with null where nothing was recorded. */
+export function speedPoints(
+  rows: readonly TrafficRow[],
+  { from, days }: { from: string; days: number },
+): SpeedPoint[] {
+  const step = speedGrain(days) === "hour" ? 3_600_000 : 86_400_000;
+  const start = Date.parse(`${from}T00:00:00Z`);
+  const byTime = new Map(rows.map((r) => [Date.parse(r.at), r]));
+  return Array.from({ length: (days * 86_400_000) / step }, (_, i) => {
+    const row = byTime.get(start + i * step);
+    return {
+      at: new Date(start + i * step).toISOString(),
+      requests: row?.requests ?? null,
+      problems: row?.problems ?? null,
+      middle: row?.median_ms ?? null,
+      slow: row?.slow_ms ?? null,
+    };
+  });
 }
 
 export const HEAT_STEPS = 5;

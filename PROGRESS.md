@@ -1,3 +1,7 @@
+- 2026-12-29: official names, test-drive requests and page speed on `/analytics` (A19b, G-ui), branch `feat/analytics-names-leads-speed`, one PR into `main`. UI only, behind `admin_analytics` as before.
+  - **Built:** the cars' official names (the id's own words for a car without one), a "Test-drive requests" figure against the period before, and a "Page speed" card for the system area. A database without the three functions of `20261230120000_analytics_gaps.sql` gives the page exactly as it was: 12 screenshots, none different.
+  - **To know:** the grants check fails until that migration is on `main`, so it merges first.
+  - **Next:** the owner merges the database PR, then this one.
 - 2026-12-29: a trial with no end date gets its tokens once (owner's decision; G-db), branch `fix/open-trial-tokens-once`, one PR into `main`, database only; **merging applies it to the live project**, so it waits for the owner's yes.
   - **Built** (migration `20261230110000_open_trial_tokens_once.sql`, test 0046): `accounts.credits_balance` keeps one period for such a trial, from its first day, on monthly and yearly billing; `period_to` is null. Every other contract answers as before. 0045's one line about that trial's `period_to` follows.
   - **Next:** the owner runs `docs/runbooks/open-trial-tokens-once-precheck.sql`, and `open-trial-tokens-once-compare.sql` before and after. Then A15 part 2, the writes.
