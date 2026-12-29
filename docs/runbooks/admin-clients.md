@@ -1,0 +1,31 @@
+# Runbook: the admin's Clients page (A16, view only)
+
+Every client with its brands and contract, and one client's record. It changes nothing: until the writes come (A15 part 2), clients are changed in the current admin. Read on each load, never on a timer.
+
+## The flag
+
+`admin_clients` in PostHog, evaluated on the server for the fixed distinct id `admin-portal`. Off, missing or unreachable: `/clients` shows the shell and "Clients arrives in A16.", and no client is read.
+
+## The reads
+
+| Part                                                     | Read            | Area    |
+| -------------------------------------------------------- | --------------- | ------- |
+| The list                                                 | `admin_clients` | clients |
+| One client, every tab                                    | `admin_client`  | clients |
+| Plan & Billing: exceptions' names, the plan's list price | `admin_plans`   | plans   |
+
+All three come with `20261230100000_commercial_reads.sql`. Without them the page says clients aren't available yet. Amounts, and notes that mention money, are withheld by the database, not by the page: owner, finance and advisor get them. A trial's tokens are always "for the trial"; with no end date nothing is said about a next time, whether or not the database gives the period a last day.
+
+## Log events
+
+| Event                    | Level         | Meaning                                                                                                                                                                 |
+| ------------------------ | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `commercial_read_failed` | error or warn | one read failed: `read` is the function, `reason` the database's code, `shape` or an error name such as `TimeoutError`. Warn: not there yet, refused, or no such client |
+
+No line carries a client's name, id or amount.
+
+## Alerts to set
+
+| Condition                               | Threshold   | Who                                             |
+| --------------------------------------- | ----------- | ----------------------------------------------- |
+| `commercial_read_failed` at error level | 5 in 10 min | the owner; turn the flag off if it doesn't stop |
