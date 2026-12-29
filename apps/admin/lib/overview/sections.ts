@@ -24,7 +24,8 @@ const Alerts = z.array(
     read: z.boolean(),
   }),
 );
-const Changes = z.array(
+/** The change log's rows, as the Overview and the audit trail (/changes) read them. */
+export const ChangeRows = z.array(
   z.object({
     id,
     at: text,
@@ -42,7 +43,7 @@ const Changes = z.array(
   }),
 );
 export type Alert = z.infer<typeof Alerts>[number];
-export type Change = z.infer<typeof Changes>[number];
+export type Change = z.infer<typeof ChangeRows>[number];
 
 /** The function's own cap: read whole, so the unread count is right up to it. */
 export const ALERTS_READ = 50;
@@ -87,7 +88,7 @@ export async function readSections(
       loaded(
         await rowsOf(
           "changes",
-          Changes,
+          ChangeRows,
           log,
           async () =>
             await supabase
