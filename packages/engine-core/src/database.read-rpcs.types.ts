@@ -3,7 +3,9 @@
 // legacy leads read, from supabase/migrations/20261216180000_leads_expand.sql (A8, DB-4), and the
 // catalogue reads, from supabase/migrations/20261216220000_catalogue_expand.sql (A10, DB-5), and the
 // Overview's alerts and the change log, from supabase/migrations/20261228180000_overview_reads.sql (A6),
-// and the Users page's two, from supabase/migrations/20261229110000_staff_accounts.sql (A7b).
+// and the Users page's two, from supabase/migrations/20261229110000_staff_accounts.sql (A7b), and the
+// commercial reads, from supabase/migrations/20261230100000_commercial_reads.sql (A15), whose rows are
+// typed in database.commercial-reads.types.ts.
 //
 // HAND-WRITTEN, like database.types.ts, in the shape `supabase gen types typescript` writes under
 // `Database["public"]["Functions"]`: `Args` by parameter name (a parameter with a default is
@@ -14,6 +16,7 @@
 // Who may call (admin_role_matrix: any active staff member at aal2): a signed-in staff member at aal2 whose role reads the wrapper's area (D7's table).
 // Refusals are 42501 (HTTP 401/403); a bad argument is 22023 (HTTP 400).
 
+import type { CommercialReadFunctions } from "./database.commercial-reads.types";
 import type { ActivityKind, LeadFilterArgs, LeadStatus, LeadType } from "./database.types";
 
 /** A count map as the rollups store it: key (a colour, trim, device, site, country or city) to count. */
@@ -28,6 +31,11 @@ export const READ_RPC_MAX_DAYS = {
   admin_ops_uptime: 120,
   admin_legacy_leads: 400,
   admin_audit_log: 400,
+  admin_finance_invoice_totals: 400,
+  admin_finance_credit_summary: 400,
+  admin_finance_direct_costs: 400,
+  admin_finance_revenue_by_product: 400,
+  admin_finance_costs: 400,
 } as const;
 
 /** The area each wrapper reads (app_auth.require_staff(area, 'r')). */
@@ -47,6 +55,18 @@ export const READ_RPC_AREA = {
   admin_ops_alerts: "system",
   admin_audit_log: "changes",
   admin_staff_accounts: "staff",
+  admin_finance_invoice_totals: "finance",
+  admin_finance_credit_summary: "finance",
+  admin_finance_direct_costs: "finance",
+  admin_finance_revenue_by_product: "finance",
+  admin_finance_costs: "finance",
+  admin_finance_fx_rates: "finance",
+  admin_invoices: "finance",
+  admin_invoice: "finance",
+  admin_clients: "clients",
+  admin_client: "clients",
+  admin_plans: "plans",
+  admin_price_book: "prices",
 } as const;
 
 /** The most rows one call returns: admin_ops_alerts (default 10), admin_audit_log (default 50). */
@@ -323,7 +343,7 @@ export interface LeadDetail extends LeadListRow {
   timeline: LeadTimelineRow[];
 }
 
-export interface DatabaseReadFunctions {
+export interface DatabaseReadFunctions extends CommercialReadFunctions {
   admin_staff_accounts: { Args: Record<never, never>; Returns: StaffAccountRow[] };
   admin_role_matrix: { Args: Record<never, never>; Returns: RoleMatrixRow[] };
   admin_ops_alerts: {
