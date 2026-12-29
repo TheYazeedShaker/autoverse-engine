@@ -92,7 +92,7 @@ describe("the bucket", () => {
     const client = await as(role);
     const sees = mayAccess(matrix, role, "catalogue", "r");
     const saves = mayAccess(matrix, role, "catalogue", "w");
-    expect((await listPictures(client, vi.fn())).has(NAME)).toBe(sees);
+    expect((await listPictures(client, vi.fn()))?.has(NAME)).toBe(sees);
     expect((await readPicture(client, "fxa", "alpha-01")) !== null).toBe(sees);
     expect((await savePicture(client, NAME, picture)) === null).toBe(saves);
   });
@@ -100,9 +100,9 @@ describe("the bucket", () => {
   it("gives a picture made again a new address, and takes no file that isn't a car's", async () => {
     const owner = await as("superadmin");
     await savePicture(owner, NAME, picture);
-    const first = (await listPictures(owner, vi.fn())).get(NAME);
+    const first = (await listPictures(owner, vi.fn()))?.get(NAME);
     await savePicture(owner, NAME, picture);
-    expect((await listPictures(owner, vi.fn())).get(NAME)).not.toBe(first);
+    expect((await listPictures(owner, vi.fn()))?.get(NAME)).not.toBe(first);
     expect(await savePicture(owner, "nobody.x.webp", picture)).not.toBeNull();
     expect(await readPicture(owner, "../fxa", "alpha-01")).toBeNull();
   });

@@ -72,7 +72,7 @@ export function MakePictures({ cars, again = false }: { cars: PictureCar[]; agai
         </Button>
       ) : cars.length > 0 ? (
         <Button variant="secondary" className="min-h-11" onClick={() => void run()}>
-          {again ? copy.again : copy.make(cars.length)}
+          {again ? copy.again(cars.length) : copy.make(cars.length)}
         </Button>
       ) : null}
       <p role="status" className="text-admin-ink-muted text-dense">

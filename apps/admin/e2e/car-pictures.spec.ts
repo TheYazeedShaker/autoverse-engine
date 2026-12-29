@@ -1,7 +1,8 @@
 // The cars' small pictures (A12) through the built admin and the contract fake: made by somebody who may,
 // served after the staff check with a private cache, refused to everybody else, and off with its flag.
 import { expect, test, type Page } from "@playwright/test";
-import { control, requestLog, signInFully, staffEmail } from "./helpers";
+import AxeBuilder from "@axe-core/playwright";
+import { control, proof, requestLog, signInFully, staffEmail } from "./helpers";
 
 const CAR = { brand: "fxa", model: "alpha-01" };
 const ADDRESS = "/catalogue/picture?brand=fxa&model=alpha-01&v=1";
@@ -101,3 +102,103 @@ test("the kill path: admin_car_pictures off, none is served and none is made", a
   expect((await see(page)).status).toBe(404);
   expect(await make(page)).toMatchObject({ status: 404 });
 });
+
+const pictures = (page: Page) =>
+  page.locator('main [data-car-picture="picture"] img').filter({ visible: true });
+const VELA = "/catalogue?car=ca400000-0000-4000-8000-000000000002";
+
+test("on the Catalogue: made with one button, then on the cards, the rows and the car's page", async ({
+  page,
+}) => {
+  await control("cars", { enabled: true, mode: "normal" });
+  await signInFully(page, staffEmail("artist"), "/catalogue");
+  await expect(page.locator('main [data-car-picture="drawn"]').first()).toBeVisible();
+  await expect(pictures(page)).toHaveCount(0);
+  // Nothing is asked of the configurator until the button is pressed. Vela 3 is sold in two markets.
+  expect((await requestLog()).some((r) => r.path.includes("car-frame"))).toBe(false);
+  await page.getByRole("button", { name: "Make 4 missing pictures" }).click();
+  await expect(page.getByText("4 pictures made.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /missing picture/ })).toHaveCount(0);
+  await expect(pictures(page)).toHaveCount(3);
+
+  await page.getByText("Table", { exact: true }).click();
+  await expect(pictures(page)).toHaveCount(3);
+  await page.goto("/catalogue?brand=lumora");
+  await expect(pictures(page)).toHaveCount(2);
+
+  await page.goto(VELA);
+  const first = await pictures(page).getAttribute("src");
+  await page.getByRole("button", { name: "Make the pictures again" }).click();
+  await expect(page.getByText("2 pictures made.")).toBeVisible();
+  await expect(pictures(page)).not.toHaveAttribute("src", first ?? "");
+
+  // Who may only read it sees them, and has no button.
+  await page.context().clearCookies();
+  await signInFully(page, staffEmail("read_only"), VELA);
+  await expect(pictures(page)).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /picture/ })).toHaveCount(0);
+
+  // The kill path: the drawn cars as they were, and nothing asked of the bucket.
+  await control("car-pictures", { enabled: false });
+  const before = (await requestLog()).length;
+  await page.goto("/catalogue");
+  await expect(page.locator("main [data-car-frame]").first()).toBeVisible();
+  await expect(page.locator("main [data-car-picture]")).toHaveCount(0);
+  expect((await requestLog()).slice(before).some((r) => r.path.includes("/storage/"))).toBe(false);
+});
+
+for (const [width, height] of [
+  [390, 844],
+  [768, 1024],
+  [1440, 900],
+] as const)
+  for (const colorScheme of ["light", "dark"] as const)
+    test.describe(`${width} px, ${colorScheme}`, () => {
+      test.use({ viewport: { width, height }, colorScheme });
+      test("the pictures fill their frames and fit, and axe finds nothing", async ({ page }) => {
+        await control("cars", { enabled: true, mode: "normal" });
+        await page.emulateMedia({ reducedMotion: "reduce", colorScheme });
+        await signInFully(page, staffEmail("ops"), "/catalogue");
+        // One car stays drawn, so both kinds stand side by side.
+        for (const car of [
+          { brand: "lumora", model: "car-2" },
+          { brand: "kestrane", model: "car-1" },
+        ])
+          expect((await make(page, car)).result).toBe("made");
+        for (const [part, address] of [
+          ["cards", "/catalogue"],
+          ["rows", "/catalogue?brand=lumora"],
+          ["car", VELA],
+        ] as const) {
+          await page.goto(address);
+          await pictures(page).first().scrollIntoViewIfNeeded();
+          await expect
+            .poll(() =>
+              pictures(page)
+                .first()
+                .evaluate((i: HTMLImageElement) => i.naturalWidth),
+            )
+            .toBe(640);
+          await proof(page, `pictures-${part}-${width}-${colorScheme}`);
+          const seen = await pictures(page)
+            .first()
+            .evaluate((img) => {
+              const [a, b] = [img, img.parentElement ?? img].map((e) => e.getBoundingClientRect());
+              return {
+                fills: a?.width === b?.width && a?.height === b?.height && (a?.height ?? 0) > 0,
+                overflows: document.documentElement.scrollWidth > window.innerWidth,
+              };
+            });
+          expect.soft(seen, part).toEqual({ fills: true, overflows: false });
+          const { violations } = await new AxeBuilder({ page })
+            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+            .analyze();
+          expect
+            .soft(
+              violations.map((v) => v.id),
+              part,
+            )
+            .toEqual([]);
+        }
+      });
+    });

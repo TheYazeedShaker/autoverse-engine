@@ -2,11 +2,12 @@
 // bucket's own rule (20261231150000_car_pictures.sql: who reads the Catalogue sees, who changes it saves, a
 // WebP file named after a car), and the configurator server's one-frame address.
 import sharp from "sharp";
-import { FIGURE_CARS } from "./catalogue.mjs";
+import { FIGURE_CARS, LINKS } from "./catalogue.mjs";
 import { LIVE_SECRET as SERVER_SECRET } from "./live-facts.mjs";
 
 export { SERVER_SECRET };
 
+const CARS = [...FIGURE_CARS, ...LINKS];
 const BUCKET = "/storage/v1/object/car-pictures/";
 const LIST = "/storage/v1/object/list/car-pictures";
 const FRAME = "/api/internal/car-frame";
@@ -66,7 +67,7 @@ export async function answerPictures({ req, path, state, may }) {
     if (state.carFrames === "down") return json(502, { error: "unreadable" });
     if (state.carFrames === "broken")
       return { status: 200, type: "image/avif", body: Buffer.from("not a picture") };
-    if (!FIGURE_CARS.some((c) => c.brand_key === brand && c.model_key === model))
+    if (!CARS.some((c) => c.brand_key === brand && c.model_key === model))
       return json(404, { error: "no_car" });
     if (model === "m2") return json(404, { error: "no_frame" });
     return { status: 200, type: "image/avif", body: await firstView() };
@@ -81,7 +82,7 @@ export async function answerPictures({ req, path, state, may }) {
     return kept ? { status: 200, type: "image/webp", body: kept.bytes } : missing;
   }
   const bytes = await raw(req);
-  const real = FIGURE_CARS.some((c) => `${c.brand_key}.${c.model_key}.webp` === name);
+  const real = CARS.some((c) => `${c.brand_key}.${c.model_key}.webp` === name);
   if (!may("w") || !real || req.headers["content-type"] !== "image/webp") return refused;
   if (state.pictures.has(name) && req.headers["x-upsert"] !== "true") return refused;
   // A clock that always moves on, so a picture made again always has a new time.

@@ -13,12 +13,15 @@ const MOST = 1000;
 /** The pictures there are, by file name, each with a value that changes when it is made again. */
 export type Pictures = ReadonlyMap<string, string>;
 
-/** None when the bucket can't be read: every car then keeps its drawn one. */
-export async function listPictures(supabase: SupabaseClient, log: Logger): Promise<Pictures> {
+/** null when the bucket can't be read: every car is then drawn, and none is called missing. */
+export async function listPictures(
+  supabase: SupabaseClient,
+  log: Logger,
+): Promise<Pictures | null> {
   const { data, error } = await supabase.storage.from(BUCKET).list("", { limit: MOST });
   if (error) {
     log("warn", "car_pictures_unlisted", { reason: error.name });
-    return new Map();
+    return null;
   }
   return new Map(
     data.flatMap(({ name, updated_at }) => {

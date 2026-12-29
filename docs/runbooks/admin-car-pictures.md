@@ -7,9 +7,15 @@ One picture of each car for the admin's own pages, 640 px wide, WebP. It is the 
 1. `20261231150000_car_pictures.sql` is applied: the private bucket `car-pictures`.
 2. The configurator server answers `POST /api/internal/car-frame`, and `ADMIN_SERVER_SECRET` (24 characters or more) is the same there and in the admin's Vercel project (Production, Sensitive). `ADMIN_CONFIGURATOR_URL` is set in the admin.
 3. `admin_car_pictures` in PostHog, for the distinct id `admin-portal`.
-4. Somebody who may change the Catalogue (owner, operations, artist, tech) presses "Make missing pictures" and keeps the page open.
+4. Somebody who may change the Catalogue (owner, operations, artist, tech) presses "Make … missing pictures" on the Catalogue and keeps the page open.
 
 Off, missing or unreachable, the flag means drawn cars, and both addresses below answer 404.
+
+## Where they are
+
+On the Catalogue's cards and rows, a brand's rows, and the car's page, for the market in the top bar. A car in two markets shows its main side's picture, or the other's when only that one is there; choosing a market shows that side's. A car without one is drawn in the same frame. If the bucket can't be listed, every car is drawn and nothing is offered to be made.
+
+"Make … missing pictures" is on the Cars tab for that market. The car's page makes its own missing one, or makes it again. Both are there only for somebody who may change the Catalogue. A car whose configurator has no first view stays "missing".
 
 ## How it works
 

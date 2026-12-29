@@ -5,7 +5,7 @@ const cars = (n: number) => `${n} ${n === 1 ? "picture" : "pictures"}`;
 /** The words around making the cars' pictures. */
 export const picturesCopy = {
   make: (n: number) => `Make ${n} missing ${n === 1 ? "picture" : "pictures"}`,
-  again: "Make the picture again",
+  again: (n: number) => (n === 1 ? "Make the picture again" : "Make the pictures again"),
   stop: "Stop",
   making: (at: number, of: number) => `Making ${at} of ${of}. Keep this page open.`,
   done: (t: Record<MakeResult, number>): string =>

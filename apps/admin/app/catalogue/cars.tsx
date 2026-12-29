@@ -1,6 +1,7 @@
 import { Button, Tabs } from "@autoverse/ui";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { MakePictures } from "../../components/make-pictures";
 import type { StaffMember } from "../../lib/auth/decide";
 import { marketName } from "../../lib/shell/markets";
 import { Brand } from "./brand";
@@ -10,7 +11,7 @@ import { CarsBrowser } from "./cars-browser";
 import { currentAdmin } from "./configurator";
 import { carsCopy as copy } from "./copy";
 import { Figures } from "./figures";
-import { groupByBrand, type CatalogueCar } from "./groups";
+import { groupByBrand, picturesToMake, type CatalogueCar } from "./groups";
 import { LinksTable } from "./links-table";
 import { loadCar, loadCatalogue, type Catalogue } from "./load";
 import { goTo } from "./model";
@@ -99,6 +100,7 @@ async function Everything({ query, staff }: { query: CarsQuery; staff: StaffMemb
       ) : (
         <>
           <Figures cars={cars} />
+          {catalogue.editor ? <MakePictures cars={picturesToMake(cars)} /> : null}
           <CarsBrowser
             cars={cars}
             links={brandLinks(cars, catalogue)}
