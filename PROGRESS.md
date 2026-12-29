@@ -1,6 +1,14 @@
 - 2026-12-29: one small picture of each car (A12, G-ui + `security-review`), branch `feat/car-pictures-ui`, one PR into `main`. UI only. Behind the new flag `admin_car_pictures` (default off; off, every car is drawn and no picture is served or made).
   - **Built:** making one (the first view the car's configurator opens with, from the configurator server, as a 640 px WebP in the private bucket), one car at a time and only when somebody who may change the Catalogue presses a button; serving it after the staff check, kept for an hour by the person's own browser; `CarPicture`, which fills its frame and falls back to the drawn car. Each market side has its own. `docs/runbooks/admin-car-pictures.md`.
   - **Next:** the owner sets `ADMIN_SERVER_SECRET` in both places, switches the flag on, and presses "Make missing pictures".
+- 2026-12-29: A9, new and older leads in one list (G-ui), branch `feat/admin-leads-one-list`, one PR into `main`. UI only: no migration, no function, no flag.
+  - **Built** (`apps/admin/app/leads/`): who waits for a first call, then one list with market, brand, car, type, status and date filters; the car, brand and client are links. Phones and emails are masked as before, with the same recorded reveal. The Catalogue's and the Clients page's links to leads carry the brand.
+  - **Limit:** at most 500 new and 600 older leads are read at once, and the page says so past that. No database read was needed.
+  - **Next:** the Overview by role.
+- 2026-12-29: A16, Clients and everything about a client (G-ui), branch `feat/admin-clients-links`, one PR into `main`. UI only: no migration, no function, no flag.
+  - **Built** (`apps/admin/app/clients/`): the top bar's market picks the clients by their brands' market, and one whose market isn't known always stays and says so. What ends soonest comes first. Figures, brands linked to the Catalogue, users and 30-day use for each client, the brands with no client, and "Go to" on a client's page. `lib/shell/open-areas.ts` says which pages a person can open, shared with the Catalogue.
+  - **Still in the current admin:** adding a client and linking a brand; both buttons open it and say so.
+  - **Next:** new and older leads in one list; then the Overview by role.
 - 2026-12-29: A11: the planner takes no figure from the showroom (G-db), branch `feat/planner-no-showroom`, one PR into `main`. A tool and its tests only.
   - **Owner's decision:** the showroom's data is display data. Only its ids are used, for the crosswalk. `priceFrom` is gone from the answers file. A price this import didn't write is never changed.
 - 2026-12-29: the market, on Analytics and the Overview (owner's request; A6, A19b, G-ui), branch `feat/market-on-figures`, one PR into `main`. UI only: no migration, no function, no flag.

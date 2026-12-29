@@ -96,7 +96,7 @@ export function createFakeStack() {
     plansOn: false, // admin_plans (A20), off by default as on the live project
     plans: "normal", // what its two reads answer: normal, empty, down, slow or missing
     leadsFlagOn: false, // the Leads page's own flag (A9), off by default as on the live project
-    legacyLeads: "ok", // the older leads read: "ok", "empty", "down" (500), or "unmasked" (a broken mask)
+    legacyLeads: "ok", // the older leads read: "ok", "empty", "down" (500), "unmasked" (a broken mask), or "cars" (of FIGURE_CARS)
     changesOn: false, // the audit trail's own flag, admin_changes: off, as it ships
     newLeads: "ok", // the new leads' functions: "ok", "empty", "down", "unmasked", or "missing"
     adminMutate: "ok", // the admin-mutate function: "ok", "missing" (not deployed) or "drop"
@@ -1007,7 +1007,10 @@ export function createFakeStack() {
       if (name === "admin_legacy_leads" && args.p_limit !== 1) {
         if (state.legacyLeads === "down")
           return send(res, 500, { code: "XX000", message: "down", details: null, hint: null });
-        const stored = state.legacyLeads === "empty" ? [] : legacyLeads();
+        const stored =
+          state.legacyLeads === "empty"
+            ? []
+            : legacyLeads(Date.now(), state.legacyLeads === "cars");
         const answer = adminLegacyLeads(stored, args);
         if (state.legacyLeads === "unmasked" && answer.status === 200)
           answer.body.forEach((row, i) => (row.phone_masked = stored[i].phone));

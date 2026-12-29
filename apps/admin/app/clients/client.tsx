@@ -1,13 +1,19 @@
 import { Tabs } from "@autoverse/ui";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { NameLink } from "../../components/name-link";
 import { Failure, Loading } from "../../components/read-failure";
+import type { StaffMember } from "../../lib/auth/decide";
 import { requestLogger, serverClient } from "../../lib/auth/server";
+import { requestCars } from "../../lib/cars/car-map";
 import { readPlans, type PlansDocument } from "../../lib/commercial/plans-read";
+import { openAreas } from "../../lib/shell/open-areas";
 import { count, dayWords, featureWords, money } from "../../lib/commercial/words";
 import { Bar, CELL, HEAD, Line, NUMBER, Panel } from "../analytics/parts";
 import { nameOf } from "../analytics/words";
+import { LineList } from "../catalogue/view-parts";
 import { Badge } from "../leads/badge";
+import { brandsOf, goTo, marketsWords, type ClientBrand } from "./brands";
 import { clientsCopy as copy, ITEM_KIND, RELATIONSHIP } from "./copy";
 import { readClient, type ClientRecord, type Contract } from "./read";
 import { marketWords, seatWords, standing, tokenWords } from "./words";
@@ -20,20 +26,22 @@ export const CLIENT_TABS = ["profile", "plan", "studio"] as const;
 
 const href = (id: string, tab: string) => `/clients?client=${id}&tab=${tab}`;
 
-export function Client({ id, tab }: { id: string; tab: string }) {
+export function Client({ id, tab, staff }: { id: string; tab: string; staff: StaffMember }) {
   return (
     <Suspense key={`${id} ${tab}`} fallback={<Loading>{copy.loadingOne}</Loading>}>
-      <Record id={id} tab={tab} />
+      <Record id={id} tab={tab} staff={staff} />
     </Suspense>
   );
 }
 
-async function Record({ id, tab }: { id: string; tab: string }) {
+async function Record({ id, tab, staff }: { id: string; tab: string; staff: StaffMember }) {
   const [supabase, log] = [await serverClient(), await requestLogger()];
-  const [read, plans] = await Promise.all([
+  const [read, plans, { map, linked }, open] = await Promise.all([
     readClient(supabase, id, log),
     // The names of what an exception is for, and the plan's list price.
     tab === "plan" ? readPlans(supabase, log) : null,
+    requestCars(staff),
+    openAreas(staff),
   ]);
   if (read.kind !== "ok")
     return (
@@ -45,6 +53,11 @@ async function Record({ id, tab }: { id: string; tab: string }) {
       />
     );
   const r = read.data;
+  const brands = brandsOf(
+    r.brands.map((b) => b.brand_id),
+    map,
+    linked,
+  );
   const now = standing(
     r.subscription ??
       r.past_subscriptions[0] ?? {
@@ -78,16 +91,23 @@ async function Record({ id, tab }: { id: string; tab: string }) {
         current={tab}
         link={Link}
       />
-      {tab === "plan" ? (
-        <Billing r={r} plans={plans?.kind === "ok" ? plans.data : null} />
-      ) : tab === "studio" ? (
-        <Studio r={r} />
-      ) : (
-        <Profile r={r} />
-      )}
-      {r.money_withheld && tab !== "profile" ? (
-        <p className="text-admin-ink-muted text-dense">{copy.hiddenWhy}</p>
-      ) : null}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+        <div className="flex min-w-0 flex-col gap-4 lg:flex-[3]">
+          {tab === "plan" ? (
+            <Billing r={r} plans={plans?.kind === "ok" ? plans.data : null} />
+          ) : tab === "studio" ? (
+            <Studio r={r} />
+          ) : (
+            <Profile r={r} brands={brands} />
+          )}
+          {r.money_withheld && tab !== "profile" ? (
+            <p className="text-admin-ink-muted text-dense">{copy.hiddenWhy}</p>
+          ) : null}
+        </div>
+        <aside className="min-w-0 lg:flex-1">
+          <LineList title={copy.go.title} empty={copy.go.nowhere} lines={goTo(brands, open)} />
+        </aside>
+      </div>
       <p className="text-admin-ink-muted text-dense">{copy.viewOnly}</p>
     </>
   );
@@ -201,7 +221,7 @@ const textOr = (text: string | null, hidden: boolean) =>
 
 // ---- Profile & Markets
 
-function Profile({ r }: { r: ClientRecord }) {
+function Profile({ r, brands }: { r: ClientRecord; brands: ClientBrand[] }) {
   const c = r.client;
   return (
     <>
@@ -227,20 +247,31 @@ function Profile({ r }: { r: ClientRecord }) {
           </Fact>
         </Facts>
       </Panel>
-      <Panel
-        id="client-brands"
-        title="Brands and markets"
-        note="The market each brand opens under in the AI Studio"
-      >
+      <Panel id="client-brands" title="Brands and markets">
         {r.brands.length === 0 ? (
           <Line>This client has no brands yet.</Line>
         ) : (
           <Rows
             caption="Brands and markets"
-            columns={[{ header: "Brand" }, { header: "Market" }]}
-            rows={r.brands.map((b) => ({
-              key: b.brand_id,
-              cells: [nameOf(b.brand_id, "brand"), marketWords(b.market)],
+            columns={[
+              { header: "Brand" },
+              { header: "Sold in" },
+              { header: "Opens under, in the AI Studio" },
+            ]}
+            rows={brands.map((b) => ({
+              key: b.keys.join(),
+              cells: [
+                <NameLink key="name" name={b.name} href={b.href} />,
+                b.markets.length > 0 ? (
+                  marketsWords(b.markets)
+                ) : (
+                  <Muted>{copy.unknownMarket}</Muted>
+                ),
+                r.brands
+                  .filter((own) => b.keys.includes(own.brand_id))
+                  .map((own) => marketWords(own.market))
+                  .join(" · "),
+              ],
             }))}
           />
         )}

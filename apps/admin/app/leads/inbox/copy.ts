@@ -1,53 +1,10 @@
-import type { LeadType } from "@autoverse/types";
-
 const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
 
-// The new leads' words (A9), as the approved design writes them where it has them.
+// The words of one lead's page and of the export (A9), as the approved design writes them where it has them.
 
 export const inboxCopy = {
-  line: "New leads from the Engine showrooms. Leads from today's configurators are under Older leads.",
-  title: "Inbox",
-  empty: "No new leads yet.",
-  noMatches: "No leads match these filters.",
-  noneInMarket: "No new leads in this market yet.",
-  allTypes: "All types",
-  allStatuses: "All statuses",
-  type: "Type",
-  status: "Status",
-  from: "From",
-  to: "To",
-  show: "Show",
-  clear: "Clear",
-  badDates: "Those dates can't be used, so every date is shown. Choose both, at most 400 days.",
-  loading: "Loading leads…",
-  failed: "Leads couldn't be loaded.",
-  refused: "Your role can't read leads.",
-  retry: "Try again",
-  pastEnd: "There are no more leads on this page.",
-  showing: (from: number, to: number, total: number) => `Showing ${from}–${to} of ${total}`,
-  pages: "Pages of leads",
-  previous: "Newer",
-  next: "Older",
-  kpi: {
-    newToday: "New today",
-    /** "9 test drives": each type counted, one and many. */
-    ofType: {
-      test_drive: ["test drive", "test drives"],
-      quote: ["quote", "quotes"],
-      contact: ["contact", "contacts"],
-      whatsapp: ["WhatsApp", "WhatsApp"],
-      reserve: ["reserve", "reserves"],
-      interest: ["waitlist", "waitlist"],
-    } satisfies Record<LeadType, [one: string, many: string]>,
-    noneToday: "None yet today",
-    awaiting: "Awaiting first contact",
-    awaitingMeta: "Still marked New",
-    testDrives: "Test drives, 7 days",
-    noneBefore: "None in the 7 days before",
-    vsBefore: (percent: number) => `${percent > 0 ? "+" : ""}${percent}% vs the 7 days before`,
-  },
   export: {
-    open: "Export CSV",
+    open: "Export new leads",
     ask: (n: number, leads: number) =>
       `The file will hold the full contact details of ${people(n)}, in ${leads} ${leads === 1 ? "lead" : "leads"}. The export is recorded in the audit trail.`,
     confirm: (n: number) => `Export ${people(n)}`,
@@ -76,6 +33,8 @@ export const detailCopy = {
   notShown: "Not shown.",
   loading: "Loading the lead…",
   notFound: "There's no such lead.",
+  missing: "New leads aren't shown here yet.",
+  failed: "The lead couldn't be loaded.",
   brand: "Brand",
   events: {
     captured: (source: string | null) => (source ? `Lead created, from ${source}` : "Lead created"),

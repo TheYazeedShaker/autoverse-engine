@@ -5,13 +5,16 @@ import { AUTH_TIMEOUT_MS } from "../../../lib/auth/config";
 import type { Logger } from "../../../lib/log";
 import { LEAD_STATUSES } from "../lead-words";
 import { MASKED_EMAIL, MASKED_PHONE } from "../older-read";
-import { INBOX_PAGE_SIZE, type InboxQuery } from "./query";
+import type { ExportRequest } from "./types";
 
 // The new leads (public.admin_leads and public.admin_lead), read as the signed-in person. The
 // database checks the person's role, masks every phone and email for every role, and says whether
 // they may work leads. A row whose phone or email doesn't look masked is refused, not shown.
 //
 // Logs carry an outcome, a code and a count: never a row, an id or a filter's value.
+
+/** The most one read gives (server.test.ts keeps it in step). */
+export const NEW_READ_SIZE = 100;
 
 const type = z.enum(LEAD_TYPES);
 const status = z.enum(LEAD_STATUSES);
@@ -43,7 +46,7 @@ export const LeadsPage = z.object({
     test_drives_7_days: count,
     test_drives_7_days_before: count,
   }),
-  leads: z.array(LeadListRow).max(INBOX_PAGE_SIZE),
+  leads: z.array(LeadListRow).max(NEW_READ_SIZE),
 });
 export type LeadsPage = z.output<typeof LeadsPage>;
 
@@ -110,22 +113,22 @@ function threw(read: string, err: unknown, log: Logger): ReadFailure {
   return { kind: "failed" };
 }
 
-export async function readInbox(
+export async function readNewLeads(
   supabase: SupabaseClient,
-  query: InboxQuery,
-  market: string | null,
+  query: ExportRequest,
+  { limit = NEW_READ_SIZE, offset = 0 }: { limit?: number; offset?: number },
   log: Logger,
 ): Promise<Read<LeadsPage>> {
   try {
     const answer = await supabase
       .rpc("admin_leads", {
-        p_market: market,
+        p_market: query.market,
         p_type: query.type,
         p_status: query.status,
         p_from: query.from,
         p_to: query.to,
-        p_limit: INBOX_PAGE_SIZE,
-        p_offset: (query.page - 1) * INBOX_PAGE_SIZE,
+        p_limit: limit,
+        p_offset: offset,
       })
       .retry(false)
       .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
