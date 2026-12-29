@@ -37,6 +37,8 @@ export const carsCopy = {
     usage: "How much each car is used couldn't be loaded.",
     health: "Whether each configurator works couldn't be loaded.",
     clients: "The clients couldn't be loaded.",
+    sides: "Each market's settings and the showroom couldn't be loaded.",
+    brochures: "Where its brochures stand couldn't be loaded.",
   },
   current: {
     add: "Add a car ↗",
@@ -67,6 +69,7 @@ export const carsCopy = {
     nothing: "Nothing that this page can see.",
     labels: {
       price: "No price",
+      unofficial: "Price not official",
       client: "No client linked",
       arabic: "No Arabic name",
       broken: "Configurator not working",
@@ -74,6 +77,7 @@ export const carsCopy = {
     /** After a number: "4 cars without a price". */
     ofBrand: {
       price: "without a price",
+      unofficial: "with a price that isn't official",
       client: "without a client",
       arabic: "without an Arabic name",
       broken: "with a configurator that isn't working",
@@ -83,6 +87,7 @@ export const carsCopy = {
       arabic: "Add the Arabic name",
       broken: "The configurator isn't working",
       price: (market: string) => `Add the price for ${market}`,
+      unofficial: (market: string) => `Find the official price for ${market}`,
     },
   },
   browse: {
@@ -121,6 +126,30 @@ export const carsCopy = {
       price: "Price from",
       state: "State",
     },
+  },
+  source: {
+    notOfficial: "Not official",
+    /** The page a price was seen on. */
+    link: (host: string) => `${host} ↗`,
+    linkOf: (host: string, trim: string, market: string) =>
+      `Where the ${market} price of ${trim} was seen: ${host}, in a new tab`,
+    seen: (day: string) => `Seen ${day}`,
+  },
+  showroom: {
+    title: "Showroom",
+    in: (markets: string) => `In the showroom: ${markets}`,
+    out: "Not in the showroom",
+  },
+  brochure: {
+    title: (market: string | null) => (market ? `Brochure, ${market}` : "Brochure"),
+    states: {
+      published: "Published",
+      in_progress: "In progress",
+      taken_down: "Taken down",
+      /** The website can still have one of its own, so this never says there is none. */
+      none: "Not made in the admin",
+    },
+    on: (state: string, day: string) => `${state} on ${day}`,
   },
   brands: {
     title: "Brands",
@@ -176,6 +205,8 @@ export const carsCopy = {
     analyticsNote: "visits and colours",
     leads: "Leads",
     leadsNote: "this brand",
+    brochures: "Brochures",
+    brochuresNote: "published, in progress or not started",
     links: "Links to hand out",
     linksNote: "configurators and website code",
     where: "Where it's shown",
@@ -278,6 +309,16 @@ export const carsCopy = {
   },
   setup: {
     of: (market: string) => `${market} configurator`,
+    which: "Which configurator",
+    differs: (a: string, b: string) => `Different between ${a} and ${b}`,
+    differ: (what: string, a: string, inA: string, b: string, inB: string) =>
+      `${what}: ${inA} in ${a}, ${inB} in ${b}`,
+    part: (of: string, what: string) => `${of}, ${what.toLowerCase()}`,
+    button: "Button shows on pictures",
+    turns: "Pictures in a full turn",
+    ambient: "Ambient light",
+    ambientTypes: { frames: "A film", spherical: "A 360° panorama" } as Record<string, string>,
+    noAmbient: "None",
     onlyMain: (main: string, others: string) =>
       `These are ${main}'s settings. ${others} has settings of its own, which can't be shown here yet.`,
     copied: (day: string) => `As copied on ${day}`,
@@ -339,6 +380,7 @@ export const carsCopy = {
     behindNote: "The films start from this colour and trim",
     colour: "Colour",
     trim: "Trim",
+    interactions: "Interactions",
     noInteractions: "This car has no interactions.",
     showsOn: (from: number, to: number) => `Button shows on pictures ${from} to ${to}`,
     moves: "The button moves from A to B as the car turns.",

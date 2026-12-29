@@ -13,9 +13,18 @@ import {
   type UsageRow,
 } from "./model";
 import { carsHref, parseCarsQuery } from "./query";
-import { CarAnswer, CarsAnswer, readCar, readCars, type CarLink } from "./read";
-import { isShown, readSettings } from "./settings";
-import { idWords, money, pricesFrom, priceWords, statWords } from "./words";
+import {
+  CarAnswer,
+  CarsAnswer,
+  readBrochures,
+  readCar,
+  readCars,
+  readSides,
+  type CarLink,
+  type CarSides,
+} from "./read";
+import { differences, isShown, readSettings } from "./settings";
+import { idWords, money, pricesFrom, priceWords, sourced, statWords } from "./words";
 
 const VELA = "ca400000-0000-4000-8000-000000000002";
 
@@ -35,7 +44,15 @@ describe("the address", () => {
         need: "money",
         q: ["a"],
       }),
-    ).toEqual({ view: "cars", brand: null, car: null, tab: "overview", need: null, q: "" });
+    ).toEqual({
+      view: "cars",
+      brand: null,
+      car: null,
+      tab: "overview",
+      need: null,
+      q: "",
+      side: null,
+    });
   });
 
   it("writes what it reads", () => {
@@ -45,6 +62,7 @@ describe("the address", () => {
       { view: "brands" },
       { need: "price", q: "Two Words & more" },
       { car: VELA, tab: "specs" },
+      { car: VELA, tab: "setup", side: "QY" },
     ] as const) {
       const params = Object.fromEntries(
         new URL(carsHref(query), "https://a.example.test").searchParams,
@@ -107,6 +125,9 @@ describe("the market in the top bar", () => {
   const from: Sources = {
     cars,
     links,
+    sides: (
+      answerCatalogue("normal", "admin_catalogue_sides", {}, "ops").body as { cars: CarSides[] }
+    ).cars,
     market: null,
     origin: ORIGIN,
     usage: elsewhere.admin_analytics_period_totals ?? [],
@@ -125,13 +146,13 @@ describe("the market in the top bar", () => {
   it("filters the cars, their prices, links and figures together", () => {
     const all = one({});
     expect(all.sides.map((s) => s.market)).toEqual(["QX", "QY"]);
-    expect(all.prices).toEqual(["QXD 129,900", "QYD 88,000.50"]);
+    expect(all.prices.map((p) => p.text)).toEqual(["QXD 129,900", "QYD 88,000.50"]);
     expect([all.used, all.opens]).toEqual([912, 5060]);
 
     const qy = buildCatalogue({ ...from, market: "QY" });
     expect(qy.map((c) => c.name)).toEqual(["Vela 3"]);
     expect(qy[0]).toMatchObject({
-      prices: ["QYD 88,000.50"],
+      prices: [{ text: "QYD 88,000.50", official: true }],
       used: 12,
       needs: ["client", "broken"],
     });
@@ -165,20 +186,36 @@ describe("the market in the top bar", () => {
 
   it("links on only to areas that are open, with today's brand in the address", () => {
     const vela = [one({})];
-    const hrefs = (...areas: StaffArea[]) => goTo(vela, new Set(areas)).map((l) => l.href);
+    const hrefs = (...areas: StaffArea[]) => goTo(vela, new Set(areas), "brand").map((l) => l.href);
     expect(hrefs()).toEqual(["/catalogue?view=links&brand=lumora"]);
     expect(hrefs("analytics", "clients", "leads", "changes")).toEqual([
       "/clients",
       "/analytics?brand=lumora",
-      "/analytics?brand=lumora-qy",
       "/leads?brand=lumora",
       "/catalogue?view=links&brand=lumora",
       "/changes?area=catalogue",
     ]);
-    expect(goTo([one({}, "K 9")], new Set(["clients"]))[0]).toMatchObject({
+    expect(goTo([one({}, "K 9")], new Set(["clients"]), "car")[0]).toMatchObject({
       note: "Fixture Motors",
       href: "/clients?client=c1",
     });
+  });
+
+  it("knows which prices aren't official, and where the showroom has a car", () => {
+    expect(one({}, "Orin Electric")).toMatchObject({
+      prices: [{ text: "QXD 91,000", official: false }],
+      needs: expect.arrayContaining(["unofficial"]) as unknown,
+      showroom: [],
+    });
+    expect(one({}, "Orin Electric").needs).not.toContain("price");
+    expect(one({}).needs).not.toContain("unofficial");
+    expect(one({})).toMatchObject({ colours: 3, interiors: 1, showroom: ["QX"] });
+    expect(one({}, "K 9").showroom).toBeNull();
+    expect(one({ sides: null }).showroom).toBeNull();
+  });
+
+  it("one car has one link to Analytics, by its own id", () => {
+    expect(goTo([one({})], new Set(["analytics"]), "car")[0]?.href).toBe(`/analytics?car=${VELA}`);
   });
 
   it("one car says what the list says, in its own markets only", () => {
@@ -188,6 +225,8 @@ describe("the market in the top bar", () => {
     const listed = cars.find((c) => c.id === VELA);
     expect(asListed(record)).toMatchObject({
       trims: listed?.trims,
+      colours: listed?.colours,
+      interiors: listed?.interiors,
       prices_from: listed?.prices_from,
     });
     const inQy = inItsMarkets(record, one({ market: "QY" }));
@@ -202,12 +241,33 @@ describe("the words", () => {
     expect(money(129900, "QXD")).toBe("QXD 129,900");
     expect(money(88000.5, "QYD")).toBe("QYD 88,000.50");
     const prices = [
-      { market_code: "QX", currency: "QXD", amount: 1 },
-      { market_code: "QY", currency: "QYD", amount: 2 },
+      { market_code: "QX", currency: "QXD", amount: 3, is_official: true },
+      { market_code: "QX", currency: "QXD", amount: 1, is_official: false },
+      { market_code: "QY", currency: "QYD", amount: 2, is_official: false },
     ];
-    expect(pricesFrom(prices, null)).toEqual(["QXD 1", "QYD 2"]);
-    expect(pricesFrom(prices, "QY")).toEqual(["QYD 2"]);
+    // The official one stands alone, even when the other is lower.
+    expect(pricesFrom(prices, null)).toEqual([
+      { text: "QXD 3", official: true },
+      { text: "QYD 2", official: false },
+    ]);
+    expect(pricesFrom(prices, "QY")).toEqual([{ text: "QYD 2", official: false }]);
     expect(pricesFrom([], null)).toEqual([]);
+  });
+
+  it("says where a price was seen, and links only to https", () => {
+    const price = { market_code: "QX", amount: 5, on_request: false, is_official: false };
+    expect(
+      sourced(
+        { ...price, source_url: "https://www.a.example.test/x", seen_on: "2026-12-20" },
+        "QXD",
+      ),
+    ).toEqual({
+      text: "QXD 5",
+      official: false,
+      source: { href: "https://www.a.example.test/x", host: "a.example.test", seen: "20 Dec 2026" },
+    });
+    expect(sourced({ ...price, source_url: null, seen_on: null }, "QXD")?.source).toBeNull();
+    expect(sourced(undefined, "QXD")).toBeNull();
   });
 
   it("tells a price on request from one nobody set", () => {
@@ -250,6 +310,12 @@ describe("the settings document", () => {
     expect(read.interactions[0]?.totalFrames).toBeUndefined();
   });
 
+  it("tells two markets apart, and only by what both have", () => {
+    expect(differences({ same: "1", other: "2", only: "3" }, { same: "1", other: "4" })).toEqual([
+      { what: "other", a: "2", b: "4" },
+    ]);
+  });
+
   it("a switch nobody set is what the configurator makes of it", () => {
     const { ui } = readSettings({ ui: { showPrice: false } });
     expect(isShown(ui, "showPrice")).toBe(false);
@@ -285,6 +351,21 @@ describe("the reads", () => {
     const answer = { data: null, error: { code, message: "Vela 3" } };
     expect(await readCar(client(answer), VELA, log)).toEqual({ kind });
     expect(JSON.stringify(log.mock.calls)).not.toMatch(/Vela|ca400000/);
+  });
+
+  it("a read the database doesn't have yet is missing, never an empty answer", async () => {
+    const gone = client({ data: null, error: { code: "PGRST202" } });
+    expect(await readSides(gone, VELA, vi.fn())).toEqual({ kind: "missing" });
+    expect(await readBrochures(gone, VELA, vi.fn())).toEqual({ kind: "missing" });
+    for (const [name, read] of [
+      ["admin_catalogue_sides", readSides],
+      ["admin_brochures", readBrochures],
+    ] as const) {
+      const { body } = answerCatalogue("normal", name, { p_model_id: VELA }, "ops");
+      expect(await read(client({ data: body, error: null }), VELA, vi.fn())).toMatchObject({
+        kind: "ok",
+      });
+    }
   });
 
   it("refuses an answer of another shape", async () => {

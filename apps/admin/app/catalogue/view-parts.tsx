@@ -240,3 +240,6 @@ export function Trail({
     </nav>
   );
 }
+
+/** Beside every price that isn't the maker's own, in words. */
+export const NotOfficial = () => <Badge tone="warning">{copy.source.notOfficial}</Badge>;

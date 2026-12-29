@@ -1,10 +1,14 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
+import { marketName } from "../../lib/shell/markets";
 import { currentAdmin } from "./configurator";
 import { carsCopy as copy } from "./copy";
 import type { CatalogueCar } from "./groups";
 import type { Catalogue } from "./load";
-import type { CarAnswer } from "./read";
+import { carsHref, type CarTab } from "./query";
+import type { CarAnswer, SideSettings } from "./read";
 import {
+  differences,
   isShown,
   readSettings,
   SWITCHES,
@@ -13,11 +17,12 @@ import {
   type SettingsView,
 } from "./settings";
 import { CurrentAdminLink, Fact, Facts, Panel, Quiet } from "./view-parts";
-import { idWords, list } from "./words";
+import { day, idWords, list } from "./words";
 
 // The car's configurator, as it is set up: the Setup and the Interactions tabs. Only to look at: nothing
 // is drawn as a field, and Edit opens the current admin. A car sold in two markets has a configurator,
-// and settings, for each; the read gives the main one's, so the page says whose they are.
+// and settings, for each; the page shows one at a time and says what the other has differently. A
+// database that can't give both yet gives the main one's, and the page says whose they are.
 
 const c = copy.setup;
 
@@ -25,33 +30,89 @@ interface Props {
   record: CarAnswer;
   car: CatalogueCar;
   catalogue: Catalogue;
+  /** The market asked for in the address. */
+  side: string | null;
 }
 
-const day = (at: string) =>
-  new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "Africa/Cairo" }).format(
-    new Date(at),
-  );
+/** One market's configurator, with what its settings say. */
+interface Shown {
+  market: string | null;
+  marketName: string;
+  brandKey: string | undefined;
+  settings: Pick<SideSettings, "saved_at" | "document"> | null;
+  /** null: not read. */
+  more: Pick<SideSettings, "turns" | "ambient"> | null;
+  folder: string | null;
+}
 
-/** Whose settings these are, and where to change them. */
-function Whose({ record, car, catalogue: { origin, editor } }: Props) {
+/** The sides that can be shown, the one asked for first. */
+function shownSides({ record, car, catalogue, side }: Props): Shown[] {
+  if (!catalogue.sides?.length) {
+    const [main] = car.everywhere;
+    return [
+      {
+        market: null,
+        marketName: main?.marketName ?? "",
+        brandKey: main?.brandKey,
+        settings: record.settings,
+        more: null,
+        folder: record.asset_base_path,
+      },
+    ];
+  }
+  const all = catalogue.sides.map((s) => ({
+    market: s.market_code,
+    marketName: s.market_code ? marketName(s.market_code) : copy.noMarket,
+    brandKey: s.brand_key,
+    settings: s.settings ?? null,
+    more: s.settings ?? null,
+    folder: s.frames_url,
+  }));
+  return [...all].sort((a, b) => Number(b.market === side) - Number(a.market === side));
+}
+
+/** Whose settings these are, the other market's, and where to change them. */
+function Whose({ shown, car, catalogue, tab }: Props & { tab: CarTab; shown: Shown[] }) {
+  const { origin, editor, sides } = catalogue;
+  const [one] = shown;
   const [main, ...others] = car.everywhere;
+  if (!one) return null;
+  const picks = catalogue.sides?.flatMap((s) => s.market_code ?? []) ?? [];
   return (
     <div className="text-dense flex flex-wrap items-center gap-3">
       <div className="min-w-0 flex-1 basis-64">
         <h2 className="text-base font-semibold">
-          {main ? c.of(main.marketName) : copy.car.configurator}
+          {one.marketName ? c.of(one.marketName) : copy.car.configurator}
         </h2>
-        {others.length > 0 && main ? (
+        {!sides && main && others.length > 0 ? (
           <p className="text-admin-warning">
             {c.onlyMain(main.marketName, list(others.map((o) => o.marketName)))}
           </p>
         ) : null}
-        {record.settings ? (
-          <p className="text-admin-ink-muted">{c.copied(day(record.settings.saved_at))}</p>
+        {one.settings ? (
+          <p className="text-admin-ink-muted">{c.copied(day(one.settings.saved_at))}</p>
         ) : null}
       </div>
+      {picks.length > 1 ? (
+        <nav aria-label={c.which}>
+          <ul className="admin-card border-admin-line-strong flex overflow-hidden rounded-lg border">
+            {picks.map((market) => (
+              <li key={market} className="flex">
+                <Link
+                  href={carsHref({ car: car.id, tab, side: market })}
+                  prefetch={false}
+                  aria-current={market === one.market ? "true" : undefined}
+                  className="aria-[current=true]:bg-admin-ink aria-[current=true]:text-admin-panel hover:not-aria-[current=true]:bg-admin-well focus-visible:outline-admin-focus flex min-h-11 min-w-11 items-center justify-center px-4 focus-visible:outline-2 focus-visible:-outline-offset-2 aria-[current=true]:font-semibold"
+                >
+                  {marketName(market)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
       {editor && origin ? (
-        <CurrentAdminLink primary href={currentAdmin.cars(origin, main?.brandKey)}>
+        <CurrentAdminLink primary href={currentAdmin.cars(origin, one.brandKey)}>
           {c.edit}
         </CurrentAdminLink>
       ) : null}
@@ -59,18 +120,41 @@ function Whose({ record, car, catalogue: { origin, editor } }: Props) {
   );
 }
 
-function Tab({ children, ...props }: Props & { children: (s: SettingsView) => ReactNode }) {
-  const { settings } = props.record;
+function Tab({
+  children,
+  tell,
+  ...props
+}: Props & {
+  tab: CarTab;
+  /** This tab's settings in words, for telling two markets apart. */
+  tell: (s: SettingsView, shown: Shown) => Record<string, string>;
+  children: (s: SettingsView, shown: Shown) => ReactNode;
+}) {
+  const shown = shownSides(props);
+  const [one, other] = shown;
+  if (!one) return null;
+  const read = (s: Shown) => s.settings && readSettings(s.settings.document);
+  const [mine, theirs] = [read(one), other ? read(other) : null];
+  const apart = mine && theirs && other ? differences(tell(mine, one), tell(theirs, other)) : [];
   return (
     <>
-      <Whose {...props} />
-      {settings ? (
-        children(readSettings(settings.document))
+      <Whose {...props} shown={shown} />
+      {mine ? (
+        children(mine, one)
       ) : (
         <p className="admin-card border-admin-line text-admin-ink-muted text-dense rounded-lg border px-4 py-4">
           {c.empty}
         </p>
       )}
+      {other && apart.length > 0 ? (
+        <Panel title={c.differs(one.marketName, other.marketName)}>
+          <ul className="flex list-disc flex-col gap-1 ps-5">
+            {apart.map((d) => (
+              <li key={d.what}>{c.differ(d.what, one.marketName, d.a, other.marketName, d.b)}</li>
+            ))}
+          </ul>
+        </Panel>
+      ) : null}
     </>
   );
 }
@@ -82,11 +166,76 @@ const trimNamed = (record: CarAnswer, id: string | undefined) => {
   return record.trims.find((t) => t.name_en.toLowerCase() === said?.toLowerCase())?.name_en ?? said;
 };
 
+const turnWords = (turns: SideSettings["turns"]) =>
+  turns.map((t) => `${t.trim ?? copy.none} ${t.pictures ?? copy.none}`).join(", ");
+const ambientWords = (type: string | null) =>
+  type === null ? c.noAmbient : (c.ambientTypes[type] ?? idWords(type));
+
+const said = (value: string | number | null | undefined) => String(value ?? copy.none);
+
+function tellSetup(record: CarAnswer, s: SettingsView, { more }: Shown): Record<string, string> {
+  const { defaults, ui, dayNight } = s;
+  return {
+    [c.startsOn]: said(defaults.frameIndex ?? 1),
+    [c.sensitivity]: c.pixels(ui.dragSensitivity ?? USUAL_DRAG),
+    [c.direction]: ui.reverseDrag ? c.reversed : c.normal,
+    [c.opensTrim]: said(trimNamed(record, defaults.gradeId)),
+    [c.opensColour]: said(named(defaults.colorId)),
+    [c.opensInterior]: said(named(defaults.interiorId)),
+    [c.lightings]: s.lightings.map((l) => l.label).join(", ") || copy.none,
+    ...(more ? { [c.turns]: turnWords(more.turns), [c.ambient]: ambientWords(more.ambient) } : {}),
+    ...Object.fromEntries(
+      SWITCHES.map((key) => [c.switches[key], isShown(ui, key) ? c.shown : c.hidden]),
+    ),
+    ...Object.fromEntries(
+      TEXTS.flatMap(({ key, size }) => {
+        const font = key === "slogan" ? undefined : ui.fonts[key];
+        const logo = key !== "slogan" && key !== "ui" && ui.iconMode[key];
+        const px = size && ui[size];
+        return [
+          [c.font, logo ? c.logo : font?.family],
+          [c.weight, font?.weight],
+          [c.spacing, font?.tracking],
+          [c.size, px ? `${px} px` : null],
+        ].map(([what, value]) => [c.part(c.texts[key], String(what)), value || c.standard]);
+      }),
+    ),
+    [c.dayPictures]: said(dayNight.day?.totalFrames),
+    [c.daySpeed]: said(dayNight.day?.framesPerSecond),
+    [c.nightPictures]: said(dayNight.night?.totalFrames),
+    [c.nightSpeed]: said(dayNight.night?.framesPerSecond),
+  };
+}
+
+function tellInteractions(record: CarAnswer, s: SettingsView): Record<string, string> {
+  const base = s.interactionBase;
+  return {
+    [c.colour]: named(base.exteriorColorId) ?? c.standard,
+    [c.trim]: trimNamed(record, base.gradeId) ?? c.standard,
+    [c.interactions]: s.interactions.map((i) => i.label).join(", ") || copy.none,
+    ...Object.fromEntries(
+      s.interactions.flatMap((i) =>
+        [
+          [c.button, i.visibleRange?.join("–")],
+          [c.filmFolder, i.folder],
+          [c.filmStart, i.startFrame],
+          [c.filmPictures, i.totalFrames],
+          [c.filmSpeed, i.framesPerSecond],
+          [c.position("A"), spotWords(i.positions[0])],
+          [c.position("B"), spotWords(i.positions[1])],
+          [c.back, i.reverse === false ? c.skip : c.reverse],
+          [c.returns, i.returnToBaseOnComplete ? c.yes : c.no],
+        ].map(([what, value]) => [c.part(i.label, String(what)), said(value)]),
+      ),
+    ),
+  };
+}
+
 export function Setup(props: Props) {
   const { record } = props;
   return (
-    <Tab {...props}>
-      {(s) => (
+    <Tab {...props} tab="setup" tell={(s, one) => tellSetup(record, s, one)}>
+      {(s, one) => (
         <>
           <Panel title={c.turning} note={c.turningNote}>
             <Facts>
@@ -104,8 +253,14 @@ export function Setup(props: Props) {
               <Fact label={c.opensColour}>{named(s.defaults.colorId)}</Fact>
               <Fact label={c.opensInterior}>{named(s.defaults.interiorId)}</Fact>
               <Fact label={c.lightings}>{s.lightings.map((l) => l.label).join(", ") || null}</Fact>
+              {one.more ? (
+                <>
+                  <Fact label={c.turns}>{turnWords(one.more.turns) || null}</Fact>
+                  <Fact label={c.ambient}>{ambientWords(one.more.ambient)}</Fact>
+                </>
+              ) : null}
             </Facts>
-            <Quiet>{c.notRead}</Quiet>
+            {one.more ? null : <Quiet>{c.notRead}</Quiet>}
           </Panel>
 
           <Panel title={c.visitors}>
@@ -166,7 +321,7 @@ export function Setup(props: Props) {
           </Panel>
 
           <Panel title={c.folder} note={c.folderNote}>
-            <p className="wrap-anywhere">{record.asset_base_path ?? copy.none}</p>
+            <p className="wrap-anywhere">{one.folder ?? copy.none}</p>
           </Panel>
         </>
       )}
@@ -184,7 +339,7 @@ const TEXTS = [
 
 export function Interactions(props: Props) {
   return (
-    <Tab {...props}>
+    <Tab {...props} tab="interactions" tell={(s) => tellInteractions(props.record, s)}>
       {(s) => (
         <>
           <Panel title={c.behind} note={c.behindNote}>
