@@ -104,6 +104,16 @@ export type {
   BrochureState,
 } from "./database.brochures-read.types";
 export type {
+  AlertSettings,
+  NgenSignIns,
+  OpenProblemKind,
+  OpenProblemRow,
+  SignInFlag,
+  SignInKind,
+  SystemReadFunctions,
+  UptimeDailyRow,
+} from "./database.system-reads.types";
+export type {
   CatalogueImport,
   CatalogueImportStaffFunctions,
   CatalogueImportStatus,
