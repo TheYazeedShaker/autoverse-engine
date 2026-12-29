@@ -33,7 +33,7 @@ Until today's cars are imported (`docs/runbooks/catalogue-import.md`) the page s
 - **The website code** is letter for letter what the current admin copies. No address is made or changed here.
 - **Setup and Interactions** show one market's settings at a time (`&side=QX`), and list what the other market has differently. Without `admin_catalogue_sides` they show the main market's and say so.
 - **"In the showroom"** is only yes or no and which market. No figure of the showroom is shown.
-- **Brochures** are asked for on a car's page, only for a role that reads them. "Not made in the admin" isn't "no brochure": the website can have one of its own. Without the function the page leaves them out.
+- **Brochures** are asked for on a car's page, only for a role that reads them. "Not made in the admin" isn't "no brochure": the website can have one of its own.
 - **Prices** are the cars' public ones: everyone who can open the catalogue sees them (owner, 2026-12-29). What clients pay stays under the money rule.
 - **The showroom's data is display data** (owner, 2026-12-29), so what came from it isn't shown: option prices, coming soon, the Enhanced link, fuel, and "can't be ordered".
 - **The drawn car** stands in for a picture: the frames are protected and are never made public.
@@ -68,7 +68,5 @@ Until today's cars are imported (`docs/runbooks/catalogue-import.md`) the page s
 | `catalogue_read`        | info  | the list loaded, with how many `cars`                                                                                                                                                             |
 | `catalogue_read_failed` | error | `read` is `cars`, `car`, `links`, `sides`, `brochures`, or a `source` of `uptime` or `failing`; `reason` is `failed` with the database's `code`, `shape`, or an error name such as `TimeoutError` |
 | `catalogue_read_failed` | warn  | `reason` is `missing` (the migration isn't live), `refused` or `not_found`                                                                                                                        |
-
-`missing` with `read` of `brochures` is expected until that area's migration is live, and pages nobody.
 
 **Alerts:** any `shape`, `missing` or `refused` pages someone; more than 10 others in 5 minutes goes to ops.

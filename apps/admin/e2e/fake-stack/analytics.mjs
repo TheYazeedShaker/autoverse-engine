@@ -76,6 +76,7 @@ export const ANALYTICS_READS = {
               "Alexandria, EG": used,
               other: sessions,
             },
+            top_sites: { "direct / unknown": sessions },
           },
         ];
       });
@@ -183,11 +184,3 @@ export const LATE_READS = [
   "admin_analytics_lead_counts",
   "admin_ops_traffic",
 ];
-
-/** Whether a call is this page's: the Overview (A6) reads two of the same functions its own way. */
-export function isAnalyticsRead(name, args, url) {
-  if (!Object.hasOwn(ANALYTICS_READS, name)) return false;
-  if (name === "admin_analytics_period_totals") return args.p_from !== args.p_to;
-  if (name === "admin_analytics_brand_daily") return url.searchParams.has("limit");
-  return true;
-}

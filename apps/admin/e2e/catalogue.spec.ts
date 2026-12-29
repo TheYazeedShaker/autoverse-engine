@@ -27,6 +27,7 @@ const calls = async (name: string) =>
 async function chooseMarket(page: Page, name: string) {
   await page.getByRole("button", { name: /^Market: / }).click();
   await page.getByRole("menuitemradio", { name }).click();
+  await expect(page.getByRole("button", { name: `Market: ${name}` })).toBeVisible();
 }
 
 test.beforeEach(async () => {
@@ -277,6 +278,21 @@ test("a price that isn't official says so, with where and when it was seen", asy
   await expect(region(page, "Where this car is")).toContainText("Not in the showroom");
   await page.goto(`${ELECTRIC}&tab=trims`);
   await expect(main(page).getByText("Not official")).toBeVisible();
+});
+
+test("one car's brochures, only for a role that reads them", async ({ page }) => {
+  await signInFully(page, OWNER);
+  await page.goto(VELA);
+  const where = region(page, "Where this car is");
+  await expect(where).toContainText("Published on 21 Dec 2026");
+  // The website can have one of its own, so the page never says there is none.
+  await expect(where).toContainText("Not made in the admin");
+  await page.goto(HYBRID);
+  await expect(where).toContainText("In progress");
+  await chooseMarket(page, "QY");
+  await page.goto(VELA);
+  await expect(where).toContainText("Brochure, QY");
+  await expect(where).not.toContainText("Brochure, QX");
 });
 
 test("a database without the sides yet shows the main market's settings, and says so", async ({

@@ -1,44 +1,58 @@
 # Runbook: the admin's Overview (A6)
 
-The home page of the admin: today's KPI cards, recent activity and alerts. Read on each load and when someone presses Refresh, never on a timer.
+The home page of the admin: what needs doing for the person's role, four figures, the most used cars, what changed and the alerts. Read on each load and when someone presses Refresh, never on a timer.
 
 ## The flag
 
 `admin_overview` in PostHog, evaluated on the server for the fixed distinct id `admin-portal`, like `admin_portal`. Off, missing or unreachable: the home shows the shell and "Overview arrives in A6.", and none of the reads below is made. Switching it off takes effect on the next page load.
 
-## Where the figures come from
+## Your list
 
-| Card                              | Read                                                                 | Area      | Day   |
-| --------------------------------- | -------------------------------------------------------------------- | --------- | ----- |
-| Opened, Used and Sessions today   | `admin_analytics_period_totals` (the daily rollup, updated by a job) | analytics | UTC   |
-| Used's 7-day average              | `admin_analytics_brand_daily`, over the days that have figures       | analytics | UTC   |
-| Leads today and its 7-day average | `admin_legacy_leads`, its row count only (`ops.leads`)               | leads     | Cairo |
+Each role has its own lines (`apps/admin/lib/overview/todo.ts`), and each line opens the page that lists what it counts. A role only chooses lines: every read is made as the signed-in person, and only for an area they can open whose own page is switched on. An owner can look at another role's list (`/?as=sales`); that changes the list, never what anyone may read, and the address does nothing for anybody else.
 
-`public.leads` is not counted: no function gives the admin that count yet.
+| Line                                       | From                                                       | Area         |
+| ------------------------------------------ | ---------------------------------------------------------- | ------------ |
+| Leads waiting for a first call             | the Leads page's own list (`docs/runbooks/admin-leads.md`) | leads        |
+| Configurators not working                  | `admin_ops_failing_streaks`, through the Catalogue         | system       |
+| Trials with no end date; ending in 60 days | `admin_clients`                                            | clients      |
+| Cars with no client                        | `admin_clients` against the Catalogue                      | clients      |
+| Cars without a price or an Arabic name     | `admin_catalogue_cars`                                     | catalogue    |
+| Configurators with unprotected pictures    | today's configurator server, as Protection reads it        | protection   |
+| Websites to check                          | the same server's lists and 30 days of opens               | distribution |
 
-**A chosen market** keeps the cars sold there (`admin_catalogue_links`, the catalogue area; code: `apps/admin/lib/cars/`). The averages and the leads are only counted by brand: if a brand's own cars are in two markets, that card says it can't be split. Finance can't open the Catalogue, so its figures cover every market and the page says so. Failures of these two reads are logged here as `car_markets` and `cars`, for Analytics too.
+**Not on it, because the admin has no read of them yet:** invoices in draft, brochures to finish or missing.
 
-Brand and car names in the two lists open the Catalogue, for a role that can open it and only while `admin_cars` is on.
+## The figures
 
-## Recent activity and Alerts
+They come from the same loaders as the pages they are about, for the market in the top bar.
 
-| Section         | Read                                                                         | Who sees it                                                             |
-| --------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Recent activity | `admin_audit_log`, the newest five rows                                      | every role; the database gives each only the rows of the areas it reads |
-| Alerts          | `admin_ops_alerts`, the newest five shown, unread counted over the newest 50 | owner, ops, tech                                                        |
+| Figure                                         | From                                            | Area                 |
+| ---------------------------------------------- | ----------------------------------------------- | -------------------- |
+| People who used a configurator, most used cars | `admin_analytics_period_totals`, 30 UTC days    | analytics            |
+| Configurators working                          | `admin_ops_uptime`, `admin_ops_failing_streaks` | system and catalogue |
+| New leads, 30 days                             | new and older leads together                    | leads                |
+| Alerts                                         | the unread ones of `admin_ops_alerts`           | system               |
+
+A role without the Catalogue (finance) gets every market's clients and use, and the page says so. A lead or client whose market isn't known always counts.
+
+## What changed and Alerts
+
+| Section      | Read                                                                         | Who sees it                                                             |
+| ------------ | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| What changed | `admin_audit_log`, the newest five rows                                      | every role; the database gives each only the rows of the areas it reads |
+| Alerts       | `admin_ops_alerts`, the newest five shown, unread counted over the newest 50 | owner, ops, tech                                                        |
 
 An alert with a title and no text has had its text withheld: it holds an amount, a person's details or an error's own words that this role may not see. Client alerts need the clients area, invoice alerts the finance area, and a kind the function doesn't know goes to the owner only (add it to the function in a migration).
 
-Both functions come from `20261228180000_overview_reads.sql`. On a database without them, neither section appears and the figures are unaffected.
+Both functions come from `20261228180000_overview_reads.sql`. On a database without them, neither section appears and the rest is unaffected.
 
 ## Log events
 
-| Event                    | Level | Meaning                                                                                                                                                                                                        |
-| ------------------------ | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `overview_read`          | info  | one load: `visits` and `leads` are `ok`, `failed` or `hidden` (the role may not read them), `ms` is how long it took                                                                                           |
-| `overview_read_failed`   | error | one read failed: `source` says which, `reason` is the database's code, `unreachable`, `shape`, or an error name such as `TimeoutError`. Its card shows "Couldn't be loaded"; a failed average is only left out |
-| `overview_sections_read` | info  | one load of the two sections: `alerts` and `changes` are `ok`, `failed` or `hidden`                                                                                                                            |
-| `overview_read_missing`  | warn  | the database has no such function (`source`): the section is hidden. Expected only before the migration is applied                                                                                             |
+| Event                    | Level | Meaning                                                                                                                                                                                                                                                        |
+| ------------------------ | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `overview_read_failed`   | error | one read failed: `source` says which, `reason` is the database's code, `unreachable`, `shape`, or an error name such as `TimeoutError`. The list or the figure says it couldn't be read. The leads, clients, cars and totals log under their own pages' events |
+| `overview_sections_read` | info  | one load of the two sections: `alerts` and `changes` are `ok`, `failed` or `hidden`                                                                                                                                                                            |
+| `overview_read_missing`  | warn  | the database has no such function (`source`): the section is hidden. Expected only before the migration is applied                                                                                                                                             |
 
 ## Alerts to set
 
@@ -46,7 +60,3 @@ Both functions come from `20261228180000_overview_reads.sql`. On a database with
 | ------------------------------------------------------- | ------------- | ----------------------------------------------- |
 | `overview_read_failed` with `reason` `shape` or `42501` | any one       | **page** (a read's shape or its grants changed) |
 | `overview_read_failed`, any other reason                | > 10 in 5 min | ops (the database is slow or down)              |
-
-## If the cards say "No figures yet today"
-
-The rollup has no row for today. That is normal for a short while after midnight UTC. Later in the day, check that the hourly rollup job runs.

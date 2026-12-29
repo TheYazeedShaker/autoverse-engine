@@ -7,7 +7,8 @@
 // commercial reads, from supabase/migrations/20261230100000_commercial_reads.sql (A15), whose rows are
 // typed in database.commercial-reads.types.ts, and the Analytics page's names, request counts and traffic,
 // from supabase/migrations/20261230120000_analytics_gaps.sql (A19b), and the Cars pages' two, from
-// supabase/migrations/20261231100000_catalogue_reads.sql (A12), typed in database.catalogue-reads.types.ts.
+// supabase/migrations/20261231100000_catalogue_reads.sql (A12), typed in database.catalogue-reads.types.ts,
+// and each car's market and days, from supabase/migrations/20261231120000_analytics_car_markets.sql (A19b).
 //
 // HAND-WRITTEN, like database.types.ts, in the shape `supabase gen types typescript` writes under
 // `Database["public"]["Functions"]`: `Args` by parameter name (a parameter with a default is
@@ -32,6 +33,7 @@ export const READ_RPC_MAX_DAYS = {
   admin_analytics_hourly_opens: 93,
   admin_analytics_weekday_hour_opens: 93,
   admin_analytics_lead_counts: 400,
+  admin_analytics_car_daily: 400,
   admin_ops_traffic: 400,
   admin_ops_uptime: 120,
   admin_legacy_leads: 400,
@@ -50,6 +52,8 @@ export const READ_RPC_AREA = {
   admin_analytics_hourly_opens: "analytics",
   admin_analytics_weekday_hour_opens: "analytics",
   admin_analytics_car_names: "analytics",
+  admin_analytics_cars: "analytics",
+  admin_analytics_car_daily: "analytics",
   admin_analytics_lead_counts: "analytics",
   admin_ops_traffic: "system",
   admin_ops_uptime: "system",
@@ -140,6 +144,23 @@ export interface CarNamesRow {
   brand_name: string | null;
   model_name: string | null;
   model_name_ar: string | null;
+}
+
+/** One car of the configurator, by its ids there (admin_analytics_cars). Sold in two markets: two rows. */
+export interface AnalyticsCarRow {
+  brand_key: string;
+  model_key: string;
+  market_code: string | null;
+  /** The Catalogue's car, and its brand's address there. */
+  car_id: string;
+  car_name: string;
+  brand_slug: string;
+  brand_name: string;
+}
+
+/** One car on one UTC day (admin_analytics_car_daily). Not opened that day: no row. */
+export interface CarDailyRow extends BrandDailyRow {
+  model_id: string;
 }
 
 /** How many requests of one kind one car had (admin_analytics_lead_counts). None: no row. */
@@ -421,6 +442,12 @@ export interface DatabaseReadFunctions extends CommercialReadFunctions, Catalogu
     Returns: WeekdayHourOpensRow[];
   };
   admin_analytics_car_names: { Args: Record<never, never>; Returns: CarNamesRow[] };
+  admin_analytics_cars: { Args: Record<never, never>; Returns: AnalyticsCarRow[] };
+  admin_analytics_car_daily: {
+    /** UTC days. Ask page by page: the API gives at most 1,000 rows at a time. */
+    Args: { p_from: string; p_to: string; p_brand?: string; p_model?: string };
+    Returns: CarDailyRow[];
+  };
   admin_analytics_lead_counts: {
     /** UTC days. */
     Args: { p_from: string; p_to: string; p_brand?: string };

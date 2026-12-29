@@ -19,11 +19,6 @@ export interface FixtureAccount {
 }
 export function fixtureAccounts(): FixtureAccount[];
 export const FIXTURE_BRAND_MARKETS: { brand_id: string; market_code: string }[];
-export const FIXTURE_LEAD_NAME: string;
-export const OVERVIEW_READS: Record<
-  string,
-  { area: string; rows: (args: Record<string, string>) => Record<string, unknown>[] }
->;
 export const SECTION_READS: Record<
   string,
   {

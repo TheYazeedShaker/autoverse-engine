@@ -9,9 +9,8 @@ import { dateIn } from "../../lib/overview/figures";
 import { mayRead, rowsOf } from "../../lib/overview/read";
 import { chosenMarket, shellAreas } from "../../lib/shell/context";
 import { openAreas } from "../../lib/shell/open-areas";
-import { parseAnalyticsQuery } from "../analytics/query";
-import { readTotals } from "../analytics/read";
-import { readClients } from "../clients/read";
+import { requestUsage } from "../analytics/request";
+import { requestClients } from "../clients/request";
 import { configuratorOrigin } from "./configurator";
 import type { CatalogueCar } from "./groups";
 import { asListed, buildCatalogue, inItsMarkets, type ClientOf, type Health } from "./model";
@@ -95,8 +94,8 @@ async function readHealth(supabase: SupabaseClient, log: Logger): Promise<Health
 }
 
 /** The clients and their brands. Our own organisations aren't anybody's client. */
-async function readClientsOf(supabase: SupabaseClient, log: Logger): Promise<ClientOf[] | null> {
-  const read = await readClients(supabase, log);
+async function readClientsOf(): Promise<ClientOf[] | null> {
+  const read = await requestClients();
   if (read.kind !== "ok") return null;
   return read.data
     .filter((c) => c.kind === "client")
@@ -109,13 +108,12 @@ async function load(
   readTheCars: (supabase: SupabaseClient, log: Logger) => Promise<Read<ListedCar[]>>,
 ): Promise<Read<Catalogue>> {
   const [supabase, log] = [await serverClient(), await requestLogger()];
-  const { from, to } = parseAnalyticsQuery({}, new Date());
   const extras = openAreas(staff).then(async (open) => {
     const when = <T>(area: StaffArea, read: () => Promise<T>) => (open.has(area) ? read() : null);
     const [usage, health, clients, brochures] = await Promise.all([
-      when("analytics", () => readTotals(supabase, log, "catalogue_usage", from, to)),
+      when("analytics", requestUsage),
       when("system", () => readHealth(supabase, log)),
-      when("clients", () => readClientsOf(supabase, log)),
+      when("clients", readClientsOf),
       id && (await shellAreas(staff)).areas.includes("brochures")
         ? readBrochures(supabase, id, log)
         : null,

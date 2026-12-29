@@ -34,13 +34,9 @@ import {
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  FIXTURE_BRAND_MARKETS,
-  fixtureAccounts,
-  OVERVIEW_READS,
-  SECTION_READS,
-} from "./fixtures.mjs";
-import { ANALYTICS_READS, isAnalyticsRead, LATE_READS } from "./analytics.mjs";
+import { FIXTURE_BRAND_MARKETS, fixtureAccounts, SECTION_READS } from "./fixtures.mjs";
+import { ANALYTICS_READS, LATE_READS } from "./analytics.mjs";
+import { answerLive } from "./live-facts.mjs";
 import { answerCatalogue, CARS_ELSEWHERE, CATALOGUE_READS, CLIENT_OF_CARS } from "./catalogue.mjs";
 import { adminClient, adminClients } from "./clients.mjs";
 import { adminPlans } from "./plans.mjs";
@@ -52,6 +48,9 @@ import { answerQuery } from "./page-visits.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
 import { staffAdminFake } from "./staff-admin.mjs";
 import { randomSecret, verifyTotp } from "./totp.mjs";
+
+/** The older leads (legacy-leads.mjs answers them). */
+const OLDER_LEADS = { admin_legacy_leads: { area: "leads" } };
 
 const b64url = (buf) => Buffer.from(buf).toString("base64url");
 const now = () => Math.floor(Date.now() / 1000);
@@ -80,13 +79,15 @@ export function createFakeStack() {
     analyticsOn: false, // admin_analytics (A19b), off by default as on the live project
     carsOn: false, // admin_cars (A12), off by default as on the live project
     cars: "normal", // what its reads answer: normal, empty, down, slow, or missing (no such function)
+    distributionOn: false, // admin_distribution (A17), off by default as on the live project
+    protectionOn: false, // admin_protection (A19), likewise
+    live: "normal", // today's configurator server: normal, empty, down, slow, starting, or not-enforced
     pageVisitsOn: false, // admin_page_visits, its second tab's own flag, off as on the live project
     pageVisits: "normal", // what PostHog's query API answers: normal, empty or down
     clientsOn: false, // admin_clients (A16), off by default as on the live project
     clients: "normal", // what its reads answer: normal, empty, down, slow, missing or plans-down
     lateReads: "missing", // names, requests and speed: missing (a database without them), normal or down
     analytics: "normal", // what its reads answer: normal, empty, down, slow or hours-down
-    figures: "normal", // what the Overview's reads answer: normal, empty, down or slow
     sections: "normal", // the same for its two lists; "missing": the database has no such function
     plansOn: false, // admin_plans (A20), off by default as on the live project
     plans: "normal", // what its two reads answer: normal, empty, down, slow or missing
@@ -125,13 +126,15 @@ export function createFakeStack() {
   function reset() {
     state.flagOn = true;
     state.overviewOn = false;
-    state.figures = "normal";
     state.analyticsOn = false;
     state.clientsOn = false;
     state.clients = "normal";
     state.analytics = "normal";
     state.carsOn = false;
     state.cars = "normal";
+    state.distributionOn = false;
+    state.protectionOn = false;
+    state.live = "normal";
     state.lateReads = "missing";
     state.pageVisitsOn = false;
     state.pageVisits = "normal";
@@ -395,6 +398,17 @@ export function createFakeStack() {
     state.log.push({ method: m, path: p });
     if (m === "OPTIONS") return send(res, 204);
 
+    // ---- Today's configurator server: what it is doing now (lib/live/read.ts)
+    if (p === "/api/internal/distribution-and-protection" && m === "GET") {
+      if (state.live === "slow") await new Promise((done) => setTimeout(done, 1500));
+      const answer = answerLive(
+        state.live,
+        req.headers.authorization,
+        url.searchParams.get("part"),
+      );
+      return send(res, answer.status, answer.body);
+    }
+
     // ---- PostHog (posthog-node: POST /flags/?v=2)
     if (p === "/flags/" && m === "POST") {
       const b = await body(req);
@@ -403,6 +417,8 @@ export function createFakeStack() {
           admin_portal: state.flagOn && b.distinct_id === "admin-portal",
           admin_page_visits: state.pageVisitsOn && b.distinct_id === "admin-portal",
           admin_cars: state.carsOn && b.distinct_id === "admin-portal",
+          admin_distribution: state.distributionOn && b.distinct_id === "admin-portal",
+          admin_protection: state.protectionOn && b.distinct_id === "admin-portal",
           admin_clients: state.clientsOn && b.distinct_id === "admin-portal",
           admin_analytics: state.analyticsOn && b.distinct_id === "admin-portal",
           admin_overview: state.overviewOn && b.distinct_id === "admin-portal",
@@ -436,6 +452,12 @@ export function createFakeStack() {
         if ("mode" in b) state.cars = b.mode;
         return send(res, 200, { carsOn: state.carsOn, mode: state.cars });
       }
+      if (p === "/__control/live") {
+        if ("distribution" in b) state.distributionOn = Boolean(b.distribution);
+        if ("protection" in b) state.protectionOn = Boolean(b.protection);
+        if ("mode" in b) state.live = b.mode;
+        return send(res, 200, { mode: state.live });
+      }
       if (p === "/__control/analytics") {
         if ("enabled" in b) state.analyticsOn = Boolean(b.enabled);
         if ("mode" in b) state.analytics = b.mode;
@@ -454,11 +476,9 @@ export function createFakeStack() {
       }
       if (p === "/__control/overview") {
         if ("enabled" in b) state.overviewOn = Boolean(b.enabled);
-        if ("figures" in b) state.figures = b.figures;
         if ("sections" in b) state.sections = b.sections;
         return send(res, 200, {
           overviewOn: state.overviewOn,
-          figures: state.figures,
           sections: state.sections,
         });
       }
@@ -923,12 +943,7 @@ export function createFakeStack() {
         mayAccess(matrix, role, area, "r");
       if (state.cars === "slow") await new Promise((done) => setTimeout(done, 1500));
       const args = await body(req);
-      // The brochures' read comes with that area's own migration: without it, the function isn't there.
-      const mode =
-        area === "brochures" && !grants.authenticated.canExecute(`public.${catalogueRead}`)
-          ? "missing"
-          : state.cars;
-      const answer = answerCatalogue(mode, catalogueRead, args, allowed ? role : null);
+      const answer = answerCatalogue(state.cars, catalogueRead, args, allowed ? role : null);
       return send(res, answer.status, answer.body);
     }
     // The Clients page's reads (A15's functions): the area first, then the answer for that role.
@@ -957,10 +972,10 @@ export function createFakeStack() {
     // aal2, active, a role that may read it), then answer. The rows are fixtures.
     const name = /^\/rest\/v1\/rpc\/(admin_\w+)$/.exec(p)?.[1] ?? "";
     const isList = Object.hasOwn(SECTION_READS, name);
-    const known = [SECTION_READS, OVERVIEW_READS, ANALYTICS_READS];
+    const known = [SECTION_READS, OLDER_LEADS, ANALYTICS_READS];
     if (m === "POST" && known.some((reads) => Object.hasOwn(reads, name))) {
       const args = await body(req);
-      const isAnalytics = isAnalyticsRead(name, args, url);
+      const isAnalytics = Object.hasOwn(ANALYTICS_READS, name);
       const mode =
         LATE_READS.includes(name) && state.lateReads !== "normal"
           ? state.lateReads
@@ -972,7 +987,7 @@ export function createFakeStack() {
               : state.analytics
             : isList
               ? state.sections
-              : state.figures;
+              : "normal";
       if (mode === "missing")
         return send(res, 404, {
           code: "PGRST202",
@@ -981,14 +996,13 @@ export function createFakeStack() {
           hint: null,
         });
       const role = claims && staffRole(claims);
-      const { area, rows } = (
-        isAnalytics ? ANALYTICS_READS : isList ? SECTION_READS : OVERVIEW_READS
-      )[name];
+      const { area, rows } = (isAnalytics ? ANALYTICS_READS : isList ? SECTION_READS : OLDER_LEADS)[
+        name
+      ];
       const reads = (a) => mayAccess(matrix, role, a, "r");
       if (!grants[roleOf(claims)].canExecute(`public.${name}`) || !role || !reads(area))
         return send(res, 403, { code: "42501", message: "not allowed", details: null, hint: null });
-      // The Leads page (A9) reads pages of the older leads; the Overview reads one row, for its count.
-      if (name === "admin_legacy_leads" && args.p_limit !== 1) {
+      if (name === "admin_legacy_leads") {
         if (state.legacyLeads === "down")
           return send(res, 500, { code: "XX000", message: "down", details: null, hint: null });
         const stored =

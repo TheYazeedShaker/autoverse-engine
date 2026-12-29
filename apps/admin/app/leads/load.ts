@@ -4,7 +4,7 @@ import { requestLogger, serverClient } from "../../lib/auth/server";
 import { requestCars } from "../../lib/cars/car-map";
 import type { Logger } from "../../lib/log";
 import { openAreas } from "../../lib/shell/open-areas";
-import { readClients } from "../clients/read";
+import { requestClients } from "../clients/request";
 import { NEW_READ_SIZE, readNewLeads, type LeadListRow } from "./inbox/inbox-read";
 import type { ExportRequest } from "./inbox/types";
 import { OLDER_READ_SIZE, readOlderLeads, type OlderLead } from "./older-read";
@@ -102,7 +102,7 @@ export async function loadLeads(
     allOlder(supabase, days, log),
     // The export has its own filters, so what it would hold is asked for with exactly those.
     readNewLeads(supabase, request, { limit: 1 }, log),
-    openAreas(staff).then((open) => (open.has("clients") ? readClients(supabase, log) : null)),
+    openAreas(staff).then((open) => (open.has("clients") ? requestClients() : null)),
   ]);
   if (fresh.state === "refused" || older.state === "refused") return { kind: "refused" };
   if (older.state === "failed" && fresh.state === "failed") return { kind: "failed" };

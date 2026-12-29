@@ -81,7 +81,13 @@ describe("the two kinds of lead", () => {
     expect(new Set(rows.map((r) => r.car?.value))).toEqual(new Set([SIDES[0]!.id]));
     expect(rows.map((r) => r.market)).toEqual(["QX", "QY", "QY"]);
     expect(rows[2]!.car?.href).toBe(`/catalogue?car=${SIDES[0]!.id}`);
-    expect(rows[2]!.brandKeys).toEqual(["fxa", "fxa-y"]);
+  });
+
+  it("belong to the brand's side in their own market, or to every side when none is there", () => {
+    const keys = (market_code: string) => make.fromNew(fresh({ market_code })).brandKeys;
+    expect(keys("QX")).toEqual(["fxa"]);
+    expect(keys("QY")).toEqual(["fxa-y"]);
+    expect(keys("QZ")).toEqual(["fxa", "fxa-y"]);
   });
 
   it("aren't linked to a car nobody knows, or to pages the person can't open", () => {
@@ -154,8 +160,10 @@ it("counts who waits, for how long, and the last seven days", () => {
   expect(figuresOf(rows, now)).toEqual({
     waiting: 1,
     oldestDays: 8,
+    longest: rows[0],
     lastWeek: 1,
     lastWeekTestDrives: 0,
+    lastMonth: 2,
     all: 2,
     since: "2026-12-20T10:00:00Z",
   });

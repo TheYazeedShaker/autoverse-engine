@@ -1,4 +1,5 @@
 import { KpiCard } from "@autoverse/ui";
+import Link from "next/link";
 import { Suspense } from "react";
 import { Failure, Loading } from "../../components/read-failure";
 import type { StaffMember } from "../../lib/auth/decide";
@@ -10,26 +11,29 @@ import { marketsWords } from "./brands";
 import { ClientsTable, UnlinkedTable } from "./clients-table";
 import { clientsCopy as copy } from "./copy";
 import { loadClients } from "./load";
-import { byWhatEndsFirst, toItem } from "./words";
+import { byWhatEndsFirst, SHOWS, toItem, type Show } from "./words";
 
 // The clients (A16, view only), as the approved design draws them: the figures, one row per client with
 // what ends soonest first, then the brands nobody is linked to. The market in the top bar picks all of
 // it. A client's market is its brands' own, from the Catalogue; one nobody knows stays and says so.
 
-export function Clients({ staff }: { staff: StaffMember }) {
+export function Clients({ staff, show }: { staff: StaffMember; show: Show | null }) {
   return (
     <Suspense fallback={<Loading>{copy.loading}</Loading>}>
-      <List staff={staff} />
+      <List staff={staff} show={show} />
     </Suspense>
   );
 }
 
-async function List({ staff }: { staff: StaffMember }) {
+async function List({ staff, show }: { staff: StaffMember; show: Show | null }) {
   const read = await loadClients(staff);
   if (read.kind !== "ok")
     return <Failure kind={read.kind} words={copy.failures} retry="/clients" />;
   const { today, market, cars, clients, left, unlinked, origin } = read.data;
-  const items = byWhatEndsFirst(clients, today).map((c) => toItem(c, today));
+  const items = byWhatEndsFirst(
+    clients.filter((c) => !show || (c.row.kind === "client" && SHOWS[show](c.row, today))),
+    today,
+  ).map((c) => toItem(c, today));
   const theirs = clients.filter((c) => c.row.kind === "client");
   const users = theirs.map((c) => c.users);
   const k = copy.kpi;
@@ -61,8 +65,13 @@ async function List({ staff }: { staff: StaffMember }) {
           {market === null
             ? null
             : `${cars === "ok" ? copy.inMarket(marketName(market), left) : copy.everyMarket[cars]} `}
-          {copy.soon(items.filter((i) => i.due).length)}
+          {show ? copy.only[show] : copy.soon(items.filter((i) => i.due).length)}
         </p>
+        {show ? (
+          <Link href="/clients" className="admin-link text-dense flex min-h-11 items-center">
+            {copy.showAll}
+          </Link>
+        ) : null}
         {origin ? (
           <CurrentAdminLink primary href={currentAdmin.clients(origin)}>
             {copy.add}
@@ -71,7 +80,13 @@ async function List({ staff }: { staff: StaffMember }) {
       </div>
       <ClientsTable
         clients={items}
-        empty={left > 0 && market ? copy.noneInMarket(marketName(market)) : copy.empty}
+        empty={
+          show
+            ? copy.noneOfThem
+            : left > 0 && market
+              ? copy.noneInMarket(marketName(market))
+              : copy.empty
+        }
       />
       {unlinked ? (
         <UnlinkedTable

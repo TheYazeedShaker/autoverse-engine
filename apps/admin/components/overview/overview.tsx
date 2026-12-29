@@ -1,22 +1,21 @@
 import { Suspense } from "react";
 import type { StaffMember } from "../../lib/auth/decide";
-import { requestLogger, serverClient } from "../../lib/auth/server";
-import { overviewCards } from "../../lib/overview/cards";
-import { overviewCopy } from "../../lib/overview/copy";
-import { readOverview } from "../../lib/overview/figures";
-import { readSections } from "../../lib/overview/sections";
 import { requestCars } from "../../lib/cars/car-map";
 import { catalogueLinks } from "../../lib/cars/links";
+import { overviewCopy as copy } from "../../lib/overview/copy";
+import { loadHome } from "../../lib/overview/home";
+import { requestSections } from "../../lib/overview/request";
+import { AREA_OF, linesFor, LISTS, listFor } from "../../lib/overview/todo";
 import { marketName } from "../../lib/shell/markets";
-import { KpiRow, KpiRowLoading } from "./kpi-row";
 import { RefreshButton } from "./refresh-button";
-import { Sections } from "./sections";
+import { Alerts, Changes } from "./sections";
+import { Figures, MostUsed } from "./summary";
+import { YourList } from "./your-list";
 
-// The Overview (A6, Summary): the approved design's KPI cards with Nmesis's figures, then its Recent
-// activity and Alerts. Pipeline and Approvals have no data yet, so they aren't here (D11). The two
-// parts load apart, so neither can hold the other up or take it down.
-//
-// The figures follow the market chosen in the top bar (D32), by where each car is sold.
+// The Overview (A6), as the approved design draws it: what needs doing for the person's role, the
+// figures, the most used cars and what changed. The first part and the changes load apart, so neither
+// can hold the other up or take it down. All of it follows the market in the top bar (D32) as far as it
+// can, and says where it can't.
 
 const loadedAt = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Africa/Cairo",
@@ -27,59 +26,69 @@ const loadedAt = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
 });
 
-export function Overview({ staff }: { staff: StaffMember }) {
+const Waiting = ({ children }: { children: string }) => (
+  <p role="status" className="text-admin-ink-muted text-dense">
+    {children}
+  </p>
+);
+
+export function Overview({ staff, as }: { staff: StaffMember; as: unknown }) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-admin-ink-muted text-xs">
-          {overviewCopy.loadedAt(loadedAt.format(new Date()))}
-        </p>
+        <p className="text-admin-ink-muted text-xs">{copy.loadedAt(loadedAt.format(new Date()))}</p>
         <RefreshButton />
       </div>
-      <Suspense fallback={<KpiRowLoading />}>
-        <Figures staff={staff} />
+      <Suspense key={String(as)} fallback={<Waiting>{copy.loading}</Waiting>}>
+        <Main staff={staff} as={as} />
       </Suspense>
-      <Suspense
-        fallback={
-          <p role="status" className="text-admin-ink-muted text-dense">
-            {overviewCopy.loadingSections}
-          </p>
-        }
-      >
+      <Suspense fallback={<Waiting>{copy.loadingSections}</Waiting>}>
         <Activity staff={staff} />
       </Suspense>
     </>
   );
 }
 
-async function Figures({ staff }: { staff: StaffMember }) {
-  const [supabase, log, { map, market }] = await Promise.all([
-    serverClient(),
-    requestLogger(),
-    requestCars(staff),
-  ]);
-  const chosen = map.state === "ok" ? { market, sides: map.sides } : { market: null, sides: [] };
-  const cards = overviewCards(await readOverview(supabase, staff, log, new Date(), chosen));
+async function Main({ staff, as }: { staff: StaffMember; as: unknown }) {
+  const home = await loadHome(staff);
+  const role = listFor(staff.role, as);
+  const { market, carMap, open } = home;
   return (
     <>
-      {market && cards.length > 0 ? (
+      <YourList
+        role={role}
+        mine={staff.role}
+        lines={linesFor(role, home.facts)}
+        failed={home.failed.filter((area) => LISTS[role].some((l) => AREA_OF[l] === area))}
+      />
+      {market && open.size > 0 ? (
         <p className="text-admin-ink-muted text-dense">
-          {map.state === "ok"
-            ? overviewCopy.soldIn(marketName(market))
-            : overviewCopy.everyMarket[map.state === "hidden" ? "role" : "failed"]}
+          {carMap === "ok"
+            ? copy.soldIn(marketName(market))
+            : copy.everyMarket[carMap === "hidden" ? "role" : "failed"]}
         </p>
       ) : null}
-      <KpiRow cards={cards} />
+      <Figures home={home} staff={staff} />
+      {open.has("analytics") && open.has("catalogue") && !home.failed.includes("catalogue") ? (
+        <MostUsed top={home.top} />
+      ) : null}
     </>
   );
 }
 
-// Which sections the person gets is known only once the database has answered, so while it does there is
+// Which parts the person gets is known only once the database has answered, so while it does there is
 // one line and no empty frame that might then vanish.
 async function Activity({ staff }: { staff: StaffMember }) {
-  const [sections, { map, linked }] = await Promise.all([
-    readSections(await serverClient(), staff, await requestLogger()),
+  const [{ alerts, changes }, { map, linked }] = await Promise.all([
+    requestSections(staff),
     requestCars(staff),
   ]);
-  return <Sections sections={sections} now={new Date()} links={catalogueLinks(map, linked)} />;
+  const [now, links] = [new Date(), catalogueLinks(map, linked)];
+  if (alerts.state === "hidden" && changes.state === "hidden") return null;
+  return (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] items-start gap-3">
+      {changes.state === "hidden" ? null : <Changes changes={changes} now={now} links={links} />}
+      {alerts.state === "hidden" ? null : <Alerts alerts={alerts} now={now} links={links} />}
+    </div>
+  );
 }

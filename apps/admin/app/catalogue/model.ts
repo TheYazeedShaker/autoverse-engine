@@ -166,6 +166,14 @@ export function goTo(
     note: c.linksNote,
     href: carsHref({ view: "links", brand: first.brand }),
   });
+  if (open.has("distribution"))
+    links.push({ label: c.where, note: c.whereNote, href: `/distribution?brand=${first.brand}` });
+  if (open.has("protection"))
+    links.push({
+      label: c.protection,
+      note: c.protectionNote,
+      href: `/protection?view=cars&brand=${first.brand}`,
+    });
   if (open.has("changes"))
     links.push({ label: c.changes, note: c.changesNote, href: "/changes?area=catalogue" });
   return links;

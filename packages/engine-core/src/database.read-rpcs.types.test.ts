@@ -8,6 +8,7 @@ import a7b from "../../../supabase/migrations/20261229110000_staff_accounts.sql?
 import a15 from "../../../supabase/migrations/20261230100000_commercial_reads.sql?raw";
 import a19b from "../../../supabase/migrations/20261230120000_analytics_gaps.sql?raw";
 import a12 from "../../../supabase/migrations/20261231100000_catalogue_reads.sql?raw";
+import carMarkets from "../../../supabase/migrations/20261231120000_analytics_car_markets.sql?raw";
 import a12Sides from "../../../supabase/migrations/20261231130000_catalogue_sides.sql?raw";
 import { INVOICES_MAX_LIMIT, INVOICES_MAX_OFFSET } from "./database.commercial-reads.types";
 import { CATALOGUE_WRITE_RPCS, LEAD_WRITE_RPCS } from "./database.types";
@@ -24,7 +25,7 @@ import {
 } from "./database.read-rpcs.types";
 
 // The migrations that create the read RPCs, read as one text.
-const migration = `${a5}\n${a8}\n${a10}\n${a6}\n${a9}\n${a7b}\n${a15}\n${a19b}\n${a12}\n${a12Sides}`;
+const migration = `${a5}\n${a8}\n${a10}\n${a6}\n${a9}\n${a7b}\n${a15}\n${a19b}\n${carMarkets}\n${a12}\n${a12Sides}`;
 
 // Every wrapper's parameters, in order, as the types name them. `satisfies` keeps this list and
 // DatabaseReadFunctions' Args in step: a parameter added to or dropped from either fails typecheck.
@@ -34,6 +35,8 @@ const PARAMS = {
   admin_analytics_hourly_opens: ["p_from", "p_to", "p_brand"],
   admin_analytics_weekday_hour_opens: ["p_from", "p_to", "p_brand", "p_model"],
   admin_analytics_car_names: [],
+  admin_analytics_cars: [],
+  admin_analytics_car_daily: ["p_from", "p_to", "p_brand", "p_model"],
   admin_analytics_lead_counts: ["p_from", "p_to", "p_brand"],
   admin_ops_traffic: ["p_from", "p_to"],
   admin_ops_uptime: ["p_from", "p_to", "p_brand"],
