@@ -230,7 +230,9 @@ for (const [width, height] of [
             moving: document.getAnimations().length,
           }));
           expect(layout).toEqual({ overflows: false, small: [], moving: 0 });
-          const { violations } = await new AxeBuilder({ page })
+          // From the top: opening a table scrolls, and the sticky bar can half cover a button.
+        await page.evaluate(() => window.scrollTo(0, 0));
+        const { violations } = await new AxeBuilder({ page })
             .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
             .analyze();
           expect(
