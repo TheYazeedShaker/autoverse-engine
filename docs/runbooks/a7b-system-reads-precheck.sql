@@ -11,7 +11,7 @@ select check_name, ok, found from (
   select 2, 'the helpers they call are the repository''s', count(*) = 4, count(*) || ' of 4 match'
     from (values
       ('app_auth.require_staff(text,text)', 'bf74750e2eacc0c10a0d6ffcf8ffe2d0'),
-      ('app_auth.can_read(text)', '@CAN_READ@'),
+      ('app_auth.can_read(text)', 'e61dfac6c26db461535f13d72858f928'),
       ('app_auth.browser_table_dml()', '63ca2d83936a0603b807e4721eab922b'),
       ('app_auth.adopted_exposure()', 'bda717eb6b92a9bed410aca0d8a409c0')) v(sig, h)
     join pg_proc p on p.oid = to_regprocedure(v.sig) and md5(replace(p.prosrc, E'\r', '')) = v.h
