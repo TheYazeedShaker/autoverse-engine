@@ -1,3 +1,7 @@
+- 2026-12-30: N-Gen's figures for Analytics (A19b, G-db), branch `feat/ngen-analytics-read`, one PR into `main`, database and types only; **merging applies it to the live project**, so it waits for the owner's yes.
+  - **Built** (migration `20261231170000_ngen_analytics.sql`, test 0056): `public.admin_ngen_analytics`, for staff who read the analytics area: the answer N-Gen's own function already gives today's admin, for all clients or one. Cost and token value only for owner and finance; names of clients and their people only for a role that reads clients. Neither is in the answer otherwise.
+  - **Proof:** local Postgres 17 stand-in, both default-privilege modes: 0056 passes and catches seventeen planted faults; N-Gen's own function text was run against it on made-up rows.
+  - **Next:** the owner runs `docs/runbooks/a19b-ngen-analytics-precheck.sql`, then merges; then the N-Gen tab, behind `admin_ngen_analytics`.
 - 2026-12-29: A12, the catalogue's sources and sides (G-ui), branch `feat/catalogue-sources`, one PR into `main`. UI only: no migration, no function. Behind `admin_cars`.
   - **Built:** "Not official" beside every price that isn't, with its source and day on the car's page, and "Price not official" to filter by; each market's own Setup and Interactions with what differs; colour and interior counts; in the showroom or not; one car's brochures (`admin_brochures`); one link to Analytics by the catalogue's own ids.
   - **Next:** the unofficial prices are loaded once this is deployed; protection moves into the Catalogue.

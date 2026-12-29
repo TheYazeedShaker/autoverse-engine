@@ -8,7 +8,8 @@
 // typed in database.commercial-reads.types.ts, and the Analytics page's names, request counts and traffic,
 // from supabase/migrations/20261230120000_analytics_gaps.sql (A19b), and the Cars pages' two, from
 // supabase/migrations/20261231100000_catalogue_reads.sql (A12), typed in database.catalogue-reads.types.ts,
-// and each car's market and days, from supabase/migrations/20261231120000_analytics_car_markets.sql (A19b).
+// and each car's market and days, from supabase/migrations/20261231120000_analytics_car_markets.sql (A19b),
+// and N-Gen's figures, from supabase/migrations/20261231170000_ngen_analytics.sql (A19b).
 //
 // HAND-WRITTEN, like database.types.ts, in the shape `supabase gen types typescript` writes under
 // `Database["public"]["Functions"]`: `Args` by parameter name (a parameter with a default is
@@ -55,6 +56,7 @@ export const READ_RPC_AREA = {
   admin_analytics_cars: "analytics",
   admin_analytics_car_daily: "analytics",
   admin_analytics_lead_counts: "analytics",
+  admin_ngen_analytics: "analytics",
   admin_ops_traffic: "system",
   admin_ops_uptime: "system",
   admin_ops_failing_streaks: "system",
@@ -170,6 +172,74 @@ export interface LeadCountRow {
   model_id: string;
   kind: "test_drive" | "build_price";
   requests: number;
+}
+
+/** admin_ngen_analytics counts back from today, 1 to this many days (default 30). */
+export const NGEN_MAX_DAYS = 120;
+
+/** What one person made on one day with one tool, size and car. */
+export interface NgenGroup {
+  /** A Cairo day. */
+  day: string;
+  org: string;
+  actor: string;
+  /** N-Gen's own words for the step: a check or a plan is a step of a picture, not a picture. */
+  action: string;
+  tool: string | null;
+  size: string | null;
+  /** The longest side in pixels, only when the size wasn't kept. */
+  wide: number | null;
+  /** The brand and model as words: N-Gen keeps no car id. */
+  car: string | null;
+  n: number;
+  tokens: number | null;
+  /** What the AI services charged, and the part that was planning. Absent unless `money`. */
+  usd?: number | null;
+  plan_usd?: number | null;
+}
+
+/** A request that didn't finish. Its tokens were given back. */
+export interface NgenFailure {
+  at: string;
+  org: string;
+  actor: string;
+  action: string;
+  /** Null: not recorded (before 28 December 2026). */
+  reason: string | null;
+}
+
+export interface NgenClient {
+  /** The organisation's id, as in admin_clients. */
+  id: string;
+  /** Null unless `names`. */
+  name: string | null;
+  /** Our own work, never a client's. */
+  internal: boolean;
+  status: string | null;
+  ends: string | null;
+  /** Tokens used in the last seven days. */
+  week: number;
+  /** Of its own token period; null for our own organisation. */
+  used: number | null;
+  left: number | null;
+  period_to: string | null;
+}
+
+/** N-Gen in production, over the last days (admin_ngen_analytics). */
+export interface NgenAnalytics {
+  days: number;
+  /** Whether cost is in the answer: only for a role that may change finance (owner, finance). */
+  money: boolean;
+  /** Whether names are: only for a role that reads the clients area. */
+  names: boolean;
+  groups: NgenGroup[];
+  /** The newest 500, over every client. */
+  failed: NgenFailure[];
+  clients: NgenClient[];
+  /** People's names by `actor`. */
+  people: Record<string, string>;
+  /** A token at the cheapest top-up price. Absent unless `money`; null when no price is set. */
+  token_usd?: number | null;
 }
 
 /** The configurator server's traffic in one hour, or one UTC day for more than two days (admin_ops_traffic). */
@@ -447,6 +517,11 @@ export interface DatabaseReadFunctions extends CommercialReadFunctions, Catalogu
     /** UTC days. Ask page by page: the API gives at most 1,000 rows at a time. */
     Args: { p_from: string; p_to: string; p_brand?: string; p_model?: string };
     Returns: CarDailyRow[];
+  };
+  /** Null where N-Gen keeps no figures (a preview or local database). */
+  admin_ngen_analytics: {
+    Args: { p_days?: number; p_org_id?: string };
+    Returns: NgenAnalytics | null;
   };
   admin_analytics_lead_counts: {
     /** UTC days. */
