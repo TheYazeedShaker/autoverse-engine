@@ -280,7 +280,7 @@ test("a price that isn't official says so, with where and when it was seen", asy
   await expect(main(page).getByText("Not official")).toBeVisible();
 });
 
-test("one car's brochures, only for a role that reads them", async ({ page }) => {
+test("one car's brochures, in the markets shown", async ({ page }) => {
   await signInFully(page, OWNER);
   await page.goto(VELA);
   const where = region(page, "Where this car is");
