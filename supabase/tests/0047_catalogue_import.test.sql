@@ -1,4 +1,4 @@
--- 0046_catalogue_import.test.sql
+-- 0047_catalogue_import.test.sql
 -- The catalogue import (A11, packages/catalogue-import) against every migration, with a made-up
 -- fixture. supabase/tests/fixtures/catalogue_import.sql is what the tool writes for that fixture;
 -- the package's own test fails when the file is out of date. Runs with either default privileges.

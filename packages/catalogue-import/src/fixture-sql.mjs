@@ -1,6 +1,6 @@
 // @ts-check
 // Writes supabase/tests/fixtures/catalogue_import.sql: what the import writes for the made-up
-// fixture. The database test (0046) runs it with every migration applied, in CI's two modes, and
+// fixture. The database test (0047) runs it with every migration applied, in CI's two modes, and
 // plan.test.mjs fails when the file is out of date.
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
