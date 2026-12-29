@@ -984,9 +984,10 @@ export function createFakeStack() {
     const catalogueRead = CATALOGUE_READS.find((n) => p === `/rest/v1/rpc/${n}`);
     if (catalogueRead && m === "POST") {
       const role = claims && staffRole(claims);
+      const area = catalogueRead === "admin_brochures" ? "brochures" : "catalogue";
       const allowed =
         grants[roleOf(claims)].canExecute(`public.${catalogueRead}`) &&
-        mayAccess(matrix, role, "catalogue", "r");
+        mayAccess(matrix, role, area, "r");
       if (state.cars === "slow") await new Promise((done) => setTimeout(done, 1500));
       const args = await body(req);
       const answer = answerCatalogue(state.cars, catalogueRead, args, allowed ? role : null);
