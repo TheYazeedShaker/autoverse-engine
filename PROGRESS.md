@@ -1,5 +1,5 @@
 - 2026-12-29: finance follows the market, and one car has its own days (A19b, A6, G-ui), branch `feat/analytics-finance-and-car-days`, one PR into `main`. UI only, behind the same flags.
-  - **Built:** on the two reads of `20261231120000_analytics_car_markets.sql`: finance's figures follow the top bar's market on Analytics and the Overview, with no link to the Catalogue; "Day by day" works for one car, and for a brand sold in two markets. A database without the reads gives the page as it was.
+  - **Built:** on the two reads of `20261231120000_analytics_car_markets.sql`: finance's figures follow the top bar's market on Analytics, the Overview and Clients, with no link to the Catalogue; "Day by day" works for one car, and for a brand sold in two markets. A database without the reads gives the page as it was.
   - **Next:** nothing; it shows as soon as it is deployed.
 - 2026-12-29: A9, new and older leads in one list (G-ui), branch `feat/admin-leads-one-list`, one PR into `main`. UI only: no migration, no function, no flag.
   - **Built** (`apps/admin/app/leads/`): who waits for a first call, then one list with market, brand, car, type, status and date filters; the car, brand and client are links. Phones and emails are masked as before, with the same recorded reveal. The Catalogue's and the Clients page's links to leads carry the brand.

@@ -33,7 +33,7 @@ The top bar's market keeps the cars sold there; the brand or car is in the addre
 
 A car the Catalogue doesn't have counts in its brand's market when that brand sells in only one. What can't be split says so beside itself: page speed (the whole server), and on the second tab everything but the lists of pages. Those pages are matched to cars by the names in their addresses. Models and brands are ranked by use, not by opens.
 
-Finance can't open the Catalogue, so it reads each car's market from `admin_analytics_cars` instead, with no links. One car's days, and those of a brand sold in two markets, come from `admin_analytics_car_daily`. Both are in `20261231120000_analytics_car_markets.sql`; a database without them says that finance's figures cover every market, and that days are kept by brand.
+Finance can't open the Catalogue, so it reads each car's market from `admin_analytics_cars` instead, with no links; its Clients page follows the market the same way. One car's days, and those of a brand sold in two markets, come from `admin_analytics_car_daily`. Both are in `20261231120000_analytics_car_markets.sql`; a database without them says that finance's figures cover every market, and that days are kept by brand.
 
 ## Log events
 
