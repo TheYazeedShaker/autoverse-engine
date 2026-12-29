@@ -15,6 +15,17 @@ const THINGS: Record<string, string> = {
 };
 const VERBS: Record<string, string> = { insert: "Added", update: "Changed", delete: "Removed" };
 
+/** staff-admin's own rows: what was asked for, and it is done to a person. */
+const STAFF_ACTIONS: Record<string, string> = {
+  "staff_admin.invite": "Invited a person",
+  "staff_admin.resend": "Sent an invite again",
+  "staff_admin.switch_off": "Switched a person off",
+  "staff_admin.switch_on": "Switched a person on",
+  "staff_admin.reset_totp": "Reset a person's two-step sign-in",
+  "staff_admin.sign_out": "Signed a person out everywhere",
+  "staff_admin.change_role": "Changed a person's role",
+};
+
 export interface ChangeLine {
   who: string;
   what: string;
@@ -27,6 +38,8 @@ export function changeLine(c: Change): ChangeLine {
   if (c.area === null) return { who: c.actor ?? "Unknown", what: c.action, where: c.target };
 
   const who = c.actor_name ?? (c.actor_id ? "Staff member" : "System");
+  const staffAction = STAFF_ACTIONS[c.action];
+  if (staffAction) return { who, what: staffAction, where: c.entity_label };
   const was = c.before?.deleted_at ?? null;
   const is = c.after?.deleted_at ?? null;
   const verb =
