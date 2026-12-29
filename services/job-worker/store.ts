@@ -1,6 +1,7 @@
 // What the worker needs from the database, as an interface. The worker and its handlers only ever
 // talk to this, so they're unit tested against an in-memory fake. supabase-store.ts is the one real
 // implementation, and it's the one the edge function and the phase gate both run.
+import type { CatalogueNow } from "./catalogue.ts";
 import type { Job } from "./dispatch.ts";
 
 /** A job this worker holds. The token is required to complete it (20260924150000_job_leases.sql). */
@@ -42,6 +43,11 @@ export interface WorkerStore {
   leadRouting(leadId: string): Promise<LeadRouting | null>;
   /** Counts for the daily reconciliation (public.reconciliation_report). No payloads, no PII. */
   reconciliationReport(): Promise<Record<string, number>>;
+
+  /** What the catalogue tables hold now, with its hash (public.catalogue_import_snapshot). */
+  catalogueSnapshot(): Promise<CatalogueNow>;
+  /** Store a check's plan and report, or why it failed. Idempotent: the first answer stays. */
+  storeCatalogueCheck(id: string, result: Record<string, unknown>): Promise<string>;
 }
 
 export interface LeadRouting {

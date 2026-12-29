@@ -2,6 +2,7 @@
 // worker is a server-side job, never reachable by an anonymous caller (production plan §3.1).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { EVENTS_UPSERT_OPTIONS, MAX_ATTEMPTS } from "../ingest-event/ingest.ts";
+import type { CatalogueNow } from "./catalogue.ts";
 import type { ClaimedJob, DeadLetter, DeadLetterQueue, LeadRouting, WorkerStore } from "./store.ts";
 
 const DLQ_TABLE = { event: "event_dlq", lead: "lead_dlq" } as const;
@@ -124,6 +125,22 @@ export function supabaseStore(client: SupabaseClient): WorkerStore {
         "reconciliation_report",
         await client.rpc("reconciliation_report").abortSignal(bounded()),
       ) as Record<string, number>;
+    },
+
+    async catalogueSnapshot() {
+      return check(
+        "catalogue_import_snapshot",
+        await client.rpc("catalogue_import_snapshot").abortSignal(bounded()),
+      ) as CatalogueNow;
+    },
+
+    async storeCatalogueCheck(id, result) {
+      return check(
+        "catalogue_import_store",
+        await client
+          .rpc("catalogue_import_store", { p_id: id, p_result: result })
+          .abortSignal(bounded()),
+      ) as string;
     },
   };
 }

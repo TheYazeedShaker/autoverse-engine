@@ -53,6 +53,11 @@ Deno.serve(async (request: Request) => {
         resendApiKey: Deno.env.get("RESEND_API_KEY") || undefined,
         leadEmailFrom: Deno.env.get("LEAD_EMAIL_FROM") || undefined,
       },
+      catalogue: {
+        repo: Deno.env.get("CATALOGUE_DATA_REPO") || undefined,
+        token: Deno.env.get("CATALOGUE_DATA_TOKEN") || undefined,
+        branch: Deno.env.get("CATALOGUE_DATA_BRANCH") || undefined,
+      },
     });
     return json({ ...summary, caller, trace_id: traceId }, 200);
   } catch (error) {

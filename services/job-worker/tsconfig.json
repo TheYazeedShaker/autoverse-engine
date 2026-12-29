@@ -2,7 +2,8 @@
   "extends": "../../tsconfig.base.json",
   // Imports carry .ts extensions because Deno (the edge runtime) requires them. index.ts is Deno
   // (Deno.serve) and is typechecked by CI's deno job (services/deno.json), not tsc.
-  "compilerOptions": { "noEmit": true, "allowImportingTsExtensions": true },
+  // allowJs: the import's planner is typed JavaScript, checked in its own package.
+  "compilerOptions": { "noEmit": true, "allowImportingTsExtensions": true, "allowJs": true },
   "include": ["*.ts", "../shared/auth.ts", "../shared/log.ts"],
   "exclude": ["index.ts"]
 }

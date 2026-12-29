@@ -3,14 +3,15 @@ import { describe, expect, it } from "vitest";
 import { modelIds, showroom } from "../fixture/showroom.mjs";
 import { FIXTURE_ANSWERS, FIXTURE_DATA, FIXTURE_SQL, fixtureSql } from "./fixture-sql.mjs";
 import { canonical, looseKey, stableId, toSlug } from "./ids.mjs";
+import { checkCars, planName } from "./check.mjs";
+import { readFolder } from "./folder.mjs";
 import { planImport, readPrice, TABLES } from "./plan.mjs";
 import { formatReport, isEmpty } from "./report.mjs";
-import { emptySnapshot, snapshotExpression } from "./snapshot.mjs";
-import { Answers, readAnswers, readFiles } from "./sources.mjs";
-import { fingerprint, importScript, importStatements } from "./sql.mjs";
+import { emptySnapshot } from "./snapshot.mjs";
+import { Answers, parseAnswers, parseFiles, SourceError } from "./sources.mjs";
 
-const files = () => readFiles(FIXTURE_DATA);
-const answers = () => readAnswers(FIXTURE_ANSWERS);
+const files = () => parseFiles(readFolder(FIXTURE_DATA));
+const answers = () => parseAnswers(readFileSync(FIXTURE_ANSWERS, "utf8"));
 const source = () => ({ ...emptySnapshot(), showroom: showroom(), modelIds: modelIds() });
 
 /** The database after a plan was applied, as the next snapshot reads it. */
@@ -25,6 +26,7 @@ function after(plan, before = source()) {
     trim_prices: "trimPrices",
     option_prices: "optionPrices",
     configurator_configs: "configs",
+    configurator_cars: "configuratorCars",
     legacy_ids: "legacyIds",
   };
   const next = structuredClone(before);
@@ -82,8 +84,7 @@ describe("the first import", () => {
     expect(
       [...plan.inserts.models, ...plan.inserts.trims].every((r) => r.publish_state === "draft"),
     ).toBe(true);
-    expect(plan.inserts.brand_markets).toHaveLength(1);
-    expect(plan.inserts.brand_markets[0].live).toBe(false);
+    expect(plan.inserts.brand_markets.map((m) => m.live)).toEqual([false, false]);
   });
 
   it("keeps today's exact keys in the crosswalk, one Engine id per car", () => {
@@ -137,13 +138,15 @@ describe("the first import", () => {
   });
 
   it("writes no price the sources disagree on until the owner chooses", () => {
-    expect(plan.inserts.trim_prices.map((p) => p.price_amount)).toEqual([1200000]);
+    const inMarket = (p) =>
+      p.inserts.trim_prices.filter((t) => t.market_code === "ZZ").map((t) => t.price_amount);
+    expect(inMarket(plan)).toEqual([1200000]);
     const chosen = planImport(files(), source(), { ...answers(), priceFrom: "showroom" });
-    expect(chosen.inserts.trim_prices.map((p) => p.price_amount)).toEqual([1200000, 1500000]);
+    expect(inMarket(chosen)).toEqual([1200000, 1500000]);
   });
 
   it("writes no price with no market", () => {
-    const none = planImport(files(), source(), readAnswers(undefined));
+    const none = planImport(files(), source(), parseAnswers(undefined));
     expect(none.inserts.trim_prices).toEqual([]);
     expect(none.inserts.option_prices).toEqual([]);
     expect(none.inserts.brand_markets).toEqual([]);
@@ -156,7 +159,7 @@ describe("the first import", () => {
         files(),
         { ...source(), frameKeys: [{ brand: "lumora", model: "gone" }] },
         answers(),
-      ),
+      ).report,
     );
     for (const line of [
       /kestrane\/k-1: its config file/,
@@ -182,7 +185,7 @@ describe("running it again", () => {
     const again = planImport(files(), after(first), answers());
     expect(again.report.changes).toEqual([]);
     expect(isEmpty(again)).toBe(true);
-    expect(formatReport(again)).toMatch(/Nothing to import/);
+    expect(formatReport(again.report)).not.toMatch(/Needs an answer.*new/);
   });
 
   it("carries a change over, keeps ids, and adds a new version of the settings", () => {
@@ -224,7 +227,11 @@ describe("running it again", () => {
     changed.brands[0].models[0].name = "Vela Three";
     changed.brands[0].models[0].car.colors[0].hex = "#FFFFFF";
     const plan = planImport(changed, db, answers());
-    expect(isEmpty(plan)).toBe(true);
+    // Only its row of today's configurator follows: the live address is made from that name.
+    expect(plan.updates.configurator_cars.map((c) => c.model_name)).toEqual(["Vela Three"]);
+    expect(
+      isEmpty({ inserts: plan.inserts, updates: { ...plan.updates, configurator_cars: [] } }),
+    ).toBe(true);
     expect(plan.report.kept.join("\n")).toMatch(/lumora\/vela-3: the car is/);
   });
 
@@ -257,40 +264,146 @@ describe("running it again", () => {
   });
 });
 
-describe("the SQL", () => {
+describe("one brand in two markets", () => {
   const plan = planImport(files(), source(), answers());
+  const lumora = plan.inserts.brands.find((b) => b.slug === "lumora");
+  const vela = car(plan.inserts.models, "vela-3");
+  const side = (key) =>
+    plan.inserts.configurator_cars.find((c) => c.brand_key === key && c.model_key === "vela-3");
 
-  it("never deletes, and never publishes", () => {
-    const sql = importScript(plan, { "catalog.models": true }, "hash");
-    expect(sql).not.toMatch(/\b(delete|truncate|drop|alter|grant)\b/i);
-    expect(importStatements(plan)).not.toMatch(
-      /"(published|live)":\s*(true|"live")|"publish_state":"published"/,
+  it("is one brand, and both of today's keys find it", () => {
+    expect(plan.inserts.brands.map((b) => b.slug).sort()).toEqual(["kestrane", "lumora"]);
+    const keys = plan.inserts.legacy_ids.filter(
+      (l) => l.kind === "brand" && l.brand_id === lumora.id,
+    );
+    expect(keys.map((l) => l.legacy_key).sort()).toEqual(["lumora", "lumora-zy"]);
+  });
+
+  it("is one car where both sell it, with a price in each market and both frames folders", () => {
+    expect(plan.inserts.models.filter((m) => m.slug === "vela-3")).toHaveLength(1);
+    const base = plan.inserts.trims.find((t) => t.model_id === vela.id && t.slug === "base");
+    const prices = plan.inserts.trim_prices.filter((p) => p.trim_id === base.id);
+    expect(prices.map((p) => `${p.market_code} ${p.price_amount}`)).toEqual([
+      "ZZ 1200000",
+      "ZY 95000",
+    ]);
+    const folders = plan.inserts.legacy_ids.filter(
+      (l) => l.kind === "cdn_prefix" && l.model_id === vela.id,
+    );
+    expect(folders.map((l) => l.legacy_key)).toEqual(["lumora/Vela_3/", "lumorazy/Vela_3/"]);
+  });
+
+  it("keeps each side's own names, and the second side's whole settings", () => {
+    expect(side("lumora")).toMatchObject({
+      is_main: true,
+      market_code: "ZZ",
+      brand_name: "Lumora",
+      model_name: "Vela 3",
+      document: null,
+    });
+    expect(side("lumora-zy")).toMatchObject({
+      model_id: vela.id,
+      is_main: false,
+      market_code: "ZY",
+      brand_name: "Lumora zy",
+      model_name: "Vela_3",
+    });
+    expect(side("lumora-zy").document.colors.map((c) => c.id)).toContain("Sand");
+  });
+
+  it("lists every difference, and uses none of the second side's", () => {
+    const text = plan.report.disagreements.join("\n");
+    for (const line of [
+      /name: "Vela 3", "Vela_3"/,
+      /colour Storm_Grey, swatch: #5a5f66, #111111/,
+      /colour Storm_Grey, offered on: base, top_line; base/,
+      /colour Sand: only lumora-zy\/vela-3 has it/,
+      /colour Dusk: only lumora\/vela-3 has it/,
+      /settings that differ: lightings/,
+    ])
+      expect(text).toMatch(line);
+    const options = plan.inserts.option_assignments.filter((o) => o.model_id === vela.id);
+    expect(options.some((o) => o.vocabulary_id === "ext-sand")).toBe(false);
+  });
+
+  it("doesn't import one figure as two currencies", () => {
+    expect(plan.report.needsOwner.join("\n")).toMatch(
+      /lumora-zy\/vela-3, trim top_line: 1450000 .*looks copied/,
     );
   });
 
-  it("only reads for a snapshot, and never a key or a booking", () => {
-    const sql = snapshotExpression({
-      "catalog.models": true,
-      "brochures.model_ids": true,
-      "ops.frame_keys": true,
+  it("gives the brand a car only its second market has", () => {
+    expect(car(plan.inserts.models, "vela-9")).toMatchObject({
+      brand_id: lumora.id,
+      order_index: 3,
     });
-    expect(sql).not.toMatch(/wrapped_key|bookings|leads|insert|update|delete /i);
+    expect(plan.inserts.configurator_cars.find((c) => c.model_key === "vela-9")).toMatchObject({
+      is_main: true,
+      brand_key: "lumora-zy",
+      market_code: "ZY",
+    });
   });
+
+  it("doesn't join two cars that share an id but not a name", () => {
+    const odd = files();
+    odd.brands.find((b) => b.id === "lumora-zy").models[0].name = "Something else";
+    const other = planImport(odd, source(), answers());
+    expect(other.report.needsOwner.join("\n")).toMatch(/share an id but not a name/);
+    expect(other.inserts.configurator_cars.some((c) => c.model_name === "Something else")).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    ["a brand that isn't there", { partOf: "nobody" }],
+    ["itself", { partOf: "lumora-zy" }],
+  ])("imports nothing of a brand made part of %s, and says so", (_, said) => {
+    const a = answers();
+    a.brands["lumora-zy"] = { markets: [], models: {}, ...said };
+    const other = planImport(files(), source(), a);
+    expect(other.report.needsOwner.join("\n")).toMatch(/lumora-zy: it can't be made part of/);
+    expect(other.inserts.configurator_cars.some((c) => c.brand_key === "lumora-zy")).toBe(false);
+  });
+
+  it("doesn't swallow a brand the Engine already has as its own", () => {
+    const alone = parseAnswers(JSON.stringify({ brands: {} }));
+    const db = after(planImport(files(), source(), alone));
+    const joined = planImport(files(), db, answers());
+    expect(joined.report.needsOwner.join("\n")).toMatch(/already a brand of its own in the Engine/);
+  });
+});
+
+describe("a check", () => {
+  const check = (change = {}) =>
+    checkCars({
+      texts: readFolder(FIXTURE_DATA),
+      answers: readFileSync(FIXTURE_ANSWERS, "utf8"),
+      now: { hash: "h", snapshot: source() },
+      ...change,
+    });
 
   it("names the plan by what it writes", () => {
-    expect(fingerprint(planImport(files(), source(), answers()))).toBe(fingerprint(plan));
-    expect(
-      fingerprint(planImport(files(), source(), { ...answers(), priceFrom: "showroom" })),
-    ).not.toBe(fingerprint(plan));
+    const result = check();
+    expect(result.plan_name).toMatch(/^[0-9a-f]{12}$/);
+    expect(check().plan_name).toBe(result.plan_name);
+    expect(planName({ ...result.plan, updates: {} })).not.toBe(result.plan_name);
+    expect(result.snapshot_hash).toBe("h");
   });
 
-  it("can't be broken by a quote in a name", () => {
-    const odd = files();
-    odd.brands[0].name = "O'Lumora'); select 1; --";
-    expect(importStatements(planImport(odd, source(), answers()))).toContain(
-      "O''Lumora''); select 1; --",
-    );
+  it("stores no plan when there is nothing to import", () => {
+    const now = { hash: "h", snapshot: after(check().plan) };
+    expect(Object.keys(check({ now }))).toEqual(["report"]);
   });
+
+  it.each([
+    ["no brands.json", { texts: new Map() }],
+    ["a broken brands.json", { texts: new Map([["brands.json", "{"]]) }],
+    [
+      "a brand id that is no slug",
+      { texts: new Map([["brands.json", '{"brands":[{"id":"A B","name":"x","models":[]}]}']]) },
+    ],
+    ["a broken answers file", { answers: "{" }],
+  ])("stops at %s", (_, change) => expect(() => check(change)).toThrow(SourceError));
 
   it("matches the file the database test runs (pnpm --filter @autoverse/catalogue-import fixture:sql)", () => {
     expect(readFileSync(FIXTURE_SQL, "utf8")).toBe(fixtureSql());

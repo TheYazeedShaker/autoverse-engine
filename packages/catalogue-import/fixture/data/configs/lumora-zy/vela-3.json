@@ -1,0 +1,131 @@
+{
+  "model": {
+    "brand": "lumora",
+    "car": "vela-3",
+    "totalFrames": 92,
+    "framePadding": 4
+  },
+  "paths": {
+    "frames": "frames"
+  },
+  "lightings": [
+    {
+      "id": "Outdoor",
+      "label": "Outdoor",
+      "icon": "sun"
+    },
+    {
+      "id": "Indoor",
+      "label": "Indoor",
+      "icon": "lamp"
+    }
+  ],
+  "defaults_lighting": "Outdoor",
+  "colors": [
+    {
+      "id": "Pearl_White",
+      "label": "Pearl White",
+      "labelAr": "أبيض لؤلؤي",
+      "hex": "#F0F0EE",
+      "colorName": "Pearl_White",
+      "lightingFolders": {
+        "Outdoor": "Pearl_White",
+        "Indoor": "Pearl_White"
+      },
+      "available": true
+    },
+    {
+      "id": "Storm_Grey",
+      "label": "Storm Grey",
+      "labelAr": "رمادي",
+      "hex": "#111111",
+      "colorName": "Storm_Grey",
+      "lightingFolders": {
+        "Outdoor": "Storm_Grey",
+        "Indoor": "Storm_Grey"
+      },
+      "available": true
+    },
+    {
+      "id": "Sand",
+      "label": "Sand",
+      "labelAr": "أبيض لؤلؤي",
+      "hex": "#F0F0EE",
+      "colorName": "Pearl_White",
+      "lightingFolders": {
+        "Outdoor": "Pearl_White",
+        "Indoor": "Pearl_White"
+      },
+      "available": true
+    }
+  ],
+  "interiors": [
+    {
+      "id": "Black_&_Tan",
+      "label": "Black & Tan",
+      "labelAr": "أسود وبني",
+      "hex": ["#101010", "#B08050"],
+      "themes": {
+        "day": {
+          "label": "Day"
+        }
+      },
+      "scenes": {
+        "FrontSeat": {
+          "pitch": 0,
+          "yaw": 0,
+          "hotspots": []
+        }
+      }
+    },
+    {
+      "id": "Storm_Grey",
+      "label": "Storm Grey",
+      "labelAr": "رمادي",
+      "hex": "#5A5F66",
+      "themes": {
+        "day": {
+          "label": "Day"
+        }
+      },
+      "scenes": {
+        "FrontSeat": {
+          "pitch": 0,
+          "yaw": 0,
+          "hotspots": []
+        }
+      }
+    }
+  ],
+  "grades": [
+    {
+      "id": "base",
+      "label": "Base",
+      "labelAr": "أساسية",
+      "folder": "Base",
+      "trimName": "Base",
+      "price": "95,000",
+      "colorIds": ["Pearl_White", "Storm_Grey", "Sand"],
+      "interiorIds": ["Black_&_Tan", "Storm_Grey"],
+      "totalFrames": 92
+    },
+    {
+      "id": "top_line",
+      "label": "Top Line",
+      "labelAr": "توب لاين",
+      "folder": "Top Line",
+      "trimName": "Top Line",
+      "price": "1,450,000",
+      "colorIds": ["Pearl_White", "Sand"],
+      "interiorIds": ["Black_&_Tan", "Storm_Grey"],
+      "totalFrames": 92
+    }
+  ],
+  "defaults": {
+    "colorId": "Pearl_White"
+  },
+  "ui": {
+    "showPrice": false
+  },
+  "interactions": []
+}

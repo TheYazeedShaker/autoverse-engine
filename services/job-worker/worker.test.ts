@@ -141,6 +141,12 @@ function fakeStore(
     async reconciliationReport() {
       return seed.report ?? {};
     },
+    async catalogueSnapshot() {
+      throw new Error("not in this test");
+    },
+    async storeCatalogueCheck() {
+      throw new Error("not in this test");
+    },
   };
 
   return { store, jobs, dlq, events, leads };

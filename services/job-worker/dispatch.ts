@@ -11,6 +11,7 @@ export const JOB_KINDS = [
   "retry-event-dlq",
   "retry-lead-dlq",
   "daily-reconciliation",
+  "catalogue-check",
 ] as const;
 
 export type JobKind = (typeof JOB_KINDS)[number];
@@ -56,6 +57,8 @@ function requiredFields(kind: JobKind): string[] {
     case "notify-lead-email":
     case "deliver-lead-webhook":
       return ["lead_id"];
+    case "catalogue-check":
+      return ["import_id"];
     case "retry-event-dlq":
     case "retry-lead-dlq":
     case "daily-reconciliation":

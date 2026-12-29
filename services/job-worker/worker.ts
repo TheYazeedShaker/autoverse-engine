@@ -9,6 +9,7 @@
 // With the defaults a run ends within 40s + 25s = 65s, well inside the edge wall-clock limit.
 import { logger } from "../shared/log.ts";
 import { dispatch } from "./dispatch.ts";
+import type { CatalogueConfig } from "./catalogue.ts";
 import { type Handler, type HandlerContext, handlers as defaultHandlers } from "./handlers.ts";
 import type { RoutingConfig } from "./routing.ts";
 import type { ClaimedJob, WorkerStore } from "./store.ts";
@@ -20,6 +21,8 @@ export interface RunOptions {
   handlers?: Record<string, Handler>;
   /** Where lead routing sends and how. Without a Resend key, email jobs fail as not configured. */
   routing?: Partial<RoutingConfig>;
+  /** The data repository. Without it, a catalogue check answers that it isn't connected. */
+  catalogue?: CatalogueConfig;
   log?: HandlerContext["log"];
   now?: () => number;
 }
@@ -64,7 +67,7 @@ export async function runOnce(store: WorkerStore, options: RunOptions = {}): Pro
       job,
       store,
       registry,
-      { store, log, routing, jobId: job.id },
+      { store, log, routing, catalogue: options.catalogue ?? {}, jobId: job.id },
       jobTimeoutMs,
     );
     if (ok) summary.succeeded += 1;

@@ -13,7 +13,7 @@ const job = (over: Partial<Parameters<typeof dispatch>[0]> = {}) => ({
 describe("dispatch", () => {
   it("runs every kind the spec lists", () => {
     for (const kind of JOB_KINDS) {
-      const payload = kind.endsWith("dlq") ? {} : { lead_id: "x" };
+      const payload = kind.endsWith("dlq") ? {} : { lead_id: "x", import_id: "x" };
       expect(dispatch(job({ kind, payload })).action).toBe("run");
     }
   });

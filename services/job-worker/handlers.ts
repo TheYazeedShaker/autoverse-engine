@@ -2,6 +2,7 @@
 // handler twice must leave the same result as running it once.
 import { decideLead } from "../capture-lead/lead.ts";
 import { MAX_ATTEMPTS, planReplay } from "../ingest-event/ingest.ts";
+import { type CatalogueConfig, catalogueCheck } from "./catalogue.ts";
 import type { JobKind } from "./dispatch.ts";
 import { type RoutingConfig, deliverLeadWebhook, sendLeadEmail } from "./routing.ts";
 import type { DeadLetter, DeadLetterQueue, WorkerStore } from "./store.ts";
@@ -10,6 +11,8 @@ export interface HandlerContext {
   store: WorkerStore;
   log: (level: "info" | "warn" | "error", event: string, fields?: Record<string, unknown>) => void;
   routing: RoutingConfig;
+  /** Where today's car files are. Empty: a check says it isn't connected. */
+  catalogue: CatalogueConfig;
   /** The job being run. Routing uses it as the idempotency key downstream. */
   jobId: string;
   /** Aborted when the job's timeout fires. Stop work and outbound calls promptly. */
@@ -135,6 +138,7 @@ export const handlers: Record<JobKind, Handler> = {
   "retry-lead-dlq": (_payload, ctx) => sweep("lead", planLeadReplay, ctx),
   "notify-lead-email": routeLead("email", sendLeadEmail),
   "deliver-lead-webhook": routeLead("webhook", deliverLeadWebhook),
+  "catalogue-check": catalogueCheck,
   "daily-reconciliation": async (_payload, { store, log }) => {
     const report = await store.reconciliationReport();
     const gaps = RECONCILIATION_ALARMS.filter((key) => (report[key] ?? 0) > 0);
