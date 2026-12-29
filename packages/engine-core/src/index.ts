@@ -98,6 +98,13 @@ export {
   READ_RPC_MAX_DAYS,
 } from "./database.read-rpcs.types";
 export type {
+  CatalogueImport,
+  CatalogueImportStaffFunctions,
+  CatalogueImportStatus,
+  CatalogueImportWorkerFunctions,
+  CatalogueLinkRow,
+} from "./database.catalogue-import.types";
+export type {
   CatalogueCar,
   CatalogueCarRow,
   CatalogueCars,

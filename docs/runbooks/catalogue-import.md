@@ -62,6 +62,20 @@ Run it again whenever you like: it carries over what changed in today's admin, s
 - **The settings document** is the car's whole file, so anything without a column of its own is kept.
 - **Not imported:** colours no trim offers (they stay in the settings document), packages (the crosswalk has no kind for one), the websites lists (one list for every brand; the Engine's are per brand), demo stock, and frame manifests.
 
+## The one-button import (being built)
+
+So that nobody needs a terminal. An owner asks for a check in the admin; the job worker reads the data files from the private repository and stores the plan and its report; the owner reads the report and approves that plan by its name.
+
+| Part        | What                                                                                                                         | Where                                                                                 |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 1. Database | `catalogue_imports` (each check, its plan and report), `configurator_cars`, the owner's three functions and the worker's two | `20261231110000_catalogue_import.sql`, test 0050, `a11-catalogue-import-precheck.sql` |
+| 2. Job      | `catalogue-check` in `job-worker`: reads, plans, stores. It never writes a car                                               | Next                                                                                  |
+| 3. Page     | On Cars, owners only, behind its own flag                                                                                    | After that                                                                            |
+
+The approval writes the stored plan itself, in the database, in one transaction. So there is one job kind, not two: nothing is read or worked out again after the owner has read the report.
+
+**One brand in several markets.** A brand that the configurator holds twice, once for each market, is one brand in the Engine, and a car it holds twice is one car with a price per market. The tables can't hold two versions of a car's trims, colours, names, frames address or settings. `configurator_cars` keeps each side as it is today, the second side with its whole settings document, and the report lists every difference. The live configurator's address is made from today's names, so the admin builds each side's link from `admin_catalogue_links`, not from the Engine's brand name.
+
 ## What comes next (planned, not built)
 
 In this order, because each step is safe without the one after it.
