@@ -1,15 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { headers } from "next/headers";
 import { z } from "zod";
 import { AUTH_TIMEOUT_MS } from "../../lib/auth/config";
 import type { StaffMember } from "../../lib/auth/decide";
 import type { StaffArea } from "../../lib/auth/roles";
 import { requestLogger, serverClient } from "../../lib/auth/server";
-import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
-import { TRACE_HEADER, type Logger } from "../../lib/log";
+import type { Logger } from "../../lib/log";
 import { dateIn } from "../../lib/overview/figures";
 import { mayRead, rowsOf } from "../../lib/overview/read";
 import { chosenMarket, shellAreas } from "../../lib/shell/context";
+import { openAreas } from "../../lib/shell/open-areas";
 import { parseAnalyticsQuery } from "../analytics/query";
 import { readTotals } from "../analytics/read";
 import { readClients } from "../clients/read";
@@ -34,14 +33,6 @@ import {
 // health, clients) is asked for only when the person may open that area and its own page is switched on;
 // without it the page has a gap, and when a read fails, one line says which.
 
-/** Areas whose page exists and is switched on by a flag of its own. The others aren't linked yet. */
-const LINKED: Partial<Record<StaffArea, string>> = {
-  analytics: FLAGS.adminAnalytics,
-  leads: FLAGS.adminLeads,
-  clients: FLAGS.adminClients,
-  changes: FLAGS.adminChanges,
-};
-
 export type Extra = "usage" | "health" | "clients" | "sides" | "brochures";
 
 export interface Catalogue {
@@ -60,23 +51,6 @@ export interface Catalogue {
   /** One car's brochures, of the markets shown; null when nobody can say. */
   brochures: Brochure[] | null;
   failed: Extra[];
-}
-
-async function openAreas(
-  staff: StaffMember,
-): Promise<{ open: ReadonlySet<StaffArea>; readable: readonly StaffArea[] }> {
-  const trace = (await headers()).get(TRACE_HEADER) ?? undefined;
-  const { areas } = await shellAreas(staff);
-  const open = await Promise.all(
-    areas.map(async (area) => {
-      if (area === "system") return true;
-      const flag = LINKED[area];
-      return flag
-        ? await isFlagEnabled(flag, ADMIN_DISTINCT_ID, undefined, undefined, trace)
-        : false;
-    }),
-  );
-  return { open: new Set(areas.filter((_, i) => open[i])), readable: areas };
 }
 
 const count = z.number().int().nonnegative();
@@ -136,13 +110,15 @@ async function load(
 ): Promise<Read<Catalogue>> {
   const [supabase, log] = [await serverClient(), await requestLogger()];
   const { from, to } = parseAnalyticsQuery({}, new Date());
-  const extras = openAreas(staff).then(async ({ open, readable }) => {
+  const extras = openAreas(staff).then(async (open) => {
     const when = <T>(area: StaffArea, read: () => Promise<T>) => (open.has(area) ? read() : null);
     const [usage, health, clients, brochures] = await Promise.all([
       when("analytics", () => readTotals(supabase, log, "catalogue_usage", from, to)),
       when("system", () => readHealth(supabase, log)),
       when("clients", () => readClientsOf(supabase, log)),
-      id && readable.includes("brochures") ? readBrochures(supabase, id, log) : null,
+      id && (await shellAreas(staff)).areas.includes("brochures")
+        ? readBrochures(supabase, id, log)
+        : null,
     ]);
     return { open, usage, health, clients, brochures };
   });

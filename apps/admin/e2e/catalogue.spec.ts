@@ -152,9 +152,9 @@ test("a brand, and its links onward with the brand in them", async ({ page }) =>
   const analytics = go.getByRole("link", { name: /^Analytics/ });
   await expect(analytics).toHaveCount(1);
   await expect(analytics).toHaveAttribute("href", "/analytics?brand=lumora");
-  await expect(go.getByRole("link", { name: /^Older leads, QX/ })).toHaveAttribute(
+  await expect(go.getByRole("link", { name: /^Leads/ })).toHaveAttribute(
     "href",
-    "/leads?tab=older&brand=lumora",
+    "/leads?brand=lumora",
   );
   // Not built yet, so not offered.
   for (const later of ["Brochures", "Protection", "Where it's shown"])

@@ -4,7 +4,7 @@ import { configuratorUrl, websiteCode } from "./configurator";
 import { carsCopy as copy } from "./copy";
 import { carsHref, NEEDS, type Need } from "./query";
 import type { CarAnswer, CarLink, CarSides, ListedCar } from "./read";
-import { brandSides, total, type CatalogueCar, type Side } from "./groups";
+import { total, type CatalogueCar, type Side } from "./groups";
 import { pricesFrom } from "./words";
 
 // The Catalogue's cars as its pages show them, for the market in the top bar: every list, count, price
@@ -137,14 +137,7 @@ export function goTo(
 ): GoLink[] {
   const [first] = cars;
   if (!first) return [];
-  const sides = brandSides(cars);
   const c = copy.go;
-  const each = (label: string, note: string, href: (key: string) => string) =>
-    sides.map((s) => ({
-      label: sides.length > 1 ? `${label}, ${s.marketName}` : label,
-      note,
-      href: href(encodeURIComponent(s.brandKey)),
-    }));
   const clients = new Map(cars.flatMap((car) => car.clients ?? []).map((x) => [x.id, x.name]));
   const links: GoLink[] = [];
   if (open.has("clients") && first.clients) {
@@ -163,10 +156,11 @@ export function goTo(
           : `/analytics?brand=${encodeURIComponent(first.brand)}`,
     });
   if (open.has("leads"))
-    links.push(
-      { label: c.leads, note: c.leadsNote, href: "/leads" },
-      ...each(c.older, c.olderNote, (k) => `/leads?tab=older&brand=${k}`),
-    );
+    links.push({
+      label: c.leads,
+      note: c.leadsNote,
+      href: `/leads?brand=${encodeURIComponent(first.brand)}`,
+    });
   links.push({
     label: c.links,
     note: c.linksNote,

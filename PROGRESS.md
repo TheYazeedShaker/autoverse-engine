@@ -5,6 +5,16 @@
   - **Built** (migration `20261231130000_catalogue_sides.sql`, test 0052): `trim_prices` gains `is_official`, `source_url` and `seen_on`; an unofficial price is for staff only, by a restrictive policy and in `showroom_catalog`; one new read, `admin_catalogue_sides`; the two Cars reads and the import's snapshot say where a price came from.
   - **Not here:** brochure state (its own read, `admin_brochures`) and protection (asked of the configurator server, because the database alone can be wrong).
   - **Next:** the owner runs `docs/runbooks/a12-catalogue-sides-precheck.sql`; then the pages that show it, and only then the unofficial prices are loaded.
+- 2026-12-29: A9, new and older leads in one list (G-ui), branch `feat/admin-leads-one-list`, one PR into `main`. UI only: no migration, no function, no flag.
+  - **Built** (`apps/admin/app/leads/`): who waits for a first call, then one list with market, brand, car, type, status and date filters; the car, brand and client are links. Phones and emails are masked as before, with the same recorded reveal. The Catalogue's and the Clients page's links to leads carry the brand.
+  - **Limit:** at most 500 new and 600 older leads are read at once, and the page says so past that. No database read was needed.
+  - **Next:** the Overview by role.
+- 2026-12-29: A16, Clients and everything about a client (G-ui), branch `feat/admin-clients-links`, one PR into `main`. UI only: no migration, no function, no flag.
+  - **Built** (`apps/admin/app/clients/`): the top bar's market picks the clients by their brands' market, and one whose market isn't known always stays and says so. What ends soonest comes first. Figures, brands linked to the Catalogue, users and 30-day use for each client, the brands with no client, and "Go to" on a client's page. `lib/shell/open-areas.ts` says which pages a person can open, shared with the Catalogue.
+  - **Still in the current admin:** adding a client and linking a brand; both buttons open it and say so.
+  - **Next:** new and older leads in one list; then the Overview by role.
+- 2026-12-29: A11: the planner takes no figure from the showroom (G-db), branch `feat/planner-no-showroom`, one PR into `main`. A tool and its tests only.
+  - **Owner's decision:** the showroom's data is display data. Only its ids are used, for the crosswalk. `priceFrom` is gone from the answers file. A price this import didn't write is never changed.
 - 2026-12-29: the market, on Analytics and the Overview (owner's request; A6, A19b, G-ui), branch `feat/market-on-figures`, one PR into `main`. UI only: no migration, no function, no flag.
   - **Built** (`apps/admin/lib/cars/`): the top bar's market now changes every figure, chart and list kept by car or brand, from rows already read and `admin_catalogue_links`. Brand and car names open the Catalogue (role and `admin_cars` permitting). `/analytics` takes `?brand=<slug>` and `?car=<id>`. Cars are ranked by use, with opens second; the Overview starts with Used.
   - **Can't be split:** page speed, one car's days, and on the second tab all but the lists of pages. Each says so beside itself.

@@ -191,9 +191,7 @@ describe("the market in the top bar", () => {
     expect(hrefs("analytics", "clients", "leads", "changes")).toEqual([
       "/clients",
       "/analytics?brand=lumora",
-      "/leads",
-      "/leads?tab=older&brand=lumora",
-      "/leads?tab=older&brand=lumora-qy",
+      "/leads?brand=lumora",
       "/catalogue?view=links&brand=lumora",
       "/changes?area=catalogue",
     ]);

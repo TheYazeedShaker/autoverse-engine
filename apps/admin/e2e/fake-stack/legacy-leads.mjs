@@ -8,13 +8,21 @@ const RAW_COUNT = 63;
 
 const pad = (n) => String(n).padStart(2, "0");
 
+/** For the tests that need leads and cars to meet: a third each in QX, in QY, and of no known car. */
+const OF_CARS = [
+  { brand_id: "fxa", model_id: "alpha-01" },
+  { brand_id: "fixture-two", model_id: "beta" },
+  { brand_id: "gone-brand", model_id: "gone-car" },
+];
+
 /** The stored rows, one a day going back from `now`; two brands, both kinds, all four statuses. */
-export function legacyLeads(now = Date.now()) {
+export function legacyLeads(now = Date.now(), ofCars = false) {
   return Array.from({ length: RAW_COUNT }, (_, i) => ({
     id: RAW_COUNT - i,
     at: new Date(now - i * DAY_MS - 60_000).toISOString(),
     brand_id: i % 3 === 0 ? "fixture-brand-b" : "fixture-brand-a",
     model_id: `fixture-model-${(i % 4) + 1}`,
+    ...(ofCars ? OF_CARS[i % 3] : {}),
     kind: i % 2 === 0 ? "test_drive" : "build_price",
     name: `Fixture Person ${pad(i + 1)}`,
     phone: `+999 100 200 3${pad(i)}`,

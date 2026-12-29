@@ -87,8 +87,9 @@ export function newLeadsFake({ state, access, canExecute }) {
     type: l.type,
     status: l.status,
     market_code: l.market_code,
-    brand_name: l.brand_name,
-    model_name: l.model_name,
+    // "cars": they are about a car the figures' cars hold (catalogue.mjs, FIGURE_CARS).
+    brand_name: state.newLeads === "cars" ? "FXA QX" : l.brand_name,
+    model_name: state.newLeads === "cars" ? "Alpha One" : l.model_name,
     source: l.source,
   });
 

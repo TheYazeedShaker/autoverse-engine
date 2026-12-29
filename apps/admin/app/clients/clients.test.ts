@@ -4,8 +4,10 @@ import { adminClient, adminClients, CLIENT_IDS } from "../../e2e/fake-stack/clie
 import { adminPlans } from "../../e2e/fake-stack/plans.mjs";
 import { PlansDocument } from "../../lib/commercial/plans-read";
 import { featureWords, money } from "../../lib/commercial/words";
+import type { CarSide } from "../../lib/cars/directory";
+import { brandsOf, goTo, inMarket, unlinkedBrands, usedBy } from "./brands";
 import { ClientRecord, ClientRows, readClient, readClients } from "./read";
-import { marketWords, seatWords, standing, summary, toItem, tokenWords } from "./words";
+import { byWhatEndsFirst, marketWords, seatWords, standing, toItem, tokenWords } from "./words";
 
 const TODAY = "2026-12-29";
 const none = { renews_on: null, ends_on: null, trial_ends_on: null };
@@ -120,15 +122,110 @@ describe("the small words", () => {
 
 describe("the list", () => {
   const rows = (role: string) => ClientRows.parse(adminClients(role));
-  it("counts clients without our own company, and shows an amount only when it was given", () => {
-    expect(summary(rows("finance"))).toBe("7 clients · 2 with a running contract · 3 on trial");
-    const values = (role: string) => rows(role).map((r) => toItem(r, TODAY).value);
-    expect(values("finance")).toContain("$950.84");
-    expect(new Set(values("sales"))).toEqual(new Set(["Hidden"]));
-    expect(values("finance")).toContain("—");
+  it("shows an amount only when it was given, and a gap as a gap", () => {
+    const plans = (role: string) =>
+      rows(role).map((row) => toItem({ row, brands: [], users: null, used: 0 }, TODAY));
+    expect(plans("finance").map((i) => i.plan)).toContain("Growth · $950.84 a month");
+    expect(plans("sales").some((i) => /\$|EGP|a month/.test(i.plan))).toBe(false);
+    expect(plans("sales")[0]).toMatchObject({ users: "—", used: "0" });
   });
   it("reads the plans' document", () => {
     expect(PlansDocument.parse(adminPlans("ops")).plans[0]).toMatchObject({ price_monthly: null });
+  });
+});
+
+describe("what ends first", () => {
+  const base = ClientRows.parse(adminClients("finance"))[0]!;
+  const row = (name: string, status: string | null, dates: Partial<typeof none> = {}) => ({
+    row: { ...base, ...none, ...dates, name, subscription_status: status } as typeof base,
+  });
+  it("is on top: longest past, then soonest; far off, finished and open-ended are by name", () => {
+    const rows = [
+      row("F far", "active", { ends_on: "2027-12-01" } as object),
+      row("E ended", "ended", { ends_on: "2026-12-28" } as object),
+      row("D open", "trial"),
+      row("C trial", "trial", { trial_ends_on: "2027-01-03", renews_on: "2026-01-01" } as object),
+      row("B late", "past_due", { renews_on: "2026-12-01" } as object),
+      row("A ends", "active", { ends_on: "2027-02-27", renews_on: "2026-12-30" } as object),
+    ];
+    const order = byWhatEndsFirst(rows, TODAY).map((r) => r.row.name[0]);
+    expect(order.join("")).toBe("BCADEF");
+  });
+});
+
+describe("a client's brands", () => {
+  const side = (brandKey: string, market: string | null, slug: string | null): CarSide => ({
+    id: `car-${slug}`,
+    brandKey,
+    modelKey: "one",
+    market,
+    brandName: `${brandKey} own`,
+    modelName: "One",
+    brand: slug === null ? null : { slug, name: slug.toUpperCase() },
+  });
+  const map = {
+    state: "ok" as const,
+    cars: [],
+    sides: [side("fxa", "QX", "fxa"), side("fxa-y", "QY", "fxa"), side("solo", null, "solo")],
+  };
+  const hidden = { state: "hidden" as const };
+  const usage = [
+    { brand_id: "fxa", model_id: "one", used: 5 },
+    { brand_id: "fxa-y", model_id: "one", used: 2 },
+    { brand_id: "other", model_id: "one", used: 90 },
+  ];
+
+  it("are one line when the configurator holds a brand once for each market", () => {
+    expect(brandsOf(["fxa", "fxa-y", "un-known"], map, true)).toEqual([
+      {
+        name: "FXA",
+        slug: "fxa",
+        href: "/catalogue?brand=fxa",
+        keys: ["fxa", "fxa-y"],
+        markets: ["QX", "QY"],
+        cars: 1,
+      },
+      { name: "Un Known", slug: null, href: null, keys: ["un-known"], markets: [], cars: null },
+    ]);
+  });
+
+  it("put it in their markets, and in every one when none is known", () => {
+    const of = (...ids: string[]) => brandsOf(ids, map, true);
+    expect(inMarket(of("fxa"), "QX")).toBe(true);
+    expect(inMarket(of("fxa"), "QY")).toBe(false);
+    expect(inMarket(of("fxa", "solo"), "QY")).toBe(false);
+    expect(inMarket(of("solo"), "QY")).toBe(true);
+    expect(inMarket([], "QY")).toBe(true);
+    expect(inMarket(brandsOf(["fxa"], hidden, false), "QY")).toBe(true);
+  });
+
+  it("are used in the market, or it isn't known", () => {
+    const ids = ["fxa", "fxa-y"];
+    expect([null, "QX", "QY"].map((m) => usedBy(ids, map, m, usage))).toEqual([7, 5, 2]);
+    expect(usedBy(ids, hidden, null, usage)).toBe(7);
+    expect(usedBy(ids, hidden, "QX", usage)).toBeNull();
+    expect(usedBy(ids, map, null, null)).toBeNull();
+  });
+
+  it("nobody holds are listed for each market, most used first", () => {
+    const free = (held: string[], market: string | null) =>
+      unlinkedBrands(new Set(held), map, { linked: true, market, usage }).map((b) => b.key);
+    expect(free([], null)).toEqual(["fxa", "fxa-y", "solo"]);
+    expect(free(["fxa"], "QX")).toEqual(["solo"]);
+    expect(free([], "QY")).toEqual(["fxa-y", "solo"]);
+  });
+
+  it("lead only to areas that are open", () => {
+    const hrefs = (...open: ("catalogue" | "analytics" | "leads" | "changes")[]) =>
+      goTo(brandsOf(["fxa", "fxa-y"], map, true), new Set(open)).map((l) => l.href);
+    expect(hrefs("catalogue", "analytics", "leads", "changes")).toEqual([
+      "/catalogue?brand=fxa",
+      "/analytics?brand=fxa",
+      "/leads?brand=fxa",
+      "/changes?area=clients",
+    ]);
+    expect(hrefs("changes")).toEqual(["/changes?area=clients"]);
+    expect(hrefs()).toEqual([]);
   });
 });
 

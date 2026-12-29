@@ -7,12 +7,17 @@ import { CLIENT_IDS } from "./fake-stack/clients.mjs";
 import { control, expectShell, proof, requestLog, signInFully, staffEmail } from "./helpers";
 
 const FINANCE = staffEmail("finance");
+const OWNER = staffEmail("superadmin");
 const SALES = staffEmail("sales");
 const region = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 const row = (page: Page, name: string) =>
   page.getByRole("table").getByRole("row").filter({ hasText: name });
 const reads = async () =>
   (await requestLog()).filter((r) => /admin_(clients?|plans)$/.test(r.path)).length;
+const choose = async (page: Page, market: string) => {
+  await page.getByRole("button", { name: /^Market: / }).click();
+  await page.getByRole("menuitemradio", { name: market }).click();
+};
 const open = (page: Page, id: string, tab: string) => page.goto(`/clients?client=${id}&tab=${tab}`);
 
 test.beforeEach(async () => {
@@ -23,11 +28,23 @@ test.beforeEach(async () => {
 test("the journey: the list, a search, one client and its tabs, and back", async ({ page }) => {
   await signInFully(page, FINANCE, "/clients");
   await expectShell(page, "Fixture finance, Finance", "Clients");
-  await expect(
-    page.getByText("7 clients · 2 with a running contract · 3 on trial.", { exact: false }),
-  ).toBeVisible();
-  await expect(row(page, "Fixture Motors")).toContainText("Fixture Two · FXA");
-  await expect(row(page, "Fixture Motors")).toContainText("$950.84");
+  const figures = page.getByRole("region", { name: "Summary" });
+  await expect(figures).toContainText("Clients7");
+  await expect(figures).toContainText("On trial3");
+  await expect(figures).toContainText("Users3");
+  // What ends or renews soonest is first; the rest are by name.
+  await expect(page.getByRole("table").getByRole("rowheader").getByRole("link")).toHaveText([
+    "Late Cars",
+    "Week Trial Cars",
+    "Fixture House",
+    "Fixture Motors",
+    "Gone Cars",
+    "New Cars",
+    "Open Trial Cars",
+    "Open Trial, Dated",
+  ]);
+  await expect(page.getByText("2 contracts end or renew within 60 days")).toBeVisible();
+  await expect(row(page, "Fixture Motors")).toContainText("Growth · $950.84 a month");
   await expect(row(page, "Late Cars")).toContainText("EGP 577.70");
   await expect(row(page, "Open Trial Cars")).toContainText("No end date");
   await expect(row(page, "Week Trial Cars")).toContainText("in 4 days");
@@ -75,6 +92,75 @@ test("the journey: the list, a search, one client and its tabs, and back", async
   await expect(row(page, "Fixture Motors")).toBeVisible();
 });
 
+test("the market picks the clients, and brands and pages link only where the role may go", async ({
+  page,
+}) => {
+  await control("cars", { enabled: true, mode: "figures" });
+  await control("analytics", { enabled: true });
+  await control("leads-flag", { enabled: true });
+  await signInFully(page, SALES, "/clients");
+  await expect(row(page, "Fixture Motors")).toContainText("Fixture Two");
+  await expect(row(page, "Fixture Motors")).toContainText("QX · QY");
+  const usedOf = async () =>
+    Number(
+      (await row(page, "Fixture Motors").getByRole("cell").last().innerText()).replace(/,/g, ""),
+    );
+  const everywhere = await usedOf();
+  await choose(page, "QY");
+  await expect(page.getByText("Clients in QY. 1 in other markets isn't shown.")).toBeVisible();
+  await expect(row(page, "Late Cars")).toHaveCount(0);
+  await expect(row(page, "Open Trial Cars")).toContainText("Market not known");
+  expect(await usedOf()).toBeLessThan(everywhere);
+
+  await row(page, "Fixture Motors").getByRole("link", { name: "Fixture Motors" }).click();
+  const go = region(page, "Go to");
+  // No link to Changes: its page isn't switched on.
+  await expect(go.getByRole("link")).toHaveText([
+    /^Cars Fixture Two/,
+    /^Cars FXA/,
+    /^Analytics Fixture Two/,
+    /^Analytics FXA/,
+    /^Leads Fixture Two/,
+    /^Leads FXA/,
+  ]);
+  await go.getByRole("link", { name: /^Analytics FXA/ }).click();
+  await expect(page).toHaveURL(/\/analytics\?brand=fxa$/);
+  await page.goBack();
+  await region(page, "Brands and markets")
+    .getByRole("table")
+    .getByRole("link", { name: "Fixture Two" })
+    .click();
+  await expect(page).toHaveURL(/\/catalogue\?brand=fixture-two$/);
+});
+
+test("the brands nobody is linked to are listed, for a role that reads the Catalogue", async ({
+  page,
+}) => {
+  await control("cars", { enabled: true });
+  await signInFully(page, SALES, "/clients");
+  const free = region(page, "Brands with no client");
+  await expect(free.getByRole("table").getByRole("row").filter({ hasText: "QY" })).not.toHaveCount(
+    0,
+  );
+  await choose(page, "QY");
+  await expect(page.getByText(/^Clients in QY/)).toBeVisible();
+  await expect(free.getByRole("table").getByRole("row").filter({ hasText: "QX" })).toHaveCount(0);
+});
+
+test("finance, who can't read the Catalogue, gets every client, the reason, and no way in", async ({
+  page,
+}) => {
+  await control("cars", { enabled: true, mode: "figures" });
+  await signInFully(page, FINANCE, "/clients");
+  await expect(row(page, "Late Cars")).toContainText("Market not known");
+  await choose(page, "QY");
+  await expect(page.getByText("Your role can't read which market a brand is in")).toBeVisible();
+  await expect(row(page, "Late Cars")).toBeVisible();
+  await expect(region(page, "Brands with no client")).toHaveCount(0);
+  await expect(page.getByRole("main").locator('a[href^="/catalogue"]')).toHaveCount(0);
+  expect((await requestLog()).some((r) => r.path.includes("admin_catalogue"))).toBe(false);
+});
+
 test("a trial with no end date has tokens for the trial, whatever last day the database gives", async ({
   page,
 }) => {
@@ -102,8 +188,8 @@ test("a role without money gets the page with every amount hidden, and the reaso
   page,
 }) => {
   await signInFully(page, SALES, "/clients");
-  await expect(row(page, "Fixture Motors")).toContainText("Hidden");
-  await expect(page.getByText("only owner, finance and advisor see them")).toBeVisible();
+  await expect(row(page, "Fixture Motors")).toContainText("Growth");
+  await expect(row(page, "Fixture Motors")).not.toContainText("a month");
   for (const tab of ["profile", "plan", "studio"]) {
     await open(page, CLIENT_IDS.yearly, tab);
     await expect(page.getByRole("heading", { level: 2, name: "Fixture Motors" })).toBeVisible();
@@ -136,6 +222,8 @@ test("failed, missing, empty, unknown and loading each say so", async ({ page })
   await control("clients", { mode: "slow" });
   await page.reload({ waitUntil: "commit" });
   await expect(page.getByText("Loading the clients…")).toBeVisible();
+  // To the end, so none of its reads lands in the next test.
+  await expect(row(page, "Fixture Motors")).toBeVisible();
   await control("clients", { mode: "normal" });
   await open(page, "46000000-0000-4000-8000-999999999999", "plan");
   await expect(page.getByText("There is no such client.")).toBeVisible();
@@ -173,7 +261,10 @@ for (const [width, height] of [
         page,
       }) => {
         await page.emulateMedia({ reducedMotion: "reduce", colorScheme });
-        await signInFully(page, FINANCE, "/clients");
+        for (const name of ["cars", "analytics"]) await control(name, { enabled: true });
+        await control("cars", { mode: "figures" });
+        await control("leads-flag", { enabled: true });
+        await signInFully(page, OWNER, "/clients");
         for (const [name, address] of [
           ["list", "/clients"],
           ["profile", `/clients?client=${CLIENT_IDS.yearly}`],
@@ -182,7 +273,9 @@ for (const [width, height] of [
           ["trial", `/clients?client=${CLIENT_IDS.openTrial}&tab=studio`],
         ] as const) {
           await page.goto(address);
-          await expect(page.getByText("use the current admin")).toBeVisible();
+          await expect(
+            page.getByText(name === "list" ? "within 60 days" : "use the current admin"),
+          ).toBeVisible();
           await proof(page, `clients-${name}-${width}-${colorScheme}`);
           const layout = await page.evaluate(() => ({
             overflows: document.documentElement.scrollWidth > window.innerWidth,
