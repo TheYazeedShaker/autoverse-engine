@@ -72,7 +72,7 @@ const FORMS: FormCase[] = [
   {
     name: "a lead's note",
     before: (page) => signInFully(page, OPS),
-    path: `/leads?tab=inbox&lead=${newLeads()[0]!.id}`,
+    path: `/leads?lead=${newLeads()[0]!.id}`,
     streamed: true,
     fields: [["Note", () => NOTE]],
     button: "Save note",

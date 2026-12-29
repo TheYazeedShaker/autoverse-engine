@@ -221,9 +221,7 @@ describe("a client's brands", () => {
     expect(hrefs("catalogue", "analytics", "leads", "changes")).toEqual([
       "/catalogue?brand=fxa",
       "/analytics?brand=fxa",
-      "/leads",
-      "/leads?tab=older&brand=fxa",
-      "/leads?tab=older&brand=fxa-y",
+      "/leads?brand=fxa",
       "/changes?area=clients",
     ]);
     expect(hrefs("changes")).toEqual(["/changes?area=clients"]);

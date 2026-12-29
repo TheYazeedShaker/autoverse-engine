@@ -1,3 +1,7 @@
+- 2026-12-29: A9, new and older leads in one list (G-ui), branch `feat/admin-leads-one-list`, one PR into `main`. UI only: no migration, no function, no flag.
+  - **Built** (`apps/admin/app/leads/`): who waits for a first call, then one list with market, brand, car, type, status and date filters; the car, brand and client are links. Phones and emails are masked as before, with the same recorded reveal. The Catalogue's and the Clients page's links to leads carry the brand.
+  - **Limit:** at most 500 new and 600 older leads are read at once, and the page says so past that. No database read was needed.
+  - **Next:** the Overview by role.
 - 2026-12-29: A16, Clients and everything about a client (G-ui), branch `feat/admin-clients-links`, one PR into `main`. UI only: no migration, no function, no flag.
   - **Built** (`apps/admin/app/clients/`): the top bar's market picks the clients by their brands' market, and one whose market isn't known always stays and says so. What ends soonest comes first. Figures, brands linked to the Catalogue, users and 30-day use for each client, the brands with no client, and "Go to" on a client's page. `lib/shell/open-areas.ts` says which pages a person can open, shared with the Catalogue.
   - **Still in the current admin:** adding a client and linking a brand; both buttons open it and say so.

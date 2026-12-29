@@ -1,10 +1,11 @@
 import { LEAD_TYPES } from "@autoverse/types";
 import { z } from "zod";
+import { LEADS_TIME_ZONE } from "../query";
 import { LEAD_STATUSES, STATUS_WORDS, TYPE_WORDS } from "../lead-words";
 import { exportColumns } from "./copy";
 import { toCsv } from "./csv";
 import type { ExportResult } from "./types";
-import { LEADS_TIME_ZONE, sheetTime } from "./when";
+import { sheetTime } from "./when";
 
 // The export's file, made on the server from what the database gave. Staff notes aren't in it.
 
