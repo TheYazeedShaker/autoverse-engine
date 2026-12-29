@@ -28,6 +28,8 @@ async function chooseMarket(page: Page, name: string) {
   await page.getByRole("button", { name: /^Market: / }).click();
   await page.getByRole("menuitemradio", { name }).click();
   await expect(page.getByRole("button", { name: `Market: ${name}` })).toBeVisible();
+  // The button says it at once; the page says it only when the choice is saved.
+  await expect(page.getByRole("main")).toHaveAttribute("data-market", name);
 }
 
 test.beforeEach(async () => {
