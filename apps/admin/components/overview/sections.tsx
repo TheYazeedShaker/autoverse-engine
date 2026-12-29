@@ -138,7 +138,7 @@ function Alerts({
                     </span>
                     {about ? (
                       <>
-                        <NameLink name={about.name} href={about.href} />
+                        <NameLink name={about.name} href={about.href} inLine />
                         {about.rest}
                       </>
                     ) : (
@@ -212,7 +212,9 @@ function Changes({
           <tbody>
             {changes.data.map((c) => {
               const { who, what, where } = changeLine(c);
-              const place = where ? <NameLink name={where} href={links.ofChange(c)} /> : null;
+              const place = where ? (
+                <NameLink name={where} href={links.ofChange(c)} inLine />
+              ) : null;
               return (
                 <tr key={c.id} className="border-admin-line border-b align-top last:border-b-0">
                   <td className="text-admin-ink-muted py-2 ps-4 pe-2.5 whitespace-nowrap tabular-nums">
