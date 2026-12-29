@@ -168,7 +168,8 @@ begin
 
   for r in select unnest(array['ops', 'tech']) who loop
     perform test_helpers.be(r.who);
-    select string_agg(a::text, E'\n') into got from public.admin_ops_alerts(50) a;
+    -- The words only: a row's time can hold any of these digits.
+    select string_agg(concat_ws(' | ', a.kind, a.title, a.body), E'\n') into got from public.admin_ops_alerts(50) a;
     if got ~ 'USD|AED|[$]|812|1012|Fortyone|org-41|INV-41|@|[+]20|Unknown|d41|owes' then
       raise exception 'CRITICAL: an amount, a person, a client id or an unknown kind reached %: %', r.who, got;
     end if;

@@ -13,6 +13,7 @@ import {
   olderHref,
   type OlderQuery,
 } from "./older-query";
+import { Pager } from "./pager";
 import { readOlderLeads, type OlderLead } from "./older-read";
 
 // The older leads tab (D22 = B, interim): the configurator's leads, read-only, in their own labelled
@@ -146,7 +147,6 @@ async function OlderLeadsList({ query }: { query: OlderQuery }) {
       </div>
     );
   }
-  const next = hasNextPage(query.page, result.total);
   return (
     <>
       <OlderLeadsTable
@@ -154,20 +154,17 @@ async function OlderLeadsList({ query }: { query: OlderQuery }) {
         offset={(query.page - 1) * OLDER_PAGE_SIZE}
         total={result.total}
       />
-      {query.page > 1 || next ? (
-        <nav aria-label={copy.pages} className="flex justify-end gap-2">
-          {query.page > 1 ? (
-            <Button asChild variant="secondary" className={BUTTON}>
-              <Link href={olderHref(query, query.page - 1)}>{copy.previous}</Link>
-            </Button>
-          ) : null}
-          {next ? (
-            <Button asChild variant="secondary" className={BUTTON}>
-              <Link href={olderHref(query, query.page + 1)}>{copy.next}</Link>
-            </Button>
-          ) : null}
-        </nav>
-      ) : null}
+      <Pager
+        label={copy.pages}
+        newer={
+          query.page > 1 ? { label: copy.previous, href: olderHref(query, query.page - 1) } : null
+        }
+        older={
+          hasNextPage(query.page, result.total)
+            ? { label: copy.next, href: olderHref(query, query.page + 1) }
+            : null
+        }
+      />
     </>
   );
 }

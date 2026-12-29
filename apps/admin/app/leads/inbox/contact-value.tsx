@@ -1,8 +1,9 @@
 "use client";
 
 import { Button } from "@autoverse/ui";
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
-import { detailCopy as copy } from "./copy";
+import { detailCopy as copy, failureCopy } from "./copy";
 import type { RevealResult } from "./types";
 
 // One phone or email (A9): masked, with "Reveal" for the people who may work the lead. The full value
@@ -31,8 +32,9 @@ export function ContactValue({
         const result = await onReveal?.();
         if (result?.ok) setShown(result.value);
         else setFailure(`${copy.notShown} ${result?.reason ?? ""}`.trim());
-      } catch {
-        setFailure(copy.notShown);
+      } catch (err) {
+        unstable_rethrow(err); // a redirect (signed out) is Next's to follow
+        setFailure(`${copy.notShown} ${failureCopy.unconfirmed}`);
       }
     });
 

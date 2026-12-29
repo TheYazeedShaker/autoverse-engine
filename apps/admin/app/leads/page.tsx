@@ -1,4 +1,4 @@
-import { Button, pickTab, Tabs } from "@autoverse/ui";
+import { pickTab, Tabs } from "@autoverse/ui";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -8,15 +8,16 @@ import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
 import { TRACE_HEADER } from "../../lib/log";
 import { STAFF_ROUTES } from "../../lib/routes";
 import { leadsCopy } from "./copy";
+import { Inbox } from "./inbox/inbox";
+import { parseInboxQuery, parseLeadId } from "./inbox/query";
 import { OlderLeads } from "./older-leads";
 import { parseOlderQuery, type SearchParams } from "./older-query";
 
 export const metadata: Metadata = { title: "Leads" };
 
 // Leads (A9), behind the admin_leads flag (off: the shell and its one line, and no lead is read).
-// Two tabs, each at its own address: the inbox, which waits for the database's masked read of the new
-// leads (inbox/types.ts), and the older leads, read-only (D22 = B). Until the inbox has its read, the
-// page opens on the older leads.
+// Two tabs, each at its own address: the inbox (new leads, public.leads) and the older leads,
+// read-only (D22 = B).
 
 const TABS = [
   {
@@ -48,7 +49,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const tab = pickTab(
     params.tab,
     TABS.map((t) => t.id),
-    "older",
+    "inbox",
   );
   return (
     <AdminShell staff={staff} area="leads">
@@ -56,13 +57,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       {tab === "older" ? (
         <OlderLeads query={parseOlderQuery(params, new Date())} />
       ) : (
-        <section className="admin-card border-admin-line text-dense flex flex-col items-start gap-3 rounded-lg border px-4 py-4">
-          <h2 className="font-semibold">{leadsCopy.inboxNotReady.title}</h2>
-          <p className="text-admin-ink-muted">{leadsCopy.inboxNotReady.sentence}</p>
-          <Button asChild variant="secondary" className="min-h-11">
-            <Link href="/leads?tab=older">{leadsCopy.inboxNotReady.action}</Link>
-          </Button>
-        </section>
+        <Inbox query={parseInboxQuery(params)} leadId={parseLeadId(params)} userId={staff.userId} />
       )}
     </AdminShell>
   );

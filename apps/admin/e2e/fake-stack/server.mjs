@@ -42,6 +42,7 @@ import {
 } from "./fixtures.mjs";
 import { readGrants } from "./grants.mjs";
 import { adminLegacyLeads, legacyLeads } from "./legacy-leads.mjs";
+import { newLeadsFake } from "./new-leads.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
 import { staffAdminFake } from "./staff-admin.mjs";
 import { randomSecret, verifyTotp } from "./totp.mjs";
@@ -65,6 +66,7 @@ export function createFakeStack() {
     key_ops: ["verify"],
   };
 
+  let newLeads = null; // set below, once the grants' helpers exist
   const state = {
     url: "",
     flagOn: true,
@@ -74,6 +76,8 @@ export function createFakeStack() {
     leadsFlagOn: false, // the Leads page's own flag (A9), off by default as on the live project
     legacyLeads: "ok", // the older leads read: "ok", "empty", "down" (500), or "unmasked" (a broken mask)
     changesOn: false, // the audit trail's own flag, admin_changes: off, as it ships
+    newLeads: "ok", // the new leads' functions: "ok", "empty", "down", "unmasked", or "missing"
+    adminMutate: "ok", // the admin-mutate function: "ok", "missing" (not deployed) or "drop"
     usersOn: false, // the Users page's own flag, admin_users: off, as it ships
     staffAdmin: "ok", // how the staff-admin function answers (staff-admin.mjs, serve)
     staffReads: "ok", // the Staff page's two later reads (staff-admin.mjs, read)
@@ -109,6 +113,9 @@ export function createFakeStack() {
     state.leadsFlagOn = false;
     state.legacyLeads = "ok";
     state.changesOn = false;
+    state.newLeads = "ok";
+    state.adminMutate = "ok";
+    newLeads?.reset();
     state.usersOn = false;
     state.staffAdmin = "ok";
     state.staffReads = "ok";
@@ -294,6 +301,12 @@ export function createFakeStack() {
     canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
   });
 
+  newLeads = newLeadsFake({
+    state,
+    access: (claims, action) => mayAccess(matrix, staffRole(claims), "leads", action),
+    canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
+  });
+
   // ---------------------------------------------------------------- http
   function send(res, status, body, headers = {}) {
     res.writeHead(status, { "content-type": "application/json", ...headers });
@@ -397,6 +410,10 @@ export function createFakeStack() {
           (state.changesOn = Boolean(b.enabled)),
           send(res, 200, { changesOn: state.changesOn })
         );
+      if (p === "/__control/new-leads")
+        return ((state.newLeads = b.mode), send(res, 200, { mode: state.newLeads }));
+      if (p === "/__control/admin-mutate")
+        return ((state.adminMutate = b.mode), send(res, 200, { mode: state.adminMutate }));
       if (p === "/__control/users-flag")
         return ((state.usersOn = Boolean(b.enabled)), send(res, 200, { usersOn: state.usersOn }));
       if (p === "/__control/staff-admin")
@@ -580,10 +597,10 @@ export function createFakeStack() {
     const claims = readJwt(req.headers.authorization);
 
     // ---- staff-admin (A7a): the function itself, and the Auth admin calls only it makes
-    if (p === "/functions/v1/staff-admin") {
+    if (p === "/functions/v1/staff-admin" || p === "/functions/v1/admin-mutate") {
       const chunks = [];
       for await (const c of req) chunks.push(c);
-      const answer = await staffAdmin.serve(
+      const answer = await (p.endsWith("staff-admin") ? staffAdmin : newLeads).serve(
         new Request(url, {
           method: m,
           headers: Object.entries(req.headers).filter(([, v]) => typeof v === "string"),
@@ -781,6 +798,11 @@ export function createFakeStack() {
       const role = staffRole(claims);
       const allowed = role && mayAccess(matrix, role, b.p_area, b.p_access);
       return send(res, 200, allowed ? role : null);
+    }
+    // The new leads (A9), read directly and through admin-mutate.
+    if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && newLeads.handles(p.slice(13))) {
+      const answer = newLeads.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
     }
     // The Overview's reads (A6): role-checked functions, which check the area first (require_staff:
     // aal2, active, a role that may read it), then answer. The rows are fixtures.

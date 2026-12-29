@@ -1,18 +1,20 @@
 import type { LeadType } from "@autoverse/types";
 import type { LeadStatus } from "../lead-words";
+import type { InboxFilters } from "./query";
 
-// The new leads' screens (A9): the inbox (lead-inbox.tsx), one lead (lead-detail.tsx) and the export
-// file (csv.ts). They are built and tested, and NOT CONNECTED: no page renders them yet.
-//
-// Why. New leads live in public.leads, which the admin can't read: no migration grants it to staff, and
-// its rows hold full phones and emails. The screens need role-checked functions in the database, in
-// their own PR first (CLAUDE.md rule C): a masked list with its counts, one masked lead with its
-// timeline, a reveal and an export that each write an audit entry, a status change and a note. The
-// types below are what the screens expect those to give them.
-//
-// Whoever connects them keeps two rules: a full phone or email reaches the browser only as the answer
-// to a reveal or an export, never in a page's data; and `canWork` comes from the database's answer for
-// the leads area with write access (owner and operations today), never from a role's name.
+// What the inbox's screens show and do (A9). Two rules hold everywhere here: a full phone or email
+// reaches the browser only as the answer to a reveal or an export, never in a page's data; and the
+// controls for working a lead are given only when the database says the person may (can_work).
+
+export interface InboxKpis {
+  newToday: number;
+  /** Today's new leads by type, the types with none left out. */
+  newTodayByType: { type: LeadType; count: number }[];
+  awaitingFirstContact: number;
+  /** The last 7 days, today included, and the 7 before them. */
+  testDrives: number;
+  testDrivesBefore: number;
+}
 
 export interface LeadListItem {
   id: string;
@@ -20,26 +22,18 @@ export interface LeadListItem {
   phoneMasked: string;
   city: string | null;
   type: LeadType;
+  brand: string;
   model: string | null;
   source: string | null;
   status: LeadStatus;
   createdAt: string;
 }
 
-export interface InboxKpis {
-  newToday: number;
-  /** Today's new leads by type, the types with none left out. */
-  newTodayByType: { type: LeadType; count: number }[];
-  awaitingFirstContact: number;
-  testDrivesThisWeek: number;
-  testDrivesLastWeek: number;
-}
-
 export interface TimelineEntry {
   id: string;
   at: string;
   text: string;
-  /** Who did it; null for the system. */
+  /** Who did it, as far as the person may know; null for the system. */
   who: string | null;
 }
 
@@ -55,11 +49,17 @@ export interface LeadDetailView extends LeadListItem {
 
 export type ContactField = "phone" | "email";
 
-/** `reason` is a sentence for the person: why nothing was shown or saved. */
-export type Failed = { ok: false; reason: string };
+/** `reason` is a sentence for the person. `unconfirmed`: it may have happened. */
+export type Failed = { ok: false; reason: string; unconfirmed?: boolean };
 export type SaveResult = { ok: true } | Failed;
 export type RevealResult = { ok: true; value: string } | Failed;
-export type ExportResult = { ok: true; csv: string; people: number; fileName: string } | Failed;
+export type ExportResult =
+  { ok: true; csv: string; people: number; leads: number; fileName: string } | Failed;
+
+/** What an export is asked for: the filters on the screen, and the top bar's market. */
+export interface ExportRequest extends InboxFilters {
+  market: string | null;
+}
 
 export interface LeadActions {
   reveal: (leadId: string, field: ContactField) => Promise<RevealResult>;

@@ -5,10 +5,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { legacyLeads } from "./fake-stack/legacy-leads.mjs";
+import { newLeads } from "./fake-stack/new-leads.mjs";
 import { control, expectShell, proof, requestLog, signInFully, staffEmail } from "./helpers";
 
 const SALES = staffEmail("sales");
 const TOTAL = legacyLeads().length;
+const OLDER = "/leads?tab=older";
+const INBOX = "/leads?tab=inbox";
 const READ = "/rest/v1/rpc/admin_legacy_leads";
 
 const SCREENS = { phone: [390, 844], tablet: [768, 1024], desktop: [1440, 900] } as const;
@@ -21,6 +24,19 @@ const tab = (page: Page, name: string) =>
   page.getByRole("navigation", { name: "Leads sections" }).getByRole("link", { name });
 const showing = (page: Page, text: string) =>
   expect(page.getByRole("main").getByText(text, { exact: true })).toBeVisible();
+
+const LEAD = newLeads()[0]!;
+const LEADS_TOTAL = newLeads().length;
+const OPS = staffEmail("ops");
+
+/** Everything the browser is sent for the page: documents, in-app moves and the actions' answers. */
+function recordBodies(page: Page): () => Promise<string> {
+  const bodies: Promise<string>[] = [];
+  page.on("response", (res) => {
+    if (res.url().includes("/leads")) bodies.push(res.text().catch(() => ""));
+  });
+  return async () => (await Promise.all(bodies)).join("\n");
+}
 
 test.beforeEach(async () => {
   await control("reset");
@@ -35,7 +51,8 @@ test("the journey: sales reads the older leads, masked, filters them and turns t
   page.on("response", (res) => {
     if (res.url().includes("/leads")) bodies.push(res.text().catch(() => ""));
   });
-  await signInFully(page, SALES, "/leads");
+  await signInFully(page, SALES);
+  await page.goto(OLDER);
   await expectShell(page, "Fixture sales, Sales", "Leads");
   await expect(tab(page, "Older leads")).toHaveAttribute("aria-current", "page");
   await showing(page, `Showing 1–50 of ${TOTAL}`);
@@ -75,21 +92,9 @@ test("the journey: sales reads the older leads, masked, filters them and turns t
   }
 });
 
-test("the inbox says plainly that new leads aren't shown yet, and reads nothing", async ({
-  page,
-}) => {
-  await signInFully(page, SALES);
-  await page.goto("/leads?tab=inbox");
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(
-    "New leads aren't shown here yet",
-  );
-  expect((await requestLog()).filter((r) => r.path === READ)).toEqual([]);
-  await page.getByRole("link", { name: "See older leads" }).click();
-  await showing(page, `Showing 1–50 of ${TOTAL}`);
-});
-
 test("the chosen market doesn't filter older leads, and the page says why", async ({ page }) => {
-  await signInFully(page, SALES, "/leads");
+  await signInFully(page, SALES);
+  await page.goto(OLDER);
   await page.getByRole("button", { name: /^Market: / }).click();
   await page.getByRole("menuitemradio", { name: "QX" }).click();
   await expect(page.getByRole("main")).toHaveAttribute("data-market", "QX");
@@ -108,21 +113,26 @@ test("a role without the leads area never opens the page or reads a lead", async
 test("the kill path: admin_leads off, the page is its one line and no lead is read", async ({
   page,
 }) => {
-  await signInFully(page, SALES, "/leads");
+  await signInFully(page, SALES);
+  await page.goto(OLDER);
   await showing(page, `Showing 1–50 of ${TOTAL}`);
   const reads = async () => (await requestLog()).filter((r) => r.path === READ).length;
   const before = await reads();
   await control("leads-flag", { enabled: false });
-  await page.goto("/leads?tab=older");
-  await expect(page.getByText("Leads arrives in A9.")).toBeVisible();
-  await expect(page.getByText(/Fixture Person/)).toHaveCount(0);
+  const total = (await requestLog()).filter((r) => r.path.includes("/rpc/admin_")).length;
+  for (const path of [OLDER, INBOX, `${INBOX}&lead=${LEAD.id}`]) {
+    await page.goto(path);
+    await expect(page.getByText("Leads arrives in A9.")).toBeVisible();
+    await expect(page.getByText(/Fixture (Person|Lead)/)).toHaveCount(0);
+  }
   expect(await reads()).toBe(before);
+  expect((await requestLog()).filter((r) => r.path.includes("/rpc/admin_"))).toHaveLength(total);
 });
 
 test("empty, bad filters, and a failed read that works when tried again", async ({ page }) => {
   await signInFully(page, SALES);
   await control("legacy-leads", { mode: "empty" });
-  await page.goto("/leads");
+  await page.goto(OLDER);
   await expect(page.getByText("No older leads in these dates.")).toBeVisible();
 
   await control("legacy-leads", { mode: "ok" });
@@ -135,7 +145,7 @@ test("empty, bad filters, and a failed read that works when tried again", async 
 
   for (const mode of ["down", "unmasked"]) {
     await control("legacy-leads", { mode });
-    await page.goto("/leads");
+    await page.goto(OLDER);
     const alert = page.getByRole("main").getByRole("alert");
     await expect(alert).toContainText("Older leads couldn't be loaded.");
     await expect(page.getByText(/Fixture Person/)).toHaveCount(0);
@@ -149,7 +159,8 @@ test("empty, bad filters, and a failed read that works when tried again", async 
 for (const name of ["phone", "tablet", "desktop"] as const) {
   test(`${name}: nothing scrolls sideways and every target is 44 px`, async ({ page }) => {
     await page.setViewportSize(sized(name));
-    await signInFully(page, SALES, "/leads");
+    await signInFully(page, SALES);
+    await page.goto(OLDER);
     await showing(page, `Showing 1–50 of ${TOTAL}`);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth),
@@ -168,15 +179,9 @@ for (const name of ["phone", "tablet", "desktop"] as const) {
 }
 
 const STATES: { name: string; mode: string; path: string; ready: string }[] = [
-  { name: "older leads", mode: "ok", path: "/leads", ready: `Showing 1–50 of ${TOTAL}` },
-  { name: "none", mode: "empty", path: "/leads", ready: "No older leads in these dates." },
-  { name: "failed", mode: "down", path: "/leads", ready: "Older leads couldn't be loaded." },
-  {
-    name: "inbox",
-    mode: "ok",
-    path: "/leads?tab=inbox",
-    ready: "New leads aren't shown here yet",
-  },
+  { name: "older leads", mode: "ok", path: OLDER, ready: `Showing 1–50 of ${TOTAL}` },
+  { name: "none", mode: "empty", path: OLDER, ready: "No older leads in these dates." },
+  { name: "failed", mode: "down", path: OLDER, ready: "Older leads couldn't be loaded." },
 ];
 
 for (const scheme of ["light", "dark"] as const) {
@@ -203,7 +208,8 @@ for (const scheme of ["light", "dark"] as const) {
 
 test("reduced motion: nothing on the page moves", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await signInFully(page, SALES, "/leads");
+  await signInFully(page, SALES);
+  await page.goto(OLDER);
   await showing(page, `Showing 1–50 of ${TOTAL}`);
   const moving = await page.evaluate(() =>
     [...document.querySelectorAll("*")]
@@ -219,3 +225,187 @@ test("reduced motion: nothing on the page moves", async ({ page }) => {
   );
   expect(moving).toEqual([]);
 });
+
+// ------------------------------------------------------------------ the inbox
+test("the inbox: operations finds a lead, reveals the phone, notes and moves it on", async ({
+  page,
+}) => {
+  const sent = recordBodies(page);
+  await signInFully(page, OPS);
+  await page.goto("/leads");
+  await expect(tab(page, "Inbox")).toHaveAttribute("aria-current", "page");
+  await showing(page, `Showing 1–50 of ${LEADS_TOTAL}`);
+  await page.getByRole("link", { name: "Older", exact: true }).click();
+  await showing(page, `Showing 51–${LEADS_TOTAL} of ${LEADS_TOTAL}`);
+
+  await page.getByRole("combobox", { name: "Status" }).selectOption("new");
+  await page.getByRole("button", { name: "Show" }).click();
+  await expect(page).toHaveURL(/status=new/);
+  const fresh = newLeads().filter((l) => l.status === "new").length;
+  await showing(page, `Showing 1–${fresh} of ${fresh}`);
+
+  await page.getByRole("link", { name: LEAD.full_name }).click();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(LEAD.full_name);
+  await expect(page.getByText("+*******00", { exact: true })).toBeVisible();
+  // Until now nothing sent to the browser holds a stored phone or email.
+  const before = await sent();
+  expect(before).toContain(LEAD.full_name);
+  for (const l of newLeads()) {
+    expect(before).not.toContain(l.phone);
+    if (l.email) expect(before).not.toContain(l.email);
+  }
+
+  await page.getByRole("button", { name: /^Reveal phone/ }).click();
+  await expect(page.getByText(LEAD.phone, { exact: true })).toBeVisible();
+  expect(page.url()).not.toContain("999");
+  await page.getByRole("button", { name: "Hide phone" }).click();
+  await expect(page.getByText(LEAD.phone)).toHaveCount(0);
+
+  await page.getByRole("textbox", { name: "Note" }).fill("Asked for Saturday");
+  await page.getByRole("button", { name: "Save note" }).click();
+  await expect(page.getByText("Note saved.")).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Asked for Saturday" })).toBeVisible();
+  await page.getByRole("button", { name: "Mark contacted" }).click();
+  await expect(page.getByText("Marked contacted.")).toBeVisible();
+  await expect(page.getByText("Status changed from New to Contacted")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mark contacted" })).toHaveCount(0);
+
+  // Back to the list as it was filtered; the lead has left it.
+  await page.getByRole("link", { name: "← Leads" }).click();
+  await showing(page, `Showing 1–${fresh - 1} of ${fresh - 1}`);
+  const audit = (await control("audit")) as { action: string; after: unknown }[];
+  expect(audit.map((r) => [r.action, r.after])).toEqual([
+    ["lead.reveal_phone", { field: "phone" }],
+  ]);
+});
+
+test("the export says how many people first, and the file holds them", async ({ page }) => {
+  await signInFully(page, OPS);
+  await page.goto(`${INBOX}&type=quote`);
+  const quotes = newLeads().filter((l) => l.type === "quote").length;
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  await expect(page.getByText(`details of ${quotes} people, in ${quotes} leads`)).toBeVisible();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: `Export ${quotes} people` }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^leads-.*[.]csv$/);
+  const chunks: Buffer[] = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk as Buffer);
+  const csv = Buffer.concat(chunks).toString("utf8");
+  expect(csv.trim().split("\r\n")).toHaveLength(quotes + 1);
+  await expect(page.getByText(`Exported ${quotes} people.`, { exact: false })).toBeVisible();
+});
+
+test("the inbox follows the top bar's market", async ({ page }) => {
+  await signInFully(page, SALES);
+  await page.goto(INBOX);
+  await showing(page, `Showing 1–50 of ${LEADS_TOTAL}`);
+  await page.getByRole("button", { name: /^Market: / }).click();
+  await page.getByRole("menuitemradio", { name: "QX" }).click();
+  const inQx = newLeads().filter((l) => l.market_code === "QX").length;
+  await showing(page, `Showing 1–${inQx} of ${inQx}`);
+});
+
+test("sales reads the inbox and has nothing to press on a lead", async ({ page }) => {
+  await signInFully(page, SALES);
+  await page.goto(INBOX);
+  await showing(page, `Showing 1–50 of ${LEADS_TOTAL}`);
+  await expect(page.getByRole("button", { name: "Export CSV" })).toHaveCount(0);
+  await page.goto(`${INBOX}&lead=${newLeads()[1]!.id}`);
+  await expect(page.getByText("A note was added. Your role can't read it.")).toBeVisible();
+  await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+});
+
+test("admin-mutate not deployed: the inbox reads, and a change says it wasn't saved", async ({
+  page,
+}) => {
+  await control("admin-mutate", { mode: "missing" });
+  await signInFully(page, OPS);
+  await page.goto(`${INBOX}&lead=${LEAD.id}`);
+  await page.getByRole("button", { name: "Mark contacted" }).click();
+  await expect(page.getByText("Status not saved. This isn't switched on yet.")).toBeVisible();
+  await page.getByRole("button", { name: /^Reveal phone/ }).click();
+  await expect(page.getByText("Not shown. This isn't switched on yet.")).toBeVisible();
+});
+
+test("the inbox's other answers: no functions yet, none, failed, no such lead", async ({
+  page,
+}) => {
+  await signInFully(page, SALES);
+  await control("new-leads", { mode: "missing" });
+  await page.goto(INBOX);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+    "New leads aren't shown here yet",
+  );
+  await page.getByRole("link", { name: "See older leads" }).click();
+  await showing(page, `Showing 1–50 of ${TOTAL}`);
+  for (const mode of ["down", "unmasked"]) {
+    await control("new-leads", { mode });
+    await page.goto(INBOX);
+    const alert = page.getByRole("main").getByRole("alert");
+    await expect(alert).toContainText("Leads couldn't be loaded.");
+    await expect(page.getByText(/Fixture Lead/)).toHaveCount(0);
+    await control("new-leads", { mode: "ok" });
+    await alert.getByRole("link", { name: "Try again" }).click();
+    await showing(page, `Showing 1–50 of ${LEADS_TOTAL}`);
+  }
+  await page.goto(`${INBOX}&lead=00000000-0000-4000-8000-00000000ffff`);
+  await expect(page.getByText("There's no such lead.")).toBeVisible();
+  await page.goto(`${INBOX}&from=2026-02-30&to=2026-03-01`);
+  await expect(page.getByText(/Those dates can't be used/)).toBeVisible();
+  await control("new-leads", { mode: "empty" });
+  await page.goto(INBOX);
+  await expect(page.getByText("No new leads yet.")).toBeVisible();
+  await expect(page.getByText(/configurators are under Older leads/)).toBeVisible();
+  await proof(page, "inbox-empty");
+  await page.goto(`${INBOX}&type=quote`);
+  await expect(page.getByText("No leads match these filters.")).toBeVisible();
+});
+
+const INBOX_SCREENS = [
+  { name: "list", path: INBOX, ready: `Showing 1–50 of ${LEADS_TOTAL}` },
+  { name: "lead", path: `${INBOX}&lead=${LEAD.id}`, ready: "Timeline" },
+];
+for (const scheme of ["light", "dark"] as const) {
+  for (const screen of INBOX_SCREENS) {
+    test(`the inbox's ${screen.name}, ${scheme}: axe, fits, 44 px targets, still`, async ({
+      page,
+    }) => {
+      test.slow();
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      await signInFully(page, OPS);
+      for (const size of ["phone", "tablet", "desktop"] as const) {
+        await page.setViewportSize(sized(size));
+        await page.goto(screen.path);
+        await showing(page, screen.ready);
+        await proof(page, `inbox-${screen.name}-${size}-${scheme}`);
+        const { violations } = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+          .analyze();
+        expect(violations.map((v) => `${size} ${v.id}: ${v.nodes[0]?.target}`)).toEqual([]);
+        const problems = await page.evaluate(() => {
+          const lasts = (v: string) => v.split(",").some((d) => parseFloat(d) > 0);
+          const small = [
+            ...document.querySelectorAll(
+              "main a[href], main button, main input:not([type=hidden]), main select, main textarea",
+            ),
+          ]
+            .map((el) => [el.textContent, el.getBoundingClientRect()] as const)
+            .filter(([, b]) => b.width > 0 && (b.width < 44 || b.height < 44))
+            .map(([text, b]) => `${text} ${b.width}x${b.height}`);
+          const moving = [...document.querySelectorAll("*")]
+            .map((el) => getComputedStyle(el))
+            .filter((s) => s.transitionProperty !== "none" && lasts(s.transitionDuration));
+          return [
+            ...small,
+            ...(moving.length > 0 ? ["something moves"] : []),
+            ...(document.documentElement.scrollWidth > window.innerWidth ? ["overflows"] : []),
+          ];
+        });
+        expect(problems, size).toEqual([]);
+      }
+    });
+  }
+}

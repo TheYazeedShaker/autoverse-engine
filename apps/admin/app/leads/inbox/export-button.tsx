@@ -1,8 +1,9 @@
 "use client";
 
 import { Button } from "@autoverse/ui";
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
-import { inboxCopy } from "./copy";
+import { failureCopy, inboxCopy } from "./copy";
 import type { ExportResult } from "./types";
 
 // The export (A9): first how many people the file will hold, then the file. The server builds it,
@@ -12,9 +13,11 @@ const copy = inboxCopy.export;
 
 export function ExportButton({
   people,
+  leads,
   onExport,
 }: {
   people: number;
+  leads: number;
   onExport: () => Promise<ExportResult>;
 }) {
   const [asking, setAsking] = useState(false);
@@ -26,12 +29,16 @@ export function ExportButton({
       let result: ExportResult;
       try {
         result = await onExport();
-      } catch {
-        result = { ok: false, reason: "" };
+      } catch (err) {
+        unstable_rethrow(err); // a redirect (signed out) is Next's to follow
+        result = { ok: false, reason: failureCopy.unconfirmed, unconfirmed: true };
       }
       setAsking(false);
       if (!result.ok) {
-        setMessage({ ok: false, text: `${copy.failed} ${result.reason}`.trim() });
+        setMessage({
+          ok: false,
+          text: result.unconfirmed ? result.reason : `${copy.failed} ${result.reason}`,
+        });
         return;
       }
       const url = URL.createObjectURL(new Blob([result.csv], { type: "text/csv;charset=utf-8" }));
@@ -51,7 +58,7 @@ export function ExportButton({
           aria-label={copy.open}
           className="admin-card border-admin-line text-dense flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3"
         >
-          <p>{copy.ask(people)}</p>
+          <p>{copy.ask(people, leads)}</p>
           <Button size="sm" className="min-h-11" loading={pending} onClick={run} autoFocus>
             {copy.confirm(people)}
           </Button>

@@ -44,7 +44,7 @@ function today(now: Date): string {
 }
 
 /** A real calendar date the read accepts, as a UTC day number; null for anything else. */
-function dayNumber(value: string): number | null {
+export function dayNumber(value: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < "2000-01-01" || value > "2100-12-31")
     return null;
   const time = Date.parse(`${value}T00:00:00Z`);
