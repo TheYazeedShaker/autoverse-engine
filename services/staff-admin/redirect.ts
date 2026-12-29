@@ -1,5 +1,5 @@
-// STAFF_INVITE_REDIRECT: where the invite email's link lands, the admin's set-password page. It
-// must be an absolute https URL (http only for localhost) on one of the admin's own origins
+// STAFF_INVITE_REDIRECT: where the invite email's link lands, the admin's /welcome page. It signs
+// nobody in: Auth puts the invite's session in the address, and that page drops it. It must be an absolute https URL (http only for localhost) on one of the admin's own origins
 // (ADMIN_ORIGINS), so a typo can never send a new staff member's sign-in link to another site.
 // Anything else is a deploy mistake: the function answers 503 until it is fixed.
 

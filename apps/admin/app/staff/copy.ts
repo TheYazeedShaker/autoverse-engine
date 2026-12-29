@@ -37,7 +37,8 @@ export const usersCopy = {
 
 export const inviteCopy = {
   title: "Invite user",
-  description: "They get an email with a link to set a password, then set up two-step sign-in.",
+  description:
+    "They get an email that brings them here to sign in, set up two-step sign-in and choose a password.",
   name: "Name",
   email: "Work email",
   role: "Role",

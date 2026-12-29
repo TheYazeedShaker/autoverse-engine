@@ -47,6 +47,7 @@ export const PUBLIC_PATHS = [
   "/signed-out",
   "/no-access",
   "/link-expired",
+  "/welcome",
   "/too-many-attempts",
   "/went-wrong",
 ] as const;

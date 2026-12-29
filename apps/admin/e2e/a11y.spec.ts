@@ -25,6 +25,7 @@ const SCREENS: Screen[] = [
       await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
     },
   },
+  { name: "invite landing", open: at("/welcome") },
   { name: "email link", open: at("/sign-in/link") },
   {
     name: "email link, sent",

@@ -45,7 +45,7 @@ export interface StaffAdminDeps {
   /** The publishable (anon) key: PostgREST's `apikey`, sent with the caller's own JWT. */
   anonKey: string;
   allowedOrigins: readonly string[];
-  /** Where the invite email's link lands: the admin's set-password page (STAFF_INVITE_REDIRECT). */
+  /** Where the invite email's link lands: the admin's /welcome page (STAFF_INVITE_REDIRECT). */
   inviteRedirect: string;
   fetch: typeof fetch;
   /**

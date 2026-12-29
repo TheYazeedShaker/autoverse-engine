@@ -61,6 +61,12 @@ stays valid until it expires (Auth's JWT expiry); after a switch-off it can't pa
 because every helper checks `active`. After a TOTP reset, an access token issued before it can be
 used until it expires, but can't be refreshed.
 
+**What opening an invite does.** Auth's own link confirms the account and signs it in, so
+`last_sign_in_at` is set there and then: "pending" means the invite hasn't been opened (by the person,
+or by a mail scanner that follows links). From then on `resend` is refused, and isn't needed: the
+person asks for a sign-in link on the admin instead. The session Auth makes goes to `/welcome` in the
+address, which drops it; Auth ends it when the person's two-step sign-in is first verified.
+
 ## Audit
 
 Every action writes one `ops.audit_log` row through `app_auth.staff_admin_audit`: action
@@ -114,11 +120,16 @@ the second, `change_role` answers 500 and changes nothing; the rest works). Env 
 
 - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`: provided by the platform.
 - `ADMIN_ORIGINS`: the admin's exact origin(s), comma-separated. No wildcard.
-- `STAFF_INVITE_REDIRECT`: the admin's set-password page, a full `https://` URL on one of those
-  origins. Also add it to Auth's allowed redirect URLs (Authentication → URL Configuration).
+- `STAFF_INVITE_REDIRECT`: the admin's `/welcome` page, a full `https://` URL on one of those
+  origins. Never `/set-password`: an invite signs nobody in to the admin, so that page would send
+  them to a sign-in screen they have no password for. Also add it to Auth's allowed redirect URLs,
+  exactly, with the callback's (`docs/runbooks/admin-sign-in.md`, "Hosted Auth settings"): Auth sends
+  an address that isn't on the list to the project's Site URL instead.
+
+The production admin:
 
 ```sh
-supabase secrets set ADMIN_ORIGINS=<the admin's origin(s)> STAFF_INVITE_REDIRECT=<the set-password page URL>
+supabase secrets set ADMIN_ORIGINS=https://nmesis-admin.vercel.app STAFF_INVITE_REDIRECT=https://nmesis-admin.vercel.app/welcome
 supabase functions deploy staff-admin
 ```
 

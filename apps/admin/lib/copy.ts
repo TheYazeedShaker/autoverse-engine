@@ -83,6 +83,19 @@ export const linkCopy = {
   fillEmail: "Enter your email.",
 } as const;
 
+/** Where an invite lands (/welcome). */
+export const welcomeCopy = {
+  title: "Your admin account is ready",
+  subtitle: "Three short steps and you're in. Use the email your invite came to.",
+  steps: [
+    "Ask for a sign-in link, and open it in this browser.",
+    "Set up two-step sign-in with an authenticator app.",
+    "Choose a password.",
+  ],
+  action: "Email me a sign-in link",
+  help: "If no email comes in a few minutes, ask the owner who invited you to send the invite again.",
+} as const;
+
 export const forgotCopy = {
   title: "Forgot password",
   subtitle: "We'll email you a link to set a new password.",

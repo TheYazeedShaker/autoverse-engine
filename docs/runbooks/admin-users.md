@@ -59,6 +59,10 @@ Alert, with the other log alerts once the log drain is live: `staff_admin_call` 
 no emails, no last activity, no role change (and it says so), "Resend invite" offered to everyone who
 is on, and the role table from the copy in `role-access-data.ts`.
 
+"Invite pending" means the invite hasn't been opened: Auth counts opening it as the first sign-in, also
+when the person stops there. `STAFF_INVITE_REDIRECT` must be the admin's `/welcome` page: what a new
+person goes through, and what to do when they get stuck, is in `admin-sign-in.md`, "New staff".
+
 "Last active" is the last sign-in, or a later refresh of a session they still have, in any Nmesis
 product they use with that account.
 

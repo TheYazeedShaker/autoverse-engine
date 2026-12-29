@@ -560,6 +560,8 @@ export function createFakeStack() {
     if (p === "/auth/v1/verify" && m === "GET") {
       const link = state.links.get(url.searchParams.get("token") ?? "");
       const redirectTo = url.searchParams.get("redirect_to") || state.url;
+      if (link?.type === "invite" && (link.expired || link.used))
+        return redirect(res, `${redirectTo}#error=access_denied&error_code=otp_expired&sb=`);
       if (!link || link.expired || link.used) {
         return redirect(
           res,
@@ -571,6 +573,21 @@ export function createFakeStack() {
         );
       }
       link.used = true;
+      if (link.type === "invite") {
+        // No PKCE for an invite: Auth confirms the account, signs it in (so last_sign_in_at is set and
+        // it is pending no more) and puts the session in the fragment (its verify.go and
+        // tokens/service.go, AsRedirectURL).
+        const account = state.accounts.get(link.userId);
+        account.pending = false;
+        const { access_token, refresh_token } = issueSession(account, "aal1", ["otp"]);
+        const session = new URLSearchParams({
+          access_token,
+          refresh_token,
+          type: "invite",
+          sb: "",
+        });
+        return redirect(res, `${link.redirectTo}#${session}`);
+      }
       const code = randomUUID();
       state.codes.set(code, {
         userId: link.userId,
@@ -612,7 +629,13 @@ export function createFakeStack() {
       return res.end(await answer.text());
     }
     if (p === "/auth/v1/invite" || p.startsWith("/auth/v1/admin/")) {
-      const answer = staffAdmin.auth(m, p, req.headers.apikey, m === "POST" ? await body(req) : {});
+      const answer = staffAdmin.auth(
+        m,
+        p,
+        req.headers.apikey,
+        m === "POST" ? await body(req) : {},
+        (account) => makeLink(account, "invite", url.searchParams.get("redirect_to")),
+      );
       if (answer) return send(res, answer.status, answer.body);
     }
 

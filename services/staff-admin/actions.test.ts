@@ -135,18 +135,18 @@ describe("change_role", () => {
 describe("STAFF_INVITE_REDIRECT", () => {
   const origins = ["https://admin.example.test", "http://localhost:3002"];
   it("must be an absolute URL on one of the admin's origins", () => {
-    expect(inviteRedirectFor("https://admin.example.test/set-password", origins)).toBe(
-      "https://admin.example.test/set-password",
+    expect(inviteRedirectFor("https://admin.example.test/welcome", origins)).toBe(
+      "https://admin.example.test/welcome",
     );
-    expect(inviteRedirectFor("http://localhost:3002/set-password", origins)).toBe(
-      "http://localhost:3002/set-password",
+    expect(inviteRedirectFor("http://localhost:3002/welcome", origins)).toBe(
+      "http://localhost:3002/welcome",
     );
     for (const bad of [
       undefined,
       "",
-      "/set-password",
-      "https://evil.example.test/set-password",
-      "http://admin.example.test/set-password",
+      "/welcome",
+      "https://evil.example.test/welcome",
+      "http://admin.example.test/welcome",
       "https://user:pw@admin.example.test/x",
       "https://admin.example.test/x#frag",
       "javascript:alert(1)",
