@@ -1,169 +1,225 @@
-// A6's Overview in a real browser, against the built admin and the contract fake: the figures, a role
-// with fewer, the kill path, a refresh, the failure and empty states, the layout at 390, 768 and
-// 1440 px, and axe in both themes. Fixture figures only.
+// A6's Overview in a real browser, against the built admin and the contract fake: the list for each
+// role, an owner looking at another's, the figures and the market, the kill path, a refresh, the failure
+// and empty states, the layout at 390, 768 and 1440 px, and axe in both themes. Fixture figures only.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { FIXTURE_LEAD_NAME } from "./fake-stack/fixtures.mjs";
+import { legacyLeads } from "./fake-stack/legacy-leads.mjs";
+import { newLeads } from "./fake-stack/new-leads.mjs";
 import { control, expectShell, proof, requestLog, signInFully, staffEmail } from "./helpers";
 
-const OPS = staffEmail("ops");
-const figures = (page: Page) => page.getByRole("region", { name: "Today's figures" });
+const [OPS, OWNER, SALES] = [staffEmail("ops"), staffEmail("superadmin"), staffEmail("sales")];
+const region = (page: Page, name: string) => page.getByRole("region", { name });
+const list = (page: Page) => region(page, "Your list");
+const figures = (page: Page) => region(page, "Summary");
 const terms = (page: Page) => figures(page).getByRole("term");
-const alerts = (page: Page) => page.getByRole("region", { name: "Alerts" });
-const activity = (page: Page) => page.getByRole("region", { name: "Recent activity" });
-const reads = async () => (await requestLog()).filter((r) => r.path.includes("/rpc/admin_")).length;
+const alerts = (page: Page) => region(page, "Alerts");
+const changed = (page: Page) => region(page, "What changed");
+const calls = async () => (await requestLog()).filter((r) => r.path.includes("/rpc/admin_"));
+const WAITING = [...newLeads(), ...legacyLeads()].filter((l) => l.status === "new").length;
+const inList = (page: Page, title: string) => list(page).getByRole("link", { name: title });
 
 test.beforeEach(async () => {
   await control("reset");
   await control("overview", { enabled: true });
-  await control("cars", { mode: "figures" });
+  for (const page of ["leads-flag", "analytics", "clients", "changes-flag"])
+    await control(page, { enabled: true });
+  await control("cars", { enabled: true, mode: "figures" });
 });
 
-test("the journey: sign in, today's figures, a market, a refresh", async ({ page }) => {
-  await signInFully(page, OPS);
-  await expectShell(page, "Fixture ops, Operations");
-  await expect(terms(page)).toHaveText([
-    "Used today",
-    "Leads today",
-    "Opened today",
-    "Sessions today",
-  ]);
-  await expect(figures(page).getByText("1,234")).toBeVisible();
-  await expect(figures(page).getByText("2 models · 7-day average 280")).toBeVisible();
-  await expect(page.getByText(/arrives in/)).toHaveCount(0);
-  await expect(alerts(page).getByRole("listitem")).toHaveCount(4);
-  await expect(alerts(page).getByText("2 unread")).toBeVisible();
-  await expect(activity(page).getByRole("row")).toHaveCount(4); // the head, and three areas ops reads
-  await expect(activity(page).getByText("Deleted a brand")).toBeVisible();
-  // No data yet: hidden, never an empty section (D11).
-  for (const name of ["Pipeline snapshot", "Approvals queue"])
-    await expect(page.getByText(name)).toHaveCount(0);
-
-  await page.getByRole("button", { name: /^Market: / }).click();
-  await page.getByRole("menuitemradio", { name: "QY" }).click();
-  await expect(page.getByText("where each car is sold couldn't be read")).toHaveCount(0);
-  await expect(page.getByText("Only cars sold in QY.")).toBeVisible();
-  await expect(figures(page).getByText("134")).toBeVisible();
-  await expect(figures(page).getByText("1,234")).toHaveCount(0);
-
-  // Nothing is read again until the button is pressed; then the page says what is true now.
-  const before = await reads();
-  await control("overview", { figures: "empty" });
-  await page.waitForTimeout(1500);
-  expect(await reads()).toBe(before);
-  await page.getByRole("button", { name: "Refresh" }).click();
-  await expect(figures(page).getByText("No figures yet today").first()).toBeVisible();
-  expect(await reads()).toBeGreaterThan(before);
-});
-
-test("names open the Catalogue only for who can open it, once it is switched on", async ({
+test("operations: what needs doing, each line on to its page, then the figures", async ({
   page,
 }) => {
   await signInFully(page, OPS);
+  await expectShell(page, "Fixture ops, Operations");
+  await expect(page.getByText(/^\d things need you today$/)).toBeVisible();
+  await expect(inList(page, "Leads waiting for a first call")).toContainText(String(WAITING));
+  await expect(inList(page, "Leads waiting for a first call")).toContainText("The longest: ");
+  await expect(inList(page, "Trials with no end date")).toContainText("Open Trial Cars");
+  await expect(terms(page)).toHaveText([
+    "People who used a configurator",
+    "Configurators working",
+    "New leads",
+    "Alerts",
+  ]);
+  await expect(region(page, "Most used cars, 30 days").getByRole("listitem")).toHaveCount(6);
   await expect(alerts(page).getByRole("listitem")).toHaveCount(4);
-  await expect(page.locator('main a[href^="/catalogue"]')).toHaveCount(0);
-  await control("cars", { enabled: true });
-  await page.reload();
-  await expect(alerts(page).getByRole("link", { name: "Fixture One M1" })).toHaveAttribute(
-    "href",
-    /^\/catalogue\?car=/,
-  );
-  await expect(activity(page).getByRole("link", { name: "Fixture One · M1" })).toHaveAttribute(
-    "href",
-    /^\/catalogue\?car=/,
-  );
-  await page.context().clearCookies();
-  await signInFully(page, staffEmail("finance"));
-  await expect(activity(page).getByRole("row")).toHaveCount(2);
-  await expect(page.locator('main a[href^="/catalogue"]')).toHaveCount(0);
+  await expect(changed(page).getByText("Deleted a brand")).toBeVisible();
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+  // Whoever is waiting is not named here.
+  expect(await page.content()).not.toMatch(/Fixture (Person|Lead) \d/);
+
+  // Each opens the page with only what it counted.
+  const trials = inList(page, "Trials with no end date");
+  await expect(trials).toHaveAttribute("href", "/clients?show=open-trial");
+  await expect(trials).toContainText("2");
+  await trials.click();
+  await expect(page.getByText("Only trials with no end date.")).toBeVisible();
+  await expect(region(page, "Clients").getByRole("table").getByRole("row")).toHaveCount(3);
+  await page.goBack();
+  await inList(page, "Leads waiting for a first call").click();
+  await expect(page).toHaveURL(/\/leads\?status=new$/);
+  await expect(page.getByText(`Showing 1–${WAITING} of ${WAITING}`)).toBeVisible();
 });
 
-test("a role gets only its own figures, in the response too", async ({ page }) => {
-  await signInFully(page, staffEmail("finance"));
-  await expect(terms(page)).toHaveText(["Used today", "Opened today", "Sessions today"]);
-  expect(await page.content()).not.toContain("Leads today");
-  expect((await requestLog()).some((r) => r.path.endsWith("/admin_legacy_leads"))).toBe(false);
-});
-
-test("a role with none is told so, and no lead's name ever reaches a page", async ({ page }) => {
-  await signInFully(page, staffEmail("hr"));
-  await expect(page.getByText("Your role has no figures on this page.")).toBeVisible();
-  await page.context().clearCookies();
+test("the figures and the list follow the market, and are read again only when asked", async ({
+  page,
+}) => {
   await signInFully(page, OPS);
-  await expect(terms(page)).toHaveCount(4);
-  expect(await page.content()).not.toContain(FIXTURE_LEAD_NAME);
-});
+  const used = figures(page).locator("dl").first().getByRole("definition").first();
+  await expect(used).toHaveText(/^[\d,]+$/);
+  const every = await used.textContent();
+  await page.getByRole("button", { name: /^Market: / }).click();
+  await page.getByRole("menuitemradio", { name: "QY" }).click();
+  await expect(page.getByText(/^Only what is in QY/)).toBeVisible();
+  await expect(used).not.toHaveText(every ?? "");
+  await expect(region(page, "Most used cars, 30 days")).not.toContainText("Alpha One");
 
-test("figures that fail say so, and a refresh brings them back", async ({ page }) => {
-  await control("overview", { figures: "down" });
-  await signInFully(page, OPS);
-  await expect(page.getByText("Some figures couldn't be loaded.")).toBeVisible();
-  await expect(figures(page).getByText("Couldn't be loaded")).toHaveCount(4);
-  await proof(page, "overview-1280-failed");
-  await control("overview", { figures: "normal" });
+  const before = (await calls()).length;
+  await control("new-leads", { mode: "empty" });
+  await control("legacy-leads", { mode: "empty" });
+  await page.waitForTimeout(1500);
+  expect((await calls()).length).toBe(before);
   await page.getByRole("button", { name: "Refresh" }).click();
-  await expect(figures(page).getByText("1,234")).toBeVisible();
+  await expect(inList(page, "Leads waiting for a first call")).toHaveCount(0);
+  expect((await calls()).length).toBeGreaterThan(before);
 });
 
-test("alerts and activity follow the role: words withheld stay out of the response", async ({
+test("an owner sees the page as another role; nobody else can", async ({ page }) => {
+  await signInFully(page, OWNER);
+  await expect(inList(page, "Trials with no end date")).toBeVisible();
+  await page.getByRole("combobox", { name: "See this page as" }).selectOption("Sales");
+  await page.getByRole("button", { name: "Show", exact: true }).click();
+  await expect(page).toHaveURL(/as=sales/);
+  const theirs = region(page, "The list for Sales");
+  await expect(theirs.getByRole("link", { name: "Leads waiting" })).toBeVisible();
+  await expect(theirs.getByRole("link", { name: "Trials with no end date" })).toHaveCount(0);
+  // The list only: the page is still the owner's.
+  await expect(terms(page)).toHaveCount(4);
+
+  await page.context().clearCookies();
+  await signInFully(page, staffEmail("finance"));
+  await page.goto("/?as=superadmin");
+  await expect(inList(page, "Trials with no end date")).toBeVisible();
+  await expect(page.getByText(/Leads waiting/)).toHaveCount(0);
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+});
+
+test("tech: unprotected pictures and websites to check, each opening only those", async ({
+  page,
+}) => {
+  await control("cars", { mode: "normal" });
+  await control("live", { distribution: true, protection: true });
+  await signInFully(page, staffEmail("tech"));
+  const pictures = inList(page, "Configurators with unprotected pictures");
+  await expect(pictures).toContainText("2");
+  await expect(pictures).toHaveAttribute("href", "/protection?view=cars&show=no");
+  await expect(inList(page, "Website to check")).toContainText("news.stranger");
+  await inList(page, "Website to check").click();
+  await expect(page).toHaveURL(/\/distribution\?show=new$/);
+  await control("live", { mode: "down" });
+  await page.goBack();
+  await page.reload();
+  await expect(list(page).getByRole("status")).toContainText("Protection, Where it's shown.");
+});
+
+test("finance: contracts only, no lead or car asked for, and why the market can't be followed", async ({
+  page,
+}) => {
+  await signInFully(page, staffEmail("finance"));
+  await expect(inList(page, "Trials with no end date")).toBeVisible();
+  await expect(terms(page)).toHaveText(["People who used a configurator"]);
+  await expect(page.locator('main a[href^="/catalogue"]')).toHaveCount(0);
+  const asked = (await calls()).map((r) => r.path.split("/rpc/")[1]);
+  for (const read of [
+    "admin_leads",
+    "admin_legacy_leads",
+    "admin_catalogue_cars",
+    "admin_ops_uptime",
+  ])
+    expect(asked).not.toContain(read);
+  await page.getByRole("button", { name: /^Market: / }).click();
+  await page.getByRole("menuitemradio", { name: "QY" }).click();
+  await expect(page.getByText(/isn't shown to your role yet/)).toBeVisible();
+  // Its own read of each car's market is there: the page follows the market, still with no way in.
+  await control("analytics", { cars: "normal" });
+  await page.reload();
+  await expect(page.getByText(/^Only what is in/)).toBeVisible();
+  await expect(page.getByText(/isn't shown to your role yet/)).toHaveCount(0);
+  await expect(page.getByRole("main").locator('a[href^="/catalogue"]')).toHaveCount(0);
+});
+
+test("a role with no list and no figures is told so", async ({ page }) => {
+  await signInFully(page, staffEmail("hr"));
+  await expect(list(page)).toContainText("There is no list for this role yet.");
+  await expect(page.getByText("Your role has no figures on this page.")).toBeVisible();
+});
+
+test("a page that is switched off gives no line, no figure and no read", async ({ page }) => {
+  await control("leads-flag", { enabled: false });
+  await signInFully(page, SALES);
+  await expect(list(page).getByRole("listitem").first()).toBeVisible();
+  await expect(inList(page, "Leads waiting for a first call")).toHaveCount(0);
+  await expect(terms(page)).toHaveText(["People who used a configurator"]);
+  expect((await calls()).filter((r) => /leads$/.test(r.path))).toEqual([]);
+});
+
+test("what can't be read says so, and a refresh brings it back", async ({ page }) => {
+  await control("legacy-leads", { mode: "down" });
+  await control("clients", { mode: "down" });
+  await control("analytics", { mode: "down" });
+  await signInFully(page, SALES);
+  await expect(list(page).getByRole("status")).toContainText("not on the list: Leads, Clients.");
+  await expect(figures(page).getByText("Couldn't be loaded")).toHaveCount(2);
+  await proof(page, "overview-1280-failed");
+  for (const source of ["legacy-leads", "clients", "analytics"])
+    await control(source, { mode: source === "legacy-leads" ? "ok" : "normal" });
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(inList(page, "Leads waiting for a first call")).toBeVisible();
+  await expect(page.getByText(/Couldn't be/)).toHaveCount(0);
+});
+
+test("alerts and changes follow the role: words withheld stay out of the response", async ({
   page,
 }) => {
   await signInFully(page, OPS);
   await expect(alerts(page).getByText("AWS spend has passed 80%")).toBeVisible();
-  await expect(activity(page)).toBeVisible();
+  await expect(changed(page)).toBeVisible();
+  await expect(alerts(page).getByRole("link", { name: "Fixture One M1" })).toHaveAttribute(
+    "href",
+    /^\/catalogue\?car=/,
+  );
   const html = await page.content();
   for (const secret of ["812.40", "Fixture Old Hand", "read only · leads"])
     expect(html).not.toContain(secret);
   await page.context().clearCookies();
   await signInFully(page, staffEmail("finance"));
-  await expect(activity(page)).toBeVisible();
+  await expect(changed(page)).toBeVisible();
   await expect(alerts(page)).toHaveCount(0);
   await page.context().clearCookies();
-  await signInFully(page, staffEmail("superadmin"));
+  await signInFully(page, OWNER);
   await expect(alerts(page).getByText("USD 812.40")).toBeVisible();
-  await expect(
-    activity(page).getByRole("cell", { name: "Fixture Old Hand", exact: true }),
-  ).toBeVisible();
+  await expect(changed(page).getByText("Fixture Old Hand")).toBeVisible();
 });
 
-test("without the database's functions neither section appears, and the figures work", async ({
-  page,
-}) => {
-  await control("overview", { sections: "missing" });
-  await signInFully(page, OPS);
-  await expect(figures(page).getByText("1,234")).toBeVisible();
-  await expect(page.getByText("Loading alerts and activity…")).toHaveCount(0);
-  await expect(page.getByRole("region")).toHaveCount(1);
-  await expect(page.getByText(/couldn't be loaded/)).toHaveCount(0);
-});
-
-test("the sections fail and load on their own, and say when there is nothing", async ({ page }) => {
+test("the alerts and changes load, fail and are missing on their own", async ({ page }) => {
   await control("overview", { sections: "down" });
   await signInFully(page, OPS);
-  await expect(figures(page).getByText("1,234")).toBeVisible();
+  await expect(terms(page)).toHaveCount(4);
   await expect(alerts(page).getByText("Alerts couldn't be loaded.")).toBeVisible();
-  await expect(activity(page).getByText("Recent activity couldn't be loaded.")).toBeVisible();
+  await expect(changed(page).getByText("The latest changes couldn't be loaded.")).toBeVisible();
   await control("overview", { sections: "empty" });
   await page.getByRole("button", { name: "Refresh" }).click();
   await expect(alerts(page).getByText("No alerts.")).toBeVisible();
-  await expect(activity(page).getByText("No changes you can see yet.")).toBeVisible();
+  await expect(figures(page).getByText("Nothing is down")).toBeVisible();
+  await control("overview", { sections: "missing" });
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(alerts(page)).toHaveCount(0);
+  await expect(changed(page)).toHaveCount(0);
+  await expect(terms(page)).toHaveCount(3);
   await control("overview", { sections: "slow" });
   await page.reload({ waitUntil: "commit" });
-  await expect(page.getByText("Loading alerts and activity…")).toBeVisible();
-  await expect(figures(page).getByText("1,234")).toBeVisible();
+  await expect(page.getByText("Loading alerts and changes…")).toBeVisible();
   await expect(alerts(page).getByRole("listitem")).toHaveCount(4);
-});
-
-test("while the figures load, the page is there and says so", async ({ page }) => {
-  await signInFully(page, OPS);
-  await expect(terms(page)).toHaveCount(4);
-  await control("overview", { figures: "slow" });
-  await page.reload({ waitUntil: "commit" });
-  await expect(page.getByText("Loading today's figures…")).toBeAttached();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Overview");
-  await proof(page, "overview-1280-loading");
-  await expect(terms(page)).toHaveCount(4);
-  await expect(page.getByText("Loading today's figures…")).toHaveCount(0);
 });
 
 test("the kill path: admin_overview off, the home is the shell with its one line", async ({
@@ -171,18 +227,19 @@ test("the kill path: admin_overview off, the home is the shell with its one line
 }) => {
   await signInFully(page, OPS);
   await expect(terms(page)).toHaveCount(4);
+  await expect(alerts(page).getByRole("listitem")).toHaveCount(4);
   await control("overview", { enabled: false });
-  const before = await reads();
+  const before = (await calls()).length;
   await page.reload();
   await expectShell(page, "Fixture ops, Operations");
   await expect(page.getByText("Overview arrives in A6.")).toBeVisible();
   await expect(figures(page)).toHaveCount(0);
-  expect(await reads()).toBe(before);
+  expect((await calls()).length).toBe(before);
 });
 
 for (const [width, height, columns] of [
   [390, 844, 1],
-  [768, 1024, 2],
+  [768, 1024, 3],
   [1440, 900, 4],
 ] as const) {
   for (const colorScheme of ["light", "dark"] as const) {
@@ -193,9 +250,9 @@ for (const [width, height, columns] of [
         page,
       }) => {
         await page.emulateMedia({ reducedMotion: "reduce", colorScheme });
-        await control("cars", { enabled: true });
         await signInFully(page, staffEmail("superadmin"));
         await expect(terms(page)).toHaveCount(4);
+        await expect(list(page).getByRole("link").first()).toBeVisible();
         await expect(alerts(page).getByRole("listitem")).toHaveCount(4);
         const cards = await figures(page)
           .locator("dl")
@@ -204,11 +261,13 @@ for (const [width, height, columns] of [
         const layout = await page.evaluate(() => ({
           overflows: document.documentElement.scrollWidth > window.innerWidth,
           // A name drawn for the phone isn't drawn on a desktop, and the other way round.
-          small: [...document.querySelectorAll("main button, main a")].flatMap((el) => {
-            const box = el.getBoundingClientRect();
-            const shown = box.width > 0 && box.height > 0;
-            return shown && (box.width < 44 || box.height < 44) ? [el.textContent] : [];
-          }),
+          small: [...document.querySelectorAll("main button, main a, main select")].flatMap(
+            (el) => {
+              const box = el.getBoundingClientRect();
+              const shown = box.width > 0 && box.height > 0;
+              return shown && (box.width < 44 || box.height < 44) ? [el.textContent] : [];
+            },
+          ),
           moving: document.getAnimations().length,
         }));
         expect(layout).toEqual({ overflows: false, small: [], moving: 0 });

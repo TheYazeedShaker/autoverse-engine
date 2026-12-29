@@ -98,6 +98,12 @@ export {
   READ_RPC_MAX_DAYS,
 } from "./database.read-rpcs.types";
 export type {
+  BrochurePart,
+  BrochureRow,
+  BrochuresReadFunctions,
+  BrochureState,
+} from "./database.brochures-read.types";
+export type {
   CatalogueImport,
   CatalogueImportStaffFunctions,
   CatalogueImportStatus,
@@ -112,10 +118,13 @@ export type {
   CataloguePicture,
   CataloguePrice,
   CatalogueReadFunctions,
+  CatalogueSide,
+  CatalogueSides,
   CatalogueSpecRow,
   CatalogueSpecTab,
   CatalogueStats,
   CatalogueTrim,
+  CatalogueTrimPrice,
 } from "./database.catalogue-reads.types";
 export type {
   AccountsCurrency,

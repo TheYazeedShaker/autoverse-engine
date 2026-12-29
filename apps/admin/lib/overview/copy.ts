@@ -1,23 +1,83 @@
+import { AREA_LABELS, type StaffArea } from "../auth/roles";
+import type { Todo } from "./todo";
+
 /** The Overview's words (A6). */
 export const overviewCopy = {
-  figures: "Today's figures",
-  loading: "Loading today's figures…",
+  loading: "Loading your list and the figures…",
   loadedAt: (when: string) => `${when}, Cairo time`,
   refresh: "Refresh",
-  soldIn: (market: string) => `Only cars sold in ${market}.`,
-  everyMarket: {
-    role: "These figures cover every market: where each car is sold isn't shown to your role yet.",
-    failed:
-      "These figures cover every market: where each car is sold couldn't be read. Refresh to try again.",
+  hello: (n: number) =>
+    n === 0
+      ? "Nothing needs you today"
+      : `${n} ${n === 1 ? "thing needs" : "things need"} you today`,
+  helloAs: (role: string, n: number) =>
+    n === 0
+      ? `Nothing needs ${role} today`
+      : `${n} ${n === 1 ? "thing" : "things"} for ${role} today`,
+  as: {
+    label: "See this page as",
+    show: "Show",
+    note: "This changes the list only. What each role may open stays as it is.",
   },
-  mixed: "no average for one market",
-  someFailed: "Some figures couldn't be loaded. Refresh to try again.",
+  soldIn: (market: string) => `Only what is in ${market}, and what has no known market.`,
+  everyMarket: {
+    role: "Cars and clients of every market are counted: where each car is sold isn't shown to your role yet.",
+    failed:
+      "Cars and clients of every market are counted: where each car is sold couldn't be read. Refresh to try again.",
+  },
+  list: {
+    title: "Your list",
+    titleAs: (role: string) => `The list for ${role}`,
+    note: "Different for each role",
+    none: "There is no list for this role yet.",
+    clear: "Everything on it is done.",
+    failed: (areas: readonly StaffArea[]) =>
+      `Couldn't be read, so not on the list: ${areas.map((a) => AREA_LABELS[a]).join(", ")}. Refresh to try again.`,
+  },
+  todo: {
+    waiting: ["Lead waiting for a first call", "Leads waiting for a first call"],
+    broken: ["Configurator not working", "Configurators not working"],
+    openTrial: ["Trial with no end date", "Trials with no end date"],
+    ending: ["Contract or trial ending soon", "Contracts and trials ending soon"],
+    client: ["Car with no client", "Cars with no client"],
+    price: ["Car without a price", "Cars without a price"],
+    arabic: ["Car with no Arabic name", "Cars with no Arabic name"],
+    pictures: ["Configurator with unprotected pictures", "Configurators with unprotected pictures"],
+    websites: ["Website to check", "Websites to check"],
+  } satisfies Record<Todo, [one: string, many: string]>,
+  detail: {
+    since: (what: string, when: string) => `${what}, since ${when}`,
+    longest: (what: string, when: string) => `The longest: ${what}, since ${when}`,
+    openTrial: (name: string) => `${name}, until you end it`,
+    first: (name: string, note: string) => `First: ${name}. ${note}`,
+    websites: (names: string) => `On no list, and shows our cars: ${names}`,
+    client: "Link the brand to the company that sells it",
+    price: (withPrice: number) => `${withPrice} have a price`,
+    and: (names: readonly string[], more: number) =>
+      more > 0 ? `${names.join(", ")} and ${more} more` : names.join(", "),
+  },
+  kpi: {
+    label: "Summary",
+    used: "People who used a configurator",
+    usedNote: "Last 30 days",
+    working: "Configurators working",
+    of: (n: number, all: number) => `${n} of ${all}`,
+    now: "Now",
+    unchecked: (n: number) => `${n} not checked yet`,
+    leads: "New leads",
+    alerts: "Alerts",
+    unread: "Unread",
+    quiet: "Nothing is down",
+  },
   noneForRole: "Your role has no figures on this page.",
   missing: "—",
   failed: "Couldn't be loaded",
-  notYet: "No figures yet today",
-  average: (n: string) => `7-day average ${n}`,
-  loadingSections: "Loading alerts and activity…",
+  top: {
+    title: "Most used cars, 30 days",
+    all: "Analytics",
+    empty: "Nobody used a configurator in these days.",
+  },
+  loadingSections: "Loading alerts and changes…",
   alerts: {
     title: "Alerts",
     unread: (n: string) => `${n} unread`,
@@ -27,36 +87,9 @@ export const overviewCopy = {
     failed: "Alerts couldn't be loaded. Refresh to try again.",
   },
   changes: {
-    title: "Recent activity",
-    latest: "latest changes",
-    all: "Full change log →",
-    time: "Time",
-    actor: "Actor",
-    action: "Action",
-    entity: "Entity",
+    title: "What changed",
+    all: "All changes",
     empty: "No changes you can see yet.",
-    failed: "Recent activity couldn't be loaded. Refresh to try again.",
-  },
-  opened: {
-    label: "Opened today",
-    help: "Times a page with a configurator was opened, even if nobody touched it. Days are UTC. Updated about once an hour.",
-    seen: (n: string) => `${n} seen`,
-    brands: (n: number) => `${n} ${n === 1 ? "brand" : "brands"}`,
-  },
-  used: {
-    label: "Used today",
-    help: "Visits that did something: turned the car, changed a colour or trim, or looked inside. Days are UTC.",
-    models: (n: number) => `${n} ${n === 1 ? "model" : "models"}`,
-  },
-  leads: {
-    label: "Leads today",
-    help: "Test drive and price requests sent from the configurators. Days are Cairo time.",
-    mixed: "Counted by brand, so they can't be split by market",
-  },
-  sessions: {
-    label: "Sessions today",
-    help: "Visits to a configurator. Days are UTC. Updated about once an hour.",
-    average: (time: string) => `avg ${time}`,
-    phones: (percent: string) => `${percent} on phones`,
+    failed: "The latest changes couldn't be loaded. Refresh to try again.",
   },
 } as const;

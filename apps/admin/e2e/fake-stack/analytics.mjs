@@ -217,11 +217,3 @@ export const LATE_READS = [
 
 /** The two reads of 20261231120000_analytics_car_markets.sql, later still. */
 export const CAR_READS = ["admin_analytics_cars", "admin_analytics_car_daily"];
-
-/** Whether a call is this page's: the Overview (A6) reads two of the same functions its own way. */
-export function isAnalyticsRead(name, args, url) {
-  if (!Object.hasOwn(ANALYTICS_READS, name)) return false;
-  if (name === "admin_analytics_period_totals") return args.p_from !== args.p_to;
-  if (name === "admin_analytics_brand_daily") return url.searchParams.has("limit");
-  return true;
-}
