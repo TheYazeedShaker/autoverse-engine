@@ -1,0 +1,21 @@
+{
+  "name": "@autoverse/catalogue-import",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fills the Engine's catalogue tables from the configurator's data files and catalog.* (A11). The owner runs it; a dry run prints the diff report first.",
+  "scripts": {
+    "import": "node src/cli.mjs",
+    "fixture:sql": "node src/fixture-sql.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

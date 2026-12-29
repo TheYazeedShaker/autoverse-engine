@@ -1,0 +1,54 @@
+{
+  "model": {
+    "brand": "kestrane",
+    "car": "k-9",
+    "totalFrames": 92,
+    "framePadding": 4
+  },
+  "paths": {
+    "frames": "frames"
+  },
+  "lightings": [
+    {
+      "id": "Outdoor",
+      "label": "Outdoor",
+      "icon": "sun"
+    }
+  ],
+  "defaults_lighting": "Outdoor",
+  "colors": [
+    {
+      "id": "Jet",
+      "label": "Jet",
+      "labelAr": "أسود",
+      "hex": "#0A0A0A",
+      "colorName": "Jet",
+      "lightingFolders": {
+        "Outdoor": "Jet",
+        "Indoor": "Jet"
+      },
+      "available": true
+    }
+  ],
+  "interiors": [],
+  "grades": [
+    {
+      "id": "s",
+      "label": "S",
+      "labelAr": "S",
+      "folder": "S",
+      "trimName": "S",
+      "price": "900,000",
+      "colorIds": ["Jet"],
+      "interiorIds": [],
+      "totalFrames": 92
+    }
+  ],
+  "defaults": {
+    "colorId": "Jet"
+  },
+  "ui": {
+    "showPrice": false
+  },
+  "interactions": []
+}
