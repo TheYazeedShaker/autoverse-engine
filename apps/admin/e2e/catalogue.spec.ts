@@ -233,7 +233,7 @@ test("one car: its overview, its configurator's settings, and everything else", 
     .click();
   await expect(page.getByRole("heading", { name: "QY configurator" })).toBeVisible();
   await expect(region(page, "Turning the car")).toContainText("9 px a picture");
-  await expect(main(page).getByRole("link", { name: /^Edit ↗/ })).toHaveAttribute(
+  await expect(main(page).getByRole("link", { name: /^Edit\. / })).toHaveAttribute(
     "href",
     `${SERVER}/admin?brand=lumora-qy`,
   );

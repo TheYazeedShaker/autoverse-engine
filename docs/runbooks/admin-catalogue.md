@@ -69,4 +69,6 @@ Until today's cars are imported (`docs/runbooks/catalogue-import.md`) the page s
 | `catalogue_read_failed` | error | `read` is `cars`, `car`, `links`, `sides`, `brochures`, or a `source` of `uptime` or `failing`; `reason` is `failed` with the database's `code`, `shape`, or an error name such as `TimeoutError` |
 | `catalogue_read_failed` | warn  | `reason` is `missing` (the migration isn't live), `refused` or `not_found`                                                                                                                        |
 
+`missing` with `read` of `brochures` is expected until that area's migration is live, and pages nobody.
+
 **Alerts:** any `shape`, `missing` or `refused` pages someone; more than 10 others in 5 minutes goes to ops.
