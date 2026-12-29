@@ -51,6 +51,8 @@ export const FLAGS = {
   adminDistribution: "admin_distribution",
   /** Protection, view only (A19). Off, the shell with its one line, and nothing is read. */
   adminProtection: "admin_protection",
+  /** The Brochures page, view only (A26). Off, the shell with its one line, and no brochure is read. */
+  adminBrochures: "admin_brochures",
 } as const;
 
 export const ADMIN_DISTINCT_ID = "admin-portal";

@@ -52,6 +52,7 @@ export default defineConfig({
         ADMIN_CONFIGURATOR_URL: "https://configurator.example.test",
         ADMIN_SERVER_HOST: FAKE_URL,
         ADMIN_SERVER_SECRET: LIVE_SECRET,
+        ADMIN_SHOWCASE_URL: FAKE_URL,
         POSTHOG_QUERY_HOST: FAKE_URL,
         POSTHOG_QUERY_API_KEY: "phx_fixture",
         POSTHOG_QUERY_PROJECT_ID: "1",
@@ -68,9 +69,10 @@ export default defineConfig({
         NEXT_PUBLIC_POSTHOG_HOST: FAKE_URL,
         // Explicitly off, whatever the shell running the tests has set.
         ADMIN_GOOGLE_SIGNIN: "off",
-        // Page visits and today's server not connected, likewise.
+        // Page visits, today's server and the brochure site not connected, likewise.
         POSTHOG_QUERY_API_KEY: "",
         ADMIN_SERVER_SECRET: "",
+        ADMIN_SHOWCASE_URL: "",
       },
     },
   ],
