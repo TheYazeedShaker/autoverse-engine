@@ -5,6 +5,8 @@ import a10 from "../../../supabase/migrations/20261216220000_catalogue_expand.sq
 import a6 from "../../../supabase/migrations/20261228180000_overview_reads.sql?raw";
 import a9 from "../../../supabase/migrations/20261229100000_leads_inbox.sql?raw";
 import a7b from "../../../supabase/migrations/20261229110000_staff_accounts.sql?raw";
+import a15 from "../../../supabase/migrations/20261230100000_commercial_reads.sql?raw";
+import { INVOICES_MAX_LIMIT, INVOICES_MAX_OFFSET } from "./database.commercial-reads.types";
 import { CATALOGUE_WRITE_RPCS, LEAD_WRITE_RPCS } from "./database.types";
 import {
   ALERTS_MAX_LIMIT,
@@ -19,7 +21,7 @@ import {
 } from "./database.read-rpcs.types";
 
 // The migrations that create the read RPCs, read as one text.
-const migration = `${a5}\n${a8}\n${a10}\n${a6}\n${a9}\n${a7b}`;
+const migration = `${a5}\n${a8}\n${a10}\n${a6}\n${a9}\n${a7b}\n${a15}`;
 
 // Every wrapper's parameters, in order, as the types name them. `satisfies` keeps this list and
 // DatabaseReadFunctions' Args in step: a parameter added to or dropped from either fails typecheck.
@@ -39,6 +41,18 @@ const PARAMS = {
   admin_ops_alerts: ["p_limit"],
   admin_staff_accounts: [],
   admin_role_matrix: [],
+  admin_finance_invoice_totals: ["p_from", "p_to"],
+  admin_finance_credit_summary: ["p_from", "p_to"],
+  admin_finance_direct_costs: ["p_from", "p_to"],
+  admin_finance_revenue_by_product: ["p_from", "p_to"],
+  admin_finance_costs: ["p_from", "p_to"],
+  admin_finance_fx_rates: [],
+  admin_invoices: ["p_status", "p_org_id", "p_from", "p_to", "p_limit", "p_offset"],
+  admin_invoice: ["p_id"],
+  admin_clients: [],
+  admin_client: ["p_org_id"],
+  admin_plans: [],
+  admin_price_book: [],
   admin_audit_log: ["p_from", "p_to", "p_actor", "p_kind", "p_before_id", "p_limit"],
 } as const satisfies {
   [K in keyof DatabaseReadFunctions]: readonly (keyof DatabaseReadFunctions[K]["Args"])[];
@@ -57,7 +71,7 @@ function sqlParams(name: string): string[] {
     .filter((p) => p !== "");
 }
 
-describe("staff read RPC types (A5, A6, A7b, A8, A9, A10)", () => {
+describe("staff read RPC types (A5, A6, A7b, A8, A9, A10, A15)", () => {
   it("name every wrapper the migration creates, with its parameters in order", () => {
     // A10's and A9's writes are typed in database.types.ts, each with its own test beside this one.
     // staff-admin's change_role is too (its own contract test checks it).
@@ -107,6 +121,11 @@ describe("staff read RPC types (A5, A6, A7b, A8, A9, A10)", () => {
   it("match the new leads read's paging caps", () => {
     expect(a9).toContain(`p_limit not between 1 and ${LEADS_MAX_LIMIT}`);
     expect(a9).toContain(`p_offset not between 0 and ${LEADS_MAX_OFFSET}`);
+  });
+
+  it("match the invoices read's paging caps", () => {
+    expect(a15).toContain(`p_limit not between 1 and ${INVOICES_MAX_LIMIT}`);
+    expect(a15).toContain(`p_offset not between 0 and ${INVOICES_MAX_OFFSET}`);
   });
 
   it("match the legacy leads read's paging caps and source label", () => {

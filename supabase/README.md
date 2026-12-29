@@ -185,6 +185,13 @@ wrapper per function, never by a table grant. The pattern is
    brand user get 42501; every cap is refused one day over and allowed at it; a second apply
    changes nothing.
 
+**A read that more roles use than may see its amounts** (the pattern is `public.admin_client` in
+`20261230100000_commercial_reads.sql`, tests in `0045_commercial_reads.test.sql`): each amount is null
+unless `app_auth.can_see_money()`, any free text goes through `app_auth.text_without_money`, and
+`money_withheld` says so once. Amounts stay `numeric` in their stored currency, one row or field per
+currency, never converted. The test puts one marker figure in every amount and looks for it in every
+answer.
+
 **A read that returns personal data** (leads; the pattern is `public.admin_legacy_leads` in
 `20261216180000_leads_expand.sql`, tests in `0035_leads_expand.test.sql`): the same steps, plus
 
