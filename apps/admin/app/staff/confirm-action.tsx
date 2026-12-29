@@ -18,7 +18,7 @@ export function ConfirmAction({
   onDone,
 }: {
   user: StaffUser;
-  action: Exclude<StaffAction, "invite">;
+  action: Exclude<StaffAction, "invite" | "change_role">;
   opener: HTMLElement | null;
   onClose: () => void;
   onDone: (message: string) => void;

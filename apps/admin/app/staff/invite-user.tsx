@@ -1,13 +1,14 @@
 "use client";
 
 import { Button, TextField } from "@autoverse/ui";
-import { useId, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { FormMessage } from "../../components/form-message";
-import { isPlatformRole, PLATFORM_ROLES, ROLE_LABELS } from "../../lib/auth/roles";
-import { inviteCopy as copy, roleAccessCopy, usersCopy } from "./copy";
+import { isPlatformRole } from "../../lib/auth/roles";
+import type { RoleAreas } from "./contract";
+import { inviteCopy as copy, usersCopy } from "./copy";
 import { UsersDialog } from "./dialog";
 import { looksLikeEmail, validName } from "./invite-rules";
-import { areasFor } from "./role-access-data";
+import { RoleField } from "./role-field";
 import { useStaffAction } from "./use-staff-action";
 
 type Errors = { name?: string; email?: string; role?: string };
@@ -15,10 +16,12 @@ type Errors = { name?: string; email?: string; role?: string };
 // Invite a person: name, work email, role, and what that role will be able to do, before anything is
 // sent. Checked here for a clear message; the action, the function and the database check again.
 export function InviteUser({
+  areas,
   opener,
   onClose,
   onDone,
 }: {
+  areas: RoleAreas | null;
   opener: HTMLElement | null;
   onClose: () => void;
   onDone: (message: string) => void;
@@ -72,7 +75,13 @@ export function InviteUser({
           aria-required
           error={errors.email}
         />
-        <RoleField value={role} onChange={setRole} error={errors.role} />
+        <RoleField
+          label={copy.role}
+          areas={areas}
+          value={role}
+          onChange={setRole}
+          error={errors.role}
+        />
         <FormMessage message={error} />
         <div className="flex flex-wrap justify-end gap-2">
           <Button
@@ -92,64 +101,5 @@ export function InviteUser({
         </div>
       </form>
     </UsersDialog>
-  );
-}
-
-// A native select, drawn like TextField. The library's Select paints its list on the white surface in
-// both themes, so in the dark theme it would be a white box; the native one follows the theme.
-function RoleField({
-  value,
-  onChange,
-  error,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  error?: string;
-}) {
-  const id = useId();
-  const access = isPlatformRole(value) ? areasFor(value) : null;
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-fg text-sm font-medium">
-        {copy.role}
-      </label>
-      <select
-        id={id}
-        name="role"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        aria-required
-        aria-invalid={error ? true : undefined}
-        aria-describedby={`${id}-access${error ? ` ${id}-error` : ""}`}
-        className={[
-          "bg-field text-on-field focus-visible:outline-focus-ring h-12 w-full rounded-md border px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2",
-          error ? "border-admin-error" : "border-fg-muted",
-        ].join(" ")}
-      >
-        <option value="">{copy.chooseRole}</option>
-        {PLATFORM_ROLES.map((role) => (
-          <option key={role} value={role}>
-            {ROLE_LABELS[role]}
-          </option>
-        ))}
-      </select>
-      {error ? (
-        <p id={`${id}-error`} className="text-admin-error text-xs font-medium">
-          {error}
-        </p>
-      ) : null}
-      <div id={`${id}-access`} aria-live="polite" className="text-admin-ink-muted text-xs">
-        {value === "superadmin" ? (
-          <p className="text-admin-warning font-medium">{copy.ownerWarning}</p>
-        ) : access ? (
-          <>
-            {access.change.length > 0 ? (
-              <p>{`${roleAccessCopy.change}: ${access.change.join(", ")}`}</p>
-            ) : null}
-            <p>{`${roleAccessCopy.view}: ${access.view.join(", ")}`}</p>
-          </>
-        ) : null}
-      </div>
-    </div>
   );
 }

@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StaffActionResult, StaffUser } from "./contract";
-import { actionCopy, failureCopy, inviteCopy, usersCopy } from "./copy";
+import { actionCopy, changeRoleCopy, failureCopy, inviteCopy, usersCopy } from "./copy";
+import { roleAreas, SEEDED } from "./role-access-data";
 import { UsersPanel } from "./users-panel";
 
 const run = vi.hoisted(() => vi.fn<(input: unknown) => Promise<StaffActionResult>>());
@@ -17,6 +18,7 @@ const user = (over: Partial<StaffUser>): StaffUser => ({
   active: true,
   you: false,
   shortId: null,
+  account: null,
   ...over,
 });
 const ME = user({ you: true });
@@ -46,7 +48,16 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const show = (props: Partial<Parameters<typeof UsersPanel>[0]> = {}) =>
-  render(<UsersPanel users={USERS} canManage ready {...props} />);
+  render(
+    <UsersPanel
+      users={USERS}
+      accounts="missing"
+      areas={roleAreas(SEEDED)}
+      canManage
+      ready
+      {...props}
+    />,
+  );
 /** The list renders twice (table and cards); jsdom applies no CSS, so tests look at the table. */
 const table = () => within(screen.getByRole("table", { name: "Users" }));
 const menuButton = (name: string) => table().getByRole("button", { name: `Actions for ${name}` });
@@ -113,6 +124,75 @@ describe("the list", () => {
     show();
     openMenu("Fixture Off");
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Switch on"]);
+  });
+});
+
+describe("with the sign-in accounts", () => {
+  const account = (email: string, pending = false) => ({
+    email,
+    pending,
+    lastActive: pending ? null : "3h ago",
+  });
+  const KNOWN = [
+    { ...ME, account: account("owner@example.test") },
+    { ...SALES, account: account("sales@example.test") },
+    { ...NAMELESS, account: account("nameless@example.test", true) },
+    { ...OFF, account: account("off@example.test") },
+  ];
+  const showKnown = () => show({ users: KNOWN, accounts: "ok" });
+  const items = () => screen.getAllByRole("menuitem").map((i) => i.textContent);
+
+  it("shows emails, last active and the pending invite, and counts it", () => {
+    showKnown();
+    expect(screen.getByText("2 active · 1 invite pending · 1 switched off")).toBeTruthy();
+    expect(table().getByRole("columnheader", { name: "Last active" })).toBeTruthy();
+    expect(table().getByText("sales@example.test")).toBeTruthy();
+    expect(table().getAllByText("3h ago")).toHaveLength(3);
+    expect(table().getByText("invite pending")).toBeTruthy();
+    expect(screen.queryByText(usersCopy.roleChangeMissing)).toBeNull();
+  });
+
+  it("offers an invite again only to someone pending, and a reset only to someone who signed in", () => {
+    showKnown();
+    openMenu("Fixture Sales");
+    expect(items()).toEqual(["Change role", "Reset two-step sign-in", "Switch off"]);
+    cleanup();
+    showKnown();
+    openMenu("Name not set (nameless@example.test)");
+    expect(items()).toEqual(["Change role", "Resend invite", "Switch off"]);
+    cleanup();
+    showKnown();
+    openMenu("Fixture Off");
+    expect(items()).toEqual(["Change role", "Switch on"]);
+  });
+
+  it("they couldn't be read: the list and the role change stay, and it says so", () => {
+    show({ accounts: "failed" });
+    expect(screen.getByText(usersCopy.accountsFailed)).toBeTruthy();
+    openMenu("Fixture Sales");
+    expect(items()).toContain("Change role");
+  });
+
+  it("changes a role: not the one they have, says what the new one can do, then does it", async () => {
+    run.mockResolvedValue({ kind: "done" });
+    showKnown();
+    choose("Fixture Sales", "Change role");
+    const dialog = within(screen.getByRole("dialog", { name: "Change the role of Fixture Sales" }));
+    expect(dialog.getByText(changeRoleCopy.description("Sales"))).toBeTruthy();
+    expect(dialog.queryByRole("option", { name: "Sales" })).toBeNull();
+    fireEvent.click(dialog.getByRole("button", { name: "Change role" }));
+    expect(dialog.getByText(inviteCopy.roleRequired)).toBeTruthy();
+    expect(run).not.toHaveBeenCalled();
+    fireEvent.change(dialog.getByLabelText("New role"), { target: { value: "superadmin" } });
+    expect(dialog.getByText(inviteCopy.ownerWarning)).toBeTruthy();
+    fireEvent.change(dialog.getByLabelText("New role"), { target: { value: "hr" } });
+    expect(dialog.getByText("Change: Staff")).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Change role" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(run.mock.calls).toEqual([
+      [{ action: "change_role", input: { user_id: SALES.id, role: "hr" } }],
+    ]);
+    expect(status()).toContain("Fixture Sales is HR now.");
   });
 });
 

@@ -174,13 +174,39 @@ describe("what an owner can do, each with its audit row", () => {
       idOf(OWNER),
       () => {},
     );
-    expect(users).toContainEqual(expect.objectContaining({ name: "New Person", role: "sales" }));
+    expect(users?.users).toContainEqual(
+      expect.objectContaining({
+        name: "New Person",
+        role: "sales",
+        account: { email: NEW_EMAIL, lastActive: null, pending: true },
+      }),
+    );
   });
 
   it("switches someone off and on again", async () => {
     expect(await runStaffAction(on("switch_off", SALES))).toEqual({ kind: "done" });
     expect(await runStaffAction(on("switch_on", SALES))).toEqual({ kind: "done" });
     expect(actions()).toEqual(["staff_admin.switch_off", "staff_admin.switch_on"]);
+  });
+
+  it("changes someone's role, once, with the audit row", async () => {
+    const change = { action: "change_role", input: { user_id: idOf(SALES), role: "finance" } };
+    expect(await runStaffAction(change)).toEqual({ kind: "done" });
+    expect(actions()).toEqual(["staff_admin.change_role"]);
+    expect(await runStaffAction(change)).toEqual({
+      kind: "refused",
+      message: "This person already has this role.",
+    });
+    expect(await runStaffAction({ ...change, input: { user_id: idOf(SALES) } })).toEqual({
+      kind: "refused",
+      message: failureCopy.invalid,
+    });
+  });
+
+  it("refuses your own role: the last owner by that reason, else as your own account", async () => {
+    const mine = { action: "change_role", input: { user_id: idOf(OWNER), role: "ops" } };
+    expect(await runStaffAction(mine)).toMatchObject({ kind: "refused" });
+    expect(actions()).toEqual([]);
   });
 
   it("resends a pending invite", async () => {
@@ -318,12 +344,12 @@ describe("when staff-admin isn't there, or its answer is lost", () => {
 describe("the staff list", () => {
   const list = async (email: string) => {
     await signedIn(email);
-    return readUsers(session.sessionClient(url, next.jar, cookieName), idOf(email), () => {});
+    return await readUsers(session.sessionClient(url, next.jar, cookieName), idOf(email), () => {});
   };
 
   it("an owner and HR read every staff profile, and no brand user", async () => {
     for (const role of ["superadmin", "hr"]) {
-      const users = await list(staffEmail(role));
+      const users = (await list(staffEmail(role)))?.users;
       const staff = fixtureAccounts().filter((a) => a.profile?.platform_role);
       expect(users?.map((u) => u.id).sort()).toEqual(staff.map((a) => a.id).sort());
       expect(users?.[0]).toMatchObject({ you: true });
@@ -331,11 +357,31 @@ describe("the staff list", () => {
   });
 
   it("tells a person with no name apart by their id", async () => {
-    const users = await list(OWNER);
+    const users = (await list(OWNER))?.users;
     expect(users?.find((u) => u.id === idOf(INVITED))).toMatchObject({
       name: null,
       shortId: idOf(INVITED).slice(-8),
     });
+  });
+
+  it("has each person's email, last activity and invite", async () => {
+    const got = await list(OWNER);
+    expect(got?.accounts).toBe("ok");
+    const of = (email: string) => got?.users.find((u) => u.id === idOf(email))?.account;
+    expect(of(INVITED)).toEqual({ email: INVITED, lastActive: null, pending: true });
+    expect(of(SALES)).toMatchObject({ email: SALES, pending: false });
+    expect(of(SALES)?.lastActive).toMatch(/ago$/);
+  });
+
+  it.each([
+    ["missing", "missing"],
+    ["down", "failed"],
+  ])("still stands when the accounts are %s", async (mode, accounts) => {
+    await session.control(url, "staff-reads", { mode });
+    const got = await list(OWNER);
+    expect(got?.accounts).toBe(accounts);
+    expect(got?.users.length).toBeGreaterThan(5);
+    expect(got?.users.every((u) => u.account === null)).toBe(true);
   });
 
   it("is null when it can't be read", async () => {

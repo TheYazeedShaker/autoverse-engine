@@ -1,13 +1,29 @@
 import { AREA_LABELS, PLATFORM_ROLES, ROLE_LABELS, STAFF_AREAS } from "../../lib/auth/roles";
 import { roleAccessCopy as copy } from "./copy";
-import { accessOf, areasFor, type Access } from "./role-access-data";
+import { roleAreas, type Access, type RoleMatrix } from "./role-access-data";
 
 const WORD: Record<Access, string> = { rw: copy.change, r: copy.view, none: copy.none };
 
 // What each role can see: the owner's role x area table, read only. A table from xl, where eleven
 // columns fit; below that, one short block per role, so nothing scrolls sideways. CSS shows one of the
 // two and the other is display:none, as DenseTable does. Every cell is a word, never a colour alone.
-export function RoleAccess() {
+export async function RoleAccess({ matrix: loading }: { matrix: Promise<RoleMatrix | null> }) {
+  const matrix = await loading;
+  if (!matrix) {
+    return (
+      <p
+        role="alert"
+        className="border-admin-line bg-admin-panel text-admin-ink-muted text-dense rounded-lg border px-4 py-4"
+      >
+        {copy.failed}
+      </p>
+    );
+  }
+  return <RoleAccessTable matrix={matrix} />;
+}
+
+export function RoleAccessTable({ matrix }: { matrix: RoleMatrix }) {
+  const areas = roleAreas(matrix);
   return (
     <section
       aria-labelledby="role-access"
@@ -42,7 +58,7 @@ export function RoleAccess() {
                 {AREA_LABELS[area]}
               </th>
               {PLATFORM_ROLES.map((role) => {
-                const access = accessOf(role, area);
+                const access = matrix[role][area];
                 return (
                   <td
                     key={role}
@@ -68,7 +84,7 @@ export function RoleAccess() {
 
       <ul aria-label={copy.title} className="border-admin-line flex flex-col border-t xl:hidden">
         {PLATFORM_ROLES.map((role) => {
-          const { change, view } = areasFor(role);
+          const { change, view } = areas[role];
           return (
             <li
               key={role}
