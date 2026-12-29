@@ -88,14 +88,20 @@ export function parseAnalyticsQuery(params: SearchParams, now: Date): AnalyticsQ
   };
 }
 
-/** The address of a period and a brand. */
+/** The page's two parts: how the configurators are used, and visits to the brochures and showroom. */
+export const TABS = ["configurators", "visits"] as const;
+export type Tab = (typeof TABS)[number];
+
+/** The address of a period and a brand, on the first tab unless told otherwise. */
 export function analyticsHref(
   query: Pick<AnalyticsQuery, "key" | "from" | "to">,
   brand: string | null,
+  tab: Tab = "configurators",
 ): string {
   const params = new URLSearchParams(
     query.key === "custom" ? { from: query.from, to: query.to } : { period: query.key },
   );
   if (brand) params.set("brand", brand);
+  if (tab === "visits") params.set("tab", tab);
   return `/analytics?${params}`;
 }

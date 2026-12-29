@@ -34,6 +34,7 @@ import {
   num,
   percent,
   shortChange,
+  trendInk,
   WEEKDAYS,
 } from "./words";
 
@@ -202,13 +203,6 @@ export function DaysTable({ days, before }: { days: readonly Day[]; before: read
   );
 }
 
-const TREND = (change: Change) =>
-  change?.kind === "up"
-    ? "text-admin-success font-semibold"
-    : change?.kind === "down"
-      ? "text-admin-error font-semibold"
-      : "text-admin-ink-muted";
-
 function Spark({ values }: { values: readonly (number | null)[] }) {
   const top = Math.max(1, ...values.map((v) => v ?? 0));
   const step = values.length > 1 ? 100 / (values.length - 1) : 0;
@@ -280,7 +274,7 @@ export function GroupTable({
           {by === "model" && !query.brand ? (
             <span className="text-admin-ink-muted text-xs font-normal"> · {brand}</span>
           ) : null}
-          <span className={`block text-xs md:hidden ${TREND(r.change)}`}>
+          <span className={`block text-xs md:hidden ${trendInk(r.change)}`}>
             {shortChange(r.change)}
           </span>
         </th>
@@ -304,7 +298,7 @@ export function GroupTable({
             {values ? <Spark values={values} /> : copy.missing}
           </td>
         ) : null}
-        <td className={`${CELL} ${NUMBER} ${side} whitespace-nowrap ${TREND(r.change)}`}>
+        <td className={`${CELL} ${NUMBER} ${side} whitespace-nowrap ${trendInk(r.change)}`}>
           {shortChange(r.change)}
         </td>
       </tr>

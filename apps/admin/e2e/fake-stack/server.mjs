@@ -44,6 +44,7 @@ import { ANALYTICS_READS, isAnalyticsRead } from "./analytics.mjs";
 import { readGrants } from "./grants.mjs";
 import { adminLegacyLeads, legacyLeads } from "./legacy-leads.mjs";
 import { newLeadsFake } from "./new-leads.mjs";
+import { answerQuery } from "./page-visits.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
 import { staffAdminFake } from "./staff-admin.mjs";
 import { randomSecret, verifyTotp } from "./totp.mjs";
@@ -73,6 +74,8 @@ export function createFakeStack() {
     flagOn: true,
     overviewOn: false, // admin_overview (A6), off by default as on the live project
     analyticsOn: false, // admin_analytics (A19b), off by default as on the live project
+    pageVisitsOn: false, // admin_page_visits, its second tab's own flag, off as on the live project
+    pageVisits: "normal", // what PostHog's query API answers: normal, empty or down
     analytics: "normal", // what its reads answer: normal, empty, down, slow or hours-down
     figures: "normal", // what the Overview's reads answer: normal, empty, down or slow
     sections: "normal", // the same for its two lists; "missing": the database has no such function
@@ -114,6 +117,8 @@ export function createFakeStack() {
     state.figures = "normal";
     state.analyticsOn = false;
     state.analytics = "normal";
+    state.pageVisitsOn = false;
+    state.pageVisits = "normal";
     state.sections = "normal";
     state.leadsFlagOn = false;
     state.legacyLeads = "ok";
@@ -378,6 +383,7 @@ export function createFakeStack() {
       return send(res, 200, {
         featureFlags: {
           admin_portal: state.flagOn && b.distinct_id === "admin-portal",
+          admin_page_visits: state.pageVisitsOn && b.distinct_id === "admin-portal",
           admin_analytics: state.analyticsOn && b.distinct_id === "admin-portal",
           admin_overview: state.overviewOn && b.distinct_id === "admin-portal",
           admin_leads: state.leadsFlagOn && b.distinct_id === "admin-portal",
@@ -386,6 +392,16 @@ export function createFakeStack() {
         },
         featureFlagPayloads: {},
       });
+    }
+
+    // ---- PostHog's query API (the Analytics page's second tab)
+    if (p.startsWith("/api/projects/") && m === "POST") {
+      const answer = answerQuery(state.pageVisits, {
+        path: p,
+        authorization: req.headers.authorization,
+        body: await body(req),
+      });
+      return send(res, answer.status, answer.body);
     }
 
     // ---- control
@@ -398,6 +414,11 @@ export function createFakeStack() {
         if ("enabled" in b) state.analyticsOn = Boolean(b.enabled);
         if ("mode" in b) state.analytics = b.mode;
         return send(res, 200, { analyticsOn: state.analyticsOn, mode: state.analytics });
+      }
+      if (p === "/__control/page-visits") {
+        if ("enabled" in b) state.pageVisitsOn = Boolean(b.enabled);
+        if ("mode" in b) state.pageVisits = b.mode;
+        return send(res, 200, { pageVisitsOn: state.pageVisitsOn, mode: state.pageVisits });
       }
       if (p === "/__control/overview") {
         if ("enabled" in b) state.overviewOn = Boolean(b.enabled);

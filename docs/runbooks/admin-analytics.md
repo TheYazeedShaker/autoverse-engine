@@ -33,3 +33,27 @@ The sums are in `apps/admin/app/analytics/figures.ts`. "—" or "Not recorded" i
 | `analytics_read_failed`, any other reason                | > 10 in 5 min | ops (the database is slow or down)              |
 
 If only the hours fail on a long period, with `TimeoutError`, the raw events took longer than the 5-second limit: a shorter period works.
+
+## Brochures and showroom: the second tab
+
+Visits to the showcase's pages, read from PostHog on the server. Code: `apps/admin/app/analytics/web/`. Its own flag, `admin_page_visits` (same distinct id, default off): off, the page has no tabs and PostHog isn't asked. It also needs `admin_analytics`.
+
+### Connect it
+
+1. In PostHog, account settings, "Personal API keys": create a key with the one scope **Query Read** (`query:read`), limited to the showcase's project if the form offers it. It is shown once.
+2. In the admin's Vercel project, Production, marked sensitive: `POSTHOG_QUERY_API_KEY` (starts `phx_`) and `POSTHOG_QUERY_PROJECT_ID` (the project's number). `POSTHOG_QUERY_HOST` is only for a project outside the EU cloud. Redeploy.
+3. Switch `admin_page_visits` on. Without a valid key and number the tab says "Page visits aren't connected yet."
+
+To disconnect: switch the flag off, and delete the key in PostHog.
+
+### What is read
+
+Four fixed queries, two at a time, 8 seconds each, no retry. Only the period's dates vary. An answer is kept ten minutes and shared by everyone, and Refresh doesn't shorten that. After a failure PostHog is left alone for a minute on that server, or for as long as it asked, up to an hour. PostHog's limits are 240 queries a minute, 2,400 an hour and three at once for the project.
+
+- Days are **Cairo** days. The recording began on 9 December 2026: earlier days are "Not recorded".
+- A visit is one PostHog session with a page view; a visitor is one browser. A page type's totals are counted by themselves, so its pages can add up to more.
+- A page is named from its address. The brand label isn't read: on showroom pages it can be left over from an earlier brochure. A model's label is used only when it matches the address.
+- Visits opened with `?ph_debug=1` are left out. Nmesis's own visits are not, and the page says so.
+- A phone number, an email address or what follows a link's path is never shown.
+
+`web_visits_read_failed` (error): `source` is the query, `reason` is `http_401` (the key), `http_403` (its scope or project), `http_429` (over a limit), `shape`, or an error name such as `TimeoutError`. Alert on any `http_401`, `http_403` or `shape`.
