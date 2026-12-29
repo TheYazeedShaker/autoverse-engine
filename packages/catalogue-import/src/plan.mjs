@@ -6,6 +6,9 @@
 //     in the Engine, a published car or a deleted one;
 //   - everything it adds is draft, and a market it adds is not live;
 //   - a price the configurator hides is never read, and 0 is never a price;
+//   - the showroom's own tables (catalog.*) are display data, controlled from its backend page: only its
+//     ids are used, to say which of its cars, trims and colours is which of ours. No price, option
+//     price, stock number, "coming soon" or any other fact comes from them;
 //   - what it can't place is listed, never guessed;
 //   - a brand the configurator holds twice, once for each market (partOf in the answers), is one brand
 //     here, and a car both hold is one car with a price in each market. The tables have no place for a
@@ -21,14 +24,14 @@ import { canonical, isSlug, looseKey, stableId, toSlug } from "./ids.mjs";
  * @typedef {Record<string, unknown> & { id: string }} Row
  * @typedef {"brands" | "brand_markets" | "models" | "trims" | "vocabulary_registry" | "option_assignments" | "trim_prices" | "option_prices" | "configurator_configs" | "configurator_cars" | "legacy_ids"} Table
  * @typedef {{ found: number, added: number, changed: number, same: number }} Count
- * @typedef {"brands" | "models" | "trims" | "colours" | "interiors" | "trim prices" | "option prices" | "markets" | "settings documents" | "configurator cars" | "crosswalk keys"} Kind
+ * @typedef {"brands" | "models" | "trims" | "colours" | "interiors" | "trim prices" | "markets" | "settings documents" | "configurator cars" | "crosswalk keys"} Kind
  * @typedef {{ counts: Record<Kind, Count>, unmapped: string[], disagreements: string[], needsOwner: string[], changes: string[], kept: string[], notes: string[] }} Report
  * @typedef {{ inserts: Record<Table, Row[]>, updates: Record<Table, Row[]>, report: Report }} Plan
  * @typedef {{ row: Row, before: Row | undefined, legacyKey: string }} StagedTrim
- * @typedef {{ row: Row & { vocabulary_id: string, kind: string }, legacyKey: string, label: string, swatch: string, trimIds: string[] }} StagedOption
+ * @typedef {{ row: Row & { vocabulary_id: string, kind: string }, legacyKey: string, label: string }} StagedOption
  * @typedef {import("./sources.mjs").SourceBrand} SourceBrand
  * @typedef {{ brand: SourceBrand, brandKey: string, brandId: string, market: string | null, unpriced: number, hidden: number }} Side
- * @typedef {{ label: string, source: Car | null, brandId: string, brandKey: string, modelKey: string, modelId: string, row: Row, before: Row | undefined, open: boolean, trims: StagedTrim[], options: StagedOption[], prices: Map<string, { trim: StagedTrim, market: string, configurator?: number, showroom?: number }> }} StagedCar
+ * @typedef {{ label: string, source: Car | null, brandId: string, brandKey: string, modelKey: string, modelId: string, row: Row, before: Row | undefined, open: boolean, trims: StagedTrim[], options: StagedOption[], prices: Map<string, { trim: StagedTrim, market: string, amount: number }> }} StagedCar
  */
 
 /** Order matters: a row is written after the rows it points at. */
@@ -45,17 +48,6 @@ export const TABLES = /** @type {const} */ ([
   "configurator_cars",
   "legacy_ids",
 ]);
-
-/** The showroom's powertrain words, as fuel keys of the vocabulary registry. */
-const FUELS = /** @type {Record<string, string>} */ ({
-  phev: "phev",
-  bev: "ev",
-  ev: "ev",
-  hev: "hybrid",
-  hybrid: "hybrid",
-  petrol: "petrol",
-  diesel: "diesel",
-});
 
 const OPTION_KINDS = /** @type {const} */ ([
   {
@@ -104,10 +96,6 @@ const isAssetBase = (value) =>
   !/(^|\/)\.\.?(\/|$)/.test(value) &&
   /^https:\/\/[A-Za-z0-9.-]+(:\d{1,5})?\//.test(value);
 
-/** @param {string | null | undefined} value */
-const isHttps = (value) =>
-  !!value && value.length <= 2048 && /^https:\/\/[A-Za-z0-9.-]+(:\d{1,5})?(\/\S*)?$/.test(value);
-
 /** @param {unknown} value */
 const swatchOf = (value) => (Array.isArray(value) ? value : value ? [value] : []).map(String);
 
@@ -128,7 +116,6 @@ export function planImport(files, db, answers) {
       colours: zero(),
       interiors: zero(),
       "trim prices": zero(),
-      "option prices": zero(),
       markets: zero(),
       "settings documents": zero(),
       "configurator cars": zero(),
@@ -485,7 +472,7 @@ export function planImport(files, db, answers) {
 
   /**
    * A trim's price in the configurator. A car that hides its prices (ui.showPrice is false) has a filler
-   * there that no visitor sees: it is counted, never read, and never compared with the showroom's.
+   * there that no visitor sees: it is counted and never read.
    * @param {Side} side @param {StagedCar} car @param {StagedTrim} trim @param {Car} source
    * @param {string | number | null | undefined} price @param {string} label
    */
@@ -511,7 +498,7 @@ export function planImport(files, db, answers) {
     const copied = [...car.prices.values()].find(
       (p) =>
         p.trim === trim &&
-        p.configurator === amount &&
+        p.amount === amount &&
         currencies.get(`${car.brandId}|${p.market}`) !== currency,
     );
     if (copied) {
@@ -520,7 +507,7 @@ export function planImport(files, db, answers) {
       );
       return;
     }
-    car.prices.set(`${trim.row.id}|${market}`, { trim, market, configurator: amount });
+    car.prices.set(`${trim.row.id}|${market}`, { trim, market, amount });
   }
 
   /** @param {Side} side */
@@ -764,8 +751,6 @@ export function planImport(files, db, answers) {
         car.options.push({
           legacyKey: o.id,
           label: o.label,
-          swatch: swatchOf(o.hex).join(",").toLowerCase(),
-          trimIds,
           row: {
             id: before?.id ?? stableId("option", car.brandKey, car.modelKey, k.kind, o.id),
             brand_id: car.brandId,
@@ -823,9 +808,7 @@ export function planImport(files, db, answers) {
     });
   }
 
-  // ----- the showroom's catalogue (catalog.*) -----
-  /** @type {Map<string, { option: StagedOption, car: StagedCar, market: string, amount: number }>} */
-  const optionPrices = new Map();
+  // ----- the showroom's catalogue (catalog.*): which of its ids is which of ours -----
   const show = db.showroom;
   if (!show)
     notes.push(
@@ -874,19 +857,7 @@ export function planImport(files, db, answers) {
         `${name}: it is one car in the showroom and ${found.map((f) => f.car.modelKey).join(" + ")} here. Each trim is matched, but the car's own key can point at only one`,
       );
     }
-    if (s.status === "hidden")
-      notes.push(`${name}: hidden in the showroom. It is imported as a draft like the rest`);
     const open = found.filter((f) => f.car.open);
-    for (const { car } of open) {
-      car.row.sale_status = s.coming_soon || s.status === "coming_soon" ? "coming_soon" : "on_sale";
-      if (isHttps(s.enhanced_url)) car.row.enhanced_url = s.enhanced_url;
-      else if (s.enhanced_url) unmapped.push(`${name}: its Enhanced link is not an https address`);
-      if (found.length === 1 && looseKey(s.name) !== looseKey(String(car.row.name_en))) {
-        disagreements.push(
-          `${car.label}, name: configurator "${car.row.name_en}", showroom "${s.name}". The configurator's is used`,
-        );
-      }
-    }
     if (show && open.length > 0) readShowroomCar(show, s.id, name, open);
   }
 
@@ -930,40 +901,6 @@ export function planImport(files, db, answers) {
         { brand_id: hit.car.brandId, model_id: hit.car.modelId, trim_id: hit.trim.row.id },
         `${name}, trim ${t.id}`,
       );
-      const fuel = t.powertrain ? FUELS[t.powertrain.toLowerCase()] : undefined;
-      if (fuel) hit.trim.row.fuel = fuel;
-      else if (t.powertrain)
-        unmapped.push(
-          `${name}, trim ${t.id}: the powertrain "${t.powertrain}" is not a fuel the Engine knows`,
-        );
-    }
-
-    for (const p of from.prices.filter((x) => x.model_id === key && x.option_id === null)) {
-      const hit = trims.get(p.trim_id);
-      if (p.amount === 0) {
-        report.counts["trim prices"].found += 1;
-        unmapped.push(
-          `${name}, trim ${p.trim_id}: its ${p.market_code} price is 0, which is no price`,
-        );
-        continue;
-      }
-      // A price both sources hold is one price.
-      if (!hit?.car.prices.has(`${hit.trim.row.id}|${p.market_code}`)) {
-        report.counts["trim prices"].found += 1;
-      }
-      if (!hit) {
-        unmapped.push(
-          `${name}, trim ${p.trim_id}: its ${p.market_code} price waits until the trim is matched`,
-        );
-      } else if (marketFits(from, name, hit.car, p.market_code)) {
-        const at = `${hit.trim.row.id}|${p.market_code}`;
-        hit.car.prices.set(at, {
-          trim: hit.trim,
-          market: p.market_code,
-          ...hit.car.prices.get(at),
-          showroom: p.amount,
-        });
-      }
     }
 
     for (const o of from.options.filter((x) => x.model_id === key)) {
@@ -989,7 +926,6 @@ export function planImport(files, db, answers) {
         continue;
       }
       for (const { car, option } of hits) {
-        const at = `${car.label}, ${k.legacy} ${option.legacyKey}`;
         link(
           "showcase",
           k.legacy,
@@ -997,89 +933,12 @@ export function planImport(files, db, answers) {
           { brand_id: car.brandId, model_id: car.modelId, vocabulary_id: option.row.vocabulary_id },
           label,
         );
-        if (looseKey(option.label) !== looseKey(o.name)) {
-          disagreements.push(
-            `${at}, name: configurator "${option.label}", showroom "${o.name}". The configurator's is used`,
-          );
-        }
-        const swatch = (o.swatch ?? "").replace(/\s/g, "").toLowerCase();
-        if (swatch && swatch !== option.swatch) {
-          disagreements.push(
-            `${at}, swatch: configurator ${option.swatch || "none"}, showroom ${swatch}. The configurator's is used`,
-          );
-        }
-        const mine = [...trims].filter(([, t]) => t.car === car);
-        const rules = from.rules.filter(
-          (r) =>
-            r.model_id === key && r.option_id === o.id && mine.some(([id]) => id === r.trim_id),
-        );
-        for (const [id, t] of mine) {
-          const there = rules.some((r) => r.trim_id === id);
-          if (there !== option.trimIds.includes(t.trim.row.id)) {
-            disagreements.push(
-              `${at}, trim ${t.trim.legacyKey}: ${there ? "only the showroom" : "only the configurator"} offers it. The configurator's is used`,
-            );
-          }
-        }
-        const blocked = rules.filter((r) => !r.selectable);
-        if (rules.length > 0 && blocked.length === rules.length) {
-          option.row.selectable = false;
-          const reasons = new Set(blocked.map((r) => r.reason?.trim() ?? ""));
-          const [reason] = reasons;
-          option.row.unavailable_reason_en =
-            reasons.size === 1 && reason && reason.length <= 200 ? reason : null;
-        } else if (blocked.length > 0) {
-          unmapped.push(
-            `${at}: it can be ordered on some trims only. The Engine holds one answer for the whole car, so it stays orderable`,
-          );
-        } else if (rules.length > 0) {
-          option.row.selectable = true;
-          option.row.unavailable_reason_en = null;
-        }
-        const prices = from.prices.filter(
-          (p) =>
-            p.model_id === key && p.option_id === o.id && mine.some(([id]) => id === p.trim_id),
-        );
-        for (const market of new Set(prices.map((p) => p.market_code))) {
-          report.counts["option prices"].found += 1;
-          const here = prices.filter((p) => p.market_code === market);
-          const amounts = new Set(here.map((p) => p.amount));
-          const [amount] = amounts;
-          if (amounts.has(0)) {
-            unmapped.push(`${at}: its ${market} price is 0, which is no price`);
-          } else if (amount === undefined || amounts.size > 1 || here.length < rules.length) {
-            unmapped.push(
-              `${at}: its ${market} price differs from trim to trim. The Engine holds one price for the whole car`,
-            );
-          } else if (marketFits(from, at, car, market)) {
-            optionPrices.set(`${option.row.id}|${market}`, { option, car, market, amount });
-          }
-        }
       }
     }
-    const lost = from.prices.filter(
-      (p) => p.model_id === key && p.option_id !== null && !trims.has(p.trim_id),
-    ).length;
-    report.counts["option prices"].found += lost;
-    if (lost > 0)
-      unmapped.push(`${name}: ${lost} option prices wait until their trims are matched`);
-  }
-
-  /** @param {NonNullable<Snapshot["showroom"]>} from @param {string} label @param {StagedCar} car @param {string} market */
-  function marketFits(from, label, car, market) {
-    const ours = currencies.get(`${car.brandId}|${market}`);
-    const theirs = from.markets.find((m) => m.code === market)?.currency;
-    if (ours !== undefined && ours === theirs) return true;
-    needsOwner.push(
-      ours === undefined
-        ? `${label}: a price in ${market} (${theirs}), but the brand has no such market in the Engine. Add it under "markets"`
-        : `${label}: a price in ${market} in ${theirs}, but the Engine's market uses ${ours}`,
-    );
-    return false;
   }
 
   // ----- write it all down -----
-  /** brand | market | source -> how many trim prices. @type {Map<string, number>} */
+  /** brand | market -> how many trim prices. @type {Map<string, number>} */
   const priceSources = new Map();
   for (const car of cars.values()) {
     if (!car.open) continue;
@@ -1136,58 +995,28 @@ export function planImport(files, db, answers) {
     }
     for (const p of car.prices.values()) {
       const label = `${car.label}, trim ${p.trim.legacyKey}, ${p.market}`;
-      let amount = p.configurator ?? p.showroom;
-      if (
-        p.configurator !== undefined &&
-        p.showroom !== undefined &&
-        p.configurator !== p.showroom
-      ) {
-        const from = answers.priceFrom;
-        amount = from ? p[from] : undefined;
-        disagreements.push(
-          `${label}, price: configurator ${p.configurator}, showroom ${p.showroom}. ${from ? `The ${from}'s is used` : "Neither is imported until you choose (priceFrom)"}`,
-        );
-      }
-      if (amount === undefined) continue;
-      const source = amount === p.configurator ? "the configurator" : "the showroom";
-      const kind = `${car.brandKey}|${p.market}|${source}`;
+      const kind = `${car.brandKey}|${p.market}`;
       priceSources.set(kind, (priceSources.get(kind) ?? 0) + 1);
       const before = db.trimPrices.find(
         (x) => x.trim_id === p.trim.row.id && x.market_code === p.market,
       );
+      const id = stableId("trim-price", p.trim.row.id, p.market);
+      if (before && before.id !== id) {
+        report.counts["trim prices"].same += 1;
+        kept.push(`${label}: its price was set in the Engine, so it is not changed`);
+        continue;
+      }
       const row = {
-        id: before?.id ?? stableId("trim-price", p.trim.row.id, p.market),
+        id,
         brand_id: car.brandId,
         trim_id: p.trim.row.id,
         market_code: p.market,
-        price_amount: amount,
+        price_amount: p.amount,
         on_request: false,
       };
       put("trim_prices", "trim prices", label, row, before, ["price_amount", "on_request"]);
     }
   }
-  for (const { option, car, market, amount } of optionPrices.values()) {
-    const before = db.optionPrices.find(
-      (x) => x.option_assignment_id === option.row.id && x.market_code === market,
-    );
-    const row = {
-      id: before?.id ?? stableId("option-price", option.row.id, market),
-      brand_id: car.brandId,
-      option_assignment_id: option.row.id,
-      market_code: market,
-      price_amount: amount,
-      on_request: false,
-    };
-    put(
-      "option_prices",
-      "option prices",
-      `${car.label}, ${option.legacyKey}, ${market}`,
-      row,
-      before,
-      ["price_amount", "on_request"],
-    );
-  }
-
   const named = [...cars.values()]
     .filter((c) => c.open)
     .flatMap((c) => [
@@ -1213,8 +1042,8 @@ export function planImport(files, db, answers) {
   }
 
   for (const [kind, n] of priceSources) {
-    const [brand, market, source] = kind.split("|");
-    notes.push(`${brand}: ${n} trim ${n === 1 ? "price" : "prices"} in ${market}, from ${source}`);
+    const [brand, market] = kind.split("|");
+    notes.push(`${brand}: ${n} trim ${n === 1 ? "price" : "prices"} in ${market}`);
   }
 
   // ----- what is left over -----
@@ -1240,10 +1069,5 @@ export function planImport(files, db, answers) {
       `${files.allowedSites} allowed and ${files.blockedSites} blocked websites: today's lists are for every brand at once, the Engine's are per brand. Not imported`,
     );
   }
-  if (db.showroom?.stock)
-    notes.push(
-      `${db.showroom.stock} stock rows in the showroom are demo numbers and are not imported (data.md 5.1)`,
-    );
-
   return { inserts, updates, report };
 }

@@ -12,14 +12,12 @@
  * @typedef {{ id: string, brand_id: string, option_assignment_id: string, market_code: string, price_amount: number | null, on_request: boolean }} DbOptionPrice
  * @typedef {{ id: string, system: string, kind: string, legacy_key: string, brand_id: string, model_id: string | null, trim_id: string | null, vocabulary_id: string | null }} DbLegacyId
  * @typedef {{ id: string, brand_id: string, model_id: string, brand_key: string, model_key: string, market_code: string | null, is_main: boolean, brand_name: string, model_name: string, frames_url: string | null, document: unknown }} DbConfiguratorCar
+ * The showroom's tables hold display data (prices, stock, "coming soon" and more, all in the snapshot);
+ * only what identifies a car, a trim or a colour is named here, so nothing else can be used.
  * @typedef {{
- *   models: Array<{ id: string, brand: string, name: string, status: string, enhanced_url: string | null, coming_soon: boolean }>,
- *   trims: Array<{ model_id: string, id: string, name: string, powertrain: string | null }>,
- *   options: Array<{ model_id: string, id: string, kind: string, name: string, swatch: string | null }>,
- *   rules: Array<{ model_id: string, trim_id: string, option_id: string, selectable: boolean, reason: string | null }>,
- *   stock?: number,
- *   prices: Array<{ market_code: string, model_id: string, trim_id: string, option_id: string | null, amount: number }>,
- *   markets: Array<{ code: string, currency: string }>,
+ *   models: Array<{ id: string, brand: string, name: string }>,
+ *   trims: Array<{ model_id: string, id: string, name: string }>,
+ *   options: Array<{ model_id: string, id: string, kind: string, name: string }>,
  * }} Showroom
  * @typedef {{
  *   brands: DbBrand[], markets: DbMarket[], models: DbModel[], trims: DbTrim[], trimPrices: DbTrimPrice[],

@@ -121,28 +121,26 @@ describe("the first import", () => {
     expect(by("int-storm-grey").kind).toBe("interior_color");
   });
 
-  it("takes from the showroom what only the showroom knows", () => {
-    expect(car(plan.inserts.models, "vela-3")).toMatchObject({
-      sale_status: "on_sale",
-      enhanced_url: "https://enhanced.example.com/vela",
-      name_ar: "فيلا 3",
+  it("takes nothing from the showroom but which of its ids is which of ours", () => {
+    // The showroom's figures are display data. Without them, the plan is the same, word for word.
+    const bare = showroom();
+    const ids = {
+      models: bare.models.map(({ id, brand, name }) => ({ id, brand, name })),
+      trims: bare.trims.map(({ model_id, id, name }) => ({ model_id, id, name })),
+      options: bare.options.map(({ model_id, id, kind, name }) => ({ model_id, id, kind, name })),
+    };
+    expect(planImport(files(), { ...source(), showroom: ids }, answers())).toEqual(plan);
+    // Without the showroom at all, only its ids are missing.
+    const without = planImport(files(), { ...source(), showroom: undefined }, answers());
+    const ours = (p) => ({
+      ...p.inserts,
+      legacy_ids: p.inserts.legacy_ids.filter((l) => l.system !== "showcase"),
     });
-    expect(car(plan.inserts.models, "orin-hybrid").sale_status).toBe("coming_soon");
-    expect(plan.inserts.trims.find((t) => t.slug === "trim").fuel).toBe("phev");
-    expect(plan.inserts.trims.find((t) => t.slug === "ev").fuel).toBe("ev");
-    expect(plan.inserts.option_assignments.find((o) => o.selectable === false)).toMatchObject({
-      vocabulary_id: "ext-storm-grey",
-      unavailable_reason_en: "Arrives in May",
-    });
-    expect(plan.inserts.option_prices.map((p) => p.price_amount)).toEqual([5000]);
-  });
-
-  it("writes no price the sources disagree on until the owner chooses", () => {
-    const inMarket = (p) =>
-      p.inserts.trim_prices.filter((t) => t.market_code === "ZZ").map((t) => t.price_amount);
-    expect(inMarket(plan)).toEqual([1200000, 990000]);
-    const chosen = planImport(files(), source(), { ...answers(), priceFrom: "showroom" });
-    expect(inMarket(chosen)).toEqual([1200000, 1500000, 990000]);
+    expect(ours(without)).toEqual(ours(plan));
+    expect(plan.inserts.legacy_ids.some((l) => l.system === "showcase")).toBe(true);
+    expect(plan.inserts.option_prices).toEqual([]);
+    expect(car(plan.inserts.models, "orin-hybrid").sale_status).toBe("on_sale");
+    expect(formatReport(plan.report)).not.toMatch(/\b(990000|1500000|5000)\b|May|demo|price is 0/);
   });
 
   it("writes no price with no market", () => {
@@ -193,9 +191,7 @@ describe("running it again", () => {
     const vela = changed.brands[0].models[0];
     vela.car.grades[0].price = "1,250,000";
     vela.car.colors[0].hex = "#FFFFFF";
-    const db = after(first);
-    db.showroom.prices = [];
-    const plan = planImport(changed, db, answers());
+    const plan = planImport(changed, after(first), answers());
     expect(plan.updates.trim_prices.map((p) => p.price_amount)).toEqual([1250000]);
     expect(plan.updates.option_assignments).toHaveLength(1);
     expect(plan.inserts.configurator_configs.map((c) => c.version)).toEqual([2]);
@@ -215,6 +211,17 @@ describe("running it again", () => {
     const db = after(first);
     car(db.models, "k-9").name_ar = "كي 9";
     expect(isEmpty(planImport(files(), db, answers()))).toBe(true);
+  });
+
+  it("never changes or drops a price, or a fact, that came from somewhere else", () => {
+    const db = after(first);
+    const vela = car(db.models, "vela-3");
+    Object.assign(vela, { sale_status: "coming_soon", enhanced_url: "https://e.example.com/v" });
+    const [price] = db.trimPrices;
+    Object.assign(price, { id: "typed-in-the-engine", price_amount: 777 });
+    const plan = planImport(files(), db, answers());
+    expect(isEmpty(plan)).toBe(true);
+    expect(plan.report.kept.join("\n")).toMatch(/its price was set in the Engine/);
   });
 
   it.each([
@@ -292,14 +299,7 @@ describe("the configurator's hidden prices, and zeros", () => {
     shown.brands[0].models[1].car.ui = { showPrice };
     const plan = planImport(shown, { ...source(), showroom: undefined }, answers());
     expect(hybrid(plan).map((p) => p.price_amount)).toEqual([2000000]);
-    expect(plan.report.notes).toContain("lumora: 3 trim prices in ZZ, from the configurator");
-  });
-
-  it("takes the showroom's price over a hidden one, with no disagreement to settle", () => {
-    const plan = planImport(files(), source(), answers());
-    expect(hybrid(plan).map((p) => `${p.market_code} ${p.price_amount}`)).toEqual(["ZZ 990000"]);
-    expect(plan.report.disagreements.join("\n")).not.toMatch(/orin-hybrid.*price/);
-    expect(plan.report.notes).toContain("lumora: 1 trim price in ZZ, from the showroom");
+    expect(plan.report.notes).toContain("lumora: 3 trim prices in ZZ");
   });
 
   it("never asks for a market for prices nobody sees", () => {
@@ -307,16 +307,12 @@ describe("the configurator's hidden prices, and zeros", () => {
     expect(plan.report.needsOwner.join("\n")).toMatch(/lumora: 2 prices have no market/);
   });
 
-  it("never brings in a 0, of a trim or of an option", () => {
-    const plan = planImport(files(), source(), answers());
-    const all = [...plan.inserts.trim_prices, ...plan.inserts.option_prices];
-    expect(all.every((p) => p.price_amount > 0)).toBe(true);
-    expect(plan.report.unmapped.join("\n")).toMatch(
-      /orin, trim ev: its ZZ price is 0, which is no price/,
-    );
-    expect(plan.report.unmapped.join("\n")).toMatch(
-      /Black_&_Tan: its ZZ price is 0, which is no price/,
-    );
+  it("never brings in a 0", () => {
+    const zero = files();
+    zero.brands[0].models[0].car.grades[0].price = "0";
+    const plan = planImport(zero, source(), answers());
+    expect(plan.inserts.trim_prices.every((p) => p.price_amount > 0)).toBe(true);
+    expect(plan.report.unmapped.join("\n")).toMatch(/the price "0" can't be read/);
   });
 });
 
