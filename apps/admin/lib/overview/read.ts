@@ -6,7 +6,7 @@ import type { StaffArea } from "../auth/roles";
 import { AreaRole } from "../auth/staff";
 import type { Logger } from "../log";
 
-// What the Overview's reads share (A6): one answer, checked and logged, and whether the person may read
+// What the Overview's and the Analytics page's reads share (A6, A19b): one answer, checked and logged, and whether the person may read
 // an area.
 
 /** hidden: the person may not read it. failed: it couldn't be read. */
@@ -14,6 +14,9 @@ export type Loaded<T> = { state: "hidden" } | { state: "failed" } | { state: "ok
 
 /** The database has no such function (yet): PostgREST's own code. */
 const NO_SUCH_FUNCTION = "PGRST202";
+
+/** Whose read it is: the log events carry its name (overview_read_failed, analytics_read_failed). */
+type Page = "overview" | "analytics";
 
 interface Answer {
   data: unknown;
@@ -30,15 +33,16 @@ export async function rowsOf<T, M = never>(
   log: Logger,
   read: () => Promise<Answer>,
   missing?: M,
+  page: Page = "overview",
 ): Promise<T | M | null> {
   const failed = (reason: string) => {
-    log("error", "overview_read_failed", { source, reason });
+    log("error", `${page}_read_failed`, { source, reason });
     return null;
   };
   try {
     const { data, error } = await read();
     if (error?.code === NO_SUCH_FUNCTION && missing !== undefined) {
-      log("warn", "overview_read_missing", { source });
+      log("warn", `${page}_read_missing`, { source });
       return missing;
     }
     if (error) return failed(error.code || "unreachable");
@@ -55,8 +59,9 @@ export async function mayRead(
   staff: StaffMember,
   area: StaffArea,
   log: Logger,
+  page: Page = "overview",
 ): Promise<boolean | null> {
-  const role = await rowsOf(
+  const role = await rowsOf<{ value: string | null }>(
     `area_${area}`,
     AreaRole.transform((value) => ({ value })),
     log,
@@ -65,6 +70,8 @@ export async function mayRead(
         .rpc("staff_role_for", { p_area: area, p_access: "r" })
         .retry(false)
         .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
+    undefined,
+    page,
   );
   return role && role.value === staff.role;
 }

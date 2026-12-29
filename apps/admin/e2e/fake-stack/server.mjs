@@ -40,6 +40,7 @@ import {
   OVERVIEW_READS,
   SECTION_READS,
 } from "./fixtures.mjs";
+import { ANALYTICS_READS, isAnalyticsRead } from "./analytics.mjs";
 import { readGrants } from "./grants.mjs";
 import { adminLegacyLeads, legacyLeads } from "./legacy-leads.mjs";
 import { newLeadsFake } from "./new-leads.mjs";
@@ -71,6 +72,8 @@ export function createFakeStack() {
     url: "",
     flagOn: true,
     overviewOn: false, // admin_overview (A6), off by default as on the live project
+    analyticsOn: false, // admin_analytics (A19b), off by default as on the live project
+    analytics: "normal", // what its reads answer: normal, empty, down, slow or hours-down
     figures: "normal", // what the Overview's reads answer: normal, empty, down or slow
     sections: "normal", // the same for its two lists; "missing": the database has no such function
     leadsFlagOn: false, // the Leads page's own flag (A9), off by default as on the live project
@@ -109,6 +112,8 @@ export function createFakeStack() {
     state.flagOn = true;
     state.overviewOn = false;
     state.figures = "normal";
+    state.analyticsOn = false;
+    state.analytics = "normal";
     state.sections = "normal";
     state.leadsFlagOn = false;
     state.legacyLeads = "ok";
@@ -373,6 +378,7 @@ export function createFakeStack() {
       return send(res, 200, {
         featureFlags: {
           admin_portal: state.flagOn && b.distinct_id === "admin-portal",
+          admin_analytics: state.analyticsOn && b.distinct_id === "admin-portal",
           admin_overview: state.overviewOn && b.distinct_id === "admin-portal",
           admin_leads: state.leadsFlagOn && b.distinct_id === "admin-portal",
           admin_changes: state.changesOn && b.distinct_id === "admin-portal",
@@ -388,6 +394,11 @@ export function createFakeStack() {
       if (p === "/__control/reset") return (reset(), send(res, 200, { ok: true }));
       if (p === "/__control/flag")
         return ((state.flagOn = Boolean(b.enabled)), send(res, 200, { flag: state.flagOn }));
+      if (p === "/__control/analytics") {
+        if ("enabled" in b) state.analyticsOn = Boolean(b.enabled);
+        if ("mode" in b) state.analytics = b.mode;
+        return send(res, 200, { analyticsOn: state.analyticsOn, mode: state.analytics });
+      }
       if (p === "/__control/overview") {
         if ("enabled" in b) state.overviewOn = Boolean(b.enabled);
         if ("figures" in b) state.figures = b.figures;
@@ -827,12 +838,23 @@ export function createFakeStack() {
       const answer = newLeads.rpc(p.slice(13), claims, await body(req));
       return send(res, answer.status, answer.body);
     }
-    // The Overview's reads (A6): role-checked functions, which check the area first (require_staff:
+    // The Overview's (A6) and the Analytics page's (A19b) reads: role-checked functions, which check the area first (require_staff:
     // aal2, active, a role that may read it), then answer. The rows are fixtures.
     const name = /^\/rest\/v1\/rpc\/(admin_\w+)$/.exec(p)?.[1] ?? "";
     const isList = Object.hasOwn(SECTION_READS, name);
-    if (m === "POST" && (isList || Object.hasOwn(OVERVIEW_READS, name))) {
-      const mode = isList ? state.sections : state.figures;
+    const known = [SECTION_READS, OVERVIEW_READS, ANALYTICS_READS];
+    if (m === "POST" && known.some((reads) => Object.hasOwn(reads, name))) {
+      const args = await body(req);
+      const isAnalytics = isAnalyticsRead(name, args, url);
+      const mode = isAnalytics
+        ? state.analytics === "hours-down"
+          ? name.endsWith("weekday_hour_opens")
+            ? "down"
+            : "normal"
+          : state.analytics
+        : isList
+          ? state.sections
+          : state.figures;
       if (mode === "missing")
         return send(res, 404, {
           code: "PGRST202",
@@ -841,11 +863,12 @@ export function createFakeStack() {
           hint: null,
         });
       const role = claims && staffRole(claims);
-      const { area, rows } = isList ? SECTION_READS[name] : OVERVIEW_READS[name];
+      const { area, rows } = (
+        isAnalytics ? ANALYTICS_READS : isList ? SECTION_READS : OVERVIEW_READS
+      )[name];
       const reads = (a) => mayAccess(matrix, role, a, "r");
       if (!grants[roleOf(claims)].canExecute(`public.${name}`) || !role || !reads(area))
         return send(res, 403, { code: "42501", message: "not allowed", details: null, hint: null });
-      const args = await body(req);
       // The Leads page (A9) reads pages of the older leads; the Overview reads one row, for its count.
       if (name === "admin_legacy_leads" && args.p_limit !== 1) {
         if (state.legacyLeads === "down")
@@ -859,7 +882,11 @@ export function createFakeStack() {
       if (mode === "slow") await new Promise((done) => setTimeout(done, 1500));
       if (mode === "down")
         return send(res, 500, { code: "XX000", message: "down", details: null, hint: null });
-      return send(res, 200, mode === "empty" ? [] : rows(args, role, reads));
+      const answer = mode === "empty" ? [] : rows(args, role, reads);
+      // PostgREST's own limit and offset, and its 1000-row cap.
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      const limit = Math.min(1000, Number(url.searchParams.get("limit") ?? 1000));
+      return send(res, 200, answer.slice(offset, offset + limit));
     }
     // The catalogue's markets, for the shell's market switcher (A3b). Only the policy the admin
     // relies on is modelled: brand_markets_staff_read, is_autoverse_staff(), which A2 rebuilt on
