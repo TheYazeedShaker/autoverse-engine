@@ -45,7 +45,7 @@ test("the cars: brands that open and close, figures, search, filters, sort and t
   await expect(figure(page, "Configurators working")).toContainText("2 of 3");
   await expect(figure(page, "Configurators working")).toContainText("1 not working");
   await expect(figure(page, "Visits that used one")).toContainText("952");
-  await expect(figure(page, "Cars without a price")).toContainText("3");
+  await expect(figure(page, "Cars without a price")).toContainText("2");
 
   const vela = card(page, "Vela 3");
   await expect(vela).toContainText("QX · QY");
@@ -60,7 +60,15 @@ test("the cars: brands that open and close, figures, search, filters, sort and t
   await expect(open3("QY")).toHaveAttribute("href", `${SERVER}/Lumoraqy/Lumora%20qyvela_3/`);
   // A car the configurator doesn't have gets no link.
   await expect(card(page, "Orin Electric").getByRole("link")).toHaveCount(1);
-  await expect(card(page, "Orin Electric")).toContainText("No price yet");
+  await expect(card(page, "Orin Electric")).toContainText("QXD 91,000");
+
+  // A price that isn't the maker's own says so, and only that one.
+  await expect(card(page, "Orin Electric")).toContainText("Not official");
+  await expect(vela).not.toContainText("Not official");
+  await expect(vela).toContainText("2 trims · 3 colours · 1 interior");
+  await expect(vela).toContainText("In the showroom: QX");
+  await expect(card(page, "Orin Electric")).toContainText("Not in the showroom");
+  await expect(card(page, "K 9")).not.toContainText("showroom");
 
   const before = await reads();
   // The most used brand comes first.
@@ -86,10 +94,16 @@ test("the cars: brands that open and close, figures, search, filters, sort and t
   await expect(main(page).getByText("1 of 4 cars · configurator not working")).toBeVisible();
   await need.click();
 
+  const unofficial = page.getByRole("button", { name: /Price not official$/ });
+  await unofficial.click();
+  await expect(main(page).getByText("1 of 4 cars · price not official")).toBeVisible();
+  await unofficial.click();
+
   await page.getByRole("radio", { name: "Table" }).click();
   await page.getByRole("combobox", { name: "Sort" }).selectOption("name");
   await page.getByRole("button", { name: "Open all" }).click();
   await expect(row(page, "Vela 3")).toContainText("QXD 129,900");
+  await expect(row(page, "Orin Electric")).toContainText("Not official");
   await expect(page.locator("main button[aria-expanded]").first()).toContainText("Kestrane");
   // All of that was in the browser.
   expect(await reads()).toBe(before);
@@ -135,10 +149,9 @@ test("a brand, and its links onward with the brand in them", async ({ page }) =>
   await expect(page.getByRole("heading", { level: 2, name: "Lumora", exact: true })).toBeVisible();
   await expect(row(page, "Vela 3")).toContainText("912");
   const go = region(page, "Go to");
-  await expect(go.getByRole("link", { name: /^Analytics, QY/ })).toHaveAttribute(
-    "href",
-    "/analytics?brand=lumora-qy",
-  );
+  const analytics = go.getByRole("link", { name: /^Analytics/ });
+  await expect(analytics).toHaveCount(1);
+  await expect(analytics).toHaveAttribute("href", "/analytics?brand=lumora");
   await expect(go.getByRole("link", { name: /^Older leads, QX/ })).toHaveAttribute(
     "href",
     "/leads?tab=older&brand=lumora",
@@ -159,7 +172,7 @@ test("a brand, and its links onward with the brand in them", async ({ page }) =>
     .getByRole("link", { name: /without a price/ })
     .click();
   await expect(page.getByRole("searchbox")).toHaveValue("Lumora");
-  await expect(main(page).getByText("2 of 4 cars · no price")).toBeVisible();
+  await expect(main(page).getByText("1 of 4 cars · no price")).toBeVisible();
 
   await page.goto("/catalogue?brand=kestrane");
   await expect(region(page, "Go to").getByRole("link", { name: /^Client/ })).toHaveAttribute(
@@ -179,6 +192,11 @@ test("one car: its overview, its configurator's settings, and everything else", 
   await expect(hero).toContainText("5,060");
   await expect(hero).toContainText("96.6%");
   await expect(region(page, "Where this car is")).toContainText("Not working");
+  await expect(region(page, "Where this car is")).toContainText("In the showroom: QX");
+  await expect(region(page, "Go to").getByRole("link", { name: /^Analytics/ })).toHaveAttribute(
+    "href",
+    VELA.replace("/catalogue", "/analytics"),
+  );
   const trims = region(page, "Trims and prices");
   await expect(trims.getByRole("table")).toContainText("QXD 145,900");
   await expect(trims.getByRole("table")).toContainText("On request");
@@ -191,7 +209,6 @@ test("one car: its overview, its configurator's settings, and everything else", 
   const open = (name: string) => main(page).getByRole("link", { name, exact: true }).click();
   await open("Setup");
   await expect(page.getByRole("heading", { name: "QX configurator" })).toBeVisible();
-  await expect(main(page).getByText(/^These are QX's settings\. QY has settings/)).toBeVisible();
   await expect(region(page, "Turning the car")).toContainText("3 px a picture");
   await expect(region(page, "Turning the car")).toContainText("The other way");
   await expect(
@@ -201,7 +218,30 @@ test("one car: its overview, its configurator's settings, and everything else", 
   ).toContainText("Hidden");
   await expect(region(page, "Text style")).toContainText("Fixture Sans");
   await expect(region(page, "Day and night")).toContainText("122");
+  await expect(region(page, "Turning the car")).toContainText("Base 92, Top Line 92");
+  await expect(region(page, "Turning the car")).toContainText("A film");
+  const apart = region(page, "Different between QX and QY").getByRole("listitem");
+  await expect(apart).toHaveText([
+    "Drag sensitivity: 3 px a picture in QX, 9 px a picture in QY",
+    "Ambient light: A film in QX, A 360° panorama in QY",
+    "Price: Hidden in QX, Shown in QY",
+  ]);
+  // The other market's own settings, and the current admin's page for that one.
+  await page
+    .getByRole("navigation", { name: "Which configurator" })
+    .getByRole("link", { name: "QY" })
+    .click();
+  await expect(page.getByRole("heading", { name: "QY configurator" })).toBeVisible();
+  await expect(region(page, "Turning the car")).toContainText("9 px a picture");
+  await expect(main(page).getByRole("link", { name: /^Edit ↗/ })).toHaveAttribute(
+    "href",
+    `${SERVER}/admin?brand=lumora-qy`,
+  );
   await open("Interactions");
+  await expect(page.getByRole("heading", { name: "QY configurator" })).toBeVisible();
+  await expect(region(page, "Different between QY and QX").getByRole("listitem")).toHaveText([
+    "Doors, starts at picture: 11 in QY, 9 in QX",
+  ]);
   await expect(region(page, "Doors")).toContainText("Picture 2: 43.8% across, 47.6% down");
   await expect(region(page, "Doors")).toContainText("Goes straight back to the car");
   await expect(region(page, "Car used behind the interactions")).toContainText("Pearl White");
@@ -219,6 +259,37 @@ test("one car: its overview, its configurator's settings, and everything else", 
   await expect(main(page).getByText(/QXD|Arrives in May|Coming soon/)).toHaveCount(0);
   await page.goto(`${VELA}&tab=specs`);
   await expect(region(page, "Battery and charging")).toContainText("Differs by trim");
+});
+
+test("a price that isn't official says so, with where and when it was seen", async ({ page }) => {
+  await signInFully(page, OWNER);
+  await page.goto(ELECTRIC);
+  const one = row(page, "One");
+  await expect(one).toContainText("QXD 91,000");
+  await expect(one).toContainText("Not official");
+  await expect(one).toContainText("Seen 20 Dec 2026");
+  const source = one.getByRole("link", { name: /prices\.example\.test, in a new tab$/ });
+  await expect(source).toHaveAttribute("href", "https://www.prices.example.test/orin");
+  await expect(source).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(region(page, "What still needs work")).toContainText(
+    "Find the official price for QX",
+  );
+  await expect(region(page, "Where this car is")).toContainText("Not in the showroom");
+  await page.goto(`${ELECTRIC}&tab=trims`);
+  await expect(main(page).getByText("Not official")).toBeVisible();
+});
+
+test("a database without the sides yet shows the main market's settings, and says so", async ({
+  page,
+}) => {
+  await control("cars", { mode: "before-sides" });
+  await signInFully(page, OWNER, "/catalogue");
+  await expect(card(page, "Vela 3")).toBeVisible();
+  await expect(main(page).getByText(/showroom/)).toHaveCount(0);
+  await expect(main(page).getByText(/couldn't be loaded/)).toHaveCount(0);
+  await page.goto(`${VELA}&tab=setup`);
+  await expect(main(page).getByText(/^These are QX's settings\. QY has settings/)).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Which configurator" })).toHaveCount(0);
 });
 
 test("links to hand out: the address and the website code, copied exactly", async ({
@@ -339,7 +410,7 @@ test("a car with almost nothing recorded says what isn't there", async ({ page }
   }
   // A trim without a price says so for each market.
   await page.goto(ELECTRIC);
-  await expect(row(page, "One").getByText("No price yet")).toHaveCount(2);
+  await expect(row(page, "One").getByText("No price yet")).toHaveCount(1);
   await expect(main(page).getByText("No links to hand out here.")).toBeVisible();
   // A settings document nobody can read is empty facts, not a broken page.
   await page.goto("/catalogue?car=ca400000-0000-4000-8000-000000000001&tab=interactions");
@@ -359,6 +430,7 @@ const PARTS = {
   links: "/catalogue?view=links",
   brand: "/catalogue?brand=lumora",
   overview: VELA,
+  unofficial: ELECTRIC,
   setup: `${VELA}&tab=setup`,
   interactions: `${VELA}&tab=interactions`,
   identity: `${VELA}&tab=identity`,

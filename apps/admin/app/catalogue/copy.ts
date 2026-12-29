@@ -38,6 +38,7 @@ export const carsCopy = {
     health: "Whether each configurator works couldn't be loaded.",
     clients: "The clients couldn't be loaded.",
     sides: "Each market's settings and the showroom couldn't be loaded.",
+    brochures: "Where its brochures stand couldn't be loaded.",
   },
   current: {
     add: "Add a car ↗",
@@ -136,9 +137,19 @@ export const carsCopy = {
   },
   showroom: {
     title: "Showroom",
-    in: "In the showroom",
+    in: (markets: string) => `In the showroom: ${markets}`,
     out: "Not in the showroom",
-    inMarkets: (markets: string) => `✓ In the showroom: ${markets}`,
+  },
+  brochure: {
+    title: (market: string | null) => (market ? `Brochure, ${market}` : "Brochure"),
+    states: {
+      published: "Published",
+      in_progress: "In progress",
+      taken_down: "Taken down",
+      /** The website can still have one of its own, so this never says there is none. */
+      none: "Not made in the admin",
+    },
+    on: (state: string, day: string) => `${state} on ${day}`,
   },
   brands: {
     title: "Brands",
@@ -298,6 +309,8 @@ export const carsCopy = {
     differs: (a: string, b: string) => `Different between ${a} and ${b}`,
     differ: (what: string, a: string, inA: string, b: string, inB: string) =>
       `${what}: ${inA} in ${a}, ${inB} in ${b}`,
+    part: (of: string, what: string) => `${of}, ${what.toLowerCase()}`,
+    button: "Button shows on pictures",
     turns: "Pictures in a full turn",
     ambient: "Ambient light",
     ambientTypes: { frames: "A film", spherical: "A 360° panorama" } as Record<string, string>,

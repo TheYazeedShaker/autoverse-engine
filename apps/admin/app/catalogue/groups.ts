@@ -32,7 +32,7 @@ export interface CatalogueCar extends Pick<
   /** Every market it is in, whichever is chosen: the main side, whose settings are read, comes first. */
   everywhere: { marketName: string; brandKey: string }[];
   prices: ShownPrice[];
-  /** The markets whose showroom has it, of those shown; null when that isn't known. */
+  /** The names of the markets whose showroom has it, all of them; null when that isn't known. */
   showroom: string[] | null;
   used: number | null;
   opens: number | null;

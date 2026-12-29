@@ -89,10 +89,7 @@ export function buildCatalogue(from: Sources): CatalogueCar[] {
           .filter((l) => l.model_id === car.id)
           .map((l) => ({ marketName: nameOfMarket(l), brandKey: l.brand_key })),
         prices,
-        showroom:
-          from.sides
-            ?.find((s) => s.model_id === car.id)
-            ?.showroom?.filter((m) => market === null || m === market) ?? null,
+        showroom: from.sides?.find((s) => s.model_id === car.id)?.showroom?.map(marketName) ?? null,
         used: from.usage && total(sides.map((s) => s.used)),
         opens: from.usage && total(sides.map((s) => s.opens)),
         clients,

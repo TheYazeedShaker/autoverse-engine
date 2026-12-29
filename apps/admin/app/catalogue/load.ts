@@ -17,10 +17,12 @@ import { configuratorOrigin } from "./configurator";
 import type { CatalogueCar } from "./groups";
 import { asListed, buildCatalogue, inItsMarkets, type ClientOf, type Health } from "./model";
 import {
+  readBrochures,
   readCar,
   readCars,
   readLinks,
   readSides,
+  type Brochure,
   type CarAnswer,
   type CarSides,
   type ListedCar,
@@ -40,7 +42,7 @@ const LINKED: Partial<Record<StaffArea, string>> = {
   changes: FLAGS.adminChanges,
 };
 
-export type Extra = "usage" | "health" | "clients" | "sides";
+export type Extra = "usage" | "health" | "clients" | "sides" | "brochures";
 
 export interface Catalogue {
   cars: CatalogueCar[];
@@ -55,10 +57,14 @@ export interface Catalogue {
   origin: string | null;
   /** One car's market sides with their settings, of the markets shown; null when they can't be read. */
   sides: CarSides["sides"] | null;
+  /** One car's brochures, of the markets shown; null when nobody can say. */
+  brochures: Brochure[] | null;
   failed: Extra[];
 }
 
-async function openAreas(staff: StaffMember): Promise<ReadonlySet<StaffArea>> {
+async function openAreas(
+  staff: StaffMember,
+): Promise<{ open: ReadonlySet<StaffArea>; readable: readonly StaffArea[] }> {
   const trace = (await headers()).get(TRACE_HEADER) ?? undefined;
   const { areas } = await shellAreas(staff);
   const open = await Promise.all(
@@ -70,7 +76,7 @@ async function openAreas(staff: StaffMember): Promise<ReadonlySet<StaffArea>> {
         : false;
     }),
   );
-  return new Set(areas.filter((_, i) => open[i]));
+  return { open: new Set(areas.filter((_, i) => open[i])), readable: areas };
 }
 
 const count = z.number().int().nonnegative();
@@ -130,14 +136,15 @@ async function load(
 ): Promise<Read<Catalogue>> {
   const [supabase, log] = [await serverClient(), await requestLogger()];
   const { from, to } = parseAnalyticsQuery({}, new Date());
-  const extras = openAreas(staff).then(async (open) => {
+  const extras = openAreas(staff).then(async ({ open, readable }) => {
     const when = <T>(area: StaffArea, read: () => Promise<T>) => (open.has(area) ? read() : null);
-    const [usage, health, clients] = await Promise.all([
+    const [usage, health, clients, brochures] = await Promise.all([
       when("analytics", () => readTotals(supabase, log, "catalogue_usage", from, to)),
       when("system", () => readHealth(supabase, log)),
       when("clients", () => readClientsOf(supabase, log)),
+      id && readable.includes("brochures") ? readBrochures(supabase, id, log) : null,
     ]);
-    return { open, usage, health, clients };
+    return { open, usage, health, clients, brochures };
   });
   const [cars, links, sides, market, more, editor, linker] = await Promise.all([
     readTheCars(supabase, log),
@@ -149,7 +156,7 @@ async function load(
     mayRead(supabase, staff, "clients", log, "catalogue", "w"),
   ]);
   if (cars.kind !== "ok") return cars;
-  const { open, usage, health, clients } = more;
+  const { open, usage, health, clients, brochures } = more;
   const origin = configuratorOrigin();
   const known = links.kind === "ok" ? links.data : null;
   const failed: Extra[] = [];
@@ -158,6 +165,8 @@ async function load(
   if (open.has("clients") && !clients) failed.push("clients");
   // A database without the read yet is a page without what it shows, not a failure.
   if (sides.kind !== "ok" && sides.kind !== "missing") failed.push("sides");
+  if (brochures && brochures.kind !== "ok" && brochures.kind !== "missing")
+    failed.push("brochures");
   const told = sides.kind === "ok" ? sides.data : null;
   return {
     kind: "ok",
@@ -180,6 +189,12 @@ async function load(
       origin,
       sides:
         (id && told?.[0]?.sides.filter((s) => market === null || s.market_code === market)) || null,
+      brochures:
+        brochures?.kind === "ok"
+          ? brochures.data.filter(
+              (b) => b.model_id === id && (market === null || (b.market_code ?? market) === market),
+            )
+          : null,
       failed,
     },
   };

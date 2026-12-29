@@ -6,7 +6,7 @@ import { brandSides, type CatalogueCar } from "./groups";
 import type { Catalogue } from "./load";
 import { goTo } from "./model";
 import { CAR_PARTS, carsHref } from "./query";
-import type { CarAnswer } from "./read";
+import type { Brochure, CarAnswer } from "./read";
 import { TrimPrices } from "./trim-prices";
 import {
   CarBadges,
@@ -17,7 +17,7 @@ import {
   SwatchChip,
   type ListLine,
 } from "./view-parts";
-import { list, num, sourced } from "./words";
+import { day, list, num, sourced } from "./words";
 
 // One car at a glance: how much it is used, where it is, its prices, its colours, the links to give a
 // client, what is still missing, and where to go next.
@@ -38,7 +38,7 @@ export function CarOverview({ record, car, catalogue }: Props) {
       <Hero record={record} car={car} catalogue={catalogue} />
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-col gap-4 lg:flex-[3]">
-          <Where car={car} />
+          <Where car={car} brochures={catalogue.brochures ?? []} />
           <TrimPrices
             markets={record.markets.map((m) => ({
               code: m.market_code,
@@ -179,9 +179,16 @@ const HEALTH_INK = {
   unchecked: "text-admin-ink-muted",
 } as const;
 
-/** Where the car is, a card for each place. (Its brochures belong here once their read is agreed.) */
-function Where({ car }: { car: CatalogueCar }) {
-  if (car.sides.length === 0 && !car.showroom) return null;
+const BROCHURE_INK = {
+  published: HEALTH_INK.working,
+  in_progress: "font-semibold",
+  taken_down: "text-admin-warning font-semibold",
+  none: "text-admin-ink-muted",
+} as const;
+
+/** Where the car is, a card for each place. */
+function Where({ car, brochures }: { car: CatalogueCar; brochures: readonly Brochure[] }) {
+  if (car.sides.length === 0 && !car.showroom && brochures.length === 0) return null;
   const card = "border-admin-line flex min-w-0 flex-col gap-1 rounded-md border px-3 py-2";
   return (
     <Panel title={o.where}>
@@ -199,14 +206,24 @@ function Where({ car }: { car: CatalogueCar }) {
           <li className={card}>
             <b className="font-semibold">{copy.showroom.title}</b>
             {car.showroom.length > 0 ? (
-              <span className={HEALTH_INK.working}>
-                {copy.showroom.inMarkets(list(car.showroom.map(marketName)))}
-              </span>
+              <span className={HEALTH_INK.working}>{copy.showroom.in(list(car.showroom))}</span>
             ) : (
               <span className="text-admin-ink-muted">{copy.showroom.out}</span>
             )}
           </li>
         ) : null}
+        {brochures.map((b, i) => (
+          <li key={i} className={card}>
+            <b className="font-semibold">
+              {copy.brochure.title(b.market_code && marketName(b.market_code))}
+            </b>
+            <span className={BROCHURE_INK[b.state]}>
+              {b.published_at
+                ? copy.brochure.on(copy.brochure.states[b.state], day(b.published_at))
+                : copy.brochure.states[b.state]}
+            </span>
+          </li>
+        ))}
       </ul>
     </Panel>
   );

@@ -306,7 +306,9 @@ function CarCard({ car }: { car: CatalogueCar }) {
           )}
           {car.showroom ? (
             <Badge tone={car.showroom.length > 0 ? "success" : "neutral"}>
-              {car.showroom.length > 0 ? copy.showroom.in : copy.showroom.out}
+              {car.showroom.length > 0
+                ? copy.showroom.in(car.showroom.join(", "))
+                : copy.showroom.out}
             </Badge>
           ) : null}
         </span>

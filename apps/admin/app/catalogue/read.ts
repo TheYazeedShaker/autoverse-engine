@@ -212,6 +212,17 @@ const CarSides = z.object({
 });
 export type CarSides = z.output<typeof CarSides>["cars"][number];
 
+const Brochures = z.array(
+  z.object({
+    /** null: a brochure that matches no car. */
+    model_id: maybe,
+    market_code: maybe,
+    state: z.enum(["published", "in_progress", "taken_down", "none"]),
+    published_at: maybe,
+  }),
+);
+export type Brochure = z.output<typeof Brochures>[number];
+
 /** missing: the database doesn't have the function yet. not_found: no such car. */
 export type ReadFailure = { kind: "missing" | "refused" | "failed" | "not_found" };
 export type Read<T> = { kind: "ok"; data: T } | ReadFailure;
@@ -311,5 +322,22 @@ export async function readSides(
     return read.kind === "ok" ? { kind: "ok", data: read.data.cars } : read;
   } catch (err) {
     return threw("sides", err, log);
+  }
+}
+
+/** One car's brochure in each market. Its own area: only for a role that may read the brochures. */
+export async function readBrochures(
+  supabase: SupabaseClient,
+  id: string,
+  log: Logger,
+): Promise<Read<Brochure[]>> {
+  try {
+    const answer = await supabase
+      .rpc("admin_brochures", { p_model_id: id })
+      .retry(false)
+      .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
+    return settle("brochures", Brochures, answer, log);
+  } catch (err) {
+    return threw("brochures", err, log);
   }
 }

@@ -917,12 +917,18 @@ export function createFakeStack() {
     const catalogueRead = CATALOGUE_READS.find((n) => p === `/rest/v1/rpc/${n}`);
     if (catalogueRead && m === "POST") {
       const role = claims && staffRole(claims);
+      const area = catalogueRead === "admin_brochures" ? "brochures" : "catalogue";
       const allowed =
         grants[roleOf(claims)].canExecute(`public.${catalogueRead}`) &&
-        mayAccess(matrix, role, "catalogue", "r");
+        mayAccess(matrix, role, area, "r");
       if (state.cars === "slow") await new Promise((done) => setTimeout(done, 1500));
       const args = await body(req);
-      const answer = answerCatalogue(state.cars, catalogueRead, args, allowed ? role : null);
+      // The brochures' read comes with that area's own migration: without it, the function isn't there.
+      const mode =
+        area === "brochures" && !grants.authenticated.canExecute(`public.${catalogueRead}`)
+          ? "missing"
+          : state.cars;
+      const answer = answerCatalogue(mode, catalogueRead, args, allowed ? role : null);
       return send(res, answer.status, answer.body);
     }
     // The Clients page's reads (A15's functions): the area first, then the answer for that role.

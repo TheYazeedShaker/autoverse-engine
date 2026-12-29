@@ -171,46 +171,70 @@ const turnWords = (turns: SideSettings["turns"]) =>
 const ambientWords = (type: string | null) =>
   type === null ? c.noAmbient : (c.ambientTypes[type] ?? idWords(type));
 
-function tellSetup(s: SettingsView, { more }: Shown): Record<string, string> {
-  const film = (f: { totalFrames?: number; framesPerSecond?: number } | undefined) =>
-    f ? `${f.totalFrames ?? copy.none} / ${f.framesPerSecond ?? copy.none}` : c.noAmbient;
+const said = (value: string | number | null | undefined) => String(value ?? copy.none);
+
+function tellSetup(record: CarAnswer, s: SettingsView, { more }: Shown): Record<string, string> {
+  const { defaults, ui, dayNight } = s;
   return {
-    [c.startsOn]: String(s.defaults.frameIndex ?? 1),
-    [c.sensitivity]: c.pixels(s.ui.dragSensitivity ?? USUAL_DRAG),
-    [c.direction]: s.ui.reverseDrag ? c.reversed : c.normal,
-    [c.opensTrim]: named(s.defaults.gradeId) ?? copy.none,
-    [c.opensColour]: named(s.defaults.colorId) ?? copy.none,
-    [c.opensInterior]: named(s.defaults.interiorId) ?? copy.none,
+    [c.startsOn]: said(defaults.frameIndex ?? 1),
+    [c.sensitivity]: c.pixels(ui.dragSensitivity ?? USUAL_DRAG),
+    [c.direction]: ui.reverseDrag ? c.reversed : c.normal,
+    [c.opensTrim]: said(trimNamed(record, defaults.gradeId)),
+    [c.opensColour]: said(named(defaults.colorId)),
+    [c.opensInterior]: said(named(defaults.interiorId)),
     [c.lightings]: s.lightings.map((l) => l.label).join(", ") || copy.none,
     ...(more ? { [c.turns]: turnWords(more.turns), [c.ambient]: ambientWords(more.ambient) } : {}),
     ...Object.fromEntries(
-      SWITCHES.map((key) => [
-        c.switches[key],
-        (isShown(s.ui, key) ? c.shown : c.hidden).toLowerCase(),
-      ]),
+      SWITCHES.map((key) => [c.switches[key], isShown(ui, key) ? c.shown : c.hidden]),
     ),
     ...Object.fromEntries(
-      TEXTS.map(({ key, size }) => {
-        const font = key === "slogan" ? undefined : s.ui.fonts[key];
-        const logo = key !== "slogan" && key !== "ui" && s.ui.iconMode[key];
-        const parts = [
-          logo ? c.logo : font?.family,
-          font?.weight,
-          font?.tracking,
-          size && s.ui[size],
-        ];
-        return [`${c.text}, ${c.texts[key]}`, parts.filter(Boolean).join(" ") || c.standard];
+      TEXTS.flatMap(({ key, size }) => {
+        const font = key === "slogan" ? undefined : ui.fonts[key];
+        const logo = key !== "slogan" && key !== "ui" && ui.iconMode[key];
+        const px = size && ui[size];
+        return [
+          [c.font, logo ? c.logo : font?.family],
+          [c.weight, font?.weight],
+          [c.spacing, font?.tracking],
+          [c.size, px ? `${px} px` : null],
+        ].map(([what, value]) => [c.part(c.texts[key], String(what)), value || c.standard]);
       }),
     ),
-    [c.dayPictures]: film(s.dayNight.day),
-    [c.nightPictures]: film(s.dayNight.night),
+    [c.dayPictures]: said(dayNight.day?.totalFrames),
+    [c.daySpeed]: said(dayNight.day?.framesPerSecond),
+    [c.nightPictures]: said(dayNight.night?.totalFrames),
+    [c.nightSpeed]: said(dayNight.night?.framesPerSecond),
+  };
+}
+
+function tellInteractions(record: CarAnswer, s: SettingsView): Record<string, string> {
+  const base = s.interactionBase;
+  return {
+    [c.colour]: named(base.exteriorColorId) ?? c.standard,
+    [c.trim]: trimNamed(record, base.gradeId) ?? c.standard,
+    [c.interactions]: s.interactions.map((i) => i.label).join(", ") || copy.none,
+    ...Object.fromEntries(
+      s.interactions.flatMap((i) =>
+        [
+          [c.button, i.visibleRange?.join("–")],
+          [c.filmFolder, i.folder],
+          [c.filmStart, i.startFrame],
+          [c.filmPictures, i.totalFrames],
+          [c.filmSpeed, i.framesPerSecond],
+          [c.position("A"), spotWords(i.positions[0])],
+          [c.position("B"), spotWords(i.positions[1])],
+          [c.back, i.reverse === false ? c.skip : c.reverse],
+          [c.returns, i.returnToBaseOnComplete ? c.yes : c.no],
+        ].map(([what, value]) => [c.part(i.label, String(what)), said(value)]),
+      ),
+    ),
   };
 }
 
 export function Setup(props: Props) {
   const { record } = props;
   return (
-    <Tab {...props} tab="setup" tell={(s, one) => tellSetup(s, one)}>
+    <Tab {...props} tab="setup" tell={(s, one) => tellSetup(record, s, one)}>
       {(s, one) => (
         <>
           <Panel title={c.turning} note={c.turningNote}>
@@ -315,16 +339,7 @@ const TEXTS = [
 
 export function Interactions(props: Props) {
   return (
-    <Tab
-      {...props}
-      tab="interactions"
-      tell={(s) => ({
-        [c.colour]: named(s.interactionBase.exteriorColorId) ?? c.standard,
-        [c.trim]: named(s.interactionBase.gradeId) ?? c.standard,
-        [c.interactions]: s.interactions.map((i) => i.label).join(", ") || copy.none,
-        ...Object.fromEntries(s.interactions.map((i) => [i.label, filmWords(i)])),
-      })}
-    >
+    <Tab {...props} tab="interactions" tell={(s) => tellInteractions(props.record, s)}>
       {(s) => (
         <>
           <Panel title={c.behind} note={c.behindNote}>
@@ -351,15 +366,6 @@ export function Interactions(props: Props) {
     </Tab>
   );
 }
-
-const filmWords = (i: Interaction) =>
-  [
-    `${i.totalFrames ?? copy.none} / ${i.framesPerSecond ?? copy.none}`,
-    i.startFrame,
-    i.visibleRange?.join("–"),
-    ...i.positions.map((p) => [p.frame, p.x, p.y].join(" ")),
-    i.reverse === false ? c.skip : c.reverse,
-  ].join("; ");
 
 function OneInteraction({ of: i }: { of: Interaction }) {
   const [a, b] = i.positions;

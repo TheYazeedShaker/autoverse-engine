@@ -104,8 +104,9 @@ type Told = Record<string, string>;
 
 /** What two markets' settings say differently: each with its name and both values. */
 export function differences(a: Told, b: Told): { what: string; a: string; b: string }[] {
-  return Object.keys({ ...a, ...b }).flatMap((what) => {
-    const [x, y] = [a[what] ?? "", b[what] ?? ""];
-    return x === y ? [] : [{ what, a: x, b: y }];
+  // What only one of them has at all (an interaction, with its parts) is told by the list of names.
+  return Object.entries(a).flatMap(([what, x]) => {
+    const y = b[what];
+    return y === undefined || x === y ? [] : [{ what, a: x, b: y }];
   });
 }

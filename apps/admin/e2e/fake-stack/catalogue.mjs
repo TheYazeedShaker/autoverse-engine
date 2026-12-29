@@ -1,4 +1,5 @@
-// The Cars pages' two reads (A12: supabase/migrations/20261231100000_catalogue_reads.sql), as the
+// The Cars pages' reads (A12: supabase/migrations/20261231100000_catalogue_reads.sql and
+// 20261231130000_catalogue_sides.sql; admin_brochures is the Brochures area's), as the
 // contract fake answers them: the same shapes, order and refusals, made-up cars.
 // catalogue.contract.test.ts parses every answer with the page's own schemas.
 
@@ -11,7 +12,14 @@ const noStats = {
   top_speed_kph: null,
   torque_nm: null,
 };
-const price = (market_code, amount) => ({ market_code, amount, on_request: amount === null });
+const price = (market_code, amount, source = null) => ({
+  market_code,
+  amount,
+  on_request: amount === null,
+  is_official: source === null,
+  source_url: source,
+  seen_on: source && "2026-12-20",
+});
 const trim = (n, name_en, name_ar, more = {}) => ({
   id: id(n),
   name_en,
@@ -237,7 +245,12 @@ const cars = () => [
     publish_state: "ready",
     in_configurator: false,
     markets: MARKETS,
-    trims: [trim(61, "One", "One")],
+    // Seen on a price list that isn't the maker's.
+    trims: [
+      trim(61, "One", "One", {
+        prices: [price("QX", 91000, "https://www.prices.example.test/orin")],
+      }),
+    ],
   }),
 ];
 
@@ -248,15 +261,20 @@ const LIST_ONLY =
 
 function listed(stored) {
   const prices_from = stored.markets.flatMap((m) => {
-    const amounts = stored.trims
-      .flatMap((t) => t.prices)
-      .filter((p) => p.market_code === m.market_code && p.amount !== null)
-      .map((p) => p.amount);
-    return amounts.length ? [{ ...m, amount: Math.min(...amounts) }] : [];
+    return [true, false].flatMap((is_official) => {
+      const amounts = stored.trims
+        .flatMap((t) => t.prices)
+        .filter((p) => p.market_code === m.market_code && p.is_official === is_official)
+        .flatMap((p) => p.amount ?? []);
+      return amounts.length ? [{ ...m, amount: Math.min(...amounts), is_official }] : [];
+    });
   });
+  const kinds = (kind) => stored.options.filter((o) => o.kind === kind).length;
   return {
     ...Object.fromEntries(LIST_ONLY.map((key) => [key, stored[key]])),
     trims: stored.trims.length,
+    colours: kinds("exterior_color"),
+    interiors: kinds("interior_color"),
     prices_from,
   };
 }
@@ -280,6 +298,49 @@ const LINKS = [
   model_key: `car-${n}`,
   brand_name,
   model_name,
+}));
+
+/** Each side with its own settings: Vela 3's in QY turn, open and move differently. */
+function sidesOf(stored, whole) {
+  const settings = (l) => {
+    if (!stored.settings) return null;
+    const { saved_at, document } = stored.settings;
+    const turns = stored.trims.map((t) => ({ trim: t.name_en, pictures: 92 }));
+    if (l.is_main) return { saved_at, document, turns, ambient: "frames" };
+    const [doors] = document.interactions;
+    return {
+      saved_at,
+      document: {
+        ...document,
+        ui: { ...document.ui, showPrice: true, dragSensitivity: 9 },
+        interactions: [{ ...doors, startFrame: 11 }],
+      },
+      turns,
+      ambient: "spherical",
+    };
+  };
+  return LINKS.filter((l) => l.model_id === stored.id).map((l) => ({
+    brand_key: l.brand_key,
+    model_key: l.model_key,
+    market_code: l.market_code,
+    is_main: l.is_main,
+    frames_url: `https://frames.example.test/${l.brand_key}/${l.model_key}/`,
+    ...(whole ? { settings: settings(l) } : {}),
+  }));
+}
+/** The showroom has Vela 3 in one market; nobody can say for K 9. */
+const SHOWROOM = { [id(1)]: null, [id(2)]: ["QX"] };
+
+const BROCHURES = [
+  [2, "QX", "published", "2026-12-21T10:00:00Z"],
+  [2, "QY", "none", null],
+  [3, null, "in_progress", null],
+  [null, "QX", "taken_down", "2026-12-01T10:00:00Z"],
+].map(([n, market_code, state, published_at]) => ({
+  model_id: n && id(n),
+  market_code,
+  state,
+  published_at,
 }));
 
 /**
@@ -343,13 +404,35 @@ export const CATALOGUE_READS = [
   "admin_catalogue_cars",
   "admin_catalogue_car",
   "admin_catalogue_links",
+  "admin_catalogue_sides",
+  "admin_brochures",
 ];
 
 /** One call's answer. `role`: the caller's staff role when it may read the area, else null. */
 export function answerCatalogue(mode, name, args, role) {
   if (mode === "missing") return refusal(404, "PGRST202", "no such function");
+  if (mode === "before-sides" && ["admin_catalogue_sides", "admin_brochures"].includes(name))
+    return refusal(404, "PGRST202", "no such function");
   if (!role) return refusal(403, "42501", "not allowed");
   if (mode === "down") return refusal(500, "XX000", "down");
+  if (name === "admin_brochures") {
+    const rows = BROCHURES.filter((b) => !args.p_model_id || b.model_id === args.p_model_id);
+    return { status: 200, body: mode === "normal" ? rows : [] };
+  }
+  if (name === "admin_catalogue_sides") {
+    const some = ["empty", "figures"].includes(mode) ? [] : cars();
+    const asked = some.filter((c) => !args.p_model_id || c.id === args.p_model_id);
+    return {
+      status: 200,
+      body: {
+        cars: asked.map((c) => ({
+          model_id: c.id,
+          showroom: c.id in SHOWROOM ? SHOWROOM[c.id] : [],
+          sides: sidesOf(c, Boolean(args.p_model_id)),
+        })),
+      },
+    };
+  }
   if (mode === "figures" && name !== "admin_catalogue_car") {
     const cars = FIGURE_CARS.map((c, i) =>
       car(900 + i, c.brand_key, i, c.model_name, { brand_name: c.brand_name }),
