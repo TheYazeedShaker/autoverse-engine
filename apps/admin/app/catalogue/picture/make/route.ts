@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { requireStaff } from "../../../../lib/auth/guard";
 import { requestLogger, serverClient } from "../../../../lib/auth/server";
-import { fetchFrame, frameSource, toPicture } from "../../../../lib/car-pictures/make";
+import { fetchFrame, toPicture } from "../../../../lib/car-pictures/make";
+import { liveConfig } from "../../../../lib/live/read";
 import { pictureName, type MakeResult } from "../../../../lib/car-pictures/names";
 import { savePicture } from "../../../../lib/car-pictures/store";
 import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../../lib/flags";
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
   const asked = Asked.safeParse(await request.json().catch(() => null));
   const name = asked.success && pictureName(asked.data.brand, asked.data.model);
   if (!asked.success || !name) return answer("failed", 400);
-  const source = frameSource();
+  const source = liveConfig();
   if (!source) return done("not_connected", "settings");
 
   const got = await fetchFrame(source, asked.data.brand, asked.data.model);

@@ -76,6 +76,7 @@ export const ANALYTICS_READS = {
               "Alexandria, EG": used,
               other: sessions,
             },
+            top_sites: { "direct / unknown": sessions },
           },
         ];
       });

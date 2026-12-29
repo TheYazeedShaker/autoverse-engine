@@ -9,7 +9,7 @@ import { mayAccess, readRoleMatrix } from "../../e2e/fake-stack/role-matrix.mjs"
 import { createFakeStack, type FakeStack } from "../../e2e/fake-stack/server.mjs";
 import * as session from "../../e2e/fake-stack/session";
 import { picturesCopy } from "./copy";
-import { fetchFrame, frameSource, toPicture } from "./make";
+import { fetchFrame, toPicture } from "./make";
 import { pictureName, pictureUrl } from "./names";
 import { listPictures, readPicture, savePicture } from "./store";
 
@@ -41,22 +41,6 @@ describe("the address", () => {
   it("takes no id that could name another file", () => {
     for (const bad of ["", "a.b", "../x", "a/b", "a b", "x".repeat(65)])
       expect([pictureName(bad, "ok"), pictureName("ok", bad)]).toEqual([null, null]);
-  });
-});
-
-describe("the settings", () => {
-  const env = (more: Record<string, string>) => frameSource(more as unknown as NodeJS.ProcessEnv);
-  it("need a real secret and an https address, and a test's own machine only as 127.0.0.1", () => {
-    const both = {
-      ADMIN_SERVER_SECRET: SERVER_SECRET,
-      ADMIN_CONFIGURATOR_URL: "https://c.example",
-    };
-    expect(env(both)).toEqual({ origin: "https://c.example", secret: SERVER_SECRET });
-    expect(env({ ...both, ADMIN_SERVER_SECRET: "short" })).toBeNull();
-    expect(env({ ...both, ADMIN_CONFIGURATOR_URL: "http://c.example" })).toBeNull();
-    expect(env({ ...both, ADMIN_SERVER_HOST: "http://elsewhere.example:80" })?.origin).toBe(
-      "https://c.example",
-    );
   });
 });
 

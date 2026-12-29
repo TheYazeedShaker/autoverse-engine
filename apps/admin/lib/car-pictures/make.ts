@@ -1,24 +1,11 @@
 import "server-only";
 import sharp from "sharp";
-import { configuratorOrigin } from "../../app/catalogue/configurator";
+import type { LiveConfig } from "../live/read";
 import type { MakeResult } from "./names";
 
 // One small picture of a car, from the first view its configurator opens with. The configurator server
 // answers with that one frame, opened if the car is protected, so no key and no address of a frame ever
 // comes here (its docs/new-admin.md). Asked only when a person asks, once, with no retry.
-
-export interface FrameSource {
-  origin: string;
-  secret: string;
-}
-
-/** Null until both settings are there. ADMIN_SERVER_HOST is only for the tests' own machine. */
-export function frameSource(env: NodeJS.ProcessEnv = process.env): FrameSource | null {
-  const secret = env.ADMIN_SERVER_SECRET?.trim() ?? "";
-  const local = /^http:\/\/127\.0\.0\.1:\d+$/.test(env.ADMIN_SERVER_HOST ?? "");
-  const origin = local ? env.ADMIN_SERVER_HOST : configuratorOrigin(env.ADMIN_CONFIGURATOR_URL);
-  return secret.length >= 24 && origin ? { origin, secret } : null;
-}
 
 const TIMEOUT_MS = 20_000;
 /** What the configurator server sends at most, and what a picture may weigh in the bucket. */
@@ -29,11 +16,7 @@ const MOST_PIXELS = 40_000_000;
 
 type Frame = { frame: Buffer } | { result: Exclude<MakeResult, "made">; reason: string };
 
-export async function fetchFrame(
-  source: FrameSource,
-  brand: string,
-  model: string,
-): Promise<Frame> {
+export async function fetchFrame(source: LiveConfig, brand: string, model: string): Promise<Frame> {
   const failed = (reason: string): Frame => ({ result: "failed", reason });
   try {
     const response = await fetch(`${source.origin}/api/internal/car-frame`, {

@@ -1,6 +1,7 @@
 import os from "node:os";
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+import { LIVE_SECRET } from "./e2e/fake-stack/live-facts.mjs";
 
 // The admin's browser tests (A3a): the built admin (`next start`) against the contract fake of
 // Supabase Auth, PostgREST and PostHog (e2e/fake-stack). No hosted project, no secrets, no Docker.
@@ -49,8 +50,8 @@ export default defineConfig({
         NEXT_PUBLIC_POSTHOG_HOST: FAKE_URL,
         ADMIN_GOOGLE_SIGNIN: "on",
         ADMIN_CONFIGURATOR_URL: "https://configurator.example.test",
-        ADMIN_SERVER_SECRET: "fixture-admin-server-secret-0000",
         ADMIN_SERVER_HOST: FAKE_URL,
+        ADMIN_SERVER_SECRET: LIVE_SECRET,
         POSTHOG_QUERY_HOST: FAKE_URL,
         POSTHOG_QUERY_API_KEY: "phx_fixture",
         POSTHOG_QUERY_PROJECT_ID: "1",
@@ -67,8 +68,9 @@ export default defineConfig({
         NEXT_PUBLIC_POSTHOG_HOST: FAKE_URL,
         // Explicitly off, whatever the shell running the tests has set.
         ADMIN_GOOGLE_SIGNIN: "off",
-        // Page visits not connected, likewise.
+        // Page visits and today's server not connected, likewise.
         POSTHOG_QUERY_API_KEY: "",
+        ADMIN_SERVER_SECRET: "",
       },
     },
   ],

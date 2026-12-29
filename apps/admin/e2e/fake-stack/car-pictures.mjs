@@ -3,8 +3,10 @@
 // WebP file named after a car), and the configurator server's one-frame address.
 import sharp from "sharp";
 import { FIGURE_CARS } from "./catalogue.mjs";
+import { LIVE_SECRET as SERVER_SECRET } from "./live-facts.mjs";
 
-export const SERVER_SECRET = "fixture-admin-server-secret-0000";
+export { SERVER_SECRET };
+
 const BUCKET = "/storage/v1/object/car-pictures/";
 const LIST = "/storage/v1/object/list/car-pictures";
 const FRAME = "/api/internal/car-frame";
