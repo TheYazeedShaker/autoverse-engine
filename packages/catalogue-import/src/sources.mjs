@@ -49,8 +49,6 @@ const Brands = z.looseObject({
 });
 
 export const Answers = z.strictObject({
-  /** Which price to keep where the two sources disagree. Without it, neither is written. */
-  priceFrom: z.enum(["configurator", "showroom"]).optional(),
   brands: z
     .record(
       Slug,
