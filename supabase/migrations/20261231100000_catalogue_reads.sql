@@ -21,7 +21,7 @@
 --
 -- THE CURRENT ADMIN STAYS THE ONLY WRITER (D14). Every function is STABLE. No table, column, policy,
 -- trigger, row or existing function is created, changed or dropped, and no table is granted. Safe to
--- run twice (supabase/tests/0048).
+-- run twice (supabase/tests/0049).
 
 -- =================================================================================================
 -- 0. Settings for this file.

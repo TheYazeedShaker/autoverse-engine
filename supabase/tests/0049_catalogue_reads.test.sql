@@ -1,4 +1,4 @@
--- 0048_catalogue_reads.test.sql
+-- 0049_catalogue_reads.test.sql
 -- Migration 20261231100000_catalogue_reads.sql (A12, the first part: the Cars pages' two reads). Runs with
 -- either default privileges, like 0045: it reads as a Data API role only through the two.
 -- Proves:
@@ -28,45 +28,45 @@ end $$;
 
 -- ===== fixtures =====
 insert into auth.users (id) values
-  ('00000000-0000-0000-0000-0000000048a0'), ('00000000-0000-0000-0000-0000000048a1'), ('00000000-0000-0000-0000-0000000048c0'), ('00000000-0000-0000-0000-0000000048b0'), ('00000000-0000-0000-0000-0000000048b1'), ('00000000-0000-0000-0000-0000000048b2'), ('00000000-0000-0000-0000-0000000048b3'), ('00000000-0000-0000-0000-0000000048b4'), ('00000000-0000-0000-0000-0000000048b5'), ('00000000-0000-0000-0000-0000000048b6'), ('00000000-0000-0000-0000-0000000048b7'), ('00000000-0000-0000-0000-0000000048b8'), ('00000000-0000-0000-0000-0000000048b9');
+  ('00000000-0000-0000-0000-0000000049a0'), ('00000000-0000-0000-0000-0000000049a1'), ('00000000-0000-0000-0000-0000000049c0'), ('00000000-0000-0000-0000-0000000049b0'), ('00000000-0000-0000-0000-0000000049b1'), ('00000000-0000-0000-0000-0000000049b2'), ('00000000-0000-0000-0000-0000000049b3'), ('00000000-0000-0000-0000-0000000049b4'), ('00000000-0000-0000-0000-0000000049b5'), ('00000000-0000-0000-0000-0000000049b6'), ('00000000-0000-0000-0000-0000000049b7'), ('00000000-0000-0000-0000-0000000049b8'), ('00000000-0000-0000-0000-0000000049b9');
 insert into public.brands (id, slug, name, status) values
-  ('00000000-0000-0000-0000-0000000048f1', 'brand-48', 'Brand 48', 'draft');
+  ('00000000-0000-0000-0000-0000000049f1', 'brand-48', 'Brand 48', 'draft');
 insert into public.models (id, brand_id, slug, name_en, name_ar) values
-  ('00000000-0000-0000-0000-0000000048f2', '00000000-0000-0000-0000-0000000048f1', 'model-48', 'Model 48', 'Model 48');
+  ('00000000-0000-0000-0000-0000000049f2', '00000000-0000-0000-0000-0000000049f1', 'model-48', 'Model 48', 'Model 48');
 insert into public.profiles (id, brand_id, brand_role, platform_role, active, display_name) values
-  ('00000000-0000-0000-0000-0000000048a1', '00000000-0000-0000-0000-0000000048f1', 'brand_admin', null, true, 'Brand Person 48'),
-  ('00000000-0000-0000-0000-0000000048c0', null, null, 'superadmin', false, 'Off Person 48'),
-  ('00000000-0000-0000-0000-0000000048b0', null, null, 'superadmin', true, 'Staff superadmin 48'),
-  ('00000000-0000-0000-0000-0000000048b1', null, null, 'ops', true, 'Staff ops 48'),
-  ('00000000-0000-0000-0000-0000000048b2', null, null, 'sales', true, 'Staff sales 48'),
-  ('00000000-0000-0000-0000-0000000048b3', null, null, 'finance', true, 'Staff finance 48'),
-  ('00000000-0000-0000-0000-0000000048b4', null, null, 'artist', true, 'Staff artist 48'),
-  ('00000000-0000-0000-0000-0000000048b5', null, null, 'tech', true, 'Staff tech 48'),
-  ('00000000-0000-0000-0000-0000000048b6', null, null, 'advisor', true, 'Staff advisor 48'),
-  ('00000000-0000-0000-0000-0000000048b7', null, null, 'marketing', true, 'Staff marketing 48'),
-  ('00000000-0000-0000-0000-0000000048b8', null, null, 'hr', true, 'Staff hr 48'),
-  ('00000000-0000-0000-0000-0000000048b9', null, null, 'read_only', true, 'Staff read_only 48');
+  ('00000000-0000-0000-0000-0000000049a1', '00000000-0000-0000-0000-0000000049f1', 'brand_admin', null, true, 'Brand Person 48'),
+  ('00000000-0000-0000-0000-0000000049c0', null, null, 'superadmin', false, 'Off Person 48'),
+  ('00000000-0000-0000-0000-0000000049b0', null, null, 'superadmin', true, 'Staff superadmin 48'),
+  ('00000000-0000-0000-0000-0000000049b1', null, null, 'ops', true, 'Staff ops 48'),
+  ('00000000-0000-0000-0000-0000000049b2', null, null, 'sales', true, 'Staff sales 48'),
+  ('00000000-0000-0000-0000-0000000049b3', null, null, 'finance', true, 'Staff finance 48'),
+  ('00000000-0000-0000-0000-0000000049b4', null, null, 'artist', true, 'Staff artist 48'),
+  ('00000000-0000-0000-0000-0000000049b5', null, null, 'tech', true, 'Staff tech 48'),
+  ('00000000-0000-0000-0000-0000000049b6', null, null, 'advisor', true, 'Staff advisor 48'),
+  ('00000000-0000-0000-0000-0000000049b7', null, null, 'marketing', true, 'Staff marketing 48'),
+  ('00000000-0000-0000-0000-0000000049b8', null, null, 'hr', true, 'Staff hr 48'),
+  ('00000000-0000-0000-0000-0000000049b9', null, null, 'read_only', true, 'Staff read_only 48');
 
 create table test_helpers.personas (who text primary key, claims text not null, role text);
 insert into test_helpers.personas values
-  ('no profile', '{"sub":"00000000-0000-0000-0000-0000000048a0","role":"authenticated","aal":"aal2"}', null),
-  ('switched-off superadmin', '{"sub":"00000000-0000-0000-0000-0000000048c0","role":"authenticated","aal":"aal2"}', null),
-  ('aal1 superadmin', '{"sub":"00000000-0000-0000-0000-0000000048b0","role":"authenticated","aal":"aal1"}', null),
-  ('superadmin, no aal', '{"sub":"00000000-0000-0000-0000-0000000048b0","role":"authenticated"}', null),
-  ('superadmin, anon role', '{"sub":"00000000-0000-0000-0000-0000000048b0","role":"anon","aal":"aal2"}', null),
+  ('no profile', '{"sub":"00000000-0000-0000-0000-0000000049a0","role":"authenticated","aal":"aal2"}', null),
+  ('switched-off superadmin', '{"sub":"00000000-0000-0000-0000-0000000049c0","role":"authenticated","aal":"aal2"}', null),
+  ('aal1 superadmin', '{"sub":"00000000-0000-0000-0000-0000000049b0","role":"authenticated","aal":"aal1"}', null),
+  ('superadmin, no aal', '{"sub":"00000000-0000-0000-0000-0000000049b0","role":"authenticated"}', null),
+  ('superadmin, anon role', '{"sub":"00000000-0000-0000-0000-0000000049b0","role":"anon","aal":"aal2"}', null),
   ('aal2, no sub', '{"role":"authenticated","aal":"aal2"}', null),
   ('empty claims', '{}', null),
-  ('brand user', '{"sub":"00000000-0000-0000-0000-0000000048a1","role":"authenticated","aal":"aal2"}', null),
-  ('superadmin', '{"sub":"00000000-0000-0000-0000-0000000048b0","role":"authenticated","aal":"aal2"}', 'superadmin'),
-  ('ops', '{"sub":"00000000-0000-0000-0000-0000000048b1","role":"authenticated","aal":"aal2"}', 'ops'),
-  ('sales', '{"sub":"00000000-0000-0000-0000-0000000048b2","role":"authenticated","aal":"aal2"}', 'sales'),
-  ('finance', '{"sub":"00000000-0000-0000-0000-0000000048b3","role":"authenticated","aal":"aal2"}', 'finance'),
-  ('artist', '{"sub":"00000000-0000-0000-0000-0000000048b4","role":"authenticated","aal":"aal2"}', 'artist'),
-  ('tech', '{"sub":"00000000-0000-0000-0000-0000000048b5","role":"authenticated","aal":"aal2"}', 'tech'),
-  ('advisor', '{"sub":"00000000-0000-0000-0000-0000000048b6","role":"authenticated","aal":"aal2"}', 'advisor'),
-  ('marketing', '{"sub":"00000000-0000-0000-0000-0000000048b7","role":"authenticated","aal":"aal2"}', 'marketing'),
-  ('hr', '{"sub":"00000000-0000-0000-0000-0000000048b8","role":"authenticated","aal":"aal2"}', 'hr'),
-  ('read_only', '{"sub":"00000000-0000-0000-0000-0000000048b9","role":"authenticated","aal":"aal2"}', 'read_only');
+  ('brand user', '{"sub":"00000000-0000-0000-0000-0000000049a1","role":"authenticated","aal":"aal2"}', null),
+  ('superadmin', '{"sub":"00000000-0000-0000-0000-0000000049b0","role":"authenticated","aal":"aal2"}', 'superadmin'),
+  ('ops', '{"sub":"00000000-0000-0000-0000-0000000049b1","role":"authenticated","aal":"aal2"}', 'ops'),
+  ('sales', '{"sub":"00000000-0000-0000-0000-0000000049b2","role":"authenticated","aal":"aal2"}', 'sales'),
+  ('finance', '{"sub":"00000000-0000-0000-0000-0000000049b3","role":"authenticated","aal":"aal2"}', 'finance'),
+  ('artist', '{"sub":"00000000-0000-0000-0000-0000000049b4","role":"authenticated","aal":"aal2"}', 'artist'),
+  ('tech', '{"sub":"00000000-0000-0000-0000-0000000049b5","role":"authenticated","aal":"aal2"}', 'tech'),
+  ('advisor', '{"sub":"00000000-0000-0000-0000-0000000049b6","role":"authenticated","aal":"aal2"}', 'advisor'),
+  ('marketing', '{"sub":"00000000-0000-0000-0000-0000000049b7","role":"authenticated","aal":"aal2"}', 'marketing'),
+  ('hr', '{"sub":"00000000-0000-0000-0000-0000000049b8","role":"authenticated","aal":"aal2"}', 'hr'),
+  ('read_only', '{"sub":"00000000-0000-0000-0000-0000000049b9","role":"authenticated","aal":"aal2"}', 'read_only');
 
 create function test_helpers.be(p_who text) returns void language plpgsql as $$
 begin
