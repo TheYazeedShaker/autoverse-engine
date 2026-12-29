@@ -161,6 +161,12 @@ export function goTo(
       note: c.leadsNote,
       href: `/leads?brand=${encodeURIComponent(first.brand)}`,
     });
+  if (open.has("brochures"))
+    links.push({
+      label: c.brochures,
+      note: c.brochuresNote,
+      href: `/brochures?brand=${encodeURIComponent(first.brand)}`,
+    });
   links.push({
     label: c.links,
     note: c.linksNote,

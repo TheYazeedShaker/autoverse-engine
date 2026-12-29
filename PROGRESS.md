@@ -1,6 +1,10 @@
 - 2026-12-29: A12, the catalogue's sources and sides (G-ui), branch `feat/catalogue-sources`, one PR into `main`. UI only: no migration, no function. Behind `admin_cars`.
   - **Built:** "Not official" beside every price that isn't, with its source and day on the car's page, and "Price not official" to filter by; each market's own Setup and Interactions with what differs; colour and interior counts; in the showroom or not; one car's brochures (`admin_brochures`); one link to Analytics by the catalogue's own ids.
   - **Next:** the unofficial prices are loaded once this is deployed; protection moves into the Catalogue.
+- 2026-12-29: A26, the first part: the Brochures page, view only (G-ui), branch `feat/brochures-page`, one PR into `main`. UI only: no migration, no function, no timer. Behind the new flag `admin_brochures` (default off; off, `/brochures` is the shell with its one line and nothing is read).
+  - **Built** (`apps/admin/app/brochures/`): published, in progress and not started; each car in each market with what its brochure is missing, its visits and the way on, for the market in the top bar. The readers are in `lib/brochures/`, for the Cars pages too. A brand's Catalogue page links here. Runbook: `docs/runbooks/admin-brochures.md`.
+  - **To know:** a page the brochure site draws from its own files is "Published" with a note, from the site's open list. Visits reuse the Analytics tab's answer.
+  - **Next:** the owner switches the flag on; then writing and publishing here.
 - 2026-12-29: A6, the Overview by role (G-ui), branch `feat/admin-overview-your-list`, one PR into `main`. UI only: no migration, no function, no flag.
   - **Built:** "Your list" for the person's role, each line opening the page that lists it; "See this page as" for owners, which changes the list only; the 30-day figures and most used cars. The numbers come from the Leads, Clients, Catalogue and Analytics pages' own loaders, so they can't disagree with them.
   - **Left out:** invoices in draft, and brochures to finish or missing: the admin has no read of them yet.
