@@ -41,6 +41,7 @@ import {
   SECTION_READS,
 } from "./fixtures.mjs";
 import { ANALYTICS_READS, isAnalyticsRead } from "./analytics.mjs";
+import { answerCatalogue, CATALOGUE_READS } from "./catalogue.mjs";
 import { readGrants } from "./grants.mjs";
 import { adminLegacyLeads, legacyLeads } from "./legacy-leads.mjs";
 import { newLeadsFake } from "./new-leads.mjs";
@@ -74,6 +75,8 @@ export function createFakeStack() {
     flagOn: true,
     overviewOn: false, // admin_overview (A6), off by default as on the live project
     analyticsOn: false, // admin_analytics (A19b), off by default as on the live project
+    carsOn: false, // admin_cars (A12), off by default as on the live project
+    cars: "normal", // what its reads answer: normal, empty, down, slow, or missing (no such function)
     pageVisitsOn: false, // admin_page_visits, its second tab's own flag, off as on the live project
     pageVisits: "normal", // what PostHog's query API answers: normal, empty or down
     analytics: "normal", // what its reads answer: normal, empty, down, slow or hours-down
@@ -117,6 +120,8 @@ export function createFakeStack() {
     state.figures = "normal";
     state.analyticsOn = false;
     state.analytics = "normal";
+    state.carsOn = false;
+    state.cars = "normal";
     state.pageVisitsOn = false;
     state.pageVisits = "normal";
     state.sections = "normal";
@@ -384,6 +389,7 @@ export function createFakeStack() {
         featureFlags: {
           admin_portal: state.flagOn && b.distinct_id === "admin-portal",
           admin_page_visits: state.pageVisitsOn && b.distinct_id === "admin-portal",
+          admin_cars: state.carsOn && b.distinct_id === "admin-portal",
           admin_analytics: state.analyticsOn && b.distinct_id === "admin-portal",
           admin_overview: state.overviewOn && b.distinct_id === "admin-portal",
           admin_leads: state.leadsFlagOn && b.distinct_id === "admin-portal",
@@ -410,6 +416,11 @@ export function createFakeStack() {
       if (p === "/__control/reset") return (reset(), send(res, 200, { ok: true }));
       if (p === "/__control/flag")
         return ((state.flagOn = Boolean(b.enabled)), send(res, 200, { flag: state.flagOn }));
+      if (p === "/__control/cars") {
+        if ("enabled" in b) state.carsOn = Boolean(b.enabled);
+        if ("mode" in b) state.cars = b.mode;
+        return send(res, 200, { carsOn: state.carsOn, mode: state.cars });
+      }
       if (p === "/__control/analytics") {
         if ("enabled" in b) state.analyticsOn = Boolean(b.enabled);
         if ("mode" in b) state.analytics = b.mode;
@@ -857,6 +868,18 @@ export function createFakeStack() {
     // The new leads (A9), read directly and through admin-mutate.
     if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && newLeads.handles(p.slice(13))) {
       const answer = newLeads.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
+    }
+    // The Cars pages' reads (A12).
+    const catalogueRead = CATALOGUE_READS.find((n) => p === `/rest/v1/rpc/${n}`);
+    if (catalogueRead && m === "POST") {
+      const role = claims && staffRole(claims);
+      const allowed =
+        grants[roleOf(claims)].canExecute(`public.${catalogueRead}`) &&
+        mayAccess(matrix, role, "catalogue", "r");
+      if (state.cars === "slow") await new Promise((done) => setTimeout(done, 1500));
+      const args = await body(req);
+      const answer = answerCatalogue(state.cars, catalogueRead, args, allowed ? role : null);
       return send(res, answer.status, answer.body);
     }
     // The Overview's (A6) and the Analytics page's (A19b) reads: role-checked functions, which check the area first (require_staff:
