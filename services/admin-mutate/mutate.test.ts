@@ -301,6 +301,26 @@ describe("the trace id", () => {
 });
 
 describe("logs", () => {
+  it("never hold a revealed phone, an exported lead or a note", async () => {
+    const PHONE = "+999 100 200 300";
+    const { deps, lines } = setup(
+      () => new Response(JSON.stringify({ value: PHONE, rows: [{ phone: PHONE }] })),
+    );
+    const none = { market: null, type: null, status: null, from: null, to: null };
+    const items = [
+      { action: "reveal_lead_contact", input: { id: ID, field: "phone" } },
+      { action: "export_leads", input: none },
+      { action: "add_lead_note", input: { id: ID, note: "Private words" } },
+      { action: "set_lead_status", input: { id: ID, status: "won" } },
+    ];
+    const res = await handle(post({ items }), deps);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.text()).toContain(PHONE);
+    expect(lines).toHaveLength(5);
+    expect(JSON.stringify(lines)).not.toMatch(/999|Private/);
+    expect(lines[3]?.fields).toMatchObject({ status: 200, lead_status: "won" });
+  });
+
   it("carry the trace id, action and outcome, and ids only", async () => {
     const { deps, lines } = setup();
     await handle(

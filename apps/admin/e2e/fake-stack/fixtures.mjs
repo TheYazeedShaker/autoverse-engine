@@ -171,7 +171,7 @@ export const OVERVIEW_READS = {
 
 const minutesAgo = (n) => new Date(Date.now() - n * 60_000).toISOString();
 const change = (id, minutes, area, more) => ({
-  id,
+  id: id + 100,
   at: minutesAgo(minutes),
   kind: area ?? "brochure",
   area,
@@ -237,7 +237,7 @@ export const SECTION_READS = {
   },
   admin_audit_log: {
     area: "changes",
-    rows: ({ p_limit }, role, mayRead) =>
+    rows: ({ p_limit, p_from, p_to, p_kind, p_before_id }, role, mayRead) =>
       [
         change(50, 6, "catalogue", {
           actor_id: "u1",
@@ -266,8 +266,40 @@ export const SECTION_READS = {
           entity_type: "public.option_assignments",
           entity_id: "x",
         }),
+        // The audit trail's own (A7b), only for a call with a period: the Overview's has none.
+        change(45, 5000, "access", {
+          actor_id: "00000000-0000-4000-8000-000000000001",
+          actor_name: "Fixture superadmin",
+          action: "staff_admin.change_role",
+          entity_type: "auth.users",
+          entity_id: "00000000-0000-4000-8000-000000000003",
+          before: { role: "ops" },
+          after: { role: "sales" },
+        }),
+        change(44, 5000, "staff", {
+          actor_id: "00000000-0000-4000-8000-000000000001",
+          actor_name: "Fixture superadmin",
+          entity_type: "public.profiles",
+          entity_id: "00000000-0000-4000-8000-000000000003",
+          entity_label: "Fixture sales",
+          before: { active: true, platform_role: "ops" },
+          after: { active: true, platform_role: "sales", _changed: ["display_name"] },
+        }),
+        ...Array.from({ length: 80 }, (_, i) =>
+          change(43 - i, 6000 + i * 60, "catalogue", {
+            actor_id: "u1",
+            entity_type: "public.models",
+            entity_label: `Fixture One · M${80 - i}`,
+            before: { sale_status: "coming_soon" },
+            after: { sale_status: "on_sale" },
+          }),
+        ),
       ]
         .filter((c) => (c.area === null ? role === "superadmin" : mayRead(c.area)))
+        .filter((c) => p_from || c.id > 145)
+        .filter((c) => !p_kind || c.kind === p_kind)
+        .filter((c) => !p_before_id || c.id < p_before_id)
+        .filter((c) => !p_from || (c.at.slice(0, 10) >= p_from && c.at.slice(0, 10) <= p_to))
         .slice(0, p_limit),
   },
 };

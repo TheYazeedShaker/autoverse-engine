@@ -35,6 +35,8 @@ export const FLAGS = {
    * Off, both show the shell with their one line, and every action is refused. One switch for everyone.
    */
   adminUsers: "admin_users",
+  /** The audit trail on /changes (A7b). Off, the shell with its one line, and the log isn't read. */
+  adminChanges: "admin_changes",
 } as const;
 
 export const ADMIN_DISTINCT_ID = "admin-portal";

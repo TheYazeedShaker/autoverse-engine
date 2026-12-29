@@ -2,12 +2,13 @@
 
 Staff account administration (A7a; ADR 0032 items 3 and 14). **Superadmin only.** One POST runs
 one action: invite, resend an invite, switch someone off (which also signs them out everywhere),
-switch someone on, or reset their two-step (TOTP) sign-in.
+switch someone on, reset their two-step (TOTP) sign-in, or change their role.
 
 It is the one function that holds the service-role key, and only for the Auth admin calls the
 database can't make: sending an invite email and deleting a TOTP factor. Everything else (the
 superadmin check, the profile changes, the sign-out, the audit rows) runs in the database, under
-the **caller's own JWT**, through the RPCs in `supabase/migrations/20261217090000_staff_admin.sql`,
+the **caller's own JWT**, through the RPCs in `supabase/migrations/20261217090000_staff_admin.sql`
+and `20261229110000_staff_accounts.sql` (`change_role`),
 so the profile guard and the audit log see the real caller.
 
 ## How "superadmin" is verified
@@ -39,16 +40,18 @@ and the `X-Trace-Id` header.
 
 ## Actions
 
-| Action       | Input                                                         | What happens, in order                                                                                                                                                                                                                                                                                                         |
-| ------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `invite`     | `email`, `role` (one of the ten roles), `display_name` (≤120) | Auth sends the invite (service role), with its link to `STAFF_INVITE_REDIRECT`. Then `staff_admin_invite` gives that user's profile the role, active, for someone who has never signed in and isn't a brand user. Inviting the same pending person again resends and updates the role. An email with a confirmed account: 409. |
-| `resend`     | `user_id`                                                     | `staff_admin_apply('resend')` checks a staff role and no sign-in yet, writes the audit row and hands the email to the function (never back to the client); Auth sends the invite again.                                                                                                                                        |
-| `switch_off` | `user_id`                                                     | `staff_admin_apply('switch_off')`, one transaction: `profiles.active = false`, `accounts.staff.active = false` where they have a row (still the source of staff status until A7b), their sessions and refresh tokens deleted. Their access ends at once. No Auth call.                                                         |
-| `switch_on`  | `user_id`                                                     | `staff_admin_apply('switch_on')`: both back on, for someone with a staff role. They sign in again.                                                                                                                                                                                                                             |
-| `reset_totp` | `user_id`                                                     | `staff_admin_apply('reset_totp')` checks and writes the audit row; Auth lists their factors and deletes each TOTP one (service role); `staff_admin_apply('sign_out')` deletes their sessions. They enrol again at their next sign-in.                                                                                          |
+| Action        | Input                                                         | What happens, in order                                                                                                                                                                                                                                                                                                         |
+| ------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `invite`      | `email`, `role` (one of the ten roles), `display_name` (≤120) | Auth sends the invite (service role), with its link to `STAFF_INVITE_REDIRECT`. Then `staff_admin_invite` gives that user's profile the role, active, for someone who has never signed in and isn't a brand user. Inviting the same pending person again resends and updates the role. An email with a confirmed account: 409. |
+| `resend`      | `user_id`                                                     | `staff_admin_apply('resend')` checks a staff role and no sign-in yet, writes the audit row and hands the email to the function (never back to the client); Auth sends the invite again.                                                                                                                                        |
+| `switch_off`  | `user_id`                                                     | `staff_admin_apply('switch_off')`, one transaction: `profiles.active = false`, `accounts.staff.active = false` where they have a row (still the source of staff status until A7b), their sessions and refresh tokens deleted. Their access ends at once. No Auth call.                                                         |
+| `switch_on`   | `user_id`                                                     | `staff_admin_apply('switch_on')`: both back on, for someone with a staff role. They sign in again.                                                                                                                                                                                                                             |
+| `reset_totp`  | `user_id`                                                     | `staff_admin_apply('reset_totp')` checks and writes the audit row; Auth lists their factors and deletes each TOTP one (service role); `staff_admin_apply('sign_out')` deletes their sessions. They enrol again at their next sign-in.                                                                                          |
+| `change_role` | `user_id`, `role`                                             | `staff_admin_change_role`, one transaction: the profile's role, and `accounts.staff`'s where they have a row. Applies on their next request; no sign-out and no Auth call. Two owners at once wait for each other, and the second is checked again.                                                                            |
 
 Refused for everyone: acting on your own account (409, here and in the database); switching off
-the last active superadmin (409, the database); a brand user or anyone without a staff profile
+the last active superadmin or changing their role (409, the database); giving someone the role they
+already have (409); a brand user or anyone without a staff profile
 (404). Superadmins may act on other superadmins and invite one.
 
 **Signing out:** Auth's admin API signs a user out only with that user's own token, and a ban
@@ -64,7 +67,8 @@ Every action writes one `ops.audit_log` row through `app_auth.staff_admin_audit`
 `staff_admin.<action>` (and `staff_admin.sign_out` after a TOTP reset), actor and `actor_id` =
 `auth.uid()` from the verified token (never an argument), entity `auth.users` and the person's id,
 area `access` (superadmin-only on read), the trace id, and in `after` only the role, on/off and
-counts. Never an email or a name. Profile and `accounts.staff` changes are also recorded by A2's
+counts. `change_role` puts the old role in `before` and the new one in `after`. Never an email or a
+name. Profile and `accounts.staff` changes are also recorded by A2's
 audit trigger, with the same actor and trace id. The row for `resend` and `reset_totp` is written
 before the Auth call: it records the request; whether Auth then did it is in this function's log
 under the same trace id, and a failure answers with an error.
@@ -105,8 +109,8 @@ is trying).
 
 ## Deploy (the owner)
 
-Needs the migration `20261217090000_staff_admin.sql` (it applies to the live database when this
-PR merges) and A4a's. Env (Supabase → Edge Functions → Secrets; values never in the repo):
+Needs the migrations `20261217090000_staff_admin.sql` and `20261229110000_staff_accounts.sql` (without
+the second, `change_role` answers 500 and changes nothing; the rest works). Env (Supabase → Edge Functions → Secrets; values never in the repo):
 
 - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`: provided by the platform.
 - `ADMIN_ORIGINS`: the admin's exact origin(s), comma-separated. No wildcard.
@@ -119,5 +123,5 @@ supabase functions deploy staff-admin
 ```
 
 `supabase/config.toml` sets `verify_jwt = false` for it: a browser preflight carries no token, and
-the function's first call has PostgREST verify the caller's token. Nothing calls this function
-yet; the Users page (A7b) does.
+the function's first call has PostgREST verify the caller's token. The admin's Users page
+(`/staff`, A7b) calls it from the admin's server.

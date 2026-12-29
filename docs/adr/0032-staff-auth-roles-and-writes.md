@@ -159,7 +159,7 @@ The owner's Staff roles and access table (3 Dec 2026) replaces D7's roles and ar
 
 1. **Money by field.** Amounts go only to superadmin, finance and advisor, the roles that can read finance or prices. This holds everywhere, exports and the change log included. `app_auth.can_see_money()` is the one test, and every later RPC or view that returns an amount calls it and returns null otherwise.
 2. **Change log by area.** A staff member reads only the rows whose area they can read. Rows with no area (from before this) are superadmin-only. Amounts in `before` and `after`, and the old free-form `details`, are blanked unless `can_see_money()`.
-3. **Leads.** Sales and marketing read leads masked, and every reveal and export is logged. Both come with the leads RPCs (A8/A9). Until then the raw rows are readable only by the roles that can change leads (superadmin, ops).
+3. **Leads.** Sales and marketing read leads masked, and every reveal and export is logged. Both come with the leads RPCs (A8/A9). Until then the raw rows are readable only by the roles that can change leads (superadmin, ops). (Built in A9, 2026-12-28, `20261229100000_leads_inbox.sql`: phones and emails masked for every role, a reveal and an export for superadmin and ops only, each one row in the audit log and capped for each person: 30 reveals an hour and 100 in 24 hours; 5 exports in 24 hours, 500 leads each.)
 4. **Staff vs access.** HR (the staff area) edits a person's record and switches people on or off. Only a superadmin (the access area) grants or changes a role, or creates a profile for someone else. Nobody raises their own role.
 5. **Owners: keep to 1–2.** A practice, not a database check.
 6. **Two-step sign-in for all staff.** Item 2 already requires it (aal2).
@@ -169,5 +169,5 @@ The owner's Staff roles and access table (3 Dec 2026) replaces D7's roles and ar
 - the adopted tables' staff-read policies (still `is_autoverse_staff()`, pinned by test 0027), including `ops.audit_log`'s, which stays inert while `authenticated` holds no SELECT on it;
 - change-log rows for brand users' profiles are filed under the staff area, not clients;
 - `active` on a brand user's profile is not yet checked by `current_brand_id()`;
-- `app_auth` is not exposed by PostgREST, so the System page (A7b) adds a thin public wrapper for `role_matrix()` and `read_audit_log()` (`read_audit_log()`'s was built in A6, 2026-12-28: `public.admin_audit_log`, `20261228180000_overview_reads.sql`; `role_matrix()`'s is still to come);
+- `app_auth` is not exposed by PostgREST, so the System page (A7b) adds a thin public wrapper for `role_matrix()` and `read_audit_log()` (`read_audit_log()`'s was built in A6, 2026-12-28: `public.admin_audit_log`, `20261228180000_overview_reads.sql`; `role_matrix()`'s in A7b: `public.admin_role_matrix`, `20261229110000_staff_accounts.sql`, with the role change and the staff accounts read);
 - markets and scopes on roles (Pipeline).

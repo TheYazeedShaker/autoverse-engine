@@ -316,7 +316,80 @@ export interface DatabaseFunctions {
     Args: { p_model_id: string; p_document: Json; p_trace_id?: string };
     Returns: Json;
   };
+  // The new leads' reveal, export, status and note (A9, migration 20261229100000_leads_inbox.sql),
+  // area leads. (Keep the `| null` when this file is regenerated: null means no filter.)
+  admin_reveal_lead_contact: {
+    Args: { p_id: string; p_field: LeadContactField; p_trace_id?: string };
+    Returns: LeadContactReveal;
+  };
+  admin_export_leads: {
+    Args: LeadFilterArgs & { p_trace_id?: string };
+    Returns: LeadExport;
+  };
+  admin_set_lead_status: {
+    Args: { p_id: string; p_status: LeadStatus; p_trace_id?: string };
+    Returns: { id: string; status: LeadStatus; changed: boolean };
+  };
+  admin_add_lead_note: {
+    Args: { p_id: string; p_note: string; p_trace_id?: string };
+    Returns: { id: string; at: string };
+  };
 }
+
+export type LeadContactField = "phone" | "email";
+
+/** One full phone or email. PII: never logged, never kept. */
+export interface LeadContactReveal {
+  field: LeadContactField;
+  value: string;
+}
+
+/** The filters admin_leads and admin_export_leads share. Dates are Cairo days, both or neither. */
+export interface LeadFilterArgs {
+  p_market?: string | null;
+  p_type?: LeadType | null;
+  p_status?: LeadStatus | null;
+  p_from?: string | null;
+  p_to?: string | null;
+}
+
+/** One exported lead, with full contact details. PII. */
+export interface LeadExportRow {
+  created_at: string;
+  brand_name: string;
+  market_code: string;
+  type: LeadType;
+  status: LeadStatus;
+  full_name: string;
+  phone: string;
+  email: string | null;
+  city: string | null;
+  model_name: string | null;
+  trim_name: string | null;
+  preferred_time: string | null;
+  reference: string | null;
+  source: string | null;
+  consent_text_version: string;
+  consent_at: string;
+}
+
+export interface LeadExport {
+  leads: number;
+  /** Different phone numbers among them. */
+  people: number;
+  rows: LeadExportRow[];
+}
+
+/** The A9 lead writes; each checks app_auth.require_staff('leads', 'w'). */
+export const LEAD_WRITE_RPCS = [
+  "admin_reveal_lead_contact",
+  "admin_export_leads",
+  "admin_set_lead_status",
+  "admin_add_lead_note",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+/** The most leads one export holds, and a note's most characters. */
+export const LEAD_EXPORT_MAX = 500;
+export const LEAD_NOTE_MAX_LENGTH = 2000;
 
 /** The A10 catalogue writes; each checks app_auth.require_staff('catalogue', 'w'). */
 export const CATALOGUE_WRITE_RPCS = [
@@ -352,6 +425,11 @@ export interface StaffAdminFunctions {
   };
   staff_admin_apply: {
     Args: { p_action: StaffAdminApplyAction; p_user_id: string; p_trace_id?: string };
+    Returns: Json;
+  };
+  /** 20261229110000_staff_accounts.sql (A7b). */
+  staff_admin_change_role: {
+    Args: { p_user_id: string; p_role: string; p_trace_id?: string };
     Returns: Json;
   };
 }

@@ -167,6 +167,9 @@ export async function handle(request: Request, deps: StaffAdminDeps): Promise<Re
     case "reset_totp":
       result = await resetTotp(ctx, req.input);
       break;
+    case "change_role":
+      result = await changeRole(ctx, req.input);
+      break;
   }
   if (!result.ok) {
     finish("failed", result.status);
@@ -252,6 +255,19 @@ async function apply(
     ok: true,
     data: pick(done.data, ["user_id", "role", "active", "sessions_revoked"]),
   };
+}
+
+async function changeRole(
+  ctx: Context,
+  input: Inputs["change_role"],
+): Promise<Step<Record<string, unknown>>> {
+  const done = await rpc(ctx, "staff_admin_change_role", {
+    p_user_id: input.user_id,
+    p_role: input.role,
+    p_trace_id: ctx.traceId,
+  });
+  if (!done.ok) return done;
+  return { ok: true, data: pick(done.data, ["user_id", "role", "previous_role", "active"]) };
 }
 
 async function resetTotp(

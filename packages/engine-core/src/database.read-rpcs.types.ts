@@ -2,7 +2,8 @@
 // functions, from supabase/migrations/20261216120000_staff_read_wrappers.sql (A5, DB-3), and the
 // legacy leads read, from supabase/migrations/20261216180000_leads_expand.sql (A8, DB-4), and the
 // catalogue reads, from supabase/migrations/20261216220000_catalogue_expand.sql (A10, DB-5), and the
-// Overview's alerts and the change log, from supabase/migrations/20261228180000_overview_reads.sql (A6).
+// Overview's alerts and the change log, from supabase/migrations/20261228180000_overview_reads.sql (A6),
+// and the Users page's two, from supabase/migrations/20261229110000_staff_accounts.sql (A7b).
 //
 // HAND-WRITTEN, like database.types.ts, in the shape `supabase gen types typescript` writes under
 // `Database["public"]["Functions"]`: `Args` by parameter name (a parameter with a default is
@@ -10,8 +11,10 @@
 // Dates are `YYYY-MM-DD` strings; `bigint` and `numeric` come back from PostgREST as JSON numbers.
 // database.read-rpcs.types.test.ts checks every name and parameter here against the migrations.
 //
-// Who may call: a signed-in staff member at aal2 whose role reads the wrapper's area (D7's table).
+// Who may call (admin_role_matrix: any active staff member at aal2): a signed-in staff member at aal2 whose role reads the wrapper's area (D7's table).
 // Refusals are 42501 (HTTP 401/403); a bad argument is 22023 (HTTP 400).
+
+import type { ActivityKind, LeadFilterArgs, LeadStatus, LeadType } from "./database.types";
 
 /** A count map as the rollups store it: key (a colour, trim, device, site, country or city) to count. */
 export type CountMap = Record<string, number>;
@@ -36,11 +39,14 @@ export const READ_RPC_AREA = {
   admin_ops_uptime: "system",
   admin_ops_failing_streaks: "system",
   admin_legacy_leads: "leads",
+  admin_leads: "leads",
+  admin_lead: "leads",
   admin_catalogue_crosswalk: "catalogue",
   admin_configurator_config_versions: "catalogue",
   admin_configurator_config: "catalogue",
   admin_ops_alerts: "system",
   admin_audit_log: "changes",
+  admin_staff_accounts: "staff",
 } as const;
 
 /** The most rows one call returns: admin_ops_alerts (default 10), admin_audit_log (default 50). */
@@ -228,7 +234,98 @@ export interface AuditLogRow {
   trace_id: string | null;
 }
 
+/** One staff member's sign-in account. Personal data: only roles that read the staff area get it. */
+export interface StaffAccountRow {
+  user_id: string;
+  email: string | null;
+  /** The last sign-in, or a later refresh of a session they still have; null: never. */
+  last_active_at: string | null;
+  /** pending: they have never signed in. */
+  invite_status: "pending" | "accepted";
+}
+
+/** One cell of the role x area table (D7), with its plain names. In order: roles, then areas. */
+export interface RoleMatrixRow {
+  role: string;
+  role_label: string;
+  role_description: string;
+  area: string;
+  area_label: string;
+  access: "rw" | "r" | "none";
+}
+
+/** admin_leads' page size: 1 to this (default 50); offset 0 to LEADS_MAX_OFFSET. */
+export const LEADS_MAX_LIMIT = 100;
+export const LEADS_MAX_OFFSET = 10000;
+
+/** One new lead in the list (A9): the phone masked for every role, the owner included. */
+export interface LeadListRow {
+  id: string;
+  created_at: string;
+  full_name: string;
+  phone_masked: string;
+  city: string | null;
+  type: LeadType;
+  status: LeadStatus;
+  market_code: string;
+  brand_name: string;
+  model_name: string | null;
+  source: string | null;
+}
+
+/** Figures for the chosen market, whatever the other filters. Days are Cairo days. */
+export interface LeadKpis {
+  new_today: number;
+  /** Types with none today are left out. */
+  new_today_by_type: Partial<Record<LeadType, number>>;
+  awaiting_first_contact: number;
+  /** The last 7 days, today included, and the 7 before them. */
+  test_drives_7_days: number;
+  test_drives_7_days_before: number;
+}
+
+export interface LeadsPage {
+  /** Leads the filters match, before paging, and how many different phone numbers they hold. */
+  total: number;
+  people: number;
+  /** Whether the caller may reveal, export and change leads. */
+  can_work: boolean;
+  kpis: LeadKpis;
+  leads: LeadListRow[];
+}
+
+export interface LeadTimelineRow {
+  id: string;
+  at: string;
+  event: "captured" | ActivityKind;
+  /** status_change only. */
+  from: LeadStatus | null;
+  to: LeadStatus | null;
+  /** captured only. */
+  source: string | null;
+  /** A note's words: only for a caller who may work leads; for others note_withheld is true. */
+  note: string | null;
+  note_withheld: boolean;
+  by_staff: boolean;
+  /** Null for the system, and when the caller may not read that person's profile. */
+  actor_name: string | null;
+}
+
+export interface LeadDetail extends LeadListRow {
+  email_masked: string | null;
+  trim_name: string | null;
+  preferred_time: string | null;
+  reference: string | null;
+  consent_text_version: string;
+  consent_at: string;
+  can_work: boolean;
+  /** The newest 200 entries, oldest first. */
+  timeline: LeadTimelineRow[];
+}
+
 export interface DatabaseReadFunctions {
+  admin_staff_accounts: { Args: Record<never, never>; Returns: StaffAccountRow[] };
+  admin_role_matrix: { Args: Record<never, never>; Returns: RoleMatrixRow[] };
   admin_ops_alerts: {
     /** Newest first; 1 to ALERTS_MAX_LIMIT. */
     Args: { p_limit?: number };
@@ -273,6 +370,15 @@ export interface DatabaseReadFunctions {
   admin_legacy_leads: {
     Args: { p_from: string; p_to: string; p_brand?: string; p_limit?: number; p_offset?: number };
     Returns: LegacyLeadRow[];
+  };
+  admin_leads: {
+    /** Newest first. */
+    Args: LeadFilterArgs & { p_limit?: number; p_offset?: number };
+    Returns: LeadsPage;
+  };
+  admin_lead: {
+    Args: { p_id: string };
+    Returns: LeadDetail;
   };
   admin_catalogue_crosswalk: {
     Args: { p_brand_id: string; p_model_id?: string };
