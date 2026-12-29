@@ -17,6 +17,7 @@ const PAGES: Partial<Record<StaffArea, string>> = {
   changes: FLAGS.adminChanges,
   distribution: FLAGS.adminDistribution,
   protection: FLAGS.adminProtection,
+  brochures: FLAGS.adminBrochures,
 };
 
 export const openAreas = cache(async (staff: StaffMember): Promise<ReadonlySet<StaffArea>> => {
