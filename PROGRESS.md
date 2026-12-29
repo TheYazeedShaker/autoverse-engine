@@ -1,3 +1,8 @@
+- 2026-12-29: the Analytics page's three missing reads (A19b, G-db), branch `feat/analytics-gaps`, one PR into `main`, database and types only; **merging applies it to the live project**, so it waits for the owner's yes.
+  - **Built** (migration `20261230120000_analytics_gaps.sql`, test 0048): `admin_analytics_car_names` (brand and model names by id) and `admin_analytics_lead_counts` (test-drive and price requests per car, counts only) for the analytics area; `admin_ops_traffic` (requests, problems and speed, by hour up to two days, else by day) for the system area. UTC days, as the current admin counts them. Three functions only: nothing existing changes.
+  - **Proof:** local Postgres 17 stand-in, both default-privilege modes: 0048 passes and catches eight planted faults; the current admin's own code gives the same figures on made-up data (960 compared).
+  - **To know:** the current admin says 0 for a traffic figure that wasn't recorded; this says null.
+  - **Next:** the owner runs `docs/runbooks/a19b-analytics-gaps-precheck.sql` and says yes; then a UI PR shows the three on `/analytics`.
 - 2026-12-29: A20, the Plans page and the price book, view only (G-ui + `security-review`), branch `feat/admin-plans-view`, one PR into `main`. UI only: no migration, no write. Behind one flag, `admin_plans`.
   - **Built** from the system's own pieces (no approved design, D10), on A15's reads: `/plans` (price, contracts on it, what each includes) and `/prices` (the price book in groups). Prices and bank details are withheld by the database. `docs/runbooks/admin-plans.md`.
   - **Left out:** every edit and "copy a plan", until A15 part 2.
