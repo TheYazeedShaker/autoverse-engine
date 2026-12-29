@@ -3,7 +3,7 @@ import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { sessionCookieOptions, supabaseConfig, timedFetch } from "./lib/auth/config";
 import { errorCode } from "./lib/auth/errors";
-import { contentSecurityPolicy, newNonce } from "./lib/csp";
+import { contentSecurityPolicy, CSP_HEADER, newNonce } from "./lib/csp";
 import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "./lib/flags";
 import { logger, TRACE_HEADER, traceIdFrom } from "./lib/log";
 import { isPublicPath, withNext } from "./lib/routes";
@@ -42,13 +42,13 @@ export async function proxy(request: NextRequest) {
   );
   const finish = (res: NextResponse): NextResponse => {
     res.headers.set("x-trace-id", traceId);
-    res.headers.set("content-security-policy", csp);
+    res.headers.set(CSP_HEADER, csp);
     return res;
   };
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set(TRACE_HEADER, traceId);
-  requestHeaders.set("content-security-policy", csp);
+  requestHeaders.set(CSP_HEADER, csp);
   const pass = () => NextResponse.next({ request: { headers: requestHeaders } });
   let response = pass();
 

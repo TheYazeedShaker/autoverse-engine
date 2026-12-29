@@ -4,6 +4,14 @@
 // page can talk only to itself and to Supabase. Next reads the nonce from the request's copy of
 // this header and stamps it on its own scripts, which is why every admin page renders per request.
 
+/** The header the proxy sets on the page and on the request, where a page finds its nonce. */
+export const CSP_HEADER = "content-security-policy";
+
+/** This request's nonce, for a script a page writes itself; undefined when there is no policy. */
+export function nonceFrom(policy: string | null): string | undefined {
+  return /'nonce-([A-Za-z0-9+/=]+)'/.exec(policy ?? "")?.[1];
+}
+
 /** A fresh nonce for one request: 128 random bits, base64. */
 export function newNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));

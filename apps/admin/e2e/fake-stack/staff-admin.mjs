@@ -188,7 +188,7 @@ export function staffAdminFake({ state, staffRole, canExecute, matrix }) {
   }
 
   /** Auth's admin endpoints, for the service role only; null for any other path. */
-  function auth(method, pathname, apikey, b) {
+  function auth(method, pathname, apikey, b, sendInvite) {
     const factors = /^\/auth\/v1\/admin\/users\/([^/]+)\/factors(?:\/([^/]+))?$/.exec(pathname);
     if (pathname !== "/auth/v1/invite" && !factors) return null;
     if (apikey !== SERVICE_KEY)
@@ -221,7 +221,7 @@ export function staffAdminFake({ state, staffRole, canExecute, matrix }) {
       state.accounts.set(account.id, account);
       state.byEmail.set(account.email, account);
     }
-    state.mailbox.push({ email: account.email, type: "invite", link: "" });
+    sendInvite(account);
     return { status: 200, body: { id: account.id, email: account.email } };
   }
 
@@ -243,7 +243,7 @@ export function staffAdminFake({ state, staffRole, canExecute, matrix }) {
       supabaseUrl: state.url,
       anonKey: "sb_publishable_fixture",
       allowedOrigins: [ADMIN_ORIGIN],
-      inviteRedirect: `${ADMIN_ORIGIN}/set-password`,
+      inviteRedirect: `${ADMIN_ORIGIN}/welcome`,
       fetch,
       authAdmin: () => authAdmin({ supabaseUrl: state.url, serviceKey: SERVICE_KEY, fetch }),
       log: (level, event, fields) => state.functionLog.push({ level, event, ...fields }),

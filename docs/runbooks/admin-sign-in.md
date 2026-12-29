@@ -80,7 +80,7 @@ Every failure ends in a refusal, never a way in.
 - **PostHog down.** The admin answers 404 (see above). Check PostHog's status. Nothing in the admin
   needs fixing.
 - **Links say "expired" for everyone.** Check that the redirect URLs include the admin's
-  `/auth/callback`, and that the Magic link and Reset password templates still use
+  `/auth/callback**`, and that the Magic link and Reset password templates still use
   `{{ .ConfirmationURL }}`. The admin accepts only the PKCE `?code=` link: a link is used in the
   browser that asked for it.
 - **Everyone gets "something went wrong", even with the right password and code.** The log shows
@@ -104,27 +104,49 @@ Every failure ends in a refusal, never a way in.
 
 ## New staff
 
-Staff accounts are made where staff are managed today: an Auth user and its `accounts.staff` row (A2's
-trigger makes the profile). An invite email that sends someone to the admin's callback won't sign
-them in: the admin accepts only links made in the person's own browser (PKCE). Instead, the person
-opens the admin, chooses "Forgot password?" (or "Email me a sign-in link") and opens the email in
-the same browser. If they have no factor yet, that first sign-in sets one up: whoever signs in to
-an account without a factor first enrols it. So have them do it as soon as the account exists, and
-re-enrol in person after a factor reset.
+An owner invites them on `/staff` (`admin-users.md`). What happens then:
+
+1. The invite email's link goes to Auth, which confirms the account and sends the browser to
+   `/welcome` (`staff-admin`'s `STAFF_INVITE_REDIRECT`) with a session after the `#` in the address.
+   Auth has no PKCE for invites, so the admin never uses that session: the page drops it unread, in the
+   page's first script. An invite that has expired or was opened before lands there too, with an error
+   in its place, dropped the same way.
+2. `/welcome` has one button, "Email me a sign-in link". That link is made in their own browser (PKCE)
+   and goes to `/auth/callback`, then two-step set-up, then `/set-password`.
+
+- **Opening the invite counts as a first sign-in** at Auth. "Invite pending" on `/staff` means it
+  hasn't been opened. Someone who opened it and stopped needs no new invite: they go to `/welcome` or
+  "Email me a sign-in link".
+- **No sign-in email comes.** The page gives the same answer whatever the reason. If the invite was
+  never opened (it expired, say) and Auth's sign-ups are off, Auth refuses the link: send the invite
+  again from `/staff`. Once an invite has been opened, sign-in links work with sign-ups on or off.
+- **Have them finish at once.** Whoever signs in to an account with no factor sets the first one up.
+  Setting it up ends the session the invite made. After a two-step reset, re-enrol in person.
+- **The email template.** Keep Auth's "Invite user" template on `{{ .ConfirmationURL }}`. A plain link
+  to `/welcome` would keep the session out of the address and "pending" true until a real sign-in, but
+  the account would stay unconfirmed, and Auth refuses such an account a sign-in link when sign-ups are
+  off. The template is also shared by every product on the project.
 
 ## Hosted Auth settings this relies on
 
 Owner-managed in the Supabase dashboard (never from code). Check them before switching the flag on
 and after any Auth change.
 
-- **URL configuration:** the redirect URLs list `https://<admin host>/auth/callback` exactly, with no
-  wildcard that covers hosts other people can deploy to (for example a whole `*.vercel.app`).
+- **URL configuration:** the redirect URLs list has these two for the admin (production:
+  `https://nmesis-admin.vercel.app`), and no wildcard that covers hosts other people can deploy to (for
+  example a whole `*.vercel.app`):
+  - `https://<admin host>/auth/callback**`. The `**` is needed: Auth matches the whole address, and
+    the admin's links carry `?next=…` (a new password, an invite, any page someone was sent to). An
+    address that doesn't match goes to the project's Site URL instead.
+  - `https://<admin host>/welcome`, for invites.
 - **Sign-ups:** an open decision (the project is shared). The admin asks Auth not to create users
   from an emailed link, but only Auth's own setting stops sign-ups: a Google sign-in can still make a
   user, whom the guard then signs out as not staff. **Anonymous sign-ins off, manual linking off,
   email confirmation on.**
 - **MFA:** TOTP on. Phone MFA is not used.
 - **Passwords:** minimum length 12 or more, leaked-password protection on, secure password change on.
+  "Require current password when updating" stays off: the set-password form doesn't ask for it, and a new
+  person never had one.
   The admin's own 12-character check is a courtesy: Auth's setting is the one that applies.
 - **JWT signing:** an asymmetric (ES256) key in use; no custom access-token hook that writes `aal`.
 - **Rate limits:** sign-in, email, token verification and MFA verification all limited. Auth's
