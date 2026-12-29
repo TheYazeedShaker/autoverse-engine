@@ -995,7 +995,9 @@ export function createFakeStack() {
       if (mode === "down")
         return send(res, 500, { code: "XX000", message: "down", details: null, hint: null });
       const answer = mode === "empty" ? [] : rows(args, role, reads);
-      if (state.carsOn && mode === "normal") answer.push(...(CARS_ELSEWHERE[name] ?? []));
+      // With "figures", these reads are already about the cars the catalogue has.
+      if (state.carsOn && state.cars !== "figures" && mode === "normal")
+        answer.push(...(CARS_ELSEWHERE[name] ?? []));
       // PostgREST's own limit and offset, and its 1000-row cap.
       const offset = Number(url.searchParams.get("offset") ?? 0);
       const limit = Math.min(1000, Number(url.searchParams.get("limit") ?? 1000));
