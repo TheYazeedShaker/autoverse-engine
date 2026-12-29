@@ -968,6 +968,8 @@ export function createFakeStack() {
       const answer = await answerPictures({ req, path: p, state, may });
       res.writeHead(answer.status, { "content-type": answer.type });
       return res.end(answer.body);
+    }
+
     // The Brochures page's read (A26), while that page is on.
     if (state.brochuresOn && p === "/rest/v1/rpc/admin_brochures" && m === "POST") {
       const role = claims && staffRole(claims);
