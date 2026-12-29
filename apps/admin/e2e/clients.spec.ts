@@ -120,9 +120,8 @@ test("the market picks the clients, and brands and pages link only where the rol
     /^Cars FXA/,
     /^Analytics Fixture Two/,
     /^Analytics FXA/,
-    /^New leads every brand/,
-    /^Older leads Fixture Two/,
-    /^Older leads FXA/,
+    /^Leads Fixture Two/,
+    /^Leads FXA/,
   ]);
   await go.getByRole("link", { name: /^Analytics FXA/ }).click();
   await expect(page).toHaveURL(/\/analytics\?brand=fxa$/);

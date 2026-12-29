@@ -314,8 +314,8 @@ export const FIGURE_CAR_ID = FIGURE_CARS[0].model_id;
 const known = (brand_id, n, more) => ({ brand_id, model_id: `car-${n}`, ...more });
 const use = { avg_seconds: 30, used_avg_seconds: 40, used_timed_sessions: 1, seen: null };
 const places = { devices: {}, countries: {}, cities: {} };
-const used = (brand, n, opens, visits) =>
-  known(brand, n, { opens, sessions: opens, used: visits, ...use, ...places });
+const used = (brand, n, opens, visits, top_sites) =>
+  known(brand, n, { opens, sessions: opens, used: visits, top_sites, ...use, ...places });
 
 /**
  * What other areas' reads say of these cars, by today's brand and car ids. Added to their own fixtures
@@ -323,9 +323,16 @@ const used = (brand, n, opens, visits) =>
  */
 export const CARS_ELSEWHERE = {
   admin_analytics_period_totals: [
-    used("kestrane", 1, 300, 40),
-    used("lumora", 2, 5000, 900),
-    used("lumora-qy", 2, 60, 12),
+    used("kestrane", 1, 300, 40, { "www.kestrane.example.test": 280, "direct / unknown": 20 }),
+    used("lumora", 2, 5000, 900, {
+      "lumora.example.test": 4000,
+      "news.stranger.example.test": 600,
+      "www.copycat.example.test": 92,
+      "studio.example.test": 50,
+      "direct / unknown": 250,
+      other: 8,
+    }),
+    used("lumora-qy", 2, 60, 12, { "qy.lumora.example.test": 60 }),
   ],
   admin_ops_uptime: [
     known("kestrane", 1, { checks: 2016, ok: 2016, percent: 100 }),

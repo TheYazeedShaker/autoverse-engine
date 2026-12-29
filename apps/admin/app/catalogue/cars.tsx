@@ -131,7 +131,7 @@ function brandLinks(cars: readonly CatalogueCar[], { open }: Catalogue) {
     groupByBrand(cars, "name").map((g) => [
       g.slug,
       goTo(g.cars, open)
-        .filter((l) => onHeader.has(l.href.split("?")[0] ?? "") && l.href !== "/leads")
+        .filter((l) => onHeader.has(l.href.split("?")[0] ?? ""))
         .map((l) => ({
           label:
             l.href === "/clients"

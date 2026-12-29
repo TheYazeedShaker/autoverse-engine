@@ -133,16 +133,10 @@ export function goTo(brands: readonly ClientBrand[], open: ReadonlySet<StaffArea
     for (const b of brands)
       for (const value of b.slug ? [b.slug] : b.keys)
         add(c.analytics, b.name, `/analytics?brand=${encodeURIComponent(value)}`);
-  if (open.has("leads")) {
-    add(c.leads, c.leadsNote, "/leads");
+  if (open.has("leads"))
     for (const b of brands)
-      for (const key of b.keys)
-        add(
-          c.older,
-          b.keys.length > 1 ? `${b.name}, ${key}` : b.name,
-          `/leads?tab=older&brand=${encodeURIComponent(key)}`,
-        );
-  }
+      for (const value of b.slug ? [b.slug] : b.keys)
+        add(c.leads, b.name, `/leads?brand=${encodeURIComponent(value)}`);
   if (open.has("changes")) add(c.changes, c.changesNote, "/changes?area=clients");
   return links;
 }

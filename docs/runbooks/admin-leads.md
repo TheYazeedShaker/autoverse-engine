@@ -1,12 +1,23 @@
 # Runbook: the admin's Leads page (A9)
 
 `/leads`, for the roles whose leads area reads (owner, operations, sales, marketing). It holds real
-people's personal data. Two tabs:
+people's personal data. New and older leads are one list, newest first, with who waits for a first call
+at the top. It is made of two reads:
 
-- **Inbox:** new leads (`public.leads`), through the functions of `20261229100000_leads_inbox.sql`. Owner
-  and operations can also reveal a phone or email, export, change a status and add a note, through
-  `admin-mutate`. If the database doesn't have the functions, the tab says new leads aren't shown yet.
-- **Older leads** (`ops.leads`, D22 = B): read-only, masked, never exported.
+- **New leads** (`public.leads`), through the functions of `20261229100000_leads_inbox.sql`. Each opens
+  its own page, where the owner and operations can reveal a phone or email, change a status and add a
+  note, through `admin-mutate`. They can also export the new leads. If the database doesn't have the
+  functions, the page says new leads aren't shown yet and lists the older ones.
+- **Older leads** (`ops.leads`, D22 = B): read-only, masked, never exported, no page of their own.
+
+**How much is read.** The last 400 days, or the dates chosen, up to 500 new and 600 older leads, on the
+server; one page of 50 goes to the browser. Past that the page says only the newest are listed and
+counted. If that line becomes usual, the list needs one database read of both.
+
+**Market, brand, car.** A new lead carries its market; an older one takes its car's, from the Catalogue.
+A lead whose market isn't known is always listed and says so. A new lead carries names, not ids, so it
+is linked to a brand or car only when exactly one has that name. The export can't follow a brand or a
+car, so it isn't offered for one. The two old tabs' addresses still work.
 
 ## The flag
 
@@ -21,7 +32,7 @@ lead is read. Switching it off takes effect on the next page load.
 - The database masks every phone and email, for every role. The admin never holds a full one, and
   refuses a row whose phone or email doesn't look masked: the page then says it couldn't load.
 - Names, cities and preferred dates are shown as stored, to all four roles.
-- The address bar holds dates, a brand ID, a type, a status, a lead's id and a page number, never
+- The address bar holds dates, a brand, a car, a type, a status, a lead's id and a page number, never
   anything about a person.
 - **Reveal and export:** owner and operations. The full value is only ever the answer to that press, and
   the database writes one audit entry with it (Changes, area Leads). For each person: 30 reveals an hour
@@ -38,7 +49,7 @@ filter's value.
 | ------------------------ | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `older_leads_read`       | info                | one page was read (`rows`: how many)                                                                                                                                                                  |
 | `older_leads_failed`     | error or warn       | `reason`: `refused` (warn: the role lost the area between the guard and the read), `lookup_failed` with the database's `code`, `shape` (a row wasn't as expected, or wasn't masked), or an error name |
-| `leads_read`             | info                | one page of the inbox was read (`rows`)                                                                                                                                                               |
+| `leads_read`             | info                | one page of the new leads was read (`rows`)                                                                                                                                                           |
 | `leads_read_failed`      | error or warn       | `read`: `list` or `lead`. `reason`: `missing` (warn: the database hasn't the function), `refused`, `not_found`, `failed` with the `code`, `shape`, or an error name                                   |
 | `lead_action_refused`    | warn                | the admin itself refused an action (`reason`: `flag_off`, `invalid`, `no_token`)                                                                                                                      |
 | `lead_action_unreadable` | error               | admin-mutate's answer wasn't what the action gives; the act was recorded                                                                                                                              |

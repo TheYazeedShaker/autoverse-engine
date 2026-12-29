@@ -143,15 +143,24 @@ export function goTo(cars: readonly CatalogueCar[], open: ReadonlySet<StaffArea>
   if (open.has("analytics"))
     links.push(...each(c.analytics, c.analyticsNote, (k) => `/analytics?brand=${k}`));
   if (open.has("leads"))
-    links.push(
-      { label: c.leads, note: c.leadsNote, href: "/leads" },
-      ...each(c.older, c.olderNote, (k) => `/leads?tab=older&brand=${k}`),
-    );
+    links.push({
+      label: c.leads,
+      note: c.leadsNote,
+      href: `/leads?brand=${encodeURIComponent(first.brand)}`,
+    });
   links.push({
     label: c.links,
     note: c.linksNote,
     href: carsHref({ view: "links", brand: first.brand }),
   });
+  if (open.has("distribution"))
+    links.push({ label: c.where, note: c.whereNote, href: `/distribution?brand=${first.brand}` });
+  if (open.has("protection"))
+    links.push({
+      label: c.protection,
+      note: c.protectionNote,
+      href: `/protection?view=cars&brand=${first.brand}`,
+    });
   if (open.has("changes"))
     links.push({ label: c.changes, note: c.changesNote, href: "/changes?area=catalogue" });
   return links;

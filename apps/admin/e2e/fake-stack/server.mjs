@@ -41,6 +41,7 @@ import {
   SECTION_READS,
 } from "./fixtures.mjs";
 import { ANALYTICS_READS, isAnalyticsRead, LATE_READS } from "./analytics.mjs";
+import { answerLive } from "./live-facts.mjs";
 import { answerCatalogue, CARS_ELSEWHERE, CATALOGUE_READS, CLIENT_OF_CARS } from "./catalogue.mjs";
 import { adminClient, adminClients } from "./clients.mjs";
 import { adminPlans } from "./plans.mjs";
@@ -80,6 +81,9 @@ export function createFakeStack() {
     analyticsOn: false, // admin_analytics (A19b), off by default as on the live project
     carsOn: false, // admin_cars (A12), off by default as on the live project
     cars: "normal", // what its reads answer: normal, empty, down, slow, or missing (no such function)
+    distributionOn: false, // admin_distribution (A17), off by default as on the live project
+    protectionOn: false, // admin_protection (A19), likewise
+    live: "normal", // today's configurator server: normal, empty, down, slow, starting, or not-enforced
     pageVisitsOn: false, // admin_page_visits, its second tab's own flag, off as on the live project
     pageVisits: "normal", // what PostHog's query API answers: normal, empty or down
     clientsOn: false, // admin_clients (A16), off by default as on the live project
@@ -91,7 +95,7 @@ export function createFakeStack() {
     plansOn: false, // admin_plans (A20), off by default as on the live project
     plans: "normal", // what its two reads answer: normal, empty, down, slow or missing
     leadsFlagOn: false, // the Leads page's own flag (A9), off by default as on the live project
-    legacyLeads: "ok", // the older leads read: "ok", "empty", "down" (500), or "unmasked" (a broken mask)
+    legacyLeads: "ok", // the older leads read: "ok", "empty", "down" (500), "unmasked" (a broken mask), or "cars" (of FIGURE_CARS)
     changesOn: false, // the audit trail's own flag, admin_changes: off, as it ships
     newLeads: "ok", // the new leads' functions: "ok", "empty", "down", "unmasked", or "missing"
     adminMutate: "ok", // the admin-mutate function: "ok", "missing" (not deployed) or "drop"
@@ -132,6 +136,9 @@ export function createFakeStack() {
     state.analytics = "normal";
     state.carsOn = false;
     state.cars = "normal";
+    state.distributionOn = false;
+    state.protectionOn = false;
+    state.live = "normal";
     state.lateReads = "missing";
     state.pageVisitsOn = false;
     state.pageVisits = "normal";
@@ -395,6 +402,17 @@ export function createFakeStack() {
     state.log.push({ method: m, path: p });
     if (m === "OPTIONS") return send(res, 204);
 
+    // ---- Today's configurator server: what it is doing now (lib/live/read.ts)
+    if (p === "/api/internal/distribution-and-protection" && m === "GET") {
+      if (state.live === "slow") await new Promise((done) => setTimeout(done, 1500));
+      const answer = answerLive(
+        state.live,
+        req.headers.authorization,
+        url.searchParams.get("part"),
+      );
+      return send(res, answer.status, answer.body);
+    }
+
     // ---- PostHog (posthog-node: POST /flags/?v=2)
     if (p === "/flags/" && m === "POST") {
       const b = await body(req);
@@ -403,6 +421,8 @@ export function createFakeStack() {
           admin_portal: state.flagOn && b.distinct_id === "admin-portal",
           admin_page_visits: state.pageVisitsOn && b.distinct_id === "admin-portal",
           admin_cars: state.carsOn && b.distinct_id === "admin-portal",
+          admin_distribution: state.distributionOn && b.distinct_id === "admin-portal",
+          admin_protection: state.protectionOn && b.distinct_id === "admin-portal",
           admin_clients: state.clientsOn && b.distinct_id === "admin-portal",
           admin_analytics: state.analyticsOn && b.distinct_id === "admin-portal",
           admin_overview: state.overviewOn && b.distinct_id === "admin-portal",
@@ -435,6 +455,12 @@ export function createFakeStack() {
         if ("enabled" in b) state.carsOn = Boolean(b.enabled);
         if ("mode" in b) state.cars = b.mode;
         return send(res, 200, { carsOn: state.carsOn, mode: state.cars });
+      }
+      if (p === "/__control/live") {
+        if ("distribution" in b) state.distributionOn = Boolean(b.distribution);
+        if ("protection" in b) state.protectionOn = Boolean(b.protection);
+        if ("mode" in b) state.live = b.mode;
+        return send(res, 200, { mode: state.live });
       }
       if (p === "/__control/analytics") {
         if ("enabled" in b) state.analyticsOn = Boolean(b.enabled);
@@ -985,7 +1011,10 @@ export function createFakeStack() {
       if (name === "admin_legacy_leads" && args.p_limit !== 1) {
         if (state.legacyLeads === "down")
           return send(res, 500, { code: "XX000", message: "down", details: null, hint: null });
-        const stored = state.legacyLeads === "empty" ? [] : legacyLeads();
+        const stored =
+          state.legacyLeads === "empty"
+            ? []
+            : legacyLeads(Date.now(), state.legacyLeads === "cars");
         const answer = adminLegacyLeads(stored, args);
         if (state.legacyLeads === "unmasked" && answer.status === 200)
           answer.body.forEach((row, i) => (row.phone_masked = stored[i].phone));

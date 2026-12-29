@@ -170,10 +170,18 @@ export function LineList({
                     href={l.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label={`${l.label}. ${copy.current.note}`}
+                    // The whole line is the name; a line that is only a label says where it goes after it.
+                    aria-label={
+                      l.count === undefined && !l.note
+                        ? `${l.label}. ${copy.current.note}`
+                        : undefined
+                    }
                     className={`${LINE} ${focus}`}
                   >
                     {words}
+                    {l.count === undefined && !l.note ? null : (
+                      <span className="sr-only">{copy.current.note}</span>
+                    )}
                     <span aria-hidden="true">↗</span>
                   </a>
                 ) : (

@@ -171,9 +171,7 @@ describe("the market in the top bar", () => {
       "/clients",
       "/analytics?brand=lumora",
       "/analytics?brand=lumora-qy",
-      "/leads",
-      "/leads?tab=older&brand=lumora",
-      "/leads?tab=older&brand=lumora-qy",
+      "/leads?brand=lumora",
       "/catalogue?view=links&brand=lumora",
       "/changes?area=catalogue",
     ]);

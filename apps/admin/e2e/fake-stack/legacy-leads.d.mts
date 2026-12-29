@@ -1,4 +1,6 @@
 export interface StoredLegacyLead {
+  kind: string;
+  status: string;
   id: number;
   at: string;
   brand_id: string;
@@ -7,7 +9,7 @@ export interface StoredLegacyLead {
   email: string | null;
   notes: string | null;
 }
-export function legacyLeads(now?: number): StoredLegacyLead[];
+export function legacyLeads(now?: number, ofCars?: boolean): StoredLegacyLead[];
 export function adminLegacyLeads(
   rows: StoredLegacyLead[],
   args: Record<string, unknown>,
