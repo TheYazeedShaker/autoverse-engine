@@ -110,6 +110,8 @@ export function rowMaker(sides: readonly CarSide[], linked: boolean) {
       sides.flatMap((s) => (s.brand && same(s.brand.name, l.brand_name) ? [s.brand.slug] : [])),
     );
     const theirs = sides.filter((s) => slug !== null && s.brand?.slug === slug);
+    // A brand held once for each market can have a client in one of them only: the lead is its own market's.
+    const there = theirs.filter((s) => s.market === l.market_code);
     const model = l.model_name;
     const car = model
       ? only(theirs.filter((s) => same(s.modelName, model)).map((s) => s.id))
@@ -135,7 +137,7 @@ export function rowMaker(sides: readonly CarSide[], linked: boolean) {
         name: theirs[0]?.brand?.name ?? l.brand_name,
         href: linked && slug ? carsHref({ brand: slug }) : null,
       },
-      brandKeys: [...new Set(theirs.map((s) => s.brandKey))],
+      brandKeys: [...new Set((there.length > 0 ? there : theirs).map((s) => s.brandKey))],
       car: model
         ? {
             value: car ?? `${brand}/${slugged(model)}`,
