@@ -8,13 +8,14 @@ import { TRACE_HEADER } from "../../lib/log";
 import { STAFF_ROUTES } from "../../lib/routes";
 import { Client, CLIENT_TABS } from "./client";
 import { Clients } from "./clients";
+import { parseShow } from "./words";
 
 export const metadata: Metadata = { title: "Clients" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Clients (A16, view only), behind its own flag: off, the shell with its one line, and nothing is read.
-// `?client=<id>` opens one; anything that isn't an id opens the list.
+// `?show=<filter>` lists some of them; `?client=<id>` opens one; anything that isn't an id opens the list.
 export default async function ClientsPage({
   searchParams,
 }: {
@@ -28,7 +29,7 @@ export default async function ClientsPage({
     undefined,
     (await headers()).get(TRACE_HEADER) ?? undefined,
   );
-  const { client, tab } = await searchParams;
+  const { client, tab, show } = await searchParams;
   return (
     <AdminShell staff={staff} area="clients">
       {!enabled ? (
@@ -36,7 +37,7 @@ export default async function ClientsPage({
       ) : typeof client === "string" && UUID.test(client) ? (
         <Client id={client} tab={pickTab(tab, CLIENT_TABS)} staff={staff} />
       ) : (
-        <Clients staff={staff} />
+        <Clients staff={staff} show={parseShow(show)} />
       )}
     </AdminShell>
   );

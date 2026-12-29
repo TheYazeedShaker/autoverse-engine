@@ -1,56 +1,55 @@
 // @vitest-environment jsdom
-// The Overview's parts (A6): the KPI row's states and the refresh button.
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+// The Overview's parts (A6): the list and the refresh button.
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { OverviewCard } from "../../lib/overview/cards";
 import { overviewCopy as copy } from "../../lib/overview/copy";
-import { KpiRow, KpiRowLoading } from "./kpi-row";
+import type { TodoLine } from "../../lib/overview/todo";
 import { RefreshButton } from "./refresh-button";
+import { YourList } from "./your-list";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/form", () => ({
+  default: ({ action, ...props }: { action: string }) => <form action={action} {...props} />,
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 afterEach(cleanup);
 
-const card = (key: OverviewCard["key"], more: Partial<OverviewCard> = {}): OverviewCard => ({
-  key,
-  label: copy[key].label,
-  help: copy[key].help,
-  value: "12",
-  ...more,
-});
+const LINE: TodoLine = {
+  key: "price",
+  count: 3,
+  title: "Cars without a price",
+  detail: "2 have a price",
+  href: "/catalogue?need=price",
+};
 
-describe("KpiRow", () => {
-  it("shows each figure under its name, with its help", () => {
-    render(<KpiRow cards={[card("opened", { meta: "2 brands" }), card("leads")]} />);
-    const row = within(screen.getByRole("region", { name: copy.figures }));
-    expect(row.getAllByRole("term")).toHaveLength(2);
-    expect(row.getByText("2 brands")).toBeTruthy();
-    expect(row.getByRole("button", { name: "About opened today" })).toBeTruthy();
-    expect(screen.queryByRole("status")).toBeNull();
+describe("YourList", () => {
+  it("is one link for each thing to do, under how many there are", () => {
+    render(<YourList role="sales" mine="sales" lines={[LINE]} failed={[]} />);
+    expect(screen.getByText("1 thing needs you today")).toBeTruthy();
+    const link = screen.getByRole("link", { name: /3\s*Cars without a price/ });
+    expect(link.getAttribute("href")).toBe("/catalogue?need=price");
+    expect(screen.queryByRole("combobox")).toBeNull();
   });
 
-  it("says once that some figures couldn't be loaded, beside those that could", () => {
-    render(
-      <KpiRow
-        cards={[card("opened"), card("leads", { value: "—", meta: copy.failed, failed: true })]}
-      />,
+  it("lets only an owner see another role's, and says whose it is", () => {
+    render(<YourList role="sales" mine="superadmin" lines={[LINE]} failed={[]} />);
+    expect(screen.getByRole("region", { name: copy.list.titleAs("Sales") })).toBeTruthy();
+    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: copy.as.label }).value).toBe(
+      "sales",
     );
-    expect(screen.getByRole("status").textContent).toBe(copy.someFailed);
-    expect(screen.getByText("12")).toBeTruthy();
-    expect(screen.getByText(copy.failed)).toBeTruthy();
   });
 
-  it("says so in one line when the role has no figures", () => {
-    render(<KpiRow cards={[]} />);
-    expect(screen.getByText(copy.noneForRole)).toBeTruthy();
-    expect(screen.queryByRole("region")).toBeNull();
-  });
-
-  it("names the loading state and shows no figure in it", () => {
-    render(<KpiRowLoading />);
-    expect(screen.getByRole("status").textContent).toBe(copy.loading);
-    expect(screen.queryByRole("definition")).toBeNull();
+  it("tells done, no list and not read apart", () => {
+    render(<YourList role="sales" mine="sales" lines={[]} failed={[]} />);
+    expect(screen.getByText(copy.list.clear)).toBeTruthy();
+    cleanup();
+    render(<YourList role="hr" mine="hr" lines={[]} failed={[]} />);
+    expect(screen.getByText(copy.list.none)).toBeTruthy();
+    cleanup();
+    render(<YourList role="sales" mine="sales" lines={[]} failed={["leads"]} />);
+    expect(screen.getByRole("status").textContent).toBe(copy.list.failed(["leads"]));
+    expect(screen.queryByText(copy.list.clear)).toBeNull();
   });
 });
 

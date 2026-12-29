@@ -32,12 +32,26 @@ export interface CataloguePrice {
   on_request: boolean;
 }
 
+/** A trim's price also says where it came from. */
+export interface CatalogueTrimPrice extends CataloguePrice {
+  /** False: seen somewhere other than the maker's or its distributor's own page. For staff only. */
+  is_official: boolean;
+  /** Both are set when it isn't official. */
+  source_url: string | null;
+  seen_on: string | null;
+}
+
 export interface CatalogueCars {
   /** By brand name, then the car's order. */
   cars: (CatalogueCarRow & {
     trims: number;
-    /** The lowest trim price in each market. */
-    prices_from: { market_code: string; currency: string; amount: number }[];
+    colours: number;
+    interiors: number;
+    /**
+     * The lowest trim price in each market. A market can be here twice: its official price first, then
+     * the lowest one that isn't official. Never show the second without saying so.
+     */
+    prices_from: { market_code: string; currency: string; amount: number; is_official: boolean }[];
   })[];
 }
 
@@ -57,7 +71,7 @@ export interface CatalogueTrim extends CatalogueStats {
   publish_state: PublishState;
   fuel: string | null;
   drive: string | null;
-  prices: CataloguePrice[];
+  prices: CatalogueTrimPrice[];
 }
 
 export interface CatalogueOption {
@@ -129,7 +143,38 @@ export interface CatalogueCar extends CatalogueCarRow, CatalogueStats {
   settings: { version: number; saved_at: string; document: Record<string, unknown> } | null;
 }
 
+/** A car in one market, as today's configurator has it. */
+export interface CatalogueSide {
+  brand_key: string;
+  model_key: string;
+  market_code: string | null;
+  is_main: boolean;
+  frames_url: string | null;
+  /** Only when one car was asked for; null when this side has none. */
+  settings?: {
+    saved_at: string;
+    /** Without its colours, interiors, trims, folders, fonts and icons. */
+    document: Record<string, unknown>;
+    /** Each trim's pictures in a full turn, in the trims' order. */
+    turns: { trim: string | null; pictures: number | null }[];
+    /** Null for a car without ambient light. */
+    ambient: string | null;
+  } | null;
+}
+
+export interface CatalogueSides {
+  cars: {
+    model_id: string;
+    /** The markets whose showroom has the car; null when this database has no showroom. */
+    showroom: string[] | null;
+    /** The main side first. */
+    sides: CatalogueSide[];
+  }[];
+}
+
 export interface CatalogueReadFunctions {
   admin_catalogue_cars: { Args: Record<never, never>; Returns: CatalogueCars };
   admin_catalogue_car: { Args: { p_model_id: string }; Returns: CatalogueCar };
+  /** Every car, or one with its settings. */
+  admin_catalogue_sides: { Args: { p_model_id?: string }; Returns: CatalogueSides };
 }
