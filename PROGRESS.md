@@ -1,3 +1,6 @@
+- 2026-12-29: A20, the Plans page and the price book, view only (G-ui + `security-review`), branch `feat/admin-plans-view`, one PR into `main`. UI only: no migration, no write. Behind one flag, `admin_plans`.
+  - **Built** from the system's own pieces (no approved design, D10), on A15's reads: `/plans` (price, contracts on it, what each includes) and `/prices` (the price book in groups). Prices and bank details are withheld by the database. `docs/runbooks/admin-plans.md`.
+  - **Left out:** every edit and "copy a plan", until A15 part 2.
 - 2026-12-29: a trial with no end date gets its tokens once (owner's decision; G-db), branch `fix/open-trial-tokens-once`, one PR into `main`, database only; **merging applies it to the live project**, so it waits for the owner's yes.
   - **Built** (migration `20261230110000_open_trial_tokens_once.sql`, test 0046): `accounts.credits_balance` keeps one period for such a trial, from its first day, on monthly and yearly billing; `period_to` is null. Every other contract answers as before. 0045's one line about that trial's `period_to` follows.
   - **Next:** the owner runs `docs/runbooks/open-trial-tokens-once-precheck.sql`, and `open-trial-tokens-once-compare.sql` before and after. Then A15 part 2, the writes.

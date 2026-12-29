@@ -45,6 +45,7 @@ import { adminClient, adminClients } from "./clients.mjs";
 import { adminPlans } from "./plans.mjs";
 import { readGrants } from "./grants.mjs";
 import { adminLegacyLeads, legacyLeads } from "./legacy-leads.mjs";
+import { adminPriceBook } from "./price-book.mjs";
 import { newLeadsFake } from "./new-leads.mjs";
 import { answerQuery } from "./page-visits.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
@@ -83,6 +84,8 @@ export function createFakeStack() {
     analytics: "normal", // what its reads answer: normal, empty, down, slow or hours-down
     figures: "normal", // what the Overview's reads answer: normal, empty, down or slow
     sections: "normal", // the same for its two lists; "missing": the database has no such function
+    plansOn: false, // admin_plans (A20), off by default as on the live project
+    plans: "normal", // what its two reads answer: normal, empty, down, slow or missing
     leadsFlagOn: false, // the Leads page's own flag (A9), off by default as on the live project
     legacyLeads: "ok", // the older leads read: "ok", "empty", "down" (500), or "unmasked" (a broken mask)
     changesOn: false, // the audit trail's own flag, admin_changes: off, as it ships
@@ -126,6 +129,8 @@ export function createFakeStack() {
     state.pageVisitsOn = false;
     state.pageVisits = "normal";
     state.sections = "normal";
+    state.plansOn = false;
+    state.plans = "normal";
     state.leadsFlagOn = false;
     state.legacyLeads = "ok";
     state.changesOn = false;
@@ -393,6 +398,7 @@ export function createFakeStack() {
           admin_clients: state.clientsOn && b.distinct_id === "admin-portal",
           admin_analytics: state.analyticsOn && b.distinct_id === "admin-portal",
           admin_overview: state.overviewOn && b.distinct_id === "admin-portal",
+          admin_plans: state.plansOn && b.distinct_id === "admin-portal",
           admin_leads: state.leadsFlagOn && b.distinct_id === "admin-portal",
           admin_changes: state.changesOn && b.distinct_id === "admin-portal",
           admin_users: state.usersOn && b.distinct_id === "admin-portal",
@@ -441,6 +447,11 @@ export function createFakeStack() {
           figures: state.figures,
           sections: state.sections,
         });
+      }
+      if (p === "/__control/plans") {
+        if ("enabled" in b) state.plansOn = Boolean(b.enabled);
+        if ("mode" in b) state.plans = b.mode;
+        return send(res, 200, { plansOn: state.plansOn, mode: state.plans });
       }
       if (p === "/__control/leads-flag")
         return (
@@ -656,6 +667,23 @@ export function createFakeStack() {
     }
 
     const claims = readJwt(req.headers.authorization);
+    // The Plans page's and the price book's reads (A15's functions), while its flag is on: the area
+    // first, then the answer for that role.
+    const plansRead = {
+      admin_plans: ["plans", adminPlans],
+      admin_price_book: ["prices", adminPriceBook],
+    }[p.replace("/rest/v1/rpc/", "")];
+    if (m === "POST" && state.plansOn && plansRead) {
+      const [role, [area, answer]] = [claims && staffRole(claims), plansRead];
+      const refuse = (status, code) =>
+        send(res, status, { code, message: "refused", details: null, hint: null });
+      if (state.plans === "missing") return refuse(404, "PGRST202");
+      const allowed = grants[roleOf(claims)].canExecute(`public.${p.slice(13)}`);
+      if (!allowed || !role || !mayAccess(matrix, role, area, "r")) return refuse(403, "42501");
+      if (state.plans === "slow") await new Promise((done) => setTimeout(done, 1500));
+      if (state.plans === "down") return refuse(500, "XX000");
+      return send(res, 200, answer(role, state.plans === "empty"));
+    }
 
     // ---- staff-admin (A7a): the function itself, and the Auth admin calls only it makes
     if (p === "/functions/v1/staff-admin" || p === "/functions/v1/admin-mutate") {
