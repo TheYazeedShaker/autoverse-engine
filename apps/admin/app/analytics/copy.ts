@@ -53,6 +53,11 @@ export const analyticsCopy = {
       help: "Average time of a visit that used the configurator, while the page was in front.",
       meta: "per used visit",
     },
+    testDrives: {
+      label: "Test-drive requests",
+      help: "Requests sent with \u201cBook a test drive\u201d on a configurator. Price requests aren't in this figure.",
+      failed: "Couldn't be loaded",
+    },
     uptime: {
       label: "Pictures reachable",
       help: "Picture checks that found the car's pictures loading, over the last 30 days in Cairo time, whichever period you choose.",
@@ -100,6 +105,26 @@ export const analyticsCopy = {
     tablet: "Tablet",
     note: "Counted by visit.",
     none: "No device was recorded in this period.",
+  },
+  speed: {
+    title: "Page speed",
+    help: "How long the configurator server took to send a page: the middle page, and the slowest 1 in 20.",
+    note: "every brand together · solid: middle page · dashed: slowest 1 in 20",
+    scale: (fast: string, fine: string) =>
+      `Up to ${fast} is fast for this site; up to ${fine} is still fine.`,
+    fast: (n: string, of: string, unit: string) =>
+      `The middle page was fast in ${n} of ${of} recorded ${unit}.`,
+    days: "days",
+    hours: "hours",
+    label: (range: string) => `Page speed, middle page and slowest 1 in 20, ${range}`,
+    none: "No speeds were recorded in this period.",
+    failed: "The page speed couldn't be loaded. Refresh to try again.",
+    day: "Day",
+    hour: "Hour, UTC",
+    middle: "Middle page",
+    slow: "Slowest 1 in 20",
+    requests: "Requests",
+    problems: "Failed",
   },
   hours: {
     title: "When they come",

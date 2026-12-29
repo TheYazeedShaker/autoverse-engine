@@ -5,8 +5,16 @@ import type { StaffMember } from "../../lib/auth/decide";
 import type { Logger } from "../../lib/log";
 import { dateIn } from "../../lib/overview/figures";
 import { ifAllowed, mayRead, rowsOf, type Loaded } from "../../lib/overview/read";
-import { hourGrid, type DayRow, type HourGrid, type TotalsRow } from "./figures";
+import {
+  hourGrid,
+  type DayRow,
+  type HourGrid,
+  type LeadCountRow,
+  type TotalsRow,
+  type TrafficRow,
+} from "./figures";
 import { shiftDay, type AnalyticsQuery } from "./query";
+import type { CarNamesRow } from "./words";
 
 // The Analytics page's reads (A19b), as the signed-in person through A5's role-checked wrappers, each
 // with a deadline and no retry. The page's own guard has already asked for the analytics area; every
@@ -52,6 +60,27 @@ const Days = z.array(
 );
 const Hours = z.array(z.object({ dow: count, hour: count, opens: count }));
 const Checks = z.array(z.object({ checks: count, ok: count })).max(ROWS - 1);
+
+const CarNames = z.array(
+  z.object({
+    brand_id: z.string(),
+    model_id: z.string(),
+    brand_name: z.string().nullable(),
+    model_name: z.string().nullable(),
+  }),
+);
+const LeadCounts = z
+  .array(z.object({ brand_id: z.string(), kind: z.string(), requests: count }))
+  .max(ROWS - 1);
+const Traffic = z.array(
+  z.object({
+    at: z.string().refine((at) => !Number.isNaN(Date.parse(at))),
+    requests: count.nullable(),
+    problems: count.nullable(),
+    median_ms: count.nullable(),
+    slow_ms: count.nullable(),
+  }),
+);
 
 export interface VisitData {
   now: TotalsRow[];
@@ -223,4 +252,80 @@ export async function readUptime(
       return { state: "ok", data: { checks, ok, percent } };
     },
   );
+}
+
+// The three reads of 20261230120000_analytics_gaps.sql. A database without them ("missing") is a page
+// without what they show, exactly as before them; it isn't a failure.
+
+/** Every car's official names; null when they can't be read, and the ids' own words stand in. */
+export async function readCarNames(
+  supabase: SupabaseClient,
+  log: Logger,
+): Promise<CarNamesRow[] | null> {
+  const rows = await rowsOf<CarNamesRow[], "missing">(
+    "car_names",
+    CarNames,
+    log,
+    async () =>
+      await supabase
+        .rpc("admin_analytics_car_names")
+        .retry(false)
+        .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
+    "missing",
+    "analytics",
+  );
+  return rows === "missing" ? null : rows;
+}
+
+/** Requests in the period and the one before it, every brand; null when either can't be read. */
+export async function readLeadCounts(
+  supabase: SupabaseClient,
+  query: AnalyticsQuery,
+  log: Logger,
+): Promise<{ now: LeadCountRow[]; before: LeadCountRow[] } | "missing" | null> {
+  const between = (source: string, from: string, to: string) =>
+    rowsOf<LeadCountRow[], "missing">(
+      source,
+      LeadCounts,
+      log,
+      async () =>
+        await supabase
+          .rpc("admin_analytics_lead_counts", { p_from: from, p_to: to })
+          .retry(false)
+          .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
+      "missing",
+      "analytics",
+    );
+  const [now, before] = await Promise.all([
+    between("lead_counts", query.from, query.to),
+    between("lead_counts_before", query.previousFrom, query.previousTo),
+  ]);
+  if (now === "missing" || before === "missing") return "missing";
+  return now && before && { now, before };
+}
+
+/** The configurator server's speed: the system area's, like the picture checks. */
+export async function readTraffic(
+  supabase: SupabaseClient,
+  staff: StaffMember,
+  query: Pick<AnalyticsQuery, "from" | "to">,
+  log: Logger,
+): Promise<Loaded<TrafficRow[]>> {
+  // Unknown is hidden too: the picture checks' card already says the question failed.
+  if ((await mayRead(supabase, staff, "system", log, "analytics")) !== true)
+    return { state: "hidden" };
+  const rows = await rowsOf<TrafficRow[], "missing">(
+    "traffic",
+    Traffic,
+    log,
+    async () =>
+      await supabase
+        .rpc("admin_ops_traffic", { p_from: query.from, p_to: query.to })
+        .retry(false)
+        .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
+    "missing",
+    "analytics",
+  );
+  if (rows === "missing") return { state: "hidden" };
+  return rows ? { state: "ok", data: rows } : { state: "failed" };
 }

@@ -15,15 +15,21 @@ How the configurators are used, for every brand or one, over a chosen period. Re
 | Whether the period before was fully recorded | `admin_analytics_brand_daily`, one row on or before its first day  | analytics | UTC   |
 | When they come                               | `admin_analytics_weekday_hour_opens`, at most 93 days              | analytics | Cairo |
 | Pictures reachable                           | `admin_ops_uptime`, the last 30 days                               | system    | Cairo |
+| Official brand and model names               | `admin_analytics_car_names`                                        | analytics |       |
+| Test-drive requests                          | `admin_analytics_lead_counts`, for the period and the one before   | analytics | UTC   |
+| Page speed                                   | `admin_ops_traffic`, by hour up to two days, else by day           | system    | UTC   |
+
+The last three come from `20261230120000_analytics_gaps.sql`. A database without them gives the page as it was before: names written from ids, no test-drive figure and no Page speed card, and an `analytics_read_missing` warning for each.
 
 The sums are in `apps/admin/app/analytics/figures.ts`. "—" or "Not recorded" is never 0: `seen` began on 18 November 2026.
 
 ## Log events
 
-| Event                   | Level | Meaning                                                                                                                                 |
-| ----------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `analytics_read`        | info  | one load: `days` in the period, and `visits` and `uptime` as `ok`, `failed` or `hidden`                                                 |
-| `analytics_read_failed` | error | one read failed: `source` says which, `reason` is the database's code, `shape`, `too_many_rows` or an error name such as `TimeoutError` |
+| Event                    | Level | Meaning                                                                                                                                 |
+| ------------------------ | ----- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `analytics_read`         | info  | one load: `days` in the period, and `visits` and `uptime` as `ok`, `failed` or `hidden`                                                 |
+| `analytics_read_missing` | warn  | the database has no such function yet: `source` says which                                                                              |
+| `analytics_read_failed`  | error | one read failed: `source` says which, `reason` is the database's code, `shape`, `too_many_rows` or an error name such as `TimeoutError` |
 
 ## Alerts to set
 

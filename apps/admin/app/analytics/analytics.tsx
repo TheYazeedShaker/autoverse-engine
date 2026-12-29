@@ -1,20 +1,38 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import type { StaffMember } from "../../lib/auth/decide";
 import { requestLogger, serverClient } from "../../lib/auth/server";
 import { dateIn } from "../../lib/overview/figures";
 import { ALL_MARKETS, MARKET_COOKIE, readChoice } from "../../lib/shell/market-choice";
 import { readMarkets } from "../../lib/shell/markets";
-import { DaysTable, Devices, Funnel, GroupTable, Hours, Kpis, UptimeCard, Where } from "./cards";
+import {
+  DaysTable,
+  Devices,
+  Funnel,
+  GroupTable,
+  Hours,
+  Kpis,
+  TestDrivesCard,
+  UptimeCard,
+  Where,
+} from "./cards";
 import { analyticsCopy as copy } from "./copy";
 import { DailyChart } from "./daily-chart";
-import { daysOf, totalsOf } from "./figures";
+import { changeOf, daysOf, testDrivesOf, totalsOf } from "./figures";
 import { FailedLine, Line, Panel } from "./parts";
 import { PeriodPicker } from "./period-picker";
 import { analyticsHref, MAX_HOUR_DAYS, type AnalyticsQuery } from "./query";
-import { readHours, readUptime, readVisits } from "./read";
-import { nameOf, rangeWords } from "./words";
+import {
+  readCarNames,
+  readHours,
+  readLeadCounts,
+  readTraffic,
+  readUptime,
+  readVisits,
+} from "./read";
+import { Speed } from "./speed";
+import { nameOf, namesOf, rangeWords } from "./words";
 
 // Analytics (A19b): how the configurators are used, across every brand or for one, from the
 // configurator's own rollups. The period and the brand are in the address, so a view can be shared and
@@ -23,6 +41,11 @@ import { nameOf, rangeWords } from "./words";
 // Of the approved design, what has no data stays out (D11): campaigns, compare sessions, the Arabic
 // share, and leads against visits. The second tab, visits to
 // the brochures and the showroom, is web/web-visits.tsx; page.tsx picks between them.
+
+/** The official names, read once for each request. */
+const carNames = cache(async () =>
+  namesOf(await readCarNames(await serverClient(), await requestLogger())),
+);
 
 export function Analytics({ staff, query }: { staff: StaffMember; query: AnalyticsQuery }) {
   const here = address(query);
@@ -35,7 +58,9 @@ export function Analytics({ staff, query }: { staff: StaffMember; query: Analyti
         </p>
         {query.brand ? (
           <p className="flex items-center gap-x-3">
-            {copy.onlyBrand(nameOf(query.brand, "brand"))}
+            <Suspense fallback={copy.onlyBrand(nameOf(query.brand, "brand"))}>
+              <OnlyBrand brand={query.brand} />
+            </Suspense>
             <Link
               href={analyticsHref(query, null)}
               prefetch={false}
@@ -62,6 +87,9 @@ export function Analytics({ staff, query }: { staff: StaffMember; query: Analyti
       >
         <Visits staff={staff} query={query} />
       </Suspense>
+      <Suspense key={`speed ${here}`}>
+        <PageSpeed staff={staff} query={query} />
+      </Suspense>
       <Panel id="analytics-hours" title={copy.hours.title} note={copy.hours.zone}>
         {query.days > MAX_HOUR_DAYS ? (
           <Line>{copy.hours.tooLong}</Line>
@@ -82,6 +110,10 @@ export function Analytics({ staff, query }: { staff: StaffMember; query: Analyti
   );
 }
 
+async function OnlyBrand({ brand }: { brand: string }) {
+  return copy.onlyBrand((await carNames()).brand(brand));
+}
+
 /** No figure has a market (D32), so a chosen market gets a line saying so. */
 async function MarketNote({ staff }: { staff: StaffMember }) {
   const cookie = (await cookies()).get(MARKET_COOKIE)?.value;
@@ -92,13 +124,18 @@ async function MarketNote({ staff }: { staff: StaffMember }) {
   );
 }
 
+/** Five figures in a row, six with one more, and two rows with both. */
+const COLUMNS = ["xl:grid-cols-5", "xl:grid-cols-6", "xl:grid-cols-4"] as const;
+
 async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQuery }) {
   const log = await requestLogger();
   const supabase = await serverClient();
   const at = new Date();
-  const [data, uptime] = await Promise.all([
+  const [data, uptime, leads, names] = await Promise.all([
     readVisits(supabase, query, log),
     readUptime(supabase, staff, query.brand, at, log),
+    readLeadCounts(supabase, query, log),
+    carNames(),
   ]);
   log("info", "analytics_read", {
     days: query.days,
@@ -106,6 +143,21 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
     uptime: uptime.state,
   });
   const uptimeCard = uptime.state === "hidden" ? null : <UptimeCard uptime={uptime} />;
+  const ours = <Row extends { brand_id: string }>(rows: readonly Row[], brand = query.brand) =>
+    brand ? rows.filter((r) => r.brand_id === brand) : rows;
+  const requests = leads && leads !== "missing" ? testDrivesOf(ours(leads.now)) : null;
+  const testDrives =
+    leads === "missing" ? null : (
+      <TestDrivesCard
+        count={requests}
+        change={
+          leads && data
+            ? changeOf(requests, testDrivesOf(ours(leads.before)), data.comparable)
+            : null
+        }
+        days={query.days}
+      />
+    );
   if (!data) {
     return (
       <>
@@ -115,15 +167,16 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
         >
           {copy.failed}
         </p>
-        {uptimeCard ? (
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">{uptimeCard}</div>
+        {uptimeCard || testDrives ? (
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+            {testDrives}
+            {uptimeCard}
+          </div>
         ) : null}
       </>
     );
   }
 
-  const ours = <Row extends { brand_id: string }>(rows: readonly Row[], brand = query.brand) =>
-    brand ? rows.filter((r) => r.brand_id === brand) : rows;
   const now = ours(data.now);
   const before = ours(data.before);
   const totals = totalsOf(now);
@@ -138,11 +191,12 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
     <>
       <section
         aria-label={copy.figures}
-        className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${uptimeCard && now.length > 0 ? "xl:grid-cols-6" : "xl:grid-cols-5"}`}
+        className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${now.length > 0 ? COLUMNS[Number(uptimeCard !== null) + Number(testDrives !== null)] : COLUMNS[0]}`}
       >
         {now.length > 0 ? (
           <Kpis now={totals} before={totalsOf(before)} query={query} comparable={comparable} />
         ) : null}
+        {testDrives}
         {uptimeCard}
       </section>
       {now.length === 0 ? (
@@ -169,7 +223,14 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
             </Panel>
             <Funnel now={totals} query={query} />
           </div>
-          <GroupTable by="model" now={now} before={before} comparable={comparable} query={query} />
+          <GroupTable
+            by="model"
+            now={now}
+            before={before}
+            comparable={comparable}
+            query={query}
+            names={names}
+          />
           {query.brand ? null : (
             <GroupTable
               by="brand"
@@ -177,6 +238,7 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
               before={before}
               comparable={comparable}
               query={query}
+              names={names}
               days={(brand) => days(brand, query.from, query.to)?.map((d) => d.opens) ?? null}
             />
           )}
@@ -191,6 +253,26 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
 }
 
 const address = (query: AnalyticsQuery) => analyticsHref(query, query.brand);
+
+/** Not there at all for somebody without the system area, or while the database can't give it. */
+async function PageSpeed({ staff, query }: { staff: StaffMember; query: AnalyticsQuery }) {
+  const traffic = await readTraffic(await serverClient(), staff, query, await requestLogger());
+  if (traffic.state === "hidden") return null;
+  return (
+    <Panel
+      id="analytics-speed"
+      title={copy.speed.title}
+      help={copy.speed.help}
+      note={copy.speed.note}
+    >
+      {traffic.state === "ok" ? (
+        <Speed rows={traffic.data} query={query} />
+      ) : (
+        <FailedLine>{copy.speed.failed}</FailedLine>
+      )}
+    </Panel>
+  );
+}
 
 async function WhenTheyCome({ query }: { query: AnalyticsQuery }) {
   const hours = await readHours(await serverClient(), query, await requestLogger());
