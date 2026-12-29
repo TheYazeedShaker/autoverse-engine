@@ -42,6 +42,7 @@ import {
 } from "./fixtures.mjs";
 import { ANALYTICS_READS, isAnalyticsRead, LATE_READS } from "./analytics.mjs";
 import { answerCatalogue, CARS_ELSEWHERE, CATALOGUE_READS, CLIENT_OF_CARS } from "./catalogue.mjs";
+import { answerPictures, isPictureCall } from "./car-pictures.mjs";
 import { adminClient, adminClients } from "./clients.mjs";
 import { adminPlans } from "./plans.mjs";
 import { readGrants } from "./grants.mjs";
@@ -82,6 +83,10 @@ export function createFakeStack() {
     cars: "normal", // what its reads answer: normal, empty, down, slow, or missing (no such function)
     pageVisitsOn: false, // admin_page_visits, its second tab's own flag, off as on the live project
     pageVisits: "normal", // what PostHog's query API answers: normal, empty or down
+    carPicturesOn: false, // admin_car_pictures (A12), off by default as on the live project
+    carFrames: "normal", // the configurator server's one-frame address: normal, busy, down or broken
+    pictures: new Map(), // the private bucket
+    picturesMade: 0,
     clientsOn: false, // admin_clients (A16), off by default as on the live project
     clients: "normal", // what its reads answer: normal, empty, down, slow, missing or plans-down
     lateReads: "missing", // names, requests and speed: missing (a database without them), normal or down
@@ -131,6 +136,9 @@ export function createFakeStack() {
     state.clients = "normal";
     state.analytics = "normal";
     state.carsOn = false;
+    state.carPicturesOn = false;
+    state.carFrames = "normal";
+    state.pictures.clear();
     state.cars = "normal";
     state.lateReads = "missing";
     state.pageVisitsOn = false;
@@ -402,6 +410,7 @@ export function createFakeStack() {
         featureFlags: {
           admin_portal: state.flagOn && b.distinct_id === "admin-portal",
           admin_page_visits: state.pageVisitsOn && b.distinct_id === "admin-portal",
+          admin_car_pictures: state.carPicturesOn && b.distinct_id === "admin-portal",
           admin_cars: state.carsOn && b.distinct_id === "admin-portal",
           admin_clients: state.clientsOn && b.distinct_id === "admin-portal",
           admin_analytics: state.analyticsOn && b.distinct_id === "admin-portal",
@@ -431,6 +440,11 @@ export function createFakeStack() {
       if (p === "/__control/reset") return (reset(), send(res, 200, { ok: true }));
       if (p === "/__control/flag")
         return ((state.flagOn = Boolean(b.enabled)), send(res, 200, { flag: state.flagOn }));
+      if (p === "/__control/car-pictures") {
+        if ("enabled" in b) state.carPicturesOn = Boolean(b.enabled);
+        if ("frames" in b) state.carFrames = b.frames;
+        return send(res, 200, { carPicturesOn: state.carPicturesOn, frames: state.carFrames });
+      }
       if (p === "/__control/cars") {
         if ("enabled" in b) state.carsOn = Boolean(b.enabled);
         if ("mode" in b) state.cars = b.mode;
@@ -912,6 +926,14 @@ export function createFakeStack() {
     if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && newLeads.handles(p.slice(13))) {
       const answer = newLeads.rpc(p.slice(13), claims, await body(req));
       return send(res, answer.status, answer.body);
+    }
+    // The cars' small pictures (A12): the private bucket, and the frame they are made from.
+    if (isPictureCall(p)) {
+      const role = claims && staffRole(claims);
+      const may = (access) => Boolean(role) && mayAccess(matrix, role, "catalogue", access);
+      const answer = await answerPictures({ req, path: p, state, may });
+      res.writeHead(answer.status, { "content-type": answer.type });
+      return res.end(answer.body);
     }
     // The Cars pages' reads (A12).
     const catalogueRead = CATALOGUE_READS.find((n) => p === `/rest/v1/rpc/${n}`);

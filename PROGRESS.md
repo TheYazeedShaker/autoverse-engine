@@ -1,3 +1,6 @@
+- 2026-12-29: one small picture of each car (A12, G-ui + `security-review`), branch `feat/car-pictures-ui`, one PR into `main`. UI only. Behind the new flag `admin_car_pictures` (default off; off, every car is drawn and no picture is served or made).
+  - **Built:** making one (the first view the car's configurator opens with, from the configurator server, as a 640 px WebP in the private bucket), one car at a time and only when somebody who may change the Catalogue presses a button; serving it after the staff check, kept for an hour by the person's own browser; `CarPicture`, which fills its frame and falls back to the drawn car. Each market side has its own. `docs/runbooks/admin-car-pictures.md`.
+  - **Next:** the owner sets `ADMIN_SERVER_SECRET` in both places, switches the flag on, and presses "Make missing pictures".
 - 2026-12-29: A11: the planner takes no figure from the showroom (G-db), branch `feat/planner-no-showroom`, one PR into `main`. A tool and its tests only.
   - **Owner's decision:** the showroom's data is display data. Only its ids are used, for the crosswalk. `priceFrom` is gone from the answers file. A price this import didn't write is never changed.
 - 2026-12-29: the market, on Analytics and the Overview (owner's request; A6, A19b, G-ui), branch `feat/market-on-figures`, one PR into `main`. UI only: no migration, no function, no flag.

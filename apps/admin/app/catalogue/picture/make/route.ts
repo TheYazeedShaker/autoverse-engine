@@ -1,0 +1,56 @@
+import { z } from "zod";
+import { requireStaff } from "../../../../lib/auth/guard";
+import { requestLogger, serverClient } from "../../../../lib/auth/server";
+import { fetchFrame, frameSource, toPicture } from "../../../../lib/car-pictures/make";
+import { pictureName, type MakeResult } from "../../../../lib/car-pictures/names";
+import { savePicture } from "../../../../lib/car-pictures/store";
+import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../../lib/flags";
+import { STAFF_ROUTES } from "../../../../lib/routes";
+
+// Makes one car's picture, because somebody who may change the Catalogue pressed a button. One car a
+// request. The log says how it went and how long it took, never which car.
+
+/** The configurator server has 20 seconds; making and saving take a few more. */
+export const maxDuration = 60;
+
+const Asked = z.object({ brand: z.string(), model: z.string() });
+
+export async function POST(request: Request) {
+  await requireStaff(STAFF_ROUTES.cataloguePictureMake);
+  const answer = (result: MakeResult, status = 200) =>
+    Response.json({ result }, { status, headers: { "Cache-Control": "private, no-store" } });
+  // Only the admin's own pages: another site's form or script has another origin.
+  const origin = request.headers.get("origin");
+  if (!origin || new URL(origin).host !== request.headers.get("host")) return answer("failed", 403);
+  if (!(await isFlagEnabled(FLAGS.adminCarPictures, ADMIN_DISTINCT_ID)))
+    return answer("not_connected", 404);
+
+  const log = await requestLogger();
+  const started = Date.now();
+  const done = (result: MakeResult, reason?: string) => {
+    log(result === "failed" ? "error" : "info", "car_picture_asked", {
+      result,
+      ...(reason ? { reason } : {}),
+      ms: Date.now() - started,
+    });
+    return answer(result);
+  };
+  const asked = Asked.safeParse(await request.json().catch(() => null));
+  const name = asked.success && pictureName(asked.data.brand, asked.data.model);
+  if (!asked.success || !name) return answer("failed", 400);
+  const source = frameSource();
+  if (!source) return done("not_connected", "settings");
+
+  const got = await fetchFrame(source, asked.data.brand, asked.data.model);
+  if ("result" in got) return done(got.result, got.reason);
+  let picture: Buffer | null;
+  try {
+    picture = await toPicture(got.frame);
+  } catch {
+    // The picture's own words could say where it came from, so only that it failed is kept.
+    return done("failed", "unreadable");
+  }
+  if (!picture) return done("failed", "too_large");
+  const refused = await savePicture(await serverClient(), name, picture);
+  return refused ? done("failed", refused) : done("made");
+}

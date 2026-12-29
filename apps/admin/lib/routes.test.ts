@@ -65,9 +65,20 @@ describe("every page and route handler", () => {
 });
 
 describe("the fifteen areas", () => {
-  it.each(AREAS)("$area has one route, at the sidebar's path, guarded by its own area", (entry) => {
+  // A route handler (a picture, say) isn't a page: it answers with data, under its area's own path.
+  const pages = new Set(
+    appRoutes()
+      .filter(([, file]) => file.endsWith("page.tsx"))
+      .map(([route]) => route),
+  );
+
+  it.each(AREAS)("$area has one page, at the sidebar's path, guarded by its own area", (entry) => {
     const routes = Object.values(STAFF_ROUTES).filter((r) => r.area === entry.area);
-    expect(routes).toEqual([{ path: entry.path, area: entry.area, access: "r" }]);
+    expect(routes.filter((r) => pages.has(r.path))).toEqual([
+      { path: entry.path, area: entry.area, access: "r" },
+    ]);
+    for (const other of routes.filter((r) => !pages.has(r.path)))
+      expect(other.path.startsWith(`${entry.path}/`), other.path).toBe(true);
   });
 
   it.each(AREAS)("$area's page renders the shell for its own area", (entry) => {
