@@ -1,6 +1,16 @@
 - 2026-12-29: finance follows the market, and one car has its own days (A19b, A6, G-ui), branch `feat/analytics-finance-and-car-days`, one PR into `main`. UI only, behind the same flags.
   - **Built:** on the two reads of `20261231120000_analytics_car_markets.sql`: finance's figures follow the top bar's market on Analytics and the Overview, with no link to the Catalogue; "Day by day" works for one car, and for a brand sold in two markets. A database without the reads gives the page as it was.
   - **Next:** nothing; it shows as soon as it is deployed.
+- 2026-12-29: A9, new and older leads in one list (G-ui), branch `feat/admin-leads-one-list`, one PR into `main`. UI only: no migration, no function, no flag.
+  - **Built** (`apps/admin/app/leads/`): who waits for a first call, then one list with market, brand, car, type, status and date filters; the car, brand and client are links. Phones and emails are masked as before, with the same recorded reveal. The Catalogue's and the Clients page's links to leads carry the brand.
+  - **Limit:** at most 500 new and 600 older leads are read at once, and the page says so past that. No database read was needed.
+  - **Next:** the Overview by role.
+- 2026-12-29: A16, Clients and everything about a client (G-ui), branch `feat/admin-clients-links`, one PR into `main`. UI only: no migration, no function, no flag.
+  - **Built** (`apps/admin/app/clients/`): the top bar's market picks the clients by their brands' market, and one whose market isn't known always stays and says so. What ends soonest comes first. Figures, brands linked to the Catalogue, users and 30-day use for each client, the brands with no client, and "Go to" on a client's page. `lib/shell/open-areas.ts` says which pages a person can open, shared with the Catalogue.
+  - **Still in the current admin:** adding a client and linking a brand; both buttons open it and say so.
+  - **Next:** new and older leads in one list; then the Overview by role.
+- 2026-12-29: A11: the planner takes no figure from the showroom (G-db), branch `feat/planner-no-showroom`, one PR into `main`. A tool and its tests only.
+  - **Owner's decision:** the showroom's data is display data. Only its ids are used, for the crosswalk. `priceFrom` is gone from the answers file. A price this import didn't write is never changed.
 - 2026-12-29: the market, on Analytics and the Overview (owner's request; A6, A19b, G-ui), branch `feat/market-on-figures`, one PR into `main`. UI only: no migration, no function, no flag.
   - **Built** (`apps/admin/lib/cars/`): the top bar's market now changes every figure, chart and list kept by car or brand, from rows already read and `admin_catalogue_links`. Brand and car names open the Catalogue (role and `admin_cars` permitting). `/analytics` takes `?brand=<slug>` and `?car=<id>`. Cars are ranked by use, with opens second; the Overview starts with Used.
   - **Can't be split:** page speed, one car's days, and on the second tab all but the lists of pages. Each says so beside itself.

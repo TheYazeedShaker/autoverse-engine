@@ -1,6 +1,6 @@
 # Runbook: bring today's cars into the Engine's tables (A11)
 
-**What it does.** Reads the configurator's data files and the showroom's `catalog.*`, says what it would write, and makes a named plan. The database applies a plan in one transaction, or nothing.
+**What it does.** Reads the configurator's data files, says what it would write, and makes a named plan. The database applies a plan in one transaction, or nothing.
 
 **It has run.** Today's cars were copied in once, on 2026-12-29. There is no button for it (owner's decision): the current admin stays the place to change cars until the switch-over.
 
@@ -28,7 +28,6 @@ What the data files don't say goes in `import/answers.json` in the private data 
 
 ```json
 {
-  "priceFrom": "configurator",
   "brands": {
     "lumora": {
       "configuratorMarket": "ZZ",
@@ -51,7 +50,6 @@ What the data files don't say goes in `import/answers.json` in the private data 
 
 - `configuratorMarket`: the market the brand's configurator prices are for. Without it no price of that brand is imported.
 - `partOf`: this brand is that one in another market. Its markets and cars are written under the main brand.
-- `priceFrom`: `configurator` or `showroom`, for a price the two hold differently. Without it, neither is written.
 - `showroomTrims`: the showroom's trim id, then the configurator's.
 
 **One brand in several markets.** The tables can't hold two versions of a car's trims, colours, names, frames address or settings. `configurator_cars` keeps each side as it is today, the second side with its whole settings document, and the report lists every difference. The live configurator's address is made from today's names, so the admin builds each side's link from `admin_catalogue_links`, not from the Engine's brand name.
@@ -59,9 +57,10 @@ What the data files don't say goes in `import/answers.json` in the private data 
 ## The rules it follows
 
 - **Ids.** Every key of today's data goes into `legacy_ids` exactly as it is written now, `ops.frame_keys` names included. The Engine's slug is the same word where it is valid; a trim, colour or interior id is turned into one (`Pearl_White` is `ext-pearl-white`; an interior starts with `int-`).
-- **Which source wins.** The configurator, for names, swatches and which trim offers what. The showroom, for what only it knows: coming soon, the Enhanced link, fuel, "can't be ordered", option prices.
-- **Hidden prices.** A car whose file says `ui.showPrice: false` has a filler price that no visitor sees. It is not imported and never counts as a disagreement: the showroom's price for that market comes in. The report says once per brand how many were hidden.
-- **A price of 0** is never imported. The showroom's price is its newest row that has started; if that row is 0 it is listed as left out, and no older row takes its place.
+- **One source.** The configurator's files. The showroom's own tables (`catalog.*`) are display data, controlled from its backend page (owner, 2026-12-29): only its ids are used, to record which of its cars, trims and colours is which of ours. No price, option price, stock number, "coming soon", Enhanced link, fuel or "can't be ordered" is read from them. What an earlier run copied stays as it is.
+- **Hidden prices.** A car whose file says `ui.showPrice: false` has a filler price that no visitor sees. It is not imported. The report says once per brand how many were hidden.
+- **A price of 0** is never imported.
+- **A price set in the Engine** (any price this import didn't write itself, or that says where it came from) is never changed or removed.
 - **One figure in two currencies** is a price copied, not two prices: the second is left out and listed.
 - **Arabic names.** A car has none today, so its English name stands in until you give one or somebody writes it in the Engine.
 - **The settings document** is the car's whole file, so anything without a column of its own is kept.

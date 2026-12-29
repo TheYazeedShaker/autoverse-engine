@@ -1,8 +1,12 @@
 // @ts-check
-// A made-up showroom catalogue, in the shape src/snapshot.mjs reads from catalog.*.
+// A made-up showroom catalogue, whole, as public.catalogue_import_snapshot reads catalog.*. Everything
+// but the ids and names is display data that the plan must not use.
 
 /** @returns {import("../src/snapshot.mjs").Showroom} */
-export const showroom = () => ({
+export const showroom = () => held();
+
+const held = () => ({
+  stock: 62,
   markets: [{ code: "ZZ", currency: "ZZD" }],
   models: [
     {

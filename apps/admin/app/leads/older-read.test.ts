@@ -15,8 +15,15 @@ import { legacyLeads } from "../../e2e/fake-stack/legacy-leads.mjs";
 import { createFakeStack, type FakeStack } from "../../e2e/fake-stack/server.mjs";
 import * as session from "../../e2e/fake-stack/session";
 import type { LeadStatus } from "./lead-words";
-import { OLDER_MAX_DAYS, OLDER_MAX_OFFSET, OLDER_PAGE_SIZE, parseOlderQuery } from "./older-query";
-import { MASKED_EMAIL, MASKED_PHONE, readOlderLeads, type OlderLead } from "./older-read";
+import {
+  MASKED_EMAIL,
+  MASKED_PHONE,
+  OLDER_MAX_OFFSET,
+  OLDER_READ_SIZE,
+  readOlderLeads,
+  type OlderLead,
+} from "./older-read";
+import { daysToRead, MAX_DAYS, NO_FILTERS } from "./query";
 
 let stack: FakeStack;
 let url: string;
@@ -27,11 +34,15 @@ beforeAll(async () => {
 afterAll(() => stack.close());
 beforeEach(() => session.control(url, "reset"));
 
-async function readAs(email: string, params: Record<string, string> = {}, aal2 = true) {
+async function readAs(email: string, offset = 0, aal2 = true) {
   const jar = await (aal2 ? session.signInWithTotp : session.signIn)(url, email);
   const log = vi.fn();
-  const query = parseOlderQuery(params, new Date());
-  const result = await readOlderLeads(session.sessionClient(url, jar), query, log);
+  const result = await readOlderLeads(
+    session.sessionClient(url, jar),
+    daysToRead(NO_FILTERS, new Date()),
+    offset,
+    log,
+  );
   return { result, log };
 }
 
@@ -39,9 +50,9 @@ describe("the contract with A8's migration", () => {
   it("has engine-core's row, statuses and limits", () => {
     expectTypeOf<OlderLead>().toEqualTypeOf<LegacyLeadRow>();
     expectTypeOf<LeadStatus>().toEqualTypeOf<EngineLeadStatus>();
-    expect(OLDER_MAX_DAYS).toBe(READ_RPC_MAX_DAYS.admin_legacy_leads);
+    expect(MAX_DAYS).toBe(READ_RPC_MAX_DAYS.admin_legacy_leads);
     expect(OLDER_MAX_OFFSET).toBe(LEGACY_LEADS_MAX_OFFSET);
-    expect(OLDER_PAGE_SIZE).toBeLessThanOrEqual(LEGACY_LEADS_MAX_LIMIT);
+    expect(OLDER_READ_SIZE).toBe(LEGACY_LEADS_MAX_LIMIT);
   });
 
   it("accepts the masks the migration's test expects, and no full value", () => {
@@ -69,7 +80,7 @@ describe("who reads older leads", () => {
   });
 
   it("nobody before the second sign-in step", async () => {
-    const { result, log } = await readAs(staffEmail("superadmin"), {}, false);
+    const { result, log } = await readAs(staffEmail("superadmin"), 0, false);
     expect(result).toEqual({ kind: "refused" });
     expect(log).toHaveBeenCalledWith("warn", "older_leads_failed", {
       reason: "refused",
@@ -79,10 +90,10 @@ describe("who reads older leads", () => {
 });
 
 describe("what comes back", () => {
-  it("one page, newest first, with the total, and no full phone, email or note", async () => {
+  it("one read, newest first, with the total, and no full phone, email or note", async () => {
     const { result, log } = await readAs(staffEmail("superadmin"));
     if (result.kind !== "ok") throw new Error(result.kind);
-    expect(result.leads).toHaveLength(OLDER_PAGE_SIZE);
+    expect(result.leads).toHaveLength(legacyLeads().length);
     expect(result.total).toBe(legacyLeads().length);
     expect(result.leads[0]?.full_name).toBe("Fixture Person 01");
     const everything = JSON.stringify([result, log.mock.calls]);
@@ -92,16 +103,17 @@ describe("what comes back", () => {
       if (raw.notes) expect(everything).not.toContain(raw.notes);
     }
     // The log says how many, never who.
-    expect(log.mock.calls).toEqual([["info", "older_leads_read", { rows: OLDER_PAGE_SIZE }]]);
+    expect(log.mock.calls).toEqual([["info", "older_leads_read", { rows: legacyLeads().length }]]);
   });
 
-  it("the next page and one brand", async () => {
-    const second = await readAs(staffEmail("ops"), { page: "2" });
-    expect(second.result).toMatchObject({ kind: "ok", total: legacyLeads().length });
-    const brand = await readAs(staffEmail("ops"), { brand: "fixture-brand-b" });
-    if (brand.result.kind !== "ok") throw new Error(brand.result.kind);
-    expect(new Set(brand.result.leads.map((l) => l.brand_id))).toEqual(
-      new Set(["fixture-brand-b"]),
+  it("the rest, from where the last read stopped", async () => {
+    const { result } = await readAs(staffEmail("ops"), 60);
+    if (result.kind !== "ok") throw new Error(result.kind);
+    expect(result.total).toBe(legacyLeads().length);
+    expect(result.leads.map((l) => l.full_name)).toEqual(
+      legacyLeads()
+        .slice(60)
+        .map((l) => l.name),
     );
   });
 
