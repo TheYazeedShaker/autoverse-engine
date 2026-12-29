@@ -7,7 +7,7 @@ import { requestLogger, serverClient } from "../../lib/auth/server";
 import type { Logger } from "../../lib/log";
 import { dateIn } from "../../lib/overview/figures";
 import { mayRead, rowsOf } from "../../lib/overview/read";
-import { chosenMarket } from "../../lib/shell/context";
+import { chosenMarket, shellAreas } from "../../lib/shell/context";
 import { openAreas } from "../../lib/shell/open-areas";
 import { requestUsage } from "../analytics/request";
 import { requestClients } from "../clients/request";
@@ -15,10 +15,14 @@ import { configuratorOrigin } from "./configurator";
 import type { CatalogueCar } from "./groups";
 import { asListed, buildCatalogue, inItsMarkets, type ClientOf, type Health } from "./model";
 import {
+  readBrochures,
   readCar,
   readCars,
   readLinks,
+  readSides,
+  type Brochure,
   type CarAnswer,
+  type CarSides,
   type ListedCar,
   type Read,
   type ReadFailure,
@@ -28,7 +32,7 @@ import {
 // health, clients) is asked for only when the person may open that area and its own page is switched on;
 // without it the page has a gap, and when a read fails, one line says which.
 
-export type Extra = "usage" | "health" | "clients";
+export type Extra = "usage" | "health" | "clients" | "sides" | "brochures";
 
 export interface Catalogue {
   cars: CatalogueCar[];
@@ -41,6 +45,10 @@ export interface Catalogue {
   editor: boolean;
   linker: boolean;
   origin: string | null;
+  /** One car's market sides with their settings, of the markets shown; null when they can't be read. */
+  sides: CarSides["sides"] | null;
+  /** One car's brochures, of the markets shown; null when nobody can say. */
+  brochures: Brochure[] | null;
   failed: Extra[];
 }
 
@@ -102,35 +110,45 @@ async function load(
   const [supabase, log] = [await serverClient(), await requestLogger()];
   const extras = openAreas(staff).then(async (open) => {
     const when = <T>(area: StaffArea, read: () => Promise<T>) => (open.has(area) ? read() : null);
-    const [usage, health, clients] = await Promise.all([
+    const [usage, health, clients, brochures] = await Promise.all([
       when("analytics", requestUsage),
       when("system", () => readHealth(supabase, log)),
       when("clients", readClientsOf),
+      id && (await shellAreas(staff)).areas.includes("brochures")
+        ? readBrochures(supabase, id, log)
+        : null,
     ]);
-    return { open, usage, health, clients };
+    return { open, usage, health, clients, brochures };
   });
-  const [cars, links, market, more, editor, linker] = await Promise.all([
+  const [cars, links, sides, market, more, editor, linker] = await Promise.all([
     readTheCars(supabase, log),
     readLinks(supabase, id, log),
+    readSides(supabase, id, log),
     chosenMarket(staff.userId),
     extras,
     mayRead(supabase, staff, "catalogue", log, "catalogue", "w"),
     mayRead(supabase, staff, "clients", log, "catalogue", "w"),
   ]);
   if (cars.kind !== "ok") return cars;
-  const { open, usage, health, clients } = more;
+  const { open, usage, health, clients, brochures } = more;
   const origin = configuratorOrigin();
   const known = links.kind === "ok" ? links.data : null;
   const failed: Extra[] = [];
   if (open.has("analytics") && !usage) failed.push("usage");
   if (open.has("system") && !health) failed.push("health");
   if (open.has("clients") && !clients) failed.push("clients");
+  // A database without the read yet is a page without what it shows, not a failure.
+  if (sides.kind !== "ok" && sides.kind !== "missing") failed.push("sides");
+  if (brochures && brochures.kind !== "ok" && brochures.kind !== "missing")
+    failed.push("brochures");
+  const told = sides.kind === "ok" ? sides.data : null;
   return {
     kind: "ok",
     data: {
       cars: buildCatalogue({
         cars: cars.data,
         links: known,
+        sides: told,
         market,
         origin,
         usage,
@@ -143,6 +161,14 @@ async function load(
       editor: editor === true && origin !== null,
       linker: linker === true && origin !== null,
       origin,
+      sides:
+        (id && told?.[0]?.sides.filter((s) => market === null || s.market_code === market)) || null,
+      brochures:
+        brochures?.kind === "ok"
+          ? brochures.data.filter(
+              (b) => b.model_id === id && (market === null || (b.market_code ?? market) === market),
+            )
+          : null,
       failed,
     },
   };

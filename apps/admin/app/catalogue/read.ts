@@ -36,11 +36,21 @@ const Car = z.object({
   sale_status: z.enum(["on_sale", "coming_soon"]),
 });
 
-const PriceFrom = z.object({ market_code: text, currency: text, amount: z.number() });
+/** Without 20261231130000 the database doesn't say, and every price it has is official. */
+const official = z.boolean().default(true);
+const PriceFrom = z.object({
+  market_code: text,
+  currency: text,
+  amount: z.number(),
+  is_official: official,
+});
 export type PriceFrom = z.output<typeof PriceFrom>;
 
 const ListedCar = Car.extend({
   trims: z.number(),
+  colours: number.default(null),
+  interiors: number.default(null),
+  /** A market can be here twice: its lowest official price, and its lowest one that isn't. */
   prices_from: z.array(PriceFrom),
 });
 export type ListedCar = z.output<typeof ListedCar>;
@@ -50,6 +60,12 @@ export type CarsAnswer = z.output<typeof CarsAnswer>;
 
 const Price = z.object({ market_code: text, amount: number, on_request: z.boolean() });
 export type Price = z.output<typeof Price>;
+const TrimPrice = Price.extend({
+  is_official: official,
+  source_url: https.default(null),
+  seen_on: maybe.default(null),
+});
+export type TrimPrice = z.output<typeof TrimPrice>;
 
 const stats = {
   seats: number,
@@ -68,7 +84,7 @@ const Trim = z.object({
   fuel: maybe,
   drive: maybe,
   ...stats,
-  prices: z.array(Price),
+  prices: z.array(TrimPrice),
 });
 export type Trim = z.output<typeof Trim>;
 
@@ -167,6 +183,46 @@ const CarLinks = z.array(
 );
 export type CarLink = z.output<typeof CarLinks>[number];
 
+const SideSettings = z.object({
+  saved_at: text,
+  document: z.record(text, z.unknown()),
+  turns: z.array(z.object({ trim: maybe, pictures: number.catch(null) })),
+  ambient: maybe,
+});
+export type SideSettings = z.output<typeof SideSettings>;
+
+const CarSides = z.object({
+  cars: z.array(
+    z.object({
+      model_id: text,
+      /** The markets whose showroom has the car; null when nobody can say. */
+      showroom: z.array(text).nullable(),
+      sides: z.array(
+        z.object({
+          brand_key: text,
+          market_code: maybe,
+          is_main: z.boolean(),
+          frames_url: maybe,
+          /** Only when one car was asked for; null when this side has none. */
+          settings: SideSettings.nullable().optional(),
+        }),
+      ),
+    }),
+  ),
+});
+export type CarSides = z.output<typeof CarSides>["cars"][number];
+
+const Brochures = z.array(
+  z.object({
+    /** null: a brochure that matches no car. */
+    model_id: maybe,
+    market_code: maybe,
+    state: z.enum(["published", "in_progress", "taken_down", "none"]),
+    published_at: maybe,
+  }),
+);
+export type Brochure = z.output<typeof Brochures>[number];
+
 /** missing: the database doesn't have the function yet. not_found: no such car. */
 export type ReadFailure = { kind: "missing" | "refused" | "failed" | "not_found" };
 export type Read<T> = { kind: "ok"; data: T } | ReadFailure;
@@ -248,5 +304,40 @@ export async function readLinks(
     return settle("links", CarLinks, answer, log);
   } catch (err) {
     return threw("links", err, log);
+  }
+}
+
+/** Each car's market sides and whether the showroom has it: all of them, or one with its settings. */
+export async function readSides(
+  supabase: SupabaseClient,
+  id: string | null,
+  log: Logger,
+): Promise<Read<CarSides[]>> {
+  try {
+    const answer = await supabase
+      .rpc("admin_catalogue_sides", id ? { p_model_id: id } : {})
+      .retry(false)
+      .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
+    const read = settle("sides", CarSides, answer, log);
+    return read.kind === "ok" ? { kind: "ok", data: read.data.cars } : read;
+  } catch (err) {
+    return threw("sides", err, log);
+  }
+}
+
+/** One car's brochure in each market. Its own area: only for a role that may read the brochures. */
+export async function readBrochures(
+  supabase: SupabaseClient,
+  id: string,
+  log: Logger,
+): Promise<Read<Brochure[]>> {
+  try {
+    const answer = await supabase
+      .rpc("admin_brochures", { p_model_id: id })
+      .retry(false)
+      .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
+    return settle("brochures", Brochures, answer, log);
+  } catch (err) {
+    return threw("brochures", err, log);
   }
 }
