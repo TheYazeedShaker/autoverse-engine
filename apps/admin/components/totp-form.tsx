@@ -7,6 +7,8 @@ import type { SupabaseConfig } from "../lib/auth/config";
 import { classifyAuthError } from "../lib/auth/errors";
 import { signInCopy, totpCopy as copy } from "../lib/copy";
 import { FormMessage } from "./form-message";
+import { NeedsScript } from "./needs-script";
+import { usePageReady } from "./use-page-ready";
 
 // The TOTP step: the six-digit code that lifts the session to aal2 (ADR 0032). Staff keep the factors
 // they have. Someone without one (a new account, or after a reset) sets one up here first: the QR
@@ -30,6 +32,7 @@ export function TotpForm({
   factorId: string | null;
   next: string;
 }) {
+  const ready = usePageReady();
   const [enrolment, setEnrolment] = useState<Enrolment | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -90,7 +93,8 @@ export function TotpForm({
     return (
       <div className="flex flex-col gap-4">
         <FormMessage message={error} />
-        <Button type="button" onClick={onEnrol} loading={pending}>
+        <NeedsScript />
+        <Button type="button" onClick={onEnrol} loading={pending} disabled={!ready}>
           {copy.enrolStart}
         </Button>
       </div>
@@ -98,7 +102,7 @@ export function TotpForm({
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={onVerify} noValidate>
+    <form className="flex flex-col gap-4" method="post" onSubmit={onVerify} noValidate>
       {enrolment ? (
         <div className="flex flex-col gap-3">
           <p className="text-sm">{copy.enrolScan}</p>
@@ -126,7 +130,8 @@ export function TotpForm({
         autoFocus
       />
       <FormMessage message={error} />
-      <Button type="submit" loading={pending}>
+      <NeedsScript />
+      <Button type="submit" loading={pending} disabled={!ready}>
         {copy.submit}
       </Button>
     </form>
