@@ -104,6 +104,24 @@ test("an owner sees the page as another role; nobody else can", async ({ page })
   await expect(page.getByRole("combobox")).toHaveCount(0);
 });
 
+test("tech: unprotected pictures and websites to check, each opening only those", async ({
+  page,
+}) => {
+  await control("cars", { mode: "normal" });
+  await control("live", { distribution: true, protection: true });
+  await signInFully(page, staffEmail("tech"));
+  const pictures = inList(page, "Configurators with unprotected pictures");
+  await expect(pictures).toContainText("2");
+  await expect(pictures).toHaveAttribute("href", "/protection?view=cars&show=no");
+  await expect(inList(page, "Website to check")).toContainText("news.stranger");
+  await inList(page, "Website to check").click();
+  await expect(page).toHaveURL(/\/distribution\?show=new$/);
+  await control("live", { mode: "down" });
+  await page.goBack();
+  await page.reload();
+  await expect(list(page).getByRole("status")).toContainText("Protection, Where it's shown.");
+});
+
 test("finance: contracts only, no lead or car asked for, and why the market can't be followed", async ({
   page,
 }) => {
@@ -144,7 +162,7 @@ test("what can't be read says so, and a refresh brings it back", async ({ page }
   await control("clients", { mode: "down" });
   await control("analytics", { mode: "down" });
   await signInFully(page, SALES);
-  await expect(list(page).getByRole("status")).toContainText("not on the list: leads, clients.");
+  await expect(list(page).getByRole("status")).toContainText("not on the list: Leads, Clients.");
   await expect(figures(page).getByText("Couldn't be loaded")).toHaveCount(2);
   await proof(page, "overview-1280-failed");
   for (const source of ["legacy-leads", "clients", "analytics"])

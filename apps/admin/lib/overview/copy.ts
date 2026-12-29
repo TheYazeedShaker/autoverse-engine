@@ -1,4 +1,4 @@
-import type { StaffArea } from "../auth/roles";
+import { AREA_LABELS, type StaffArea } from "../auth/roles";
 import type { Todo } from "./todo";
 
 /** The Overview's words (A6). */
@@ -32,7 +32,7 @@ export const overviewCopy = {
     none: "There is no list for this role yet.",
     clear: "Everything on it is done.",
     failed: (areas: readonly StaffArea[]) =>
-      `Couldn't be read, so not on the list: ${areas.join(", ")}. Refresh to try again.`,
+      `Couldn't be read, so not on the list: ${areas.map((a) => AREA_LABELS[a]).join(", ")}. Refresh to try again.`,
   },
   todo: {
     waiting: ["Lead waiting for a first call", "Leads waiting for a first call"],
@@ -42,12 +42,15 @@ export const overviewCopy = {
     client: ["Car with no client", "Cars with no client"],
     price: ["Car without a price", "Cars without a price"],
     arabic: ["Car with no Arabic name", "Cars with no Arabic name"],
+    pictures: ["Configurator with unprotected pictures", "Configurators with unprotected pictures"],
+    websites: ["Website to check", "Websites to check"],
   } satisfies Record<Todo, [one: string, many: string]>,
   detail: {
     since: (what: string, when: string) => `${what}, since ${when}`,
     longest: (what: string, when: string) => `The longest: ${what}, since ${when}`,
     openTrial: (name: string) => `${name}, until you end it`,
     first: (name: string, note: string) => `First: ${name}. ${note}`,
+    websites: (names: string) => `On no list, and shows our cars: ${names}`,
     client: "Link the brand to the company that sells it",
     price: (withPrice: number) => `${withPrice} have a price`,
     and: (names: readonly string[], more: number) =>

@@ -2,10 +2,13 @@ import { carsHref } from "../../app/catalogue/query";
 import type { CatalogueCar } from "../../app/catalogue/groups";
 import type { ClientRow } from "../../app/clients/read";
 import { byWhatEndsFirst, SHOWS, standing, type Show } from "../../app/clients/words";
+import { whereHref } from "../../app/distribution/query";
 import { TYPE_WORDS } from "../../app/leads/lead-words";
 import { shortDay } from "../../app/leads/inbox/when";
 import { leadsHref } from "../../app/leads/query";
 import type { LeadFigures } from "../../app/leads/rows";
+import type { PictureRow } from "../../app/protection/model";
+import { protectionHref } from "../../app/protection/query";
 import { PLATFORM_ROLES, type StaffArea } from "../auth/roles";
 import { overviewCopy as copy } from "./copy";
 
@@ -13,20 +16,29 @@ import { overviewCopy as copy } from "./copy";
 // made of a read the signed-in person may call, so a line nobody gave the facts for is not there. Each
 // links to the page that lists what it counts. Pure.
 //
-// Not here, because the admin has no read of them yet: invoices in draft, brochures to finish or
-// missing, pictures without protection, and websites to check.
+// Not here, because the admin has no read of them yet: invoices in draft, and brochures to finish or
+// missing.
 
-export type Todo = "waiting" | "broken" | "openTrial" | "ending" | "client" | "price" | "arabic";
+export type Todo =
+  | "pictures"
+  | "websites"
+  | "waiting"
+  | "broken"
+  | "openTrial"
+  | "ending"
+  | "client"
+  | "price"
+  | "arabic";
 type Role = (typeof PLATFORM_ROLES)[number];
 
 /** Each role's list, the most urgent first. */
 export const LISTS: Record<Role, readonly Todo[]> = {
-  superadmin: ["waiting", "broken", "openTrial", "ending", "price"],
-  ops: ["waiting", "broken", "openTrial", "ending", "client", "price"],
+  superadmin: ["waiting", "broken", "openTrial", "ending", "price", "pictures"],
+  ops: ["waiting", "broken", "openTrial", "ending", "client", "price", "pictures", "websites"],
   sales: ["waiting", "client", "ending", "price"],
   marketing: ["waiting", "price", "arabic"],
   finance: ["openTrial", "ending"],
-  tech: ["broken"],
+  tech: ["broken", "pictures", "websites"],
   artist: ["arabic"],
   advisor: ["openTrial", "ending", "price"],
   hr: [],
@@ -42,6 +54,8 @@ export const AREA_OF: Record<Todo, StaffArea> = {
   client: "clients",
   price: "catalogue",
   arabic: "catalogue",
+  pictures: "protection",
+  websites: "distribution",
 };
 
 /** Whose list is shown: anyone's for an owner who asks, and otherwise only the person's own. */
@@ -56,6 +70,9 @@ export interface Facts {
   leads: LeadFigures | null;
   clients: readonly ClientRow[] | null;
   cars: readonly CatalogueCar[] | null;
+  pictures: readonly PictureRow[] | null;
+  /** The websites on no list, the one that shows our cars most first. */
+  newSites: readonly string[] | null;
 }
 
 export interface TodoLine {
@@ -67,6 +84,8 @@ export interface TodoLine {
 }
 
 const NAMED = 3;
+const named = (names: readonly string[]) =>
+  copy.detail.and(names.slice(0, NAMED), Math.max(0, names.length - NAMED));
 
 function carsLine(cars: Facts["cars"], need: "price" | "client" | "arabic" | "broken") {
   const mine = (cars ?? []).filter((c) => c.needs.includes(need));
@@ -74,7 +93,7 @@ function carsLine(cars: Facts["cars"], need: "price" | "client" | "arabic" | "br
   const [only] = mine;
   return {
     count: mine.length,
-    names: copy.detail.and(names.slice(0, NAMED), Math.max(0, names.length - NAMED)),
+    names: named(names),
     href: only && mine.length === 1 ? carsHref({ car: only.id }) : carsHref({ need }),
   };
 }
@@ -122,14 +141,26 @@ const MAKERS: Record<Todo, (facts: Facts) => Omit<TodoLine, "key" | "title">> = 
     const { count, href } = carsLine(cars, "price");
     return { count, href, detail: copy.detail.price((cars ?? []).length - count) };
   },
+  pictures: ({ pictures }) => {
+    const left = (pictures ?? []).filter((p) => p.state === "not");
+    const brands = [...new Set(left.map((p) => p.brandName))];
+    return {
+      count: left.length,
+      detail: named(brands),
+      href: protectionHref({ view: "cars", show: "no" }),
+    };
+  },
+  websites: ({ newSites }) => ({
+    count: newSites?.length ?? 0,
+    detail: copy.detail.websites(named(newSites ?? [])),
+    href: whereHref({ show: "new" }),
+  }),
   openTrial: ({ clients, today }) => {
     const open = (clients ?? []).filter((c) => SHOWS["open-trial"](c, today));
     const names = open.map((c) => c.name);
     return {
       ...clientsLine(open, "open-trial"),
-      detail: copy.detail.openTrial(
-        copy.detail.and(names.slice(0, NAMED), Math.max(0, names.length - NAMED)),
-      ),
+      detail: copy.detail.openTrial(named(names)),
     };
   },
   ending: ({ clients, today }) => {
