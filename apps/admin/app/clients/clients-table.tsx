@@ -2,84 +2,149 @@
 
 import { DenseTable, type DenseColumn } from "@autoverse/ui";
 import Link from "next/link";
+import { NameLink } from "../../components/name-link";
+import { CurrentAdminLink } from "../catalogue/view-parts";
 import { Badge } from "../leads/badge";
 import { clientsCopy as copy } from "./copy";
 import type { Standing } from "./words";
+
+// The two lists, as the approved design draws them: the clients, and the brands nobody is linked to.
 
 /** What the browser is given: only what the list shows, already in words. */
 export interface ClientItem {
   id: string;
   name: string;
-  ours: boolean;
-  brands: string[];
-  plan: string | null;
+  /** Under the name: its markets. */
+  under: string;
+  brands: { name: string; href: string | null; cars: number | null }[];
+  plan: string;
   standing: Standing;
-  value: string;
+  /** Ends or renews soon, or should have. */
+  due: boolean;
+  users: string;
+  used: string;
 }
 
 const c = copy.columns;
+const Small = ({ children }: { children: string }) => (
+  <span className="text-admin-ink-muted text-xs font-normal">{children}</span>
+);
+const END = "max-md:items-end";
 
-const COLUMNS: DenseColumn<ClientItem>[] = [
+const CLIENTS: DenseColumn<ClientItem>[] = [
   {
     key: "client",
     header: c.client,
-    searchText: (r) => r.name,
+    searchText: (r) => `${r.name} ${r.under}`,
     cell: (r) => (
       <span className="flex min-w-0 flex-col">
         <Link
           href={`/clients?client=${r.id}`}
           prefetch={false}
-          className="admin-link inline-flex min-h-11 min-w-11 items-center wrap-anywhere"
+          className="admin-link inline-flex min-h-11 min-w-11 items-center self-start wrap-anywhere"
         >
           {r.name}
         </Link>
-        {r.ours ? (
-          <span className="text-admin-ink-muted text-xs font-normal">{copy.ours}</span>
-        ) : null}
+        <Small>{r.under}</Small>
       </span>
     ),
   },
   {
     key: "brands",
     header: c.brands,
-    searchText: (r) => r.brands.join(" "),
+    searchText: (r) => r.brands.map((b) => b.name).join(" "),
     cell: (r) =>
       r.brands.length > 0 ? (
-        r.brands.join(" · ")
+        <span className={`flex flex-col ${END}`}>
+          {r.brands.map((b) => (
+            <span key={b.name} className="flex flex-wrap items-center gap-x-2">
+              <NameLink name={b.name} href={b.href} />
+              {b.cars === null ? null : <Small>{copy.cars(b.cars)}</Small>}
+            </span>
+          ))}
+        </span>
       ) : (
-        <span className="text-admin-ink-muted">{copy.noBrands}</span>
+        <Small>{copy.noBrands}</Small>
       ),
   },
   {
     key: "plan",
     header: c.plan,
-    cell: (r) => r.plan ?? <span className="text-admin-ink-muted">{copy.noPlan}</span>,
+    cell: (r) => (
+      <span className={`inline-flex flex-col items-start gap-1 ${END}`}>
+        <Badge tone={r.standing.tone}>{r.standing.label}</Badge>
+        <Small>{r.plan}</Small>
+      </span>
+    ),
   },
   {
     key: "contract",
     header: c.contract,
-    cell: (r) => (
-      <span className="inline-flex flex-col items-start gap-1 max-md:items-end">
-        <Badge tone={r.standing.tone}>{r.standing.label}</Badge>
-        {r.standing.note ? (
-          <span className="text-admin-ink-muted text-xs">{r.standing.note}</span>
-        ) : null}
-      </span>
-    ),
+    cell: (r) =>
+      r.standing.note ? (
+        <span className={r.due ? "font-semibold" : undefined}>{r.standing.note}</span>
+      ) : (
+        copy.none
+      ),
   },
-  { key: "value", header: c.value, kind: "number", cell: (r) => r.value },
+  { key: "users", header: c.users, kind: "number", cell: (r) => r.users },
+  { key: "used", header: c.used, kind: "number", cell: (r) => r.used },
 ];
 
-export function ClientsTable({ clients }: { clients: readonly ClientItem[] }) {
+export function ClientsTable({
+  clients,
+  empty,
+}: {
+  clients: readonly ClientItem[];
+  empty: string;
+}) {
   return (
     <DenseTable
       title={copy.title}
       rows={clients}
-      columns={COLUMNS}
+      columns={CLIENTS}
       rowKey={(r) => r.id}
-      empty={copy.empty}
+      empty={empty}
       search={{ label: copy.search, noMatches: copy.noMatches }}
       pageSize={50}
+    />
+  );
+}
+
+export interface UnlinkedItem {
+  key: string;
+  name: string;
+  href: string | null;
+  market: string;
+  cars: number;
+  used: string;
+  /** The brand's page in today's admin, where it is linked; null for someone who may not. */
+  link: string | null;
+}
+
+const UNLINKED: DenseColumn<UnlinkedItem>[] = [
+  { key: "brand", header: c.brand, cell: (r) => <NameLink name={r.name} href={r.href} /> },
+  { key: "market", header: c.market, cell: (r) => r.market },
+  { key: "cars", header: c.cars, kind: "number", cell: (r) => String(r.cars) },
+  { key: "used", header: c.used, kind: "number", cell: (r) => r.used },
+];
+
+export function UnlinkedTable({ brands }: { brands: readonly UnlinkedItem[] }) {
+  return (
+    <DenseTable
+      title={copy.unlinked.title}
+      rows={brands}
+      columns={UNLINKED}
+      rowKey={(r) => r.key}
+      empty={copy.unlinked.none}
+      rowActions={
+        brands.some((b) => b.link)
+          ? (r) =>
+              r.link ? (
+                <CurrentAdminLink href={r.link}>{copy.unlinked.link}</CurrentAdminLink>
+              ) : null
+          : undefined
+      }
     />
   );
 }
