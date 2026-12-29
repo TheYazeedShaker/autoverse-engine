@@ -59,7 +59,7 @@ export function InviteUser({
       opener={opener}
       onClose={onClose}
     >
-      <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+      <form className="flex flex-col gap-4" method="post" onSubmit={onSubmit} noValidate>
         <TextField
           label={copy.name}
           name="name"

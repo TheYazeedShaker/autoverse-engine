@@ -7,6 +7,8 @@ import { browserClient, callbackUrl } from "../lib/auth/browser";
 import type { SupabaseConfig } from "../lib/auth/config";
 import { classifyAuthError } from "../lib/auth/errors";
 import { FormMessage } from "./form-message";
+import { NeedsScript } from "./needs-script";
+import { usePageReady } from "./use-page-ready";
 
 // One form, two uses: the emailed sign-in link, and the link to set a new password. Either way the
 // answer is the same whether or not the email has an account. Links use PKCE: the code they carry is
@@ -34,6 +36,7 @@ export function EmailLinkForm({
   copy: EmailLinkCopy;
   unavailable: string;
 }) {
+  const ready = usePageReady();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [sent, setSent] = useState(false);
@@ -85,7 +88,7 @@ export function EmailLinkForm({
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+    <form className="flex flex-col gap-4" method="post" onSubmit={onSubmit} noValidate>
       <TextField
         label={copy.email}
         name="email"
@@ -94,7 +97,8 @@ export function EmailLinkForm({
         aria-required
       />
       <FormMessage message={error} />
-      <Button type="submit" loading={pending}>
+      <NeedsScript />
+      <Button type="submit" loading={pending} disabled={!ready}>
         {copy.submit}
       </Button>
       <Link className="admin-link text-sm" href="/sign-in">

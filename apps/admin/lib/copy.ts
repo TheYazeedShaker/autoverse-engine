@@ -54,6 +54,9 @@ export const statusCopy = {
 
 export type StatusKey = keyof typeof statusCopy;
 
+/** Shown under a form that only works with JavaScript, when it is off. */
+export const needsScript = "Turn on JavaScript in this browser to continue.";
+
 export const signInCopy = {
   panelTitle: "Nmesis admin",
   panelLine: "Operations for every brand on the Engine.",

@@ -3,7 +3,8 @@
 import { Button } from "@autoverse/ui";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
-import { useId, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { usePageReady } from "../../../components/use-page-ready";
 import { Badge } from "../badge";
 import { LEAD_STATUSES, STATUS_WORDS, TYPE_WORDS, type LeadStatus } from "../lead-words";
 import { ContactValue } from "./contact-value";
@@ -197,17 +198,21 @@ export function LeadDetail({ lead, backHref, actions }: LeadDetailProps) {
 
 function NoteForm({ lead, actions }: { lead: LeadDetailView; actions: LeadActions }) {
   const hint = useId();
-  const [note, setNote] = useState("");
+  const ready = usePageReady();
+  // The browser keeps the text, not React: what is typed before the script loads stays.
+  const box = useRef<HTMLTextAreaElement>(null);
   const { save, pending, status, setMessage } = useSave();
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const text = note.trim();
+    const text = box.current?.value.trim();
     if (!text) return setMessage({ ok: false, text: copy.noteEmpty });
     // What was typed stays in the box unless it was saved.
     save(
       () => actions.addNote(lead.id, text),
       { saved: copy.noteSaved, notSaved: copy.noteNotSaved },
-      () => setNote(""),
+      () => {
+        if (box.current) box.current.value = "";
+      },
     );
   };
   const contacted = () =>
@@ -217,15 +222,14 @@ function NoteForm({ lead, actions }: { lead: LeadDetailView; actions: LeadAction
     });
   return (
     <Panel title={copy.note}>
-      <form onSubmit={submit} className="flex flex-col items-start gap-2">
+      <form method="post" onSubmit={submit} className="flex flex-col items-start gap-2">
         <textarea
+          ref={box}
           rows={3}
-          value={note}
           maxLength={NOTE_MAX_LENGTH}
           aria-label={copy.note}
           aria-describedby={hint}
           readOnly={pending}
-          onChange={(e) => setNote(e.target.value)}
           className="border-fg-muted bg-field text-on-field focus-visible:outline-admin-focus w-full resize-y rounded-md border px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2"
         />
         <p id={hint} className="text-admin-ink-muted text-xs">
@@ -237,7 +241,7 @@ function NoteForm({ lead, actions }: { lead: LeadDetailView; actions: LeadAction
             size="sm"
             variant="secondary"
             className="min-h-11"
-            disabled={pending}
+            disabled={!ready || pending}
           >
             {copy.saveNote}
           </Button>

@@ -9,6 +9,8 @@ import { classifyAuthError } from "../lib/auth/errors";
 import { signInCopy as copy } from "../lib/copy";
 import { withNext } from "../lib/routes";
 import { FormMessage } from "./form-message";
+import { NeedsScript } from "./needs-script";
+import { usePageReady } from "./use-page-ready";
 
 // Password sign-in, and the way to the emailed link and Google. Every sign-in lands on the TOTP step
 // next: a password alone (aal1) opens nothing. Google shows only when the server says it is on
@@ -25,6 +27,7 @@ export function SignInForm({
   /** Offer "Continue with Google" (decided on the server). */
   google: boolean;
 }) {
+  const ready = usePageReady();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<"password" | "google" | null>(null);
 
@@ -69,7 +72,7 @@ export function SignInForm({
 
   return (
     <div className="flex flex-col gap-5">
-      <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+      <form className="flex flex-col gap-4" method="post" onSubmit={onSubmit} noValidate>
         <TextField
           label={copy.email}
           name="email"
@@ -90,7 +93,12 @@ export function SignInForm({
           </Link>
         </div>
         <FormMessage message={error} />
-        <Button type="submit" loading={pending === "password"} disabled={pending !== null}>
+        <NeedsScript />
+        <Button
+          type="submit"
+          loading={pending === "password"}
+          disabled={!ready || pending !== null}
+        >
           {copy.submit}
         </Button>
       </form>
@@ -102,7 +110,7 @@ export function SignInForm({
             variant="secondary"
             onClick={onGoogle}
             loading={pending === "google"}
-            disabled={pending !== null}
+            disabled={!ready || pending !== null}
           >
             {copy.google}
           </Button>

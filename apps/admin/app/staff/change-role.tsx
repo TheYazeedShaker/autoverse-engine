@@ -42,6 +42,8 @@ export function ChangeRole({
     >
       <form
         className="flex flex-col gap-4"
+        // Opened by the page's script, so it can't be sent before it.
+        method="post"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();

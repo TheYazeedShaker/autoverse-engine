@@ -2,15 +2,27 @@
 
 import { Button, TextField } from "@autoverse/ui";
 import Link from "next/link";
-import { useActionState } from "react";
+import { startTransition, useActionState, type FormEvent } from "react";
 import { setPassword, type SetPasswordState } from "../app/set-password/actions";
 import { MIN_PASSWORD_LENGTH, setPasswordCopy as copy } from "../lib/copy";
 import { FormMessage } from "./form-message";
+import { NeedsScript } from "./needs-script";
+import { usePageReady } from "./use-page-ready";
 
 const initial: SetPasswordState = { error: null, saved: false };
 
 export function SetPasswordForm() {
-  const [state, action, pending] = useActionState(setPassword, initial);
+  const ready = usePageReady();
+  const [state, save, pending] = useActionState(setPassword, initial);
+
+  // Sent by the script, not as the form's own action: without it the browser would post to the action
+  // with no origin (the admin's no-referrer policy), which Next refuses with a bare error page.
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    startTransition(() => save(form));
+  }
+
   if (state.saved) {
     return (
       <div className="flex flex-col gap-4">
@@ -24,7 +36,7 @@ export function SetPasswordForm() {
     );
   }
   return (
-    <form className="flex flex-col gap-4" action={action}>
+    <form className="flex flex-col gap-4" method="post" onSubmit={onSubmit} noValidate>
       <TextField
         label={copy.password}
         name="password"
@@ -42,7 +54,8 @@ export function SetPasswordForm() {
         aria-required
       />
       <FormMessage message={state.error} />
-      <Button type="submit" loading={pending}>
+      <NeedsScript />
+      <Button type="submit" loading={pending} disabled={!ready}>
         {copy.submit}
       </Button>
     </form>
