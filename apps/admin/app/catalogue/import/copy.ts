@@ -1,0 +1,78 @@
+/** The words for bringing today's cars in (A11). */
+export const importCopy = {
+  title: "Bring today's cars in",
+  line: "Reads the cars as they are in the current admin and says what would come in. Nothing is written until you import. Imported cars are drafts: customers don't see them.",
+  back: "All cars",
+  loading: "Loading…",
+  failed: "This couldn't be loaded.",
+  notReady: "This isn't connected yet. The database needs its update for the import first.",
+  refused: "Only an owner can do this.",
+  retry: "Try again",
+  refresh: "Refresh",
+  check: "Check today's cars",
+  checkAgain: "Check again",
+  none: "Nothing has been checked yet.",
+  checking: "Reading today's cars. It takes a minute or two; refresh to see the answer.",
+  ready: "Ready to import. Read the report first.",
+  empty: "Nothing to import: everything here already matches today's cars.",
+  imported: (when: string, who: string | null) => `Imported on ${when}${who ? ` by ${who}` : ""}.`,
+  checked: (when: string, who: string | null) =>
+    `Checked on ${when}${who ? `, asked for by ${who}` : ""}.`,
+  failure: {
+    not_connected: "The check couldn't start: the data repository isn't set up in the job worker.",
+    source_refused:
+      "The check couldn't read the data repository: its key, name or branch is refused.",
+    source_invalid: "The check stopped: the data files or the answers file can't be read.",
+    job_ended: "The check stopped before it had an answer.",
+  } as Record<string, string>,
+  failureOther: "The check failed.",
+  approve: "Import exactly this",
+  confirm: {
+    title: "Import these cars?",
+    description:
+      "Everything in this report is written at once, as drafts. If anything changed since the check, nothing is written.",
+    yes: "Import",
+    cancel: "Cancel",
+    close: "Close",
+  },
+  counts: {
+    title: "What would come in",
+    what: "",
+    found: "Today",
+    added: "New",
+    changed: "Changed",
+    same: "Same",
+    left: "Left out",
+  },
+  kinds: {
+    brands: "Brands",
+    models: "Cars",
+    trims: "Trims",
+    colours: "Colours",
+    interiors: "Interiors",
+    "trim prices": "Trim prices",
+    "option prices": "Option prices",
+    markets: "Markets",
+    "settings documents": "Configurator settings",
+    "configurator cars": "Configurator links",
+    "crosswalk keys": "Today's ids",
+  } as Record<string, string>,
+  lists: {
+    needsOwner: "Needs an answer from you",
+    disagreements: "Differences",
+    unmapped: "Left out",
+    changes: "Changed since the last import",
+    kept: "Kept as it is here",
+    notes: "Good to know",
+  },
+} as const;
+
+export const importFailures = {
+  pageOff: "This page is switched off.",
+  notAllowed: "Only an owner can do this.",
+  guardFailed: "Your access couldn't be checked. Try again.",
+  invalid: "Refresh the page and try again.",
+  signInAgain: "Your sign-in has expired. Sign in again.",
+  notReady: "This isn't connected yet: the admin's actions need an update first.",
+  unconfirmed: "No answer came back, so it may have gone through. Refresh to see.",
+} as const;

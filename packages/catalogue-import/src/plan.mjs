@@ -170,6 +170,10 @@ export function planImport(files, db, answers) {
     c.changed += 1;
     updates[table].push(/** @type {Row} */ ({ ...before, ...row }));
     for (const f of changed) {
+      if (f === "document") {
+        changes.push(`${label}: its settings changed`);
+        continue;
+      }
       changes.push(
         `${label}: ${f} ${JSON.stringify(before[f] ?? null)} -> ${JSON.stringify(row[f] ?? null)}`,
       );

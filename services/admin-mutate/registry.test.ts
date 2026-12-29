@@ -118,6 +118,21 @@ describe("recycle_bin", () => {
   });
 });
 
+describe("the car import", () => {
+  it("approves one check by its plan's name, and nothing looser", () => {
+    const input = { id: ID, plan_name: "0123456789ab" };
+    expect(ok("approve_catalogue_import", input).args(TRACE)).toEqual({
+      p_id: ID,
+      p_plan_name: "0123456789ab",
+      p_trace_id: TRACE,
+    });
+    expect(issues("approve_catalogue_import", { id: ID })[0]?.path).toBe("input.plan_name");
+    expect(issues("approve_catalogue_import", { ...input, plan_name: "any" })).toHaveLength(1);
+    expect(issues("approve_catalogue_import", { ...input, plan: {} })).toHaveLength(1);
+    expect(issues("check_catalogue_import", { id: ID })).toHaveLength(1);
+  });
+});
+
 describe("the lead actions", () => {
   const none = { market: null, type: null, status: null, from: null, to: null };
 
@@ -198,6 +213,8 @@ describe("contract with the migrations", () => {
     export_leads: { market: null, type: null, status: null, from: null, to: null },
     set_lead_status: { id: ID, status: "won" },
     add_lead_note: { id: ID, note: "n" },
+    check_catalogue_import: {},
+    approve_catalogue_import: { id: ID, plan_name: "0123456789ab" },
   };
 
   it.each(ACTION_NAMES)("%s sends exactly its RPC's parameters", (action) => {
@@ -224,6 +241,11 @@ describe("contract with the migrations", () => {
       expect(body, rpc).toContain("app_auth.require_staff('leads', 'w')");
       expect(ok(rpc, sample[rpc])).toMatchObject({ area: "leads", access: "w" });
     }
+    for (const action of ["check_catalogue_import", "approve_catalogue_import"] as const) {
+      const body = sql.split(`function public.${ACTIONS[action].rpc}(`)[1]?.split("$fn$;")[0];
+      expect(body, action).toContain("app_auth.require_owner('w')");
+      expect(ok(action, sample[action])).toMatchObject({ area: "catalogue", access: "w" });
+    }
     expect(SOFT_DELETE_AREA).toEqual({ brand: "clients", model: "catalogue" });
     expect(sql).toMatch(
       /function public\.admin_set_brand_link_market[\s\S]*?app_auth\.require_staff\('clients', 'w'\)/,
@@ -237,6 +259,8 @@ describe("contract with the migrations", () => {
         .sort(),
     ).toEqual([
       "admin_add_lead_note",
+      "admin_catalogue_import_approve",
+      "admin_catalogue_import_check",
       "admin_export_leads",
       "admin_recycle_bin",
       "admin_restore",

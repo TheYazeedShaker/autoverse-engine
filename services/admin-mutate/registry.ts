@@ -201,6 +201,32 @@ export const ACTIONS = {
     args: (input, traceId) => ({ p_id: input.id, p_note: input.note, p_trace_id: traceId }),
     logIds: (input) => ({ id: input.id }),
   }),
+  // The one-button car import (A11). The database lets owners alone do either.
+  check_catalogue_import: defineAction({
+    rpc: "admin_catalogue_import_check",
+    access: "w",
+    input: z.strictObject({}),
+    area: () => "catalogue",
+    args: (_input, traceId) => ({ p_trace_id: traceId }),
+    logIds: () => ({}),
+  }),
+  approve_catalogue_import: defineAction({
+    rpc: "admin_catalogue_import_approve",
+    access: "w",
+    input: z.strictObject({
+      id: z.guid({ error: "id must be a UUID" }),
+      plan_name: z
+        .string({ error: "plan_name is required" })
+        .regex(/^[0-9a-f]{12}$/, "plan_name must be the checked plan's name"),
+    }),
+    area: () => "catalogue",
+    args: (input, traceId) => ({
+      p_id: input.id,
+      p_plan_name: input.plan_name,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ id: input.id, plan: input.plan_name }),
+  }),
 };
 
 export type ActionName = keyof typeof ACTIONS;

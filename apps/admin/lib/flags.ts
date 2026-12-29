@@ -45,6 +45,8 @@ export const FLAGS = {
   adminPageVisits: "admin_page_visits",
   /** The Cars pages, view only (A12). Off, /catalogue is the shell with its one line and no car is read. */
   adminCars: "admin_cars",
+  /** Bringing today's cars in, for owners (A11). Off, no link and no page, and both actions are refused. */
+  adminCarsImport: "admin_cars_import",
   /** The Clients page (A16, view only). Off, the shell with its one line, and no client is read. */
   adminClients: "admin_clients",
 } as const;

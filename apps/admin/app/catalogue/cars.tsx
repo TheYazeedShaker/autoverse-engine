@@ -1,16 +1,16 @@
 import { Button } from "@autoverse/ui";
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { requestLogger, serverClient } from "../../lib/auth/server";
 import { ALL_MARKETS, MARKET_COOKIE, readChoice } from "../../lib/shell/market-choice";
 import { readMarkets } from "../../lib/shell/markets";
 import { CarView } from "./car-view";
 import { CarsList } from "./cars-list";
-import { configuratorOrigin, configuratorUrl } from "./configurator";
+import { configuratorLinks, configuratorOrigin, type ConfiguratorLink } from "./configurator";
 import { carsCopy as copy } from "./copy";
-import { carsHref, type CarsQuery } from "./query";
-import { readCar, readCars, type CarsAnswer, type ReadFailure } from "./read";
+import { carsHref, IMPORT_HREF, type CarsQuery } from "./query";
+import { readCar, readCars, readLinks, type CarsAnswer, type ReadFailure } from "./read";
 import { pricesFrom } from "./words";
 
 // The Cars pages (A12), view only: the list, or one car when the address names one. Each loads behind
@@ -19,7 +19,15 @@ import { pricesFrom } from "./words";
 
 const PANEL = "admin-card border-admin-line text-dense rounded-lg border px-4 py-4";
 
-export function Cars({ query, userId }: { query: CarsQuery; userId: string }) {
+export function Cars({
+  query,
+  userId,
+  mayImport,
+}: {
+  query: CarsQuery;
+  userId: string;
+  mayImport: boolean;
+}) {
   return (
     <Suspense
       key={query.car ?? `list ${query.brand}`}
@@ -29,7 +37,11 @@ export function Cars({ query, userId }: { query: CarsQuery; userId: string }) {
         </p>
       }
     >
-      {query.car ? <OneCar id={query.car} query={query} /> : <List query={query} userId={userId} />}
+      {query.car ? (
+        <OneCar id={query.car} query={query} />
+      ) : (
+        <List query={query} userId={userId} mayImport={mayImport} />
+      )}
     </Suspense>
   );
 }
@@ -41,14 +53,25 @@ async function chosenMarket(userId: string): Promise<string | null> {
   return choice === ALL_MARKETS ? null : choice;
 }
 
-async function List({ query, userId }: { query: CarsQuery; userId: string }) {
-  const [read, market] = await Promise.all([
-    readCars(await serverClient(), await requestLogger()),
+async function List({
+  query,
+  userId,
+  mayImport,
+}: {
+  query: CarsQuery;
+  userId: string;
+  mayImport: boolean;
+}) {
+  const [supabase, log] = [await serverClient(), await requestLogger()];
+  const [read, links, market] = await Promise.all([
+    readCars(supabase, log),
+    readLinks(supabase, null, log),
     chosenMarket(userId),
   ]);
   if (read.kind !== "ok") return <Failure kind={read.kind} query={query} />;
   const { cars } = read.data;
-  if (cars.length === 0) return <Notice {...copy.empty} />;
+  const importLink = mayImport ? <ImportLink /> : null;
+  if (cars.length === 0) return <Notice {...copy.empty}>{importLink}</Notice>;
 
   const brands = [...new Map(cars.map((c) => [c.brand_slug, c.brand_name]))].map(
     ([slug, name]) => ({ slug, name }),
@@ -59,19 +82,42 @@ async function List({ query, userId }: { query: CarsQuery; userId: string }) {
   return (
     <>
       <p className="text-admin-ink-muted text-dense">{copy.viewOnly}</p>
-      <p className="text-dense">{copy.list.counts(shown.length, published)}</p>
+      <div className="text-dense flex flex-wrap items-center justify-between gap-x-4">
+        <p>{copy.list.counts(shown.length, published)}</p>
+        {importLink}
+      </div>
       {query.brand && !brand ? (
         <p role="status" className="text-admin-warning text-dense">
           {copy.list.badBrand}
         </p>
       ) : null}
-      <CarsList key={brand} rows={toRows(shown, market)} brands={brands} brand={brand} />
+      <CarsList
+        key={brand}
+        rows={toRows(shown, configuratorLinks(links, configuratorOrigin()), market)}
+        brands={brands}
+        brand={brand}
+      />
     </>
   );
 }
 
-function toRows(cars: CarsAnswer["cars"], market: string | null) {
-  const origin = configuratorOrigin();
+function ImportLink() {
+  return (
+    <Link
+      href={IMPORT_HREF}
+      prefetch={false}
+      className="admin-link flex min-h-11 w-fit items-center"
+    >
+      {copy.importLink}
+    </Link>
+  );
+}
+
+function toRows(
+  cars: CarsAnswer["cars"],
+  links: ReadonlyMap<string, ConfiguratorLink[]>,
+  market: string | null,
+) {
   return cars.map((c) => ({
     id: c.id,
     name_en: c.name_en,
@@ -85,28 +131,41 @@ function toRows(cars: CarsAnswer["cars"], market: string | null) {
     sale_status: c.sale_status,
     place: c.order_index + 1,
     prices: pricesFrom(c.prices_from, market),
-    configurator: configuratorUrl(c, origin),
+    configurator: links.get(c.id) ?? [],
   }));
 }
 
 async function OneCar({ id, query }: { id: string; query: CarsQuery }) {
-  const read = await readCar(await serverClient(), id, await requestLogger());
+  const [supabase, log] = [await serverClient(), await requestLogger()];
+  const [read, links] = await Promise.all([
+    readCar(supabase, id, log),
+    readLinks(supabase, id, log),
+  ]);
   if (read.kind !== "ok") return <Failure kind={read.kind} query={query} />;
   return (
     <CarView
       car={read.data}
       tab={query.tab}
       brand={query.brand}
-      configurator={configuratorUrl(read.data, configuratorOrigin())}
+      configurator={configuratorLinks(links, configuratorOrigin()).get(id) ?? []}
     />
   );
 }
 
-function Notice({ title, sentence }: { title: string; sentence: string }) {
+function Notice({
+  title,
+  sentence,
+  children,
+}: {
+  title: string;
+  sentence: string;
+  children?: ReactNode;
+}) {
   return (
     <section className={`${PANEL} flex flex-col gap-2`}>
       <h2 className="font-semibold">{title}</h2>
       <p className="text-admin-ink-muted">{sentence}</p>
+      {children}
     </section>
   );
 }

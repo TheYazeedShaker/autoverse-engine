@@ -332,6 +332,16 @@ describe("one brand in two markets", () => {
     );
   });
 
+  it("says a second side's settings changed, without printing them", () => {
+    const changed = files();
+    changed.brands.find((b) => b.id === "lumora-zy").models[0].car.lightings = [];
+    const again = planImport(changed, after(plan), answers());
+    expect(again.report.changes).toEqual([
+      "lumora-zy/vela-3, in the configurator: its settings changed",
+    ]);
+    expect(again.updates.configurator_cars).toHaveLength(1);
+  });
+
   it("gives the brand a car only its second market has", () => {
     expect(car(plan.inserts.models, "vela-9")).toMatchObject({
       brand_id: lumora.id,

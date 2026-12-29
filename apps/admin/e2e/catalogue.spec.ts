@@ -27,9 +27,17 @@ test("the list, a brand, one car and all its parts, and back", async ({ page }) 
   await expect(row(page, "Vela 3")).toContainText("QYD 88,000.50");
   await expect(row(page, "Vela 3")).toContainText("Published");
   await expect(row(page, "Orin Hybrid")).toContainText("Coming soon");
-  await expect(
-    page.getByRole("link", { name: "Open the configurator for Vela 3, in a new tab" }),
-  ).toHaveAttribute("href", "https://configurator.example.test/Lumora/Lumoravela3/");
+  // Sold in two markets, under two brands in today's configurator: each link has its own brand in it.
+  const open3 = (market: string) =>
+    page.getByRole("link", { name: `Open the configurator, ${market}, for Vela 3, in a new tab` });
+  await expect(open3("QX")).toHaveAttribute(
+    "href",
+    "https://configurator.example.test/Lumora/Lumoravela3/",
+  );
+  await expect(open3("QY")).toHaveAttribute(
+    "href",
+    "https://configurator.example.test/Lumoraqy/Lumora%20qyvela_3/",
+  );
   // A car the configurator doesn't have gets no link.
   await expect(row(page, "Orin Electric").getByRole("link")).toHaveCount(1);
 
@@ -41,6 +49,8 @@ test("the list, a brand, one car and all its parts, and back", async ({ page }) 
 
   await page.getByRole("link", { name: "Vela 3", exact: true }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Vela 3" })).toBeVisible();
+  await expect(open3("QX")).toHaveText("Open the configurator, QX");
+  await expect(open3("QY")).toBeVisible();
   await expect(region(page, "Names")).toContainText("فيلا 3");
   await expect(region(page, "State").getByRole("link")).toHaveAttribute(
     "href",

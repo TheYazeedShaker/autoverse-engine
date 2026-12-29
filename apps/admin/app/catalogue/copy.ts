@@ -1,5 +1,6 @@
 /** The Cars pages' words (A12, view only). */
 export const carsCopy = {
+  importLink: "Bring today's cars in",
   viewOnly:
     "For viewing only. Cars are still added and changed in the current admin; a change there shows here after the next import.",
   loading: "Loading the cars…",
@@ -25,7 +26,7 @@ export const carsCopy = {
     brand: "Brand",
     allBrands: "All brands",
     show: "Show",
-    openShort: "Open ↗",
+    openShort: (market: string | null) => (market ? `${market} ↗` : "Open ↗"),
     search: "Search cars",
     noMatches: "No car matches that search.",
     noneOfBrand: "This brand has no cars here.",
@@ -41,8 +42,10 @@ export const carsCopy = {
       state: "State",
     },
   },
-  open: "Open the configurator",
-  openOf: (car: string) => `Open the configurator for ${car}, in a new tab`,
+  openIn: (market: string | null) =>
+    market ? `Open the configurator, ${market}` : "Open the configurator",
+  openOf: (car: string, market: string | null) =>
+    `Open the configurator${market ? `, ${market},` : ""} for ${car}, in a new tab`,
   states: { draft: "Draft", ready: "Ready", published: "Published" },
   comingSoon: "Coming soon",
   tabs: {

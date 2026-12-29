@@ -31,7 +31,6 @@ const Car = z.object({
   order_index: z.number(),
   publish_state: publishState,
   sale_status: z.enum(["on_sale", "coming_soon"]),
-  in_configurator: z.boolean(),
 });
 
 const PriceFrom = z.object({ market_code: text, currency: text, amount: z.number() });
@@ -151,6 +150,45 @@ export const CarAnswer = Car.extend({
 });
 export type CarAnswer = z.output<typeof CarAnswer>;
 
+/** A car as today's configurator has it, a row for each market side, the main one first. */
+const CarLinks = z.array(
+  z.object({ model_id: text, market_code: maybe, brand_name: text, model_name: text }),
+);
+export type CarLink = z.output<typeof CarLinks>[number];
+
+const count = z.number().int().nonnegative();
+const lines = z.array(text);
+export const ImportAnswer = z
+  .object({
+    id: z.guid(),
+    status: z.enum(["checking", "ready", "empty", "failed", "replaced", "imported"]),
+    reason: maybe,
+    requested_at: text,
+    requested_by: maybe,
+    checked_at: maybe,
+    source_commit: maybe,
+    plan_name: maybe,
+    report: z
+      .object({
+        counts: z.record(
+          text,
+          z.object({ found: count, added: count, changed: count, same: count }),
+        ),
+        needsOwner: lines,
+        disagreements: lines,
+        unmapped: lines,
+        changes: lines,
+        kept: lines,
+        notes: lines,
+      })
+      .nullable(),
+    approved_at: maybe,
+    approved_by: maybe,
+    last_imported_at: maybe,
+  })
+  .nullable();
+export type ImportAnswer = z.output<typeof ImportAnswer>;
+
 /** missing: the database doesn't have the function yet. not_found: no such car. */
 export type ReadFailure = { kind: "missing" | "refused" | "failed" | "not_found" };
 export type Read<T> = { kind: "ok"; data: T } | ReadFailure;
@@ -215,5 +253,40 @@ export async function readCar(
     return settle("car", CarAnswer, answer, log);
   } catch (err) {
     return threw("car", err, log);
+  }
+}
+
+/** Where the cars are in today's configurator: all of them, or one. Without an answer, no links. */
+export async function readLinks(
+  supabase: SupabaseClient,
+  id: string | null,
+  log: Logger,
+): Promise<CarLink[]> {
+  try {
+    const answer = await supabase
+      .rpc("admin_catalogue_links", id ? { p_model_id: id } : {})
+      .retry(false)
+      .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
+    const read = settle("links", CarLinks, answer, log);
+    return read.kind === "ok" ? read.data : [];
+  } catch (err) {
+    threw("links", err, log);
+    return [];
+  }
+}
+
+/** The newest check of today's cars; null when there has been none. Owners only. */
+export async function readImport(
+  supabase: SupabaseClient,
+  log: Logger,
+): Promise<Read<ImportAnswer>> {
+  try {
+    const answer = await supabase
+      .rpc("admin_catalogue_import")
+      .retry(false)
+      .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
+    return settle("import", ImportAnswer, answer, log);
+  } catch (err) {
+    return threw("import", err, log);
   }
 }

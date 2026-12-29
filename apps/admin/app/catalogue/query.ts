@@ -1,4 +1,5 @@
-// The Cars pages' address: `?brand=<slug>` for the list, `?car=<id>&tab=<tab>` for one car. A value that
+// The Cars pages' address: `?brand=<slug>` for the list, `?car=<id>&tab=<tab>` for one car,
+// `?view=import` for bringing today's cars in (owners). A value that
 // isn't one of those is dropped.
 
 export type SearchParams = Record<string, string | string[] | undefined>;
@@ -22,7 +23,11 @@ export interface CarsQuery {
   brand: string | null;
   car: string | null;
   tab: CarTab;
+  /** Bringing today's cars in, instead of the list. */
+  importing: boolean;
 }
+
+export const IMPORT_HREF = "/catalogue?view=import";
 
 export function parseCarsQuery(params: SearchParams): CarsQuery {
   const { brand, car, tab } = params;
@@ -30,6 +35,7 @@ export function parseCarsQuery(params: SearchParams): CarsQuery {
     brand: typeof brand === "string" && SLUG.test(brand) ? brand : null,
     car: typeof car === "string" && UUID.test(car) ? car : null,
     tab: CAR_TABS.find((t) => t === tab) ?? "identity",
+    importing: params.view === "import",
   };
 }
 

@@ -316,6 +316,15 @@ export interface DatabaseFunctions {
     Args: { p_model_id: string; p_document: Json; p_trace_id?: string };
     Returns: Json;
   };
+  // The one-button import (A11, migration 20261231110000_catalogue_import.sql): owners only.
+  admin_catalogue_import_check: {
+    Args: { p_trace_id?: string };
+    Returns: Json;
+  };
+  admin_catalogue_import_approve: {
+    Args: { p_id: string; p_plan_name: string; p_trace_id?: string };
+    Returns: Json;
+  };
   // The new leads' reveal, export, status and note (A9, migration 20261229100000_leads_inbox.sql),
   // area leads. (Keep the `| null` when this file is regenerated: null means no filter.)
   admin_reveal_lead_contact: {

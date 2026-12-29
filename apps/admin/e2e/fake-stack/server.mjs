@@ -41,7 +41,7 @@ import {
   SECTION_READS,
 } from "./fixtures.mjs";
 import { ANALYTICS_READS, isAnalyticsRead, LATE_READS } from "./analytics.mjs";
-import { answerCatalogue, CATALOGUE_READS } from "./catalogue.mjs";
+import { answerCatalogue, CATALOGUE_READS, importFake } from "./catalogue.mjs";
 import { adminClient, adminClients } from "./clients.mjs";
 import { adminPlans } from "./plans.mjs";
 import { readGrants } from "./grants.mjs";
@@ -72,12 +72,14 @@ export function createFakeStack() {
     key_ops: ["verify"],
   };
 
+  const carsImport = importFake();
   let newLeads = null; // set below, once the grants' helpers exist
   const state = {
     url: "",
     flagOn: true,
     overviewOn: false, // admin_overview (A6), off by default as on the live project
     analyticsOn: false, // admin_analytics (A19b), off by default as on the live project
+    carsImportOn: false, // admin_cars_import (A11), off by default as on the live project
     carsOn: false, // admin_cars (A12), off by default as on the live project
     cars: "normal", // what its reads answer: normal, empty, down, slow, or missing (no such function)
     pageVisitsOn: false, // admin_page_visits, its second tab's own flag, off as on the live project
@@ -130,6 +132,8 @@ export function createFakeStack() {
     state.clientsOn = false;
     state.clients = "normal";
     state.analytics = "normal";
+    state.carsImportOn = false;
+    carsImport.reset();
     state.carsOn = false;
     state.cars = "normal";
     state.lateReads = "missing";
@@ -402,6 +406,7 @@ export function createFakeStack() {
         featureFlags: {
           admin_portal: state.flagOn && b.distinct_id === "admin-portal",
           admin_page_visits: state.pageVisitsOn && b.distinct_id === "admin-portal",
+          admin_cars_import: state.carsImportOn && b.distinct_id === "admin-portal",
           admin_cars: state.carsOn && b.distinct_id === "admin-portal",
           admin_clients: state.clientsOn && b.distinct_id === "admin-portal",
           admin_analytics: state.analyticsOn && b.distinct_id === "admin-portal",
@@ -434,6 +439,8 @@ export function createFakeStack() {
       if (p === "/__control/cars") {
         if ("enabled" in b) state.carsOn = Boolean(b.enabled);
         if ("mode" in b) state.cars = b.mode;
+        if ("import" in b) state.carsImportOn = Boolean(b.import);
+        if ("answer" in b) carsImport.answer(b.answer);
         return send(res, 200, { carsOn: state.carsOn, mode: state.cars });
       }
       if (p === "/__control/analytics") {
@@ -911,6 +918,14 @@ export function createFakeStack() {
     // The new leads (A9), read directly and through admin-mutate.
     if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && newLeads.handles(p.slice(13))) {
       const answer = newLeads.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
+    }
+    // The one-button import (A11): the reads directly, the two writes through admin-mutate.
+    const importCall = /^\/rest\/v1\/rpc\/(admin_catalogue_import\w*)$/.exec(p)?.[1] ?? "";
+    if (m === "POST" && carsImport.handles(importCall)) {
+      const may = grants[roleOf(claims)].canExecute(`public.${importCall}`);
+      const args = await body(req);
+      const answer = carsImport.rpc(importCall, args, may && claims ? staffRole(claims) : null);
       return send(res, answer.status, answer.body);
     }
     // The Cars pages' reads (A12).
