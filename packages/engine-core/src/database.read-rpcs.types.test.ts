@@ -4,6 +4,7 @@ import a8 from "../../../supabase/migrations/20261216180000_leads_expand.sql?raw
 import a10 from "../../../supabase/migrations/20261216220000_catalogue_expand.sql?raw";
 import a6 from "../../../supabase/migrations/20261228180000_overview_reads.sql?raw";
 import a9 from "../../../supabase/migrations/20261229100000_leads_inbox.sql?raw";
+import a7b from "../../../supabase/migrations/20261229110000_staff_accounts.sql?raw";
 import { CATALOGUE_WRITE_RPCS, LEAD_WRITE_RPCS } from "./database.types";
 import {
   ALERTS_MAX_LIMIT,
@@ -18,7 +19,7 @@ import {
 } from "./database.read-rpcs.types";
 
 // The migrations that create the read RPCs, read as one text.
-const migration = `${a5}\n${a8}\n${a10}\n${a6}\n${a9}`;
+const migration = `${a5}\n${a8}\n${a10}\n${a6}\n${a9}\n${a7b}`;
 
 // Every wrapper's parameters, in order, as the types name them. `satisfies` keeps this list and
 // DatabaseReadFunctions' Args in step: a parameter added to or dropped from either fails typecheck.
@@ -36,6 +37,8 @@ const PARAMS = {
   admin_leads: ["p_market", "p_type", "p_status", "p_from", "p_to", "p_limit", "p_offset"],
   admin_lead: ["p_id"],
   admin_ops_alerts: ["p_limit"],
+  admin_staff_accounts: [],
+  admin_role_matrix: [],
   admin_audit_log: ["p_from", "p_to", "p_actor", "p_kind", "p_before_id", "p_limit"],
 } as const satisfies {
   [K in keyof DatabaseReadFunctions]: readonly (keyof DatabaseReadFunctions[K]["Args"])[];
@@ -54,10 +57,15 @@ function sqlParams(name: string): string[] {
     .filter((p) => p !== "");
 }
 
-describe("staff read RPC types (A5, A6, A8, A9, A10)", () => {
+describe("staff read RPC types (A5, A6, A7b, A8, A9, A10)", () => {
   it("name every wrapper the migration creates, with its parameters in order", () => {
     // A10's and A9's writes are typed in database.types.ts, each with its own test beside this one.
-    const writes: readonly string[] = [...CATALOGUE_WRITE_RPCS, ...LEAD_WRITE_RPCS];
+    // staff-admin's change_role is too (its own contract test checks it).
+    const writes: readonly string[] = [
+      ...CATALOGUE_WRITE_RPCS,
+      ...LEAD_WRITE_RPCS,
+      "staff_admin_change_role",
+    ];
     const created = [...migration.matchAll(/create or replace function public\.(\w+)\(/g)]
       .map((m) => m[1])
       .filter((name) => !writes.includes(name ?? ""));

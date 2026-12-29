@@ -56,6 +56,8 @@ function backend(over: Partial<Record<string, Answer>> = {}): Answer {
       if (action === "sign_out") return ok({ user_id: TARGET, action, sessions_revoked: 3 });
       return pgError(400, "22023", "bad action");
     },
+    "POST /rest/v1/rpc/staff_admin_change_role": (c) =>
+      ok({ user_id: TARGET, role: c.body?.p_role, previous_role: "sales", active: true, extra: 1 }),
     "POST /auth/v1/invite": () => ok({ id: NEW_USER, email: EMAIL }),
     [`GET /auth/v1/admin/users/${TARGET}/factors`]: () =>
       ok([
@@ -121,6 +123,7 @@ function post(body: unknown, headers: Record<string, string> = {}) {
 }
 
 const switchOff = { action: "switch_off", input: { user_id: TARGET } };
+const changeRole = { action: "change_role", input: { user_id: TARGET, role: "finance" } };
 const inviteBody = {
   action: "invite",
   input: { email: "  New.Person@Example.test ", role: "ops", display_name: "New Person" },
@@ -184,6 +187,7 @@ describe("the superadmin gate", () => {
         inviteBody,
         { action: "reset_totp", input: { user_id: TARGET } },
         { action: "resend", input: { user_id: TARGET } },
+        changeRole,
         // An invalid request is refused by the gate too: a non-superadmin learns nothing more.
         { action: "nope", input: {} },
       ]) {
@@ -238,11 +242,15 @@ describe("validation (after the gate)", () => {
 });
 
 describe("yourself", () => {
-  it.each(["switch_off", "switch_on", "reset_totp", "resend"])(
+  it.each(["switch_off", "switch_on", "reset_totp", "resend", "change_role"])(
     "%s on your own account is refused (409) after the gate, with nothing else called",
     async (action) => {
       const t = setup();
-      const res = await handle(post({ action, input: { user_id: CALLER.toUpperCase() } }), t.deps);
+      const input = {
+        user_id: CALLER.toUpperCase(),
+        ...(action === "change_role" ? { role: "ops" } : {}),
+      };
+      const res = await handle(post({ action, input }), t.deps);
       expect(res.status).toBe(409);
       expect(await res.json()).toMatchObject({ error: SELF_ERROR });
       expect(t.calls).toHaveLength(1);
@@ -368,6 +376,60 @@ describe("reset_totp", () => {
     expect(text).toContain("run it again");
     expect(text).not.toContain("internal auth detail");
     expect(t.rpcCalls().map((c) => c.body?.p_action)).toEqual([undefined, "reset_totp"]);
+  });
+});
+
+describe("change_role", () => {
+  it("one RPC under the caller's JWT, answered with both roles; no Auth call", async () => {
+    const t = setup();
+    const res = await handle(post({ ...changeRole, trace_id: "trace-a7b-0001" }), t.deps);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      action: "change_role",
+      data: { user_id: TARGET, role: "finance", previous_role: "sales", active: true },
+      trace_id: "trace-a7b-0001",
+    });
+    const call = t.rpcCalls()[1]!;
+    expect(call.url).toBe(`${DB}/rest/v1/rpc/staff_admin_change_role`);
+    // No actor argument: the database takes the actor from the verified token.
+    expect(call.body).toEqual({
+      p_user_id: TARGET,
+      p_role: "finance",
+      p_trace_id: "trace-a7b-0001",
+    });
+    expect(call.headers.get("authorization")).toBe(`Bearer ${USER_JWT}`);
+    expect(call.headers.get("apikey")).toBe(ANON);
+    expect(t.rpcCalls()).toHaveLength(2);
+    expect(t.authFactory).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [409, "PT409", "this is the last active owner (superadmin): make someone else an owner first"],
+    [409, "PT409", "this person already has this role"],
+    [404, "PT404", "no such staff member"],
+  ])("passes on the database's refusal (%i %s)", async (status, code, message) => {
+    const t = setup(
+      backend({
+        "POST /rest/v1/rpc/staff_admin_change_role": () => pgError(status, code, message),
+      }),
+    );
+    const res = await handle(post(changeRole), t.deps);
+    expect(res.status).toBe(status);
+    expect(await res.json()).toMatchObject({ error: message });
+  });
+
+  it.each([
+    ["two owners crossed and Postgres stopped this one", 500, "40P01", "deadlock detected"],
+    ["the migration isn't applied yet", 404, "PGRST202", "Could not find the function public.x"],
+  ])("%s: a generic 500, nothing of the database's text", async (_n, status, code, message) => {
+    const t = setup(
+      backend({
+        "POST /rest/v1/rpc/staff_admin_change_role": () => pgError(status, code, message),
+      }),
+    );
+    const res = await handle(post(changeRole), t.deps);
+    expect(res.status).toBe(500);
+    expect(await res.text()).not.toContain(message);
   });
 });
 
@@ -536,6 +598,7 @@ describe("logs", () => {
       switchOff,
       { action: "reset_totp", input: { user_id: TARGET } },
       { action: "resend", input: { user_id: TARGET } },
+      changeRole,
     ]) {
       await handle(post(body), t.deps);
     }
@@ -549,6 +612,7 @@ describe("logs", () => {
       "switch_off",
       "reset_totp",
       "resend",
+      "change_role",
     ]);
     expect(requests.every((l) => l.fields.outcome === "done" && l.level === "info")).toBe(true);
     expect(
@@ -596,6 +660,7 @@ describe("contract with the migrations", () => {
     const t = setup();
     await handle(post(inviteBody), t.deps);
     await handle(post({ action: "reset_totp", input: { user_id: TARGET } }), t.deps);
+    await handle(post(changeRole), t.deps);
     for (const c of t.rpcCalls()) {
       const name = new URL(c.url).pathname.split("/").at(-1)!;
       expect(Object.keys(c.body ?? {}).sort()).toEqual(params(name).sort());

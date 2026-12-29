@@ -1,5 +1,5 @@
 // Edge function: staff-admin (A7a; ADR 0032 items 3 and 14). Superadmin only: invite, resend,
-// switch off (which also signs the person out everywhere), switch on, TOTP reset.
+// switch off (which also signs the person out everywhere), switch on, TOTP reset, change a role.
 //
 // The logic lives in handler.ts (unit tested in Node); this file reads the env and serves. The
 // service-role key is read here, from the platform's SUPABASE_SERVICE_ROLE_KEY, and goes only into
