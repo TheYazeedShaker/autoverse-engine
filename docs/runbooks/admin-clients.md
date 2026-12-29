@@ -8,13 +8,18 @@ Every client with its brands and contract, and one client's record. It changes n
 
 ## The reads
 
-| Part                                                     | Read            | Area    |
-| -------------------------------------------------------- | --------------- | ------- |
-| The list                                                 | `admin_clients` | clients |
-| One client, every tab                                    | `admin_client`  | clients |
-| Plan & Billing: exceptions' names, the plan's list price | `admin_plans`   | plans   |
+| Part                                                     | Read                                                                           | Area      |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------ | --------- |
+| The list                                                 | `admin_clients`                                                                | clients   |
+| One client, every tab                                    | `admin_client`                                                                 | clients   |
+| Plan & Billing: exceptions' names, the plan's list price | `admin_plans`                                                                  | plans     |
+| A brand's market, name, page, and who has no client      | `admin_catalogue_links`, `admin_catalogue_cars`                                | catalogue |
+| Used it, 30 days                                         | the Analytics period totals                                                    | analytics |
+| Users in the list                                        | `admin_client`, once for each client, only while 12 clients or fewer are shown | clients   |
 
-All three come with `20261230100000_commercial_reads.sql`. Without them the page says clients aren't available yet. Amounts, and notes that mention money, are withheld by the database, not by the page: owner, finance and advisor get them. A trial's tokens are always "for the trial"; with no end date nothing is said about a next time, whether or not the database gives the period a last day.
+The market chosen in the top bar is followed through the client's brands, as on Analytics. A client whose market isn't known is always listed and says so. A role without the catalogue area (finance) sees every client, with the reason. "Go to" and the brands link only to pages the role can open and that are switched on.
+
+The first three come with `20261230100000_commercial_reads.sql`. Without them the page says clients aren't available yet. Amounts, and notes that mention money, are withheld by the database, not by the page: owner, finance and advisor get them. A trial's tokens are always "for the trial"; with no end date nothing is said about a next time, whether or not the database gives the period a last day.
 
 ## Log events
 

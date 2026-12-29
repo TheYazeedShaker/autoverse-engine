@@ -1,8 +1,9 @@
 import { count, daysBetween, dayWords, money, nextDay, plural } from "../../lib/commercial/words";
-import { nameOf } from "../analytics/words";
 import type { BadgeTone } from "../leads/lead-words";
+import { marketsWords } from "./brands";
 import type { ClientItem } from "./clients-table";
 import { clientsCopy as copy, STATUS } from "./copy";
+import type { ClientsData } from "./load";
 import type { ClientRecord, ClientRow, ContractStatus } from "./read";
 
 // Where a contract stands, and what a client's tokens are, in words. Days are the Cairo days the
@@ -141,29 +142,59 @@ export function seatWords({ allowed, used, active, invited }: ClientRecord["seat
 export const marketWords = (market: string | null) =>
   market === null ? "Global (no market)" : market.toUpperCase();
 
-export function summary(rows: readonly ClientRow[]): string {
-  const theirs = rows.filter((r) => r.kind === "client");
-  const on = (...statuses: ClientRow["subscription_status"][]) =>
-    theirs.filter((r) => statuses.includes(r.subscription_status)).length;
-  return [
-    plural(theirs.length, "client"),
-    `${on("active", "past_due")} with a running contract`,
-    `${on("trial")} on trial`,
-  ].join(" · ");
+/** Within this many days, or already past, a contract's date is something to act on. */
+const DUE_DAYS = 60;
+
+/**
+ * The day a contract that still counts ends or comes up for renewal; null when it has none. A trial's
+ * own last day is what ends it.
+ */
+export function endOf(c: ContractDates): string | null {
+  if (!c.status || finished(c.status)) return null;
+  return c.status === "trial" ? c.trial_ends_on : (c.ends_on ?? c.renews_on);
 }
 
-export function toItem(r: ClientRow, today: string): ClientItem {
+export const isDue = (c: ContractDates, today: string) => {
+  const end = endOf(c);
+  return end !== null && daysBetween(today, end) <= DUE_DAYS;
+};
+
+const datesOf = (r: ClientRow): ContractDates => ({ ...r, status: r.subscription_status });
+
+/** Contracts ending soon first, the nearest (or longest past) on top; then everyone by name. */
+export function byWhatEndsFirst<T extends { row: ClientRow }>(
+  rows: readonly T[],
+  today: string,
+): T[] {
+  const due = ({ row }: T) => (isDue(datesOf(row), today) ? endOf(datesOf(row)) : null);
+  return [...rows].sort((a, b) => {
+    const [x, y] = [due(a), due(b)];
+    if (x !== null && y !== null && x !== y) return x < y ? -1 : 1;
+    if ((x === null) !== (y === null)) return x === null ? 1 : -1;
+    return a.row.name.localeCompare(b.row.name, "en");
+  });
+}
+
+export function toItem(
+  { row: r, brands, users, used }: ClientsData["clients"][number],
+  today: string,
+): ClientItem {
+  const value =
+    r.money_withheld || !r.monthly_value || r.contract_currency === null
+      ? null
+      : `${money(r.monthly_value, r.contract_currency)} a month`;
   return {
     id: r.org_id,
     name: r.name,
-    ours: r.kind === "internal",
-    brands: r.brand_ids.map((id) => nameOf(id, "brand")),
-    plan: r.plan_name,
-    standing: standing({ ...r, status: r.subscription_status }, today),
-    value: r.money_withheld
-      ? copy.hidden
-      : r.monthly_value === null || r.contract_currency === null
-        ? copy.none
-        : money(r.monthly_value, r.contract_currency),
+    under:
+      r.kind === "internal"
+        ? copy.ours
+        : marketsWords([...new Set(brands.flatMap((b) => b.markets))].sort()) || copy.unknownMarket,
+    brands: brands.map(({ name, href, cars }) => ({ name, href, cars })),
+    plan: [r.plan_name ?? copy.noPlan, value].filter(Boolean).join(" · "),
+    standing: standing(datesOf(r), today),
+    due: isDue(datesOf(r), today),
+    users: users === null ? copy.none : count(users),
+    used: used === null ? copy.none : count(used),
   };
 }

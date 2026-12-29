@@ -34,7 +34,7 @@ export default async function ClientsPage({
       {!enabled ? (
         <ArrivesIn area="clients" />
       ) : typeof client === "string" && UUID.test(client) ? (
-        <Client id={client} tab={pickTab(tab, CLIENT_TABS)} />
+        <Client id={client} tab={pickTab(tab, CLIENT_TABS)} staff={staff} />
       ) : (
         <Clients staff={staff} />
       )}
