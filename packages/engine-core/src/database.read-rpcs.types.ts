@@ -6,7 +6,8 @@
 // and the Users page's two, from supabase/migrations/20261229110000_staff_accounts.sql (A7b), and the
 // commercial reads, from supabase/migrations/20261230100000_commercial_reads.sql (A15), whose rows are
 // typed in database.commercial-reads.types.ts, and the Analytics page's names, request counts and traffic,
-// from supabase/migrations/20261230120000_analytics_gaps.sql (A19b).
+// from supabase/migrations/20261230120000_analytics_gaps.sql (A19b), and the Cars pages' two, from
+// supabase/migrations/20261231100000_catalogue_reads.sql (A12), typed in database.catalogue-reads.types.ts.
 //
 // HAND-WRITTEN, like database.types.ts, in the shape `supabase gen types typescript` writes under
 // `Database["public"]["Functions"]`: `Args` by parameter name (a parameter with a default is
@@ -17,6 +18,7 @@
 // Who may call (admin_role_matrix: any active staff member at aal2): a signed-in staff member at aal2 whose role reads the wrapper's area (D7's table).
 // Refusals are 42501 (HTTP 401/403); a bad argument is 22023 (HTTP 400).
 
+import type { CatalogueReadFunctions } from "./database.catalogue-reads.types";
 import type { CommercialReadFunctions } from "./database.commercial-reads.types";
 import type { ActivityKind, LeadFilterArgs, LeadStatus, LeadType } from "./database.types";
 
@@ -58,6 +60,8 @@ export const READ_RPC_AREA = {
   admin_catalogue_crosswalk: "catalogue",
   admin_configurator_config_versions: "catalogue",
   admin_configurator_config: "catalogue",
+  admin_catalogue_cars: "catalogue",
+  admin_catalogue_car: "catalogue",
   admin_ops_alerts: "system",
   admin_audit_log: "changes",
   admin_staff_accounts: "staff",
@@ -379,7 +383,7 @@ export interface LeadDetail extends LeadListRow {
   timeline: LeadTimelineRow[];
 }
 
-export interface DatabaseReadFunctions extends CommercialReadFunctions {
+export interface DatabaseReadFunctions extends CommercialReadFunctions, CatalogueReadFunctions {
   admin_staff_accounts: { Args: Record<never, never>; Returns: StaffAccountRow[] };
   admin_role_matrix: { Args: Record<never, never>; Returns: RoleMatrixRow[] };
   admin_ops_alerts: {

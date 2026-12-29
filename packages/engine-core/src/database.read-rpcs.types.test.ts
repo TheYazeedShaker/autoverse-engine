@@ -7,6 +7,7 @@ import a9 from "../../../supabase/migrations/20261229100000_leads_inbox.sql?raw"
 import a7b from "../../../supabase/migrations/20261229110000_staff_accounts.sql?raw";
 import a15 from "../../../supabase/migrations/20261230100000_commercial_reads.sql?raw";
 import a19b from "../../../supabase/migrations/20261230120000_analytics_gaps.sql?raw";
+import a12 from "../../../supabase/migrations/20261231100000_catalogue_reads.sql?raw";
 import { INVOICES_MAX_LIMIT, INVOICES_MAX_OFFSET } from "./database.commercial-reads.types";
 import { CATALOGUE_WRITE_RPCS, LEAD_WRITE_RPCS } from "./database.types";
 import {
@@ -22,7 +23,7 @@ import {
 } from "./database.read-rpcs.types";
 
 // The migrations that create the read RPCs, read as one text.
-const migration = `${a5}\n${a8}\n${a10}\n${a6}\n${a9}\n${a7b}\n${a15}\n${a19b}`;
+const migration = `${a5}\n${a8}\n${a10}\n${a6}\n${a9}\n${a7b}\n${a15}\n${a19b}\n${a12}`;
 
 // Every wrapper's parameters, in order, as the types name them. `satisfies` keeps this list and
 // DatabaseReadFunctions' Args in step: a parameter added to or dropped from either fails typecheck.
@@ -40,6 +41,8 @@ const PARAMS = {
   admin_catalogue_crosswalk: ["p_brand_id", "p_model_id"],
   admin_configurator_config_versions: ["p_model_id"],
   admin_configurator_config: ["p_model_id", "p_version"],
+  admin_catalogue_cars: [],
+  admin_catalogue_car: ["p_model_id"],
   admin_leads: ["p_market", "p_type", "p_status", "p_from", "p_to", "p_limit", "p_offset"],
   admin_lead: ["p_id"],
   admin_ops_alerts: ["p_limit"],
@@ -75,7 +78,7 @@ function sqlParams(name: string): string[] {
     .filter((p) => p !== "");
 }
 
-describe("staff read RPC types (A5, A6, A7b, A8, A9, A10, A15, A19b)", () => {
+describe("staff read RPC types (A5, A6, A7b, A8, A9, A10, A12, A15, A19b)", () => {
   it("name every wrapper the migration creates, with its parameters in order", () => {
     // A10's and A9's writes are typed in database.types.ts, each with its own test beside this one.
     // staff-admin's change_role is too (its own contract test checks it).

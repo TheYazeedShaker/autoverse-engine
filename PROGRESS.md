@@ -1,3 +1,7 @@
+- 2026-12-29: A12's reads (G-db), branch `feat/catalogue-reads`, one PR into `main`, database and types only; **merging applies it to the live project**, so it waits for the owner's yes.
+  - **Built** (migration `20261231100000_catalogue_reads.sql`, test 0049): `public.admin_catalogue_cars` (every car, drafts included, with its lowest price in each market) and `public.admin_catalogue_car` (one car whole), for staff who read the catalogue area at aal2, and one helper nobody can call. Nothing existing is changed and nothing writes.
+  - **Decided (owner, 2026-12-29):** a car's retail price is public, so everyone who can open the catalogue sees it (D7 rule 1, `docs/merge-map/decisions.md`).
+  - **Next:** the owner runs `docs/runbooks/a12-catalogue-reads-precheck.sql`, then merges; then the Cars pages (`feat/admin-cars-view`).
 - 2026-12-29: official names, test-drive requests and page speed on `/analytics` (A19b, G-ui), branch `feat/analytics-names-leads-speed`, one PR into `main`. UI only, behind `admin_analytics` as before.
   - **Built:** the cars' official names (the id's own words for a car without one), a "Test-drive requests" figure against the period before, and a "Page speed" card for the system area. A database without the three functions of `20261230120000_analytics_gaps.sql` gives the page exactly as it was: 12 screenshots, none different.
   - **To know:** the grants check fails until that migration is on `main`, so it merges first.
