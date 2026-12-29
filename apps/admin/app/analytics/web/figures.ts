@@ -9,6 +9,8 @@ export type Kind = "brochure" | "showroom";
 
 export interface PageFigures {
   key: string;
+  /** The page's address, without the site. */
+  path: string;
   name: string;
   /** Whose brochure it is, or where the page is. */
   detail: string | null;
@@ -78,11 +80,12 @@ export function pagesOf(kind: Kind, rows: WebRows["admin_page_visits"], comparab
   const pages: PageFigures[] = rows.flatMap((r) => {
     const [scope, period, , , , , , model] = r;
     if (period !== "now" || !scope.startsWith(`${kind} `)) return [];
-    const page = pageOf(kind, scope.slice(kind.length + 1), model);
+    const path = scope.slice(kind.length + 1);
+    const page = pageOf(kind, path, model);
     const figures = numbers(r);
     if (!page || figures.visits === 0) return [];
     const change = changeOf(figures.visits, at(scope, "before").visits, comparable);
-    return [{ key: scope, ...page, ...figures, change }];
+    return [{ key: scope, path, ...page, ...figures, change }];
   });
   return {
     now,

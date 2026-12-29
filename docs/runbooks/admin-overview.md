@@ -11,10 +11,14 @@ The home page of the admin: today's KPI cards, recent activity and alerts. Read 
 | Card                              | Read                                                                 | Area      | Day   |
 | --------------------------------- | -------------------------------------------------------------------- | --------- | ----- |
 | Opened, Used and Sessions today   | `admin_analytics_period_totals` (the daily rollup, updated by a job) | analytics | UTC   |
-| Opened's 7-day average            | `admin_analytics_brand_daily`, over the days that have figures       | analytics | UTC   |
+| Used's 7-day average              | `admin_analytics_brand_daily`, over the days that have figures       | analytics | UTC   |
 | Leads today and its 7-day average | `admin_legacy_leads`, its row count only (`ops.leads`)               | leads     | Cairo |
 
-`public.leads` is not counted: no function gives the admin that count yet. No figure can be split by market.
+`public.leads` is not counted: no function gives the admin that count yet.
+
+**A chosen market** keeps the cars sold there (`admin_catalogue_links`, the catalogue area; code: `apps/admin/lib/cars/`). The averages and the leads are only counted by brand: if a brand's own cars are in two markets, that card says it can't be split. Finance can't open the Catalogue, so its figures cover every market and the page says so. Failures of these two reads are logged here as `car_markets` and `cars`, for Analytics too.
+
+Brand and car names in the two lists open the Catalogue, for a role that can open it and only while `admin_cars` is on.
 
 ## Recent activity and Alerts
 

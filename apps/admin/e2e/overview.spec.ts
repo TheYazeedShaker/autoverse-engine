@@ -16,19 +16,20 @@ const reads = async () => (await requestLog()).filter((r) => r.path.includes("/r
 test.beforeEach(async () => {
   await control("reset");
   await control("overview", { enabled: true });
+  await control("cars", { mode: "figures" });
 });
 
 test("the journey: sign in, today's figures, a market, a refresh", async ({ page }) => {
   await signInFully(page, OPS);
   await expectShell(page, "Fixture ops, Operations");
   await expect(terms(page)).toHaveText([
-    "Opened today",
     "Used today",
     "Leads today",
+    "Opened today",
     "Sessions today",
   ]);
   await expect(figures(page).getByText("1,234")).toBeVisible();
-  await expect(figures(page).getByText("2 brands · 7-day average 1,000")).toBeVisible();
+  await expect(figures(page).getByText("2 models · 7-day average 280")).toBeVisible();
   await expect(page.getByText(/arrives in/)).toHaveCount(0);
   await expect(alerts(page).getByRole("listitem")).toHaveCount(4);
   await expect(alerts(page).getByText("2 unread")).toBeVisible();
@@ -40,7 +41,10 @@ test("the journey: sign in, today's figures, a market, a refresh", async ({ page
 
   await page.getByRole("button", { name: /^Market: / }).click();
   await page.getByRole("menuitemradio", { name: "QY" }).click();
-  await expect(page.getByText("These figures cover every market.")).toBeVisible();
+  await expect(page.getByText("where each car is sold couldn't be read")).toHaveCount(0);
+  await expect(page.getByText("Only cars sold in QY.")).toBeVisible();
+  await expect(figures(page).getByText("134")).toBeVisible();
+  await expect(figures(page).getByText("1,234")).toHaveCount(0);
 
   // Nothing is read again until the button is pressed; then the page says what is true now.
   const before = await reads();
@@ -52,9 +56,31 @@ test("the journey: sign in, today's figures, a market, a refresh", async ({ page
   expect(await reads()).toBeGreaterThan(before);
 });
 
+test("names open the Catalogue only for who can open it, once it is switched on", async ({
+  page,
+}) => {
+  await signInFully(page, OPS);
+  await expect(alerts(page).getByRole("listitem")).toHaveCount(4);
+  await expect(page.locator('main a[href^="/catalogue"]')).toHaveCount(0);
+  await control("cars", { enabled: true });
+  await page.reload();
+  await expect(alerts(page).getByRole("link", { name: "Fixture One M1" })).toHaveAttribute(
+    "href",
+    /^\/catalogue\?car=/,
+  );
+  await expect(activity(page).getByRole("link", { name: "Fixture One · M1" })).toHaveAttribute(
+    "href",
+    /^\/catalogue\?car=/,
+  );
+  await page.context().clearCookies();
+  await signInFully(page, staffEmail("finance"));
+  await expect(activity(page).getByRole("row")).toHaveCount(2);
+  await expect(page.locator('main a[href^="/catalogue"]')).toHaveCount(0);
+});
+
 test("a role gets only its own figures, in the response too", async ({ page }) => {
   await signInFully(page, staffEmail("finance"));
-  await expect(terms(page)).toHaveText(["Opened today", "Used today", "Sessions today"]);
+  await expect(terms(page)).toHaveText(["Used today", "Opened today", "Sessions today"]);
   expect(await page.content()).not.toContain("Leads today");
   expect((await requestLog()).some((r) => r.path.endsWith("/admin_legacy_leads"))).toBe(false);
 });
@@ -167,6 +193,7 @@ for (const [width, height, columns] of [
         page,
       }) => {
         await page.emulateMedia({ reducedMotion: "reduce", colorScheme });
+        await control("cars", { enabled: true });
         await signInFully(page, staffEmail("superadmin"));
         await expect(terms(page)).toHaveCount(4);
         await expect(alerts(page).getByRole("listitem")).toHaveCount(4);
@@ -176,13 +203,15 @@ for (const [width, height, columns] of [
         expect(new Set(cards).size).toBe(columns);
         const layout = await page.evaluate(() => ({
           overflows: document.documentElement.scrollWidth > window.innerWidth,
-          small: [...document.querySelectorAll("main button, main a")].filter((el) => {
+          // A name drawn for the phone isn't drawn on a desktop, and the other way round.
+          small: [...document.querySelectorAll("main button, main a")].flatMap((el) => {
             const box = el.getBoundingClientRect();
-            return box.width < 44 || box.height < 44;
-          }).length,
+            const shown = box.width > 0 && box.height > 0;
+            return shown && (box.width < 44 || box.height < 44) ? [el.textContent] : [];
+          }),
           moving: document.getAnimations().length,
         }));
-        expect(layout).toEqual({ overflows: false, small: 0, moving: 0 });
+        expect(layout).toEqual({ overflows: false, small: [], moving: 0 });
         const { violations } = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
           .analyze();

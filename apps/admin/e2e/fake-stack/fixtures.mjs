@@ -157,15 +157,18 @@ export const OVERVIEW_READS = {
   admin_analytics_brand_daily: {
     area: "analytics",
     rows: ({ p_from }) => [
-      { brand_id: "fixture-one", day: p_from, opens: 900, sessions: 1, seen: null, used: 0 },
-      { brand_id: "fixture-two", day: p_from, opens: 100, sessions: 1, seen: null, used: 0 },
+      { brand_id: "fixture-one", day: p_from, opens: 900, sessions: 1, seen: null, used: 210 },
+      { brand_id: "fixture-two", day: p_from, opens: 100, sessions: 1, seen: null, used: 70 },
     ],
   },
   admin_legacy_leads: {
     area: "leads",
-    rows: ({ p_from, p_to }) => [
-      { full_name: FIXTURE_LEAD_NAME, phone_masked: "***", total_count: p_from === p_to ? 12 : 63 },
-    ],
+    rows: ({ p_from, p_to, p_brand }) => {
+      const [today, week] = { "fixture-one": [9, 49], "fixture-two": [3, 14] }[p_brand] ?? [12, 63];
+      if (p_brand && p_brand !== "fixture-one" && p_brand !== "fixture-two") return [];
+      const total_count = p_from === p_to ? today : week;
+      return [{ full_name: FIXTURE_LEAD_NAME, phone_masked: "***", total_count }];
+    },
   },
 };
 
@@ -242,6 +245,7 @@ export const SECTION_READS = {
         change(50, 6, "catalogue", {
           actor_id: "u1",
           entity_type: "public.models",
+          entity_id: "ca400000-0000-4000-8000-000000000912", // catalogue.mjs, FIGURE_CARS
           entity_label: "Fixture One · M1",
         }),
         change(49, 29, "clients", {

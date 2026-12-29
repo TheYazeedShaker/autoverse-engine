@@ -55,6 +55,26 @@ test("the journey: the second tab, its figures, and one set of queries however o
   await expect(region(page, "Most used models")).toBeVisible();
 });
 
+test("a market keeps its own cars' pages, and says what can't be split", async ({ page }) => {
+  await control("cars", { enabled: true, mode: "figures" });
+  await signInFully(page, VIEWER);
+  await page.goto(at("2026-12-20", "2026-12-26"));
+  const brochures = region(page, "Brochures");
+  await expect(brochures.getByRole("link", { name: "ALPHA 1" })).toHaveAttribute(
+    "href",
+    /^\/catalogue\?car=/,
+  );
+  await page.getByRole("button", { name: /^Market: / }).click();
+  await page.getByRole("menuitemradio", { name: "QY" }).click();
+  await expect(page.getByText("Only cars sold in QY.")).toBeVisible();
+  await expect(brochures.getByRole("row")).toHaveCount(2);
+  await expect(brochures.getByText("Beta 9")).toBeVisible();
+  await expect(region(page, "Showroom site").getByText("Gamma 1")).toBeVisible();
+  await expect(page.getByText("These four cover every car and market")).toBeVisible();
+  await expect(region(page, "Countries").getByText("every car and market")).toBeVisible();
+  await proof(page, "visits-market");
+});
+
 test("days before the recording are not recorded, and PostHog isn't asked", async ({ page }) => {
   await signInFully(page, VIEWER);
   await page.goto(at("2026-11-20", "2026-12-08"));
