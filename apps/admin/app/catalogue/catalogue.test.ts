@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { answerCatalogue } from "../../e2e/fake-stack/catalogue.mjs";
-import { configuratorOrigin, configuratorUrl } from "./configurator";
+import { configuratorLinks, configuratorOrigin, configuratorUrl } from "./configurator";
 import { carsHref, parseCarsQuery } from "./query";
 import { CarAnswer, CarsAnswer, readCar, readCars } from "./read";
 import { readSettings } from "./settings";
@@ -30,23 +30,41 @@ describe("the address", () => {
   });
 });
 
-describe("the configurator's address", () => {
-  const car = (brand_name: string, name_en: string, in_configurator = true) =>
-    configuratorUrl({ brand_name, name_en, in_configurator }, "https://c.example.test");
+describe("the configurator's links", () => {
+  const url = (brand_name: string, model_name: string) =>
+    configuratorUrl({ brand_name, model_name }, "https://c.example.test");
 
-  it("names a car as the configurator server does", () => {
-    expect(car("Lumora", "Vela 3")).toBe("https://c.example.test/Lumora/Lumoravela3/");
+  it("name a car as the configurator server does", () => {
+    expect(url("Lumora", "Vela 3")).toBe("https://c.example.test/Lumora/Lumoravela3/");
     // A car whose name opens with the brand doesn't repeat it.
-    expect(car("KX", "KX 5")).toBe("https://c.example.test/KX/KX5/");
-    expect(car("Two Words", "One")).toBe("https://c.example.test/TwoWords/Two%20Wordsone/");
-    expect(car("A/B", "?x")).toBe("https://c.example.test/A%2FB/A%2FB%3Fx/");
+    expect(url("KX", "KX 5")).toBe("https://c.example.test/KX/KX5/");
+    expect(url("Two Words", "One")).toBe("https://c.example.test/TwoWords/Two%20Wordsone/");
+    expect(url("A/B", "?x")).toBe("https://c.example.test/A%2FB/A%2FB%3Fx/");
   });
 
-  it("is absent without the setting, or for a car the configurator doesn't have", () => {
-    expect(car("Lumora", "Vela 3", false)).toBeNull();
-    const none = { brand_name: "L", name_en: "V", in_configurator: true };
-    for (const bad of [undefined, "", "not a url", "http://c.example.test", "javascript:alert(1)"])
-      expect(configuratorUrl(none, configuratorOrigin(bad ?? ""))).toBeNull();
+  const link = (model_id: string, market_code: string | null, brand_name: string) => ({
+    model_id,
+    market_code,
+    brand_name,
+    model_name: "Vela 3",
+  });
+
+  it("one brand that is two there: each market's link has its own old brand in it", () => {
+    const links = configuratorLinks(
+      [link("a", "QX", "Lumora"), link("a", "QY", "Lumora qy"), link("b", "QX", "Lumora")],
+      "https://c.example.test",
+    );
+    expect(links.get("a")).toEqual([
+      { href: "https://c.example.test/Lumora/Lumoravela3/", market: "QX" },
+      { href: "https://c.example.test/Lumoraqy/Lumora%20qyvela3/", market: "QY" },
+    ]);
+    // One side only: no market to tell apart.
+    expect(links.get("b")?.[0]?.market).toBeNull();
+  });
+
+  it("are absent without the setting, or with one that isn't https", () => {
+    for (const bad of ["", "not a url", "http://c.example.test", "javascript:alert(1)"])
+      expect(configuratorLinks([link("a", null, "L")], configuratorOrigin(bad)).size).toBe(0);
     expect(configuratorOrigin("https://c.example.test/any/path")).toBe("https://c.example.test");
   });
 });
@@ -65,7 +83,7 @@ describe("the words", () => {
   });
 
   it("tells a price on request from one nobody set", () => {
-    expect(priceWords(undefined, "QXD")).toBe("Not set");
+    expect(priceWords(undefined, "QXD")).toBe("No price yet");
     expect(priceWords({ market_code: "QX", amount: null, on_request: true }, "QXD")).toBe(
       "On request",
     );

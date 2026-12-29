@@ -1,7 +1,7 @@
 /** The Cars pages' words (A12, view only). */
 export const carsCopy = {
   viewOnly:
-    "For viewing only. Cars are still added and changed in the current admin; a change there shows here after the next import.",
+    "For viewing only. Cars are still added and changed in the current admin; this is a copy, so a later change there may not show here.",
   loading: "Loading the cars…",
   loadingCar: "Loading the car…",
   none: "—",
@@ -25,7 +25,7 @@ export const carsCopy = {
     brand: "Brand",
     allBrands: "All brands",
     show: "Show",
-    openShort: "Open ↗",
+    openShort: (market: string | null) => (market ? `${market} ↗` : "Open ↗"),
     search: "Search cars",
     noMatches: "No car matches that search.",
     noneOfBrand: "This brand has no cars here.",
@@ -41,8 +41,10 @@ export const carsCopy = {
       state: "State",
     },
   },
-  open: "Open the configurator",
-  openOf: (car: string) => `Open the configurator for ${car}, in a new tab`,
+  openIn: (market: string | null) =>
+    market ? `Open the configurator, ${market}` : "Open the configurator",
+  openOf: (car: string, market: string | null) =>
+    `Open the configurator${market ? `, ${market},` : ""} for ${car}, in a new tab`,
   states: { draft: "Draft", ready: "Ready", published: "Published" },
   comingSoon: "Coming soon",
   tabs: {
@@ -96,7 +98,7 @@ export const carsCopy = {
     noPrices: "No price is recorded.",
     noMarkets: "This brand has no markets here yet, so there are no prices.",
     onRequest: "On request",
-    notSet: "Not set",
+    notSet: "No price yet",
     fuel: "Fuel",
     drive: "Drive",
   },

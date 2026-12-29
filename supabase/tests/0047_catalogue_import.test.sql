@@ -1,6 +1,6 @@
 -- 0047_catalogue_import.test.sql
 -- The catalogue import (A11, packages/catalogue-import) against every migration, with a made-up
--- fixture. supabase/tests/fixtures/catalogue_import.sql is what the tool writes for that fixture;
+-- fixture. supabase/tests/fixtures/catalogue_import.sql applies the plan it makes for that fixture;
 -- the package's own test fails when the file is out of date. Runs with either default privileges.
 -- Proves:
 --   1. the rows fit every constraint, foreign key and trigger;
@@ -49,8 +49,8 @@ end $$;
 do $$
 declare v jsonb;
 begin
-  if (select count(*) from public.models m join public.brands b on b.id = m.brand_id where b.slug in ('lumora', 'kestrane')) <> 5 then
-    raise exception 'FAIL: the fixture''s five cars were not imported';
+  if (select count(*) from public.models m join public.brands b on b.id = m.brand_id where b.slug in ('lumora', 'kestrane')) <> 6 then
+    raise exception 'FAIL: the fixture''s six cars were not imported';
   end if;
   if exists (select 1 from public.brands where slug in ('lumora', 'kestrane') and status <> 'draft')
      or exists (select 1 from public.models where publish_state <> 'draft' and slug <> 'one')
@@ -64,7 +64,7 @@ begin
   -- Even with the brand and its market switched on, no imported car shows until it is published.
   update public.brands set status = 'live' where slug = 'lumora';
   update public.brand_markets bm set live = true, subdomain = 'lumora' from public.brands b
-   where b.id = bm.brand_id and b.slug = 'lumora';
+   where b.id = bm.brand_id and b.slug = 'lumora' and bm.market_code = 'ZZ';
   v := public.showroom_catalog('lumora');
   if v is null or v -> 'models' <> '[]'::jsonb or v -> 'trims' <> '[]'::jsonb or v -> 'prices' <> '[]'::jsonb then
     raise exception 'CRITICAL: a draft car shows on the public showroom: %', v;
@@ -80,7 +80,7 @@ begin
     raise exception 'CRITICAL: % sees an imported car', who;
   end if;
   foreach t in array array['public.trims', 'public.trim_prices', 'public.option_assignments', 'public.option_prices',
-                           'public.configurator_configs', 'public.legacy_ids', 'public.price_history'] loop
+                           'public.configurator_configs', 'public.legacy_ids', 'public.price_history', 'public.configurator_cars'] loop
     if test_helpers.visible(t) > 0 then
       raise exception 'CRITICAL: % sees imported rows of %', who, t;
     end if;
@@ -106,9 +106,9 @@ do $$ begin raise notice 'PASS: anon, a signed-in user and another brand see no 
 do $$
 declare refused boolean := false;
 begin
-  if (select count(*) from public.legacy_ids where system = 'nmesis' and kind = 'model') <> 5
-     or (select count(*) from public.legacy_ids where system = 'nmesis' and kind = 'cdn_prefix') <> 5 then
-    raise exception 'FAIL: every car needs one model key and one frames key';
+  if (select count(*) from public.legacy_ids where system = 'nmesis' and kind = 'model') <> 6
+     or (select count(*) from public.legacy_ids where system = 'nmesis' and kind = 'cdn_prefix') <> 7 then
+    raise exception 'FAIL: every car needs one model key, and a frames key for each side';
   end if;
   if not exists (
     select 1 from public.legacy_ids c

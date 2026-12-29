@@ -31,7 +31,6 @@ const Car = z.object({
   order_index: z.number(),
   publish_state: publishState,
   sale_status: z.enum(["on_sale", "coming_soon"]),
-  in_configurator: z.boolean(),
 });
 
 const PriceFrom = z.object({ market_code: text, currency: text, amount: z.number() });
@@ -151,6 +150,12 @@ export const CarAnswer = Car.extend({
 });
 export type CarAnswer = z.output<typeof CarAnswer>;
 
+/** A car as today's configurator has it, a row for each market side, the main one first. */
+const CarLinks = z.array(
+  z.object({ model_id: text, market_code: maybe, brand_name: text, model_name: text }),
+);
+export type CarLink = z.output<typeof CarLinks>[number];
+
 /** missing: the database doesn't have the function yet. not_found: no such car. */
 export type ReadFailure = { kind: "missing" | "refused" | "failed" | "not_found" };
 export type Read<T> = { kind: "ok"; data: T } | ReadFailure;
@@ -215,5 +220,24 @@ export async function readCar(
     return settle("car", CarAnswer, answer, log);
   } catch (err) {
     return threw("car", err, log);
+  }
+}
+
+/** Where the cars are in today's configurator: all of them, or one. Without an answer, no links. */
+export async function readLinks(
+  supabase: SupabaseClient,
+  id: string | null,
+  log: Logger,
+): Promise<CarLink[]> {
+  try {
+    const answer = await supabase
+      .rpc("admin_catalogue_links", id ? { p_model_id: id } : {})
+      .retry(false)
+      .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
+    const read = settle("links", CarLinks, answer, log);
+    return read.kind === "ok" ? read.data : [];
+  } catch (err) {
+    threw("links", err, log);
+    return [];
   }
 }

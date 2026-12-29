@@ -2,6 +2,7 @@ import { Button, Tabs } from "@autoverse/ui";
 import Link from "next/link";
 import { CELL, HEAD, NUMBER } from "../analytics/parts";
 import { Badge } from "../leads/badge";
+import type { ConfiguratorLink } from "./configurator";
 import { carsCopy as copy } from "./copy";
 import { CAR_TABS, carsHref, type CarTab } from "./query";
 import {
@@ -24,7 +25,7 @@ export interface CarViewProps {
   car: CarAnswer;
   tab: CarTab;
   brand: string | null;
-  configurator: string | null;
+  configurator: readonly ConfiguratorLink[];
 }
 
 export function CarView({ car, tab, brand, configurator }: CarViewProps) {
@@ -41,17 +42,21 @@ export function CarView({ car, tab, brand, configurator }: CarViewProps) {
         <h2 className="text-lg font-semibold break-words">{car.name_en}</h2>
         <span className="text-admin-ink-muted text-dense">{car.brand_name}</span>
         <CarBadges car={car} />
-        {configurator ? (
-          <Button asChild variant="secondary" className="min-h-11 sm:ms-auto">
-            <a
-              href={configurator}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={copy.openOf(car.name_en)}
-            >
-              {copy.open}
-            </a>
-          </Button>
+        {configurator.length > 0 ? (
+          <div className="flex flex-wrap gap-2 sm:ms-auto">
+            {configurator.map((l) => (
+              <Button key={l.href} asChild variant="secondary" className="min-h-11">
+                <a
+                  href={l.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={copy.openOf(car.name_en, l.market)}
+                >
+                  {copy.openIn(l.market)}
+                </a>
+              </Button>
+            ))}
+          </div>
         ) : null}
       </div>
       <p className="text-admin-ink-muted text-dense">{copy.viewOnly}</p>

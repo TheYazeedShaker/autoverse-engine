@@ -48,7 +48,7 @@
     "colorId": "Jet"
   },
   "ui": {
-    "showPrice": false
+    "showPrice": true
   },
   "interactions": []
 }

@@ -1,13 +1,13 @@
 // @ts-check
 /** @typedef {import("./plan.mjs").Plan} Plan */
 
-/** @param {Plan} plan */
+/** @param {Pick<Plan, "inserts" | "updates">} plan */
 export const isEmpty = (plan) =>
   [plan.inserts, plan.updates].every((t) => Object.values(t).every((rows) => rows.length === 0));
 
-/** The diff report, for the owner to read. It names brands and prices: keep it out of any repository. @param {Plan} plan */
-export function formatReport(plan) {
-  const { counts, needsOwner, unmapped, disagreements, changes, kept, notes } = plan.report;
+/** The diff report as text. It names brands and prices: keep it out of any repository. @param {import("./plan.mjs").Report} report */
+export function formatReport(report) {
+  const { counts, needsOwner, unmapped, disagreements, changes, kept, notes } = report;
   const rows = Object.entries(counts).map(([kind, c]) => [
     kind,
     ...[
@@ -36,6 +36,5 @@ export function formatReport(plan) {
     section("Changed since the last import", changes),
     section("Kept as it is in the Engine", kept),
     section("Good to know", notes),
-    isEmpty(plan) ? "\nNothing to import: the Engine already matches today's data.\n" : "",
   ].join("");
 }

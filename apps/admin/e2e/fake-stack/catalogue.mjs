@@ -212,7 +212,12 @@ const cars = () => [
     },
   }),
   car(3, "Lumora", 1, "Orin Hybrid", { sale_status: "coming_soon", markets: MARKETS }),
-  car(4, "Lumora", 2, "Orin Electric", { publish_state: "ready", in_configurator: false }),
+  car(4, "Lumora", 2, "Orin Electric", {
+    publish_state: "ready",
+    in_configurator: false,
+    markets: MARKETS,
+    trims: [trim(61, "One", "One")],
+  }),
 ];
 
 const LIST_ONLY =
@@ -240,7 +245,27 @@ const refusal = (status, code, message) => ({
   body: { code, message, details: null, hint: null },
 });
 
-export const CATALOGUE_READS = ["admin_catalogue_cars", "admin_catalogue_car"];
+/** Where each car is in today's configurator. Vela 3 is sold in two markets, under two brands there. */
+const LINKS = [
+  [1, "QX", "Kestrane", "K 9"],
+  [2, "QX", "Lumora", "Vela 3"],
+  [2, "QY", "Lumora qy", "Vela_3"],
+  [3, null, "Lumora", "Orin Hybrid"],
+].map(([n, market_code, brand_name, model_name]) => ({
+  model_id: id(n),
+  market_code,
+  is_main: brand_name !== "Lumora qy",
+  brand_key: brand_name.toLowerCase().replace(" ", "-"),
+  model_key: `car-${n}`,
+  brand_name,
+  model_name,
+}));
+
+export const CATALOGUE_READS = [
+  "admin_catalogue_cars",
+  "admin_catalogue_car",
+  "admin_catalogue_links",
+];
 
 /** One call's answer. `role`: the caller's staff role when it may read the area, else null. */
 export function answerCatalogue(mode, name, args, role) {
@@ -248,6 +273,10 @@ export function answerCatalogue(mode, name, args, role) {
   if (!role) return refusal(403, "42501", "not allowed");
   if (mode === "down") return refusal(500, "XX000", "down");
   const all = mode === "empty" ? [] : cars();
+  if (name === "admin_catalogue_links") {
+    const links = LINKS.filter((l) => !args.p_model_id || l.model_id === args.p_model_id);
+    return { status: 200, body: mode === "empty" ? [] : links };
+  }
   if (name === "admin_catalogue_cars") {
     return { status: 200, body: { cars: all.map(listed) } };
   }

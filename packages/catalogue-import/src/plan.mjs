@@ -5,7 +5,12 @@
 //   - it adds rows and updates rows it added itself. It never deletes, and never touches a row made
 //     in the Engine, a published car or a deleted one;
 //   - everything it adds is draft, and a market it adds is not live;
-//   - what it can't place is listed, never guessed.
+//   - a price the configurator hides is never read, and 0 is never a price;
+//   - what it can't place is listed, never guessed;
+//   - a brand the configurator holds twice, once for each market (partOf in the answers), is one brand
+//     here, and a car both hold is one car with a price in each market. The tables have no place for a
+//     difference between the two sides, so the first side's facts are used, every difference is listed,
+//     and the second side stays whole in public.configurator_cars.
 import { canonical, isSlug, looseKey, stableId, toSlug } from "./ids.mjs";
 
 /**
@@ -14,14 +19,16 @@ import { canonical, isSlug, looseKey, stableId, toSlug } from "./ids.mjs";
  * @typedef {import("./sources.mjs").AnswersFile} AnswersFile
  * @typedef {import("./snapshot.mjs").Snapshot} Snapshot
  * @typedef {Record<string, unknown> & { id: string }} Row
- * @typedef {"brands" | "brand_markets" | "models" | "trims" | "vocabulary_registry" | "option_assignments" | "trim_prices" | "option_prices" | "configurator_configs" | "legacy_ids"} Table
+ * @typedef {"brands" | "brand_markets" | "models" | "trims" | "vocabulary_registry" | "option_assignments" | "trim_prices" | "option_prices" | "configurator_configs" | "configurator_cars" | "legacy_ids"} Table
  * @typedef {{ found: number, added: number, changed: number, same: number }} Count
- * @typedef {"brands" | "models" | "trims" | "colours" | "interiors" | "trim prices" | "option prices" | "markets" | "settings documents" | "crosswalk keys"} Kind
+ * @typedef {"brands" | "models" | "trims" | "colours" | "interiors" | "trim prices" | "option prices" | "markets" | "settings documents" | "configurator cars" | "crosswalk keys"} Kind
  * @typedef {{ counts: Record<Kind, Count>, unmapped: string[], disagreements: string[], needsOwner: string[], changes: string[], kept: string[], notes: string[] }} Report
  * @typedef {{ inserts: Record<Table, Row[]>, updates: Record<Table, Row[]>, report: Report }} Plan
  * @typedef {{ row: Row, before: Row | undefined, legacyKey: string }} StagedTrim
  * @typedef {{ row: Row & { vocabulary_id: string, kind: string }, legacyKey: string, label: string, swatch: string, trimIds: string[] }} StagedOption
- * @typedef {{ label: string, brandId: string, brandKey: string, modelKey: string, modelId: string, row: Row, before: Row | undefined, open: boolean, trims: StagedTrim[], options: StagedOption[], prices: Map<string, { trim: StagedTrim, market: string, configurator?: number, showroom?: number }> }} StagedCar
+ * @typedef {import("./sources.mjs").SourceBrand} SourceBrand
+ * @typedef {{ brand: SourceBrand, brandKey: string, brandId: string, market: string | null, unpriced: number, hidden: number }} Side
+ * @typedef {{ label: string, source: Car | null, brandId: string, brandKey: string, modelKey: string, modelId: string, row: Row, before: Row | undefined, open: boolean, trims: StagedTrim[], options: StagedOption[], prices: Map<string, { trim: StagedTrim, market: string, configurator?: number, showroom?: number }> }} StagedCar
  */
 
 /** Order matters: a row is written after the rows it points at. */
@@ -35,6 +42,7 @@ export const TABLES = /** @type {const} */ ([
   "trim_prices",
   "option_prices",
   "configurator_configs",
+  "configurator_cars",
   "legacy_ids",
 ]);
 
@@ -70,6 +78,12 @@ const OPTION_KINDS = /** @type {const} */ ([
 
 const MAX_DOCUMENT_BYTES = 1_000_000;
 const MAX_PRICE = 9_999_999_999.99;
+
+/** Whether the database can hold it: at most 1 MB, and no NUL. @param {unknown} document */
+function fitsDocument(document) {
+  const text = JSON.stringify(document);
+  return new TextEncoder().encode(text).length <= MAX_DOCUMENT_BYTES && !text.includes("\\u0000");
+}
 
 /**
  * "1,234,000" as a number; null when there is no price; undefined when it can't be read.
@@ -117,6 +131,7 @@ export function planImport(files, db, answers) {
       "option prices": zero(),
       markets: zero(),
       "settings documents": zero(),
+      "configurator cars": zero(),
       "crosswalk keys": zero(),
     },
     unmapped: [],
@@ -156,6 +171,10 @@ export function planImport(files, db, answers) {
     c.changed += 1;
     updates[table].push(/** @type {Row} */ ({ ...before, ...row }));
     for (const f of changed) {
+      if (f === "document") {
+        changes.push(`${label}: its settings changed`);
+        continue;
+      }
       changes.push(
         `${label}: ${f} ${JSON.stringify(before[f] ?? null)} -> ${JSON.stringify(row[f] ?? null)}`,
       );
@@ -231,8 +250,17 @@ export function planImport(files, db, answers) {
   /** @type {Map<string, string>} */
   const brandIds = new Map();
 
-  for (const brand of files.brands) {
+  /** The brand this one is a market of, by the answers. @param {string} key */
+  const partOf = (key) => answers.brands[key]?.partOf;
+  // The brands first, then their other markets.
+  const ordered = [...files.brands].sort((a, b) => Number(!!partOf(a.id)) - Number(!!partOf(b.id)));
+  for (const brand of ordered) {
     report.counts.brands.found += 1;
+    const parent = partOf(brand.id);
+    if (parent !== undefined) {
+      otherMarket(brand, parent);
+      continue;
+    }
     const id = stableId("brand", brand.id);
     const linked = crosswalk.get(legacyKey("nmesis", "brand", "", brand.id));
     const before = db.brands.find((b) => (linked ? b.id === linked.brand_id : b.slug === brand.id));
@@ -301,113 +329,17 @@ export function planImport(files, db, answers) {
       }
     }
 
-    let unpriced = 0;
-    brand.models.forEach((model, index) => {
-      const label = `${brand.id}/${model.id}`;
-      report.counts.models.found += 1;
-      const mid = stableId("model", brand.id, model.id);
-      const mlink = crosswalk.get(legacyKey("nmesis", "model", brandId, model.id));
-      const was = db.models.find((m) =>
-        mlink ? m.id === mlink.model_id : m.brand_id === brandId && m.slug === model.id,
-      );
-      const modelId = was?.id ?? mid;
-      link("nmesis", "model", model.id, { brand_id: brandId, model_id: modelId }, label);
-
-      // The prefix the server signs and serves frames under. The key is stored as it is today.
-      let base = model.carBaseUrl ?? null;
-      if (base && isAssetBase(base)) {
-        const prefix = decodeURI(new URL(base).pathname).replace(/^\/+/, "");
-        if (prefix)
-          link(
-            "nmesis",
-            "cdn_prefix",
-            prefix,
-            { brand_id: brandId, model_id: modelId },
-            `${label}, its frames folder`,
-          );
-      } else {
-        unmapped.push(
-          `${label}: ${base ? "its frames address can't be stored as it is written" : "it has no frames address"}`,
-        );
-        base = null;
-      }
-
-      const stop = was?.deleted_at
-        ? "the car is deleted in the Engine"
-        : was && was.publish_state !== "draft"
-          ? `the car is ${was.publish_state} in the Engine`
-          : was && was.id !== mid
-            ? "the car was made in the Engine"
-            : undefined;
-      if (stop) {
-        report.counts.models.same += 1;
-        kept.push(`${label}: ${stop}, so it is linked and nothing on it is changed`);
-      }
-      const nameAr = said?.models[model.id]?.nameAr;
-      // English stands in for a missing Arabic name (the column can't be empty). A name someone has
-      // since written in the Engine is kept.
-      const standIn = !was || was.name_ar === was.name_en;
-      /** @type {StagedCar} */
-      const car = {
-        label,
-        brandId,
-        brandKey: brand.id,
-        modelKey: model.id,
-        modelId,
-        before: was,
-        open: !stop,
-        row: {
-          id: modelId,
-          brand_id: brandId,
-          slug: was?.slug ?? model.id,
-          name_en: model.name,
-          name_ar: nameAr ?? (standIn ? model.name : was.name_ar),
-          order_index: index,
-          asset_base_path: base,
-          sale_status: was?.sale_status ?? "on_sale",
-          enhanced_url: was?.enhanced_url ?? null,
-          publish_state: "draft",
-        },
-        trims: [],
-        options: [],
-        prices: new Map(),
-      };
-      cars.set(label, car);
-      if (stop) return;
-      if (car.row.name_ar === car.row.name_en) {
-        needsOwner.push(`${label}: no Arabic name in today's data; the English one stands in`);
-      }
-      if (!model.car) {
-        unmapped.push(
-          `${label}: ${model.problem ?? "its config can't be read"}, so only its name is imported`,
-        );
-        return;
-      }
-      stageTrims(car, model.car);
-      stageOptions(car, model.car);
-      stageDocument(car, model.car);
-      for (const g of model.car.grades ?? []) {
-        const trim = car.trims.find((t) => t.legacyKey === g.id);
-        if (!trim) continue;
-        const amount = readPrice(g.price);
-        if (amount === null) continue;
-        report.counts["trim prices"].found += 1;
-        if (amount === undefined) {
-          unmapped.push(
-            `${label}, trim ${g.id}: the price ${JSON.stringify(g.price)} can't be read as an amount`,
-          );
-        } else if (!priced || market === undefined) {
-          unpriced += 1;
-        } else {
-          car.prices.set(`${trim.row.id}|${market}`, { trim, market, configurator: amount });
-        }
-      }
-    });
-    if (unpriced > 0) {
-      needsOwner.push(
-        `${brand.id}: ${unpriced} prices have no market or currency in today's data, so they are not imported. Say which market they are for (configuratorMarket)`,
-      );
-    }
+    /** @type {Side} */
+    const side = {
+      brand,
+      brandKey: brand.id,
+      brandId,
+      market: priced ? market : null,
+      unpriced: 0,
+      hidden: 0,
+    };
+    brand.models.forEach((model, index) => stageCar(side, model, index));
+    sayPrices(side);
   }
   for (const key of Object.keys(answers.brands)) {
     if (!files.brands.some((b) => b.id === key)) {
@@ -415,6 +347,334 @@ export function planImport(files, db, answers) {
         `${key}: the answers file names this brand, but today's data has no such brand`,
       );
     }
+  }
+
+  /**
+   * One of today's cars, as a car of its own.
+   * @param {Side} side @param {SourceBrand["models"][number]} model @param {number} index
+   */
+  function stageCar(side, model, index) {
+    const { brand, brandKey, brandId, market } = side;
+    const label = `${brand.id}/${model.id}`;
+    report.counts.models.found += 1;
+    const mid = stableId("model", brandKey, model.id);
+    const mlink = crosswalk.get(legacyKey("nmesis", "model", brandId, model.id));
+    const was = db.models.find((m) =>
+      mlink ? m.id === mlink.model_id : m.brand_id === brandId && m.slug === model.id,
+    );
+    const modelId = was?.id ?? mid;
+    link("nmesis", "model", model.id, { brand_id: brandId, model_id: modelId }, label);
+
+    const base = framesFolder(model, brandId, modelId, label);
+    keepSide(side, model, modelId, base, true, null);
+
+    const stop = was?.deleted_at
+      ? "the car is deleted in the Engine"
+      : was && was.publish_state !== "draft"
+        ? `the car is ${was.publish_state} in the Engine`
+        : was && was.id !== mid
+          ? "the car was made in the Engine"
+          : undefined;
+    if (stop) {
+      report.counts.models.same += 1;
+      kept.push(`${label}: ${stop}, so it is linked and nothing on it is changed`);
+    }
+    const nameAr = answers.brands[brandKey]?.models[model.id]?.nameAr;
+    // English stands in for a missing Arabic name (the column can't be empty). A name someone has
+    // since written in the Engine is kept.
+    const standIn = !was || was.name_ar === was.name_en;
+    /** @type {StagedCar} */
+    const car = {
+      label,
+      brandId,
+      brandKey,
+      modelKey: model.id,
+      modelId,
+      source: model.car,
+      before: was,
+      open: !stop,
+      row: {
+        id: modelId,
+        brand_id: brandId,
+        slug: was?.slug ?? model.id,
+        name_en: model.name,
+        name_ar: nameAr ?? (standIn ? model.name : was.name_ar),
+        order_index: index,
+        asset_base_path: base,
+        sale_status: was?.sale_status ?? "on_sale",
+        enhanced_url: was?.enhanced_url ?? null,
+        publish_state: "draft",
+      },
+      trims: [],
+      options: [],
+      prices: new Map(),
+    };
+    cars.set(`${brandKey}/${model.id}`, car);
+    if (stop) return;
+    if (car.row.name_ar === car.row.name_en) {
+      needsOwner.push(`${label}: no Arabic name in today's data; the English one stands in`);
+    }
+    if (!model.car) {
+      unmapped.push(
+        `${label}: ${model.problem ?? "its config can't be read"}, so only its name is imported`,
+      );
+      return;
+    }
+    stageTrims(car, model.car);
+    stageOptions(car, model.car);
+    stageDocument(car, model.car);
+    for (const g of model.car.grades ?? []) {
+      const trim = car.trims.find((t) => t.legacyKey === g.id);
+      if (trim) stagePrice(side, car, trim, model.car, g.price, `${label}, trim ${g.id}`);
+    }
+  }
+
+  /** The prefix the server signs and serves frames under. The key is stored as it is today. @param {SourceBrand["models"][number]} model @param {string} brandId @param {string} modelId @param {string} label */
+  function framesFolder(model, brandId, modelId, label) {
+    const base = model.carBaseUrl ?? null;
+    if (!base || !isAssetBase(base)) {
+      unmapped.push(
+        `${label}: ${base ? "its frames address can't be stored as it is written" : "it has no frames address"}`,
+      );
+      return null;
+    }
+    const prefix = decodeURI(new URL(base).pathname).replace(/^\/+/, "");
+    const to = { brand_id: brandId, model_id: modelId };
+    if (prefix) link("nmesis", "cdn_prefix", prefix, to, `${label}, its frames folder`);
+    return base;
+  }
+
+  /**
+   * The car as it is in today's configurator: its ids, names (its live address is made from them),
+   * market and frames folder, and for a second side its whole settings document.
+   * @param {Side} side @param {SourceBrand["models"][number]} model @param {string} modelId
+   * @param {string | null} frames @param {boolean} main @param {Car | null} document
+   */
+  function keepSide(side, model, modelId, frames, main, document) {
+    report.counts["configurator cars"].found += 1;
+    const { brand } = side;
+    const label = `${brand.id}/${model.id}`;
+    const before = db.configuratorCars.find(
+      (c) => c.brand_key === brand.id && c.model_key === model.id,
+    );
+    if (before && (before.model_id !== modelId || before.is_main !== main)) {
+      unmapped.push(`${label}: it is already kept as another car's side, left as it is`);
+      return;
+    }
+    const row = {
+      id: before?.id ?? stableId("configurator-car", brand.id, model.id),
+      brand_id: side.brandId,
+      model_id: modelId,
+      brand_key: brand.id,
+      model_key: model.id,
+      market_code: side.market,
+      is_main: main,
+      brand_name: brand.name,
+      model_name: model.name,
+      frames_url: frames,
+      document,
+    };
+    put("configurator_cars", "configurator cars", `${label}, in the configurator`, row, before, [
+      "market_code",
+      "brand_name",
+      "model_name",
+      "frames_url",
+      "document",
+    ]);
+  }
+
+  /**
+   * A trim's price in the configurator. A car that hides its prices (ui.showPrice is false) has a filler
+   * there that no visitor sees: it is counted, never read, and never compared with the showroom's.
+   * @param {Side} side @param {StagedCar} car @param {StagedTrim} trim @param {Car} source
+   * @param {string | number | null | undefined} price @param {string} label
+   */
+  function stagePrice(side, car, trim, source, price, label) {
+    const amount = readPrice(price);
+    if (amount === null) return;
+    report.counts["trim prices"].found += 1;
+    if (source.ui?.showPrice === false) {
+      side.hidden += 1;
+      return;
+    }
+    if (amount === undefined) {
+      unmapped.push(`${label}: the price ${JSON.stringify(price)} can't be read as an amount`);
+      return;
+    }
+    const { market } = side;
+    if (market === null) {
+      side.unpriced += 1;
+      return;
+    }
+    // The same figure in two currencies is one price copied, not two prices.
+    const currency = currencies.get(`${car.brandId}|${market}`);
+    const copied = [...car.prices.values()].find(
+      (p) =>
+        p.trim === trim &&
+        p.configurator === amount &&
+        currencies.get(`${car.brandId}|${p.market}`) !== currency,
+    );
+    if (copied) {
+      needsOwner.push(
+        `${label}: ${amount} is its price in ${market} (${currency}) and in ${copied.market} (${currencies.get(`${car.brandId}|${copied.market}`)}). It looks copied, so the ${market} one is not imported. Correct it in today's admin`,
+      );
+      return;
+    }
+    car.prices.set(`${trim.row.id}|${market}`, { trim, market, configurator: amount });
+  }
+
+  /** @param {Side} side */
+  function sayPrices({ brand, unpriced, hidden }) {
+    if (hidden > 0) {
+      notes.push(
+        `${brand.id}: ${hidden} ${hidden === 1 ? "price is" : "prices are"} hidden in the configurator, so ${hidden === 1 ? "it was" : "they were"} not brought in`,
+      );
+    }
+    if (unpriced === 0) return;
+    needsOwner.push(
+      `${brand.id}: ${unpriced} prices have no market or currency in today's data, so they are not imported. Say which market they are for (configuratorMarket)`,
+    );
+  }
+
+  /**
+   * A brand of today that is another brand's market.
+   * @param {SourceBrand} brand @param {string} parent
+   */
+  function otherMarket(brand, parent) {
+    const brandId = brandIds.get(parent);
+    const linked = crosswalk.get(legacyKey("nmesis", "brand", "", brand.id));
+    if (brandId === undefined || partOf(parent) || (linked && linked.brand_id !== brandId)) {
+      needsOwner.push(
+        `${brand.id}: it can't be made part of ${parent}${linked ? ", because it is already a brand of its own in the Engine" : ": there is no such brand to join"}. It and its cars are not imported`,
+      );
+      return;
+    }
+    report.counts.brands.same += 1;
+    notes.push(
+      `${brand.id} ("${brand.name}") is ${parent} in another market: one brand, both keys`,
+    );
+    brandIds.set(brand.id, brandId);
+    link("nmesis", "brand", brand.id, { brand_id: brandId }, brand.id);
+    const said = answers.brands[brand.id];
+    const market = said?.configuratorMarket;
+    if ((said?.markets.length ?? 0) > 0 || Object.keys(said?.models ?? {}).length > 0) {
+      needsOwner.push(
+        `${brand.id}: write its markets and cars under ${parent} in the answers file`,
+      );
+    }
+    const known = market !== undefined && currencies.has(`${brandId}|${market}`);
+    if (!known) {
+      needsOwner.push(
+        `${brand.id}: say which of ${parent}'s markets it is (configuratorMarket, and the market under ${parent}'s "markets")`,
+      );
+    }
+    /** @type {Side} */
+    const side = {
+      brand,
+      brandKey: parent,
+      brandId,
+      market: known ? market : null,
+      unpriced: 0,
+      hidden: 0,
+    };
+    let index = files.brands.find((b) => b.id === parent)?.models.length ?? 0;
+    for (const model of brand.models) {
+      const car = cars.get(`${parent}/${model.id}`);
+      if (!car) stageCar(side, model, index++);
+      else if (looseKey(model.name) !== looseKey(String(car.row.name_en))) {
+        report.counts.models.found += 1;
+        needsOwner.push(
+          `${brand.id}/${model.id} ("${model.name}") and ${car.label} ("${car.row.name_en}") share an id but not a name. Not joined, and not imported`,
+        );
+      } else joinCar(side, model, car);
+    }
+    sayPrices(side);
+  }
+
+  /**
+   * The same car in another market. The first side's facts stay; every difference is listed.
+   * @param {Side} side @param {SourceBrand["models"][number]} model @param {StagedCar} car
+   */
+  function joinCar(side, model, car) {
+    report.counts.models.found += 1;
+    report.counts.models.same += 1;
+    const label = `${side.brand.id}/${model.id}`;
+    /** @param {string} what */
+    const differs = (what) =>
+      disagreements.push(
+        `${car.label} and ${label}, ${what}. ${car.label}'s is used, ${label}'s kept beside it`,
+      );
+    const source = model.car;
+    const kept = source && fitsDocument(source) ? source : null;
+    keepSide(
+      side,
+      model,
+      car.modelId,
+      framesFolder(model, car.brandId, car.modelId, label),
+      false,
+      kept,
+    );
+    if (!car.open) return; // published, deleted or the Engine's own: nothing else is worked out
+    if (model.name !== car.row.name_en) differs(`name: "${car.row.name_en}", "${model.name}"`);
+    if (!source || !car.source) {
+      unmapped.push(
+        `${label}: ${model.problem ?? `${car.label}'s config can't be read`}, so the two can't be compared`,
+      );
+      return;
+    }
+    if (!kept)
+      unmapped.push(`${label}: its settings document can't be stored, so only its names are kept`);
+
+    const first = car.source;
+    for (const g of source.grades ?? []) {
+      const trim = car.trims.find((t) => t.legacyKey === g.id);
+      const at = `trim ${g.id}`;
+      if (!trim) {
+        differs(`${at}: only ${label} has it`);
+        if (readPrice(g.price) !== null) {
+          report.counts["trim prices"].found += 1;
+          unmapped.push(`${label}, ${at}: its price waits, because the car has no such trim`);
+        }
+        continue;
+      }
+      if (g.label !== trim.row.name_en) differs(`${at}, name: "${trim.row.name_en}", "${g.label}"`);
+      if (car.open) stagePrice(side, car, trim, source, g.price, `${label}, ${at}`);
+    }
+    for (const t of first.grades ?? []) {
+      if (!(source.grades ?? []).some((g) => g.id === t.id))
+        differs(`trim ${t.id}: only ${car.label} has it`);
+    }
+    for (const k of OPTION_KINDS) {
+      const mine = first[k.list] ?? [];
+      const theirs = source[k.list] ?? [];
+      for (const o of theirs) {
+        const at = `${k.legacy} ${o.id}`;
+        const same = mine.find((x) => x.id === o.id);
+        if (!same) {
+          differs(`${at}: only ${label} has it`);
+          continue;
+        }
+        if (same.label !== o.label) differs(`${at}, name: "${same.label}", "${o.label}"`);
+        const [a, b] = [swatchOf(same.hex), swatchOf(o.hex)].map((x) => x.join(",").toLowerCase());
+        if (a !== b) differs(`${at}, swatch: ${a || "none"}, ${b || "none"}`);
+        /** @param {Car} c */
+        const on = (c) =>
+          (c.grades ?? []).filter((g) => !g[k.ids] || g[k.ids]?.includes(o.id)).map((g) => g.id);
+        if (on(first).join() !== on(source).join())
+          differs(
+            `${at}, offered on: ${on(first).join(", ") || "no trim"}; ${on(source).join(", ") || "no trim"}`,
+          );
+      }
+      for (const o of mine) {
+        if (!theirs.some((x) => x.id === o.id))
+          differs(`${k.legacy} ${o.id}: only ${car.label} has it`);
+      }
+    }
+    const compared = new Set(["colors", "interiors", "grades"]);
+    const settings = [...new Set([...Object.keys(first), ...Object.keys(source)])]
+      .filter((key) => !compared.has(key) && canonical(first[key]) !== canonical(source[key]))
+      .sort();
+    if (settings.length > 0) differs(`settings that differ: ${settings.join(", ")}`);
   }
 
   /** @param {StagedCar} car @param {Car} source */
@@ -538,8 +798,7 @@ export function planImport(files, db, answers) {
   function stageDocument(car, source) {
     const c = report.counts["settings documents"];
     c.found += 1;
-    const text = JSON.stringify(source);
-    if (Buffer.byteLength(text) > MAX_DOCUMENT_BYTES || text.includes("\\u0000")) {
+    if (!fitsDocument(source)) {
       unmapped.push(
         `${car.label}: its settings document is too large, or holds a character the database refuses`,
       );
@@ -681,6 +940,13 @@ export function planImport(files, db, answers) {
 
     for (const p of from.prices.filter((x) => x.model_id === key && x.option_id === null)) {
       const hit = trims.get(p.trim_id);
+      if (p.amount === 0) {
+        report.counts["trim prices"].found += 1;
+        unmapped.push(
+          `${name}, trim ${p.trim_id}: its ${p.market_code} price is 0, which is no price`,
+        );
+        continue;
+      }
       // A price both sources hold is one price.
       if (!hit?.car.prices.has(`${hit.trim.row.id}|${p.market_code}`)) {
         report.counts["trim prices"].found += 1;
@@ -779,7 +1045,9 @@ export function planImport(files, db, answers) {
           const here = prices.filter((p) => p.market_code === market);
           const amounts = new Set(here.map((p) => p.amount));
           const [amount] = amounts;
-          if (amount === undefined || amounts.size > 1 || here.length < rules.length) {
+          if (amounts.has(0)) {
+            unmapped.push(`${at}: its ${market} price is 0, which is no price`);
+          } else if (amount === undefined || amounts.size > 1 || here.length < rules.length) {
             unmapped.push(
               `${at}: its ${market} price differs from trim to trim. The Engine holds one price for the whole car`,
             );
@@ -811,6 +1079,8 @@ export function planImport(files, db, answers) {
   }
 
   // ----- write it all down -----
+  /** brand | market | source -> how many trim prices. @type {Map<string, number>} */
+  const priceSources = new Map();
   for (const car of cars.values()) {
     if (!car.open) continue;
     put("models", "models", car.label, car.row, car.before, [
@@ -879,6 +1149,9 @@ export function planImport(files, db, answers) {
         );
       }
       if (amount === undefined) continue;
+      const source = amount === p.configurator ? "the configurator" : "the showroom";
+      const kind = `${car.brandKey}|${p.market}|${source}`;
+      priceSources.set(kind, (priceSources.get(kind) ?? 0) + 1);
       const before = db.trimPrices.find(
         (x) => x.trim_id === p.trim.row.id && x.market_code === p.market,
       );
@@ -939,6 +1212,11 @@ export function planImport(files, db, answers) {
     );
   }
 
+  for (const [kind, n] of priceSources) {
+    const [brand, market, source] = kind.split("|");
+    notes.push(`${brand}: ${n} trim ${n === 1 ? "price" : "prices"} in ${market}, from ${source}`);
+  }
+
   // ----- what is left over -----
   for (const l of db.legacyIds) {
     if (l.system !== "nmesis" || seen.has(legacyKey(l.system, l.kind, scopeOf(l), l.legacy_key)))
@@ -962,9 +1240,9 @@ export function planImport(files, db, answers) {
       `${files.allowedSites} allowed and ${files.blockedSites} blocked websites: today's lists are for every brand at once, the Engine's are per brand. Not imported`,
     );
   }
-  if (db.showroomStock)
+  if (db.showroom?.stock)
     notes.push(
-      `${db.showroomStock} stock rows in the showroom are demo numbers and are not imported (data.md 5.1)`,
+      `${db.showroom.stock} stock rows in the showroom are demo numbers and are not imported (data.md 5.1)`,
     );
 
   return { inserts, updates, report };
