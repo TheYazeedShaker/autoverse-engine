@@ -161,6 +161,16 @@ export const isDue = (c: ContractDates, today: string) => {
 
 const datesOf = (r: ClientRow): ContractDates => ({ ...r, status: r.subscription_status });
 
+/** The list's own filters (`?show=…`), which the Overview's lines count and open. */
+export const SHOWS = {
+  "open-trial": (r: ClientRow, _today: string) =>
+    r.subscription_status === "trial" && !r.trial_ends_on,
+  ending: (r: ClientRow, today: string) => isDue(datesOf(r), today),
+} as const;
+export type Show = keyof typeof SHOWS;
+export const parseShow = (value: unknown): Show | null =>
+  value === "open-trial" || value === "ending" ? value : null;
+
 /** Contracts ending soon first, the nearest (or longest past) on top; then everyone by name. */
 export function byWhatEndsFirst<T extends { row: ClientRow }>(
   rows: readonly T[],

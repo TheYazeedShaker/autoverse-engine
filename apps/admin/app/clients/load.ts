@@ -5,8 +5,7 @@ import type { Read } from "../../lib/commercial/read";
 import { dateIn } from "../../lib/overview/figures";
 import { mayRead } from "../../lib/overview/read";
 import { openAreas } from "../../lib/shell/open-areas";
-import { parseAnalyticsQuery } from "../analytics/query";
-import { readTotals } from "../analytics/read";
+import { requestUsage } from "../analytics/request";
 import { configuratorOrigin } from "../catalogue/configurator";
 import {
   brandsOf,
@@ -16,7 +15,8 @@ import {
   type ClientBrand,
   type UsageRow,
 } from "./brands";
-import { readClient, readClients, type ClientRow } from "./read";
+import { readClient, type ClientRow } from "./read";
+import { requestClients } from "./request";
 
 // What the list of clients is made of. The clients are the page; use, users and the brands nobody is
 // linked to are asked for only when the person may read them, and a gap is a gap, never 0.
@@ -44,12 +44,11 @@ export interface ClientsData {
 
 export async function loadClients(staff: StaffMember): Promise<Read<ClientsData>> {
   const [supabase, log] = [await serverClient(), await requestLogger()];
-  const { from, to } = parseAnalyticsQuery({}, new Date());
   const [read, { map, market, linked }, usage, editor] = await Promise.all([
-    readClients(supabase, log),
+    requestClients(),
     requestCars(staff),
     openAreas(staff).then((open): Promise<UsageRow[] | null> | null =>
-      open.has("analytics") ? readTotals(supabase, log, "clients_usage", from, to) : null,
+      open.has("analytics") ? requestUsage() : null,
     ),
     mayRead(supabase, staff, "clients", log, "catalogue", "w"),
   ]);

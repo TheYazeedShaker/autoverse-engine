@@ -3,6 +3,12 @@ export const clientsCopy = {
   loading: "Loading the clients…",
   loadingOne: "Loading this client…",
   empty: "There are no clients yet.",
+  only: {
+    "open-trial": "Only trials with no end date.",
+    ending: "Only contracts and trials that end or renew within 60 days.",
+  },
+  showAll: "Show every client",
+  noneOfThem: "No client is in this list now.",
   failures: {
     missing: "Clients aren't available here yet: the database doesn't have this page's reads.",
     refused: "Your role can't read clients.",

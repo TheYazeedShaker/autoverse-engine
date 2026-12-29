@@ -1,3 +1,7 @@
+- 2026-12-29: A6, the Overview by role (G-ui), branch `feat/admin-overview-your-list`, one PR into `main`. UI only: no migration, no function, no flag.
+  - **Built:** "Your list" for the person's role, each line opening the page that lists it; "See this page as" for owners, which changes the list only; the 30-day figures and most used cars. The numbers come from the Leads, Clients, Catalogue and Analytics pages' own loaders, so they can't disagree with them.
+  - **Left out:** invoices in draft, and brochures to finish or missing: the admin has no read of them yet.
+  - **Replaced:** today's figures, which are on Analytics.
 - 2026-12-29: A9, new and older leads in one list (G-ui), branch `feat/admin-leads-one-list`, one PR into `main`. UI only: no migration, no function, no flag.
   - **Built** (`apps/admin/app/leads/`): who waits for a first call, then one list with market, brand, car, type, status and date filters; the car, brand and client are links. Phones and emails are masked as before, with the same recorded reveal. The Catalogue's and the Clients page's links to leads carry the brand.
   - **Limit:** at most 500 new and 600 older leads are read at once, and the page says so past that. No database read was needed.
