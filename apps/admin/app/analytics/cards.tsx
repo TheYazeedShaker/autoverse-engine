@@ -30,12 +30,12 @@ import {
   duration,
   fullDay,
   hourWords,
-  nameOf,
   num,
   percent,
   shortChange,
   trendInk,
   WEEKDAYS,
+  type Names,
 } from "./words";
 
 // The cards of the approved design that have figures, with the current admin's insight cards in the
@@ -86,6 +86,34 @@ export function Kpis({
       {card("used", num(now.used), change(now.used, before.used))}
       {card("time", duration(now.usedSeconds), change(now.usedSeconds, before.usedSeconds))}
     </>
+  );
+}
+
+/** Requests are counted for the brand shown; `change` is null when it can't be worked out. */
+export function TestDrivesCard({
+  count,
+  change,
+  days,
+}: {
+  /** null: they couldn't be read. */
+  count: number | null;
+  change: Change;
+  days: number;
+}) {
+  return (
+    <KpiCard
+      label={copy.kpis.testDrives.label}
+      value={count === null ? copy.missing : num(count)}
+      meta={count === null ? copy.kpis.testDrives.failed : (changeWords(change, days) ?? undefined)}
+      tone={
+        count === null || change?.kind === "down"
+          ? "error"
+          : change?.kind === "up"
+            ? "success"
+            : "neutral"
+      }
+      help={help("testDrives")}
+    />
   );
 }
 
@@ -235,6 +263,7 @@ export function GroupTable({
   before,
   comparable,
   query,
+  names,
   days,
 }: {
   by: "brand" | "model";
@@ -242,6 +271,7 @@ export function GroupTable({
   before: readonly TotalsRow[];
   comparable: boolean;
   query: AnalyticsQuery;
+  names: Names;
   /** A brand's opens per day; null when the days couldn't be read. */
   days?: (brandId: string) => readonly (number | null)[] | null;
 }) {
@@ -254,8 +284,8 @@ export function GroupTable({
   const side = "max-md:hidden";
 
   const draw = (r: GroupFigures) => {
-    const brand = nameOf(r.brandId, "brand");
-    const name = r.modelId === null ? brand : nameOf(r.modelId, "model");
+    const brand = names.brand(r.brandId);
+    const name = r.modelId === null ? brand : names.model(r.brandId, r.modelId);
     const values = spark ? days?.(r.brandId) : null;
     return (
       <tr key={`${r.brandId}/${r.modelId ?? ""}`} className="border-admin-line border-t">

@@ -5,7 +5,9 @@
 // Overview's alerts and the change log, from supabase/migrations/20261228180000_overview_reads.sql (A6),
 // and the Users page's two, from supabase/migrations/20261229110000_staff_accounts.sql (A7b), and the
 // commercial reads, from supabase/migrations/20261230100000_commercial_reads.sql (A15), whose rows are
-// typed in database.commercial-reads.types.ts.
+// typed in database.commercial-reads.types.ts, and the Analytics page's names, request counts and traffic,
+// from supabase/migrations/20261230120000_analytics_gaps.sql (A19b), and the Cars pages' two, from
+// supabase/migrations/20261231100000_catalogue_reads.sql (A12), typed in database.catalogue-reads.types.ts.
 //
 // HAND-WRITTEN, like database.types.ts, in the shape `supabase gen types typescript` writes under
 // `Database["public"]["Functions"]`: `Args` by parameter name (a parameter with a default is
@@ -16,6 +18,7 @@
 // Who may call (admin_role_matrix: any active staff member at aal2): a signed-in staff member at aal2 whose role reads the wrapper's area (D7's table).
 // Refusals are 42501 (HTTP 401/403); a bad argument is 22023 (HTTP 400).
 
+import type { CatalogueReadFunctions } from "./database.catalogue-reads.types";
 import type { CommercialReadFunctions } from "./database.commercial-reads.types";
 import type { ActivityKind, LeadFilterArgs, LeadStatus, LeadType } from "./database.types";
 
@@ -28,6 +31,8 @@ export const READ_RPC_MAX_DAYS = {
   admin_analytics_period_totals: 400,
   admin_analytics_hourly_opens: 93,
   admin_analytics_weekday_hour_opens: 93,
+  admin_analytics_lead_counts: 400,
+  admin_ops_traffic: 400,
   admin_ops_uptime: 120,
   admin_legacy_leads: 400,
   admin_audit_log: 400,
@@ -44,6 +49,9 @@ export const READ_RPC_AREA = {
   admin_analytics_period_totals: "analytics",
   admin_analytics_hourly_opens: "analytics",
   admin_analytics_weekday_hour_opens: "analytics",
+  admin_analytics_car_names: "analytics",
+  admin_analytics_lead_counts: "analytics",
+  admin_ops_traffic: "system",
   admin_ops_uptime: "system",
   admin_ops_failing_streaks: "system",
   admin_legacy_leads: "leads",
@@ -52,6 +60,8 @@ export const READ_RPC_AREA = {
   admin_catalogue_crosswalk: "catalogue",
   admin_configurator_config_versions: "catalogue",
   admin_configurator_config: "catalogue",
+  admin_catalogue_cars: "catalogue",
+  admin_catalogue_car: "catalogue",
   admin_ops_alerts: "system",
   admin_audit_log: "changes",
   admin_staff_accounts: "staff",
@@ -121,6 +131,36 @@ export const LEGACY_LEADS_MAX_OFFSET = 10000;
 
 /** Where a legacy row comes from. Only the configurator's `ops.leads` today; bookings join later. */
 export type LegacySource = "legacy-configurator";
+
+/** A car's names as the current admin holds them (admin_analytics_car_names). Null: nobody filled it in. */
+export interface CarNamesRow {
+  brand_id: string;
+  model_id: string;
+  brand_name: string | null;
+  model_name: string | null;
+  model_name_ar: string | null;
+}
+
+/** How many requests of one kind one car had (admin_analytics_lead_counts). None: no row. */
+export interface LeadCountRow {
+  source: LegacySource;
+  brand_id: string;
+  model_id: string;
+  kind: "test_drive" | "build_price";
+  requests: number;
+}
+
+/** The configurator server's traffic in one hour, or one UTC day for more than two days (admin_ops_traffic). */
+export interface TrafficRow {
+  at: string;
+  requests: number | null;
+  problems: number | null;
+  opens: number | null;
+  /** The middle request, in milliseconds. Null: not recorded. */
+  median_ms: number | null;
+  /** The slowest 1 in 20; over a day, its worst hour. */
+  slow_ms: number | null;
+}
 
 export interface BrandDailyRow {
   brand_id: string;
@@ -343,7 +383,7 @@ export interface LeadDetail extends LeadListRow {
   timeline: LeadTimelineRow[];
 }
 
-export interface DatabaseReadFunctions extends CommercialReadFunctions {
+export interface DatabaseReadFunctions extends CommercialReadFunctions, CatalogueReadFunctions {
   admin_staff_accounts: { Args: Record<never, never>; Returns: StaffAccountRow[] };
   admin_role_matrix: { Args: Record<never, never>; Returns: RoleMatrixRow[] };
   admin_ops_alerts: {
@@ -378,6 +418,17 @@ export interface DatabaseReadFunctions extends CommercialReadFunctions {
   admin_analytics_weekday_hour_opens: {
     Args: { p_from: string; p_to: string; p_brand?: string; p_model?: string };
     Returns: WeekdayHourOpensRow[];
+  };
+  admin_analytics_car_names: { Args: Record<never, never>; Returns: CarNamesRow[] };
+  admin_analytics_lead_counts: {
+    /** UTC days. */
+    Args: { p_from: string; p_to: string; p_brand?: string };
+    Returns: LeadCountRow[];
+  };
+  admin_ops_traffic: {
+    /** UTC days. By hour for one or two, by day for more. */
+    Args: { p_from: string; p_to: string };
+    Returns: TrafficRow[];
   };
   admin_ops_uptime: {
     Args: { p_from: string; p_to: string; p_brand?: string };

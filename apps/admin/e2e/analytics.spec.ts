@@ -103,6 +103,64 @@ test("the picture checks are there for operations, and never asked for a viewer"
   await expect(figures(page).getByText("9,990 of 10,000 checks, last 30 days")).toBeVisible();
 });
 
+const late = (mode: string) => control("analytics", { late: mode });
+const week = "/analytics?period=7d";
+
+test("official names, test-drive requests and page speed, once the database has them", async ({
+  page,
+}) => {
+  await signInFully(page, OPS);
+  await page.goto(week);
+  await loaded(page);
+  // Without the three functions the page is as it was before them.
+  await expect(figures(page).getByRole("term")).toHaveCount(6);
+  await expect(region(page, "Page speed")).toHaveCount(0);
+  await expect(region(page, "Brands").getByRole("link", { name: "FXA" })).toBeVisible();
+
+  await late("normal");
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(figures(page).getByRole("term")).toHaveCount(7);
+  const requests = figures(page).getByText("Test-drive requests");
+  await expect(requests.first()).toBeVisible();
+  const models = region(page, "Most used models");
+  await expect(models.getByText("Alpha One")).toBeVisible();
+  await expect(models.getByText("Alpha 02")).toBeVisible(); // no official name
+  await region(page, "Brands").getByRole("link", { name: "Fixture A" }).click();
+  await expect(page.getByText("Showing Fixture A only.")).toBeVisible();
+  // One brand's requests; the speed stays every brand's, and says so.
+  await expect(figures(page).getByText("56", { exact: true })).toBeVisible();
+  const speed = region(page, "Page speed");
+  await expect(speed.getByText(/every brand together/)).toBeVisible();
+  await expect(
+    speed.getByText(/^The middle page was fast in \d of 6 recorded days\./),
+  ).toBeVisible();
+  await speed.getByText("Show as a table").click();
+  await expect(speed.getByRole("table").getByRole("row")).toHaveCount(8);
+  await page.getByRole("link", { name: "Today" }).click();
+  await expect(speed.getByText(/recorded hours\./)).toBeVisible();
+
+  // A viewer has the names and the requests, and is never asked about the speed.
+  await page.context().clearCookies();
+  const before = (await requestLog()).length;
+  await signInFully(page, VIEWER);
+  await page.goto(week);
+  await expect(figures(page).getByRole("term")).toHaveCount(6);
+  await expect(region(page, "When they come").getByText("Busiest")).toBeVisible();
+  await expect(speed).toHaveCount(0);
+  const asked = (await requestLog()).slice(before);
+  expect(asked.some((r) => r.path.endsWith("admin_ops_traffic"))).toBe(false);
+
+  // Only those three failing leaves the rest standing.
+  await late("down");
+  await page.context().clearCookies();
+  await signInFully(page, OPS);
+  await page.goto(week);
+  await loaded(page);
+  await expect(figures(page).getByText("Couldn't be loaded")).toBeVisible();
+  await expect(page.getByText("The page speed couldn't be loaded.")).toBeVisible();
+  await expect(models.getByText("Alpha 01")).toBeVisible();
+});
+
 test("a role without the area is refused", async ({ page }) => {
   await signInFully(page, staffEmail("artist"));
   await page.goto("/analytics");
@@ -146,36 +204,42 @@ for (const [width, height] of [
     test.describe(`${width} px, ${colorScheme}`, () => {
       test.use({ viewport: { width, height }, colorScheme });
 
-      test("everything fits, targets are 44 px, axe finds nothing, nothing moves", async ({
-        page,
-      }) => {
-        await page.emulateMedia({ reducedMotion: "reduce", colorScheme });
-        await signInFully(page, OPS, "/analytics");
-        await loaded(page);
-        await expect(page.getByText("Busiest: Thursday")).toBeVisible();
-        await proof(page, `analytics-${width}-${colorScheme}`);
-        // The tables too.
-        for (const summary of await page.getByText("Show as a table").all()) await summary.click();
-        const layout = await page.evaluate(() => ({
-          overflows: document.documentElement.scrollWidth > window.innerWidth,
-          small: [
-            ...document.querySelectorAll("main button, main a, main summary, main input"),
-          ].flatMap((el) => {
-            const box = el.getBoundingClientRect();
-            const shown = box.width > 0 && box.height > 0;
-            return shown && (box.width < 44 || box.height < 44) ? [el.textContent] : [];
-          }),
-          moving: document.getAnimations().length,
-        }));
-        expect(layout).toEqual({ overflows: false, small: [], moving: 0 });
-        const { violations } = await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-          .analyze();
-        expect(
-          violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
-        ).toEqual([]);
-        await proof(page, `analytics-${width}-${colorScheme}-tables`);
-      });
+      for (const mode of ["missing", "normal"] as const)
+        test(`everything fits, targets are 44 px, axe finds nothing, nothing moves (names, requests and speed ${mode})`, async ({
+          page,
+        }) => {
+          await page.emulateMedia({ reducedMotion: "reduce", colorScheme });
+          await late(mode);
+          await signInFully(page, OPS, "/analytics");
+          await loaded(page);
+          await expect(page.getByText("Busiest: Thursday")).toBeVisible();
+          await expect(region(page, "Page speed")).toHaveCount(mode === "normal" ? 1 : 0);
+          await proof(page, `analytics-${mode}-${width}-${colorScheme}`);
+          // The tables too.
+          for (const summary of await page.getByText("Show as a table").all())
+            await summary.click();
+          const layout = await page.evaluate(() => ({
+            overflows: document.documentElement.scrollWidth > window.innerWidth,
+            small: [
+              ...document.querySelectorAll("main button, main a, main summary, main input"),
+            ].flatMap((el) => {
+              const box = el.getBoundingClientRect();
+              const shown = box.width > 0 && box.height > 0;
+              return shown && (box.width < 44 || box.height < 44) ? [el.textContent] : [];
+            }),
+            moving: document.getAnimations().length,
+          }));
+          expect(layout).toEqual({ overflows: false, small: [], moving: 0 });
+          // From the top: opening a table scrolls, and the sticky bar can half cover a button.
+          await page.evaluate(() => window.scrollTo(0, 0));
+          const { violations } = await new AxeBuilder({ page })
+            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+            .analyze();
+          expect(
+            violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
+          ).toEqual([]);
+          await proof(page, `analytics-${mode}-${width}-${colorScheme}-tables`);
+        });
     });
   }
 }

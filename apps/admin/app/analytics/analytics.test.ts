@@ -7,7 +7,7 @@ import { mayAccess, readRoleMatrix } from "../../e2e/fake-stack/role-matrix.mjs"
 import { createFakeStack, type FakeStack } from "../../e2e/fake-stack/server.mjs";
 import * as session from "../../e2e/fake-stack/session";
 import type { StaffMember } from "../../lib/auth/decide";
-import { linePath, niceTop } from "./daily-chart";
+import { linePath, niceTop } from "./lines";
 import {
   changeOf,
   daysOf,
@@ -17,12 +17,21 @@ import {
   hourGrid,
   ranked,
   rate,
+  speedPoints,
+  testDrivesOf,
   totalsOf,
   type TotalsRow,
 } from "./figures";
 import { analyticsHref, parseAnalyticsQuery, shiftDay } from "./query";
-import { readHours, readUptime, readVisits } from "./read";
-import { changeWords, cityName, duration, nameOf, percent } from "./words";
+import {
+  readCarNames,
+  readHours,
+  readLeadCounts,
+  readTraffic,
+  readUptime,
+  readVisits,
+} from "./read";
+import { changeWords, cityName, duration, nameOf, namesOf, percent, speedWords } from "./words";
 
 const NOW = new Date("2026-12-29T10:00:00Z");
 const row = (more: Partial<TotalsRow> = {}): TotalsRow => ({
@@ -218,6 +227,56 @@ describe("the words", () => {
   });
 });
 
+describe("names, test drives and speed", () => {
+  it("prefer the official name, and write the id for a car without one", () => {
+    const car = { brand_id: "fxa", model_id: "alpha-01" };
+    const names = namesOf([
+      { ...car, brand_name: null, model_name: "Alpha One" },
+      { ...car, model_id: "alpha-02", brand_name: "Fixture A", model_name: null },
+    ]);
+    expect([names.brand("fxa"), names.brand("fixture-two")]).toEqual(["Fixture A", "Fixture Two"]);
+    expect([names.model("fxa", "alpha-01"), names.model("fxa", "alpha-02")]).toEqual([
+      "Alpha One",
+      "Alpha 02",
+    ]);
+    // Another brand's model with the same id keeps its own.
+    expect(names.model("fixture-two", "alpha-01")).toBe("Alpha 01");
+    expect(namesOf(null).brand("fxa")).toBe("FXA");
+  });
+
+  it("count test drives, not price requests", () => {
+    const of = (kind: string, requests: number) => ({ brand_id: "a", kind, requests });
+    expect(testDrivesOf([of("test_drive", 3), of("build_price", 9), of("test_drive", 2)])).toBe(5);
+    expect(testDrivesOf([])).toBe(0);
+  });
+
+  it("put the speed on every hour of one or two days, and every day of more, with gaps", () => {
+    const at = (time: string) => ({
+      at: time,
+      requests: 10,
+      problems: 0,
+      median_ms: 100,
+      slow_ms: null,
+    });
+    const hours = speedPoints([at("2026-12-02T01:00:00+00:00")], { from: "2026-12-01", days: 2 });
+    expect(hours).toHaveLength(48);
+    expect(hours.flatMap((p, i) => (p.middle === null ? [] : [i]))).toEqual([25]);
+    const days = speedPoints([at("2026-12-03T00:00:00+00:00")], { from: "2026-12-01", days: 3 });
+    expect(days.map((p) => p.middle)).toEqual([null, null, 100]);
+    expect(days[2]).toMatchObject({ requests: 10, problems: 0, slow: null });
+  });
+
+  it("write seconds as the current admin does", () => {
+    expect([200, 1234, 80, 4, null].map(speedWords)).toEqual([
+      "0.2 s",
+      "1.2 s",
+      "0.08 s",
+      "0.004 s",
+      "—",
+    ]);
+  });
+});
+
 describe("the reads", () => {
   const COOKIE = "sb-fixture-auth-token";
   const matrix = readRoleMatrix();
@@ -292,6 +351,49 @@ describe("the reads", () => {
       source: "period_totals",
       reason: "XX000",
     });
+  });
+
+  const late = async (role: string) => {
+    const { supabase, staff, log } = await as(role);
+    const query = custom(shiftDay(today(), -7), shiftDay(today(), -1));
+    return {
+      names: await readCarNames(supabase, log),
+      leads: await readLeadCounts(supabase, query, log),
+      traffic: await readTraffic(supabase, staff, query, log),
+      log,
+    };
+  };
+
+  it("without the three late functions, give nothing and report no failure", async () => {
+    const { log, ...rest } = await late("ops");
+    expect(rest).toEqual({ names: null, leads: "missing", traffic: { state: "hidden" } });
+    expect(log.mock.calls.every(([level]) => level === "warn")).toBe(true);
+  });
+
+  it("with them, give names, both periods' requests, and the speed to operations only", async () => {
+    await session.control(url, "analytics", { late: "normal" });
+    const ops = await late("ops");
+    expect(ops.names).toHaveLength(3);
+    expect(ops.leads).not.toBe("missing");
+    const { now, before } = ops.leads as Exclude<typeof ops.leads, "missing" | null>;
+    expect([testDrivesOf(now), testDrivesOf(before)]).toEqual([63, 35]);
+    expect(ops.traffic).toMatchObject({ state: "ok", data: { length: 6 } });
+    expect(ops.log).not.toHaveBeenCalled();
+    const viewer = await late("read_only");
+    expect(viewer.traffic).toEqual({ state: "hidden" });
+    expect(viewer.names).toHaveLength(3);
+  });
+
+  it("say which of the three failed", async () => {
+    await session.control(url, "analytics", { late: "down" });
+    const { log, ...rest } = await late("ops");
+    expect(rest).toEqual({ names: null, leads: null, traffic: { state: "failed" } });
+    expect(log.mock.calls.map(([, , more]) => (more as { source: string }).source).sort()).toEqual([
+      "car_names",
+      "lead_counts",
+      "lead_counts_before",
+      "traffic",
+    ]);
   });
 
   it.each(ROLE_ORDER)("give %s the picture checks only with the system area", async (role) => {

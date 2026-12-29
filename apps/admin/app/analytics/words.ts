@@ -70,8 +70,7 @@ export function shortChange(change: Change): string {
 }
 
 /**
- * A brand or model by its id, written to be read: the reads carry ids only (no function gives the names
- * to this area yet). "atto-08" → "Atto 08"; a brand of up to three letters is an acronym.
+ * A brand or model by its id, written to be read: for a car with no official name (namesOf). "atto-08" → "Atto 08"; a brand of up to three letters is an acronym.
  */
 export function nameOf(id: string, kind: "brand" | "model"): string {
   return id
@@ -84,6 +83,50 @@ export function nameOf(id: string, kind: "brand" | "model"): string {
     )
     .join(" ");
 }
+
+/** A car's official names (public.admin_analytics_car_names). */
+export interface CarNamesRow {
+  brand_id: string;
+  model_id: string;
+  brand_name: string | null;
+  model_name: string | null;
+}
+
+export interface Names {
+  brand: (brandId: string) => string;
+  model: (brandId: string, modelId: string) => string;
+}
+
+/** The official names, and the id's own words for a car that has none or when they couldn't be read. */
+export function namesOf(rows: readonly CarNamesRow[] | null): Names {
+  const brands = new Map<string, string>();
+  const models = new Map<string, string>();
+  for (const r of rows ?? []) {
+    if (r.brand_name && !brands.has(r.brand_id)) brands.set(r.brand_id, r.brand_name);
+    if (r.model_name) models.set(`${r.brand_id}/${r.model_id}`, r.model_name);
+  }
+  return {
+    brand: (brand) => brands.get(brand) ?? nameOf(brand, "brand"),
+    model: (brand, model) => models.get(`${brand}/${model}`) ?? nameOf(model, "model"),
+  };
+}
+
+/** Milliseconds as the current admin writes them: "0.2 s", "0.08 s". */
+export function speedWords(ms: number | null): string {
+  if (ms === null) return copy.missing;
+  const s = ms / 1000;
+  return `${s.toFixed(s >= 0.1 || s === 0 ? 1 : s >= 0.01 ? 2 : 3)} s`;
+}
+
+const HOUR = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+/** "28 Dec, 13:00", in UTC. */
+export const hourAt = (at: string) => HOUR.format(new Date(at));
 
 const regions = new Intl.DisplayNames(["en"], { type: "region", fallback: "code" });
 

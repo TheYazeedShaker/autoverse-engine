@@ -183,7 +183,7 @@ The role sets disagree:
 
 **Rules on top of the table (owner, 2026-12-03), recorded as decisions:**
 
-1. **Money by field.** Amounts go only to owner, finance and advisor (the roles that can read finance or prices), everywhere: pages, exports and the change log. `app_auth.can_see_money()` is the one test. Every later RPC or view that returns an amount calls it and returns null otherwise.
+1. **Money by field.** Amounts go only to owner, finance and advisor (the roles that can read finance or prices), everywhere: pages, exports and the change log. `app_auth.can_see_money()` is the one test. Every later RPC or view that returns an amount calls it and returns null otherwise. A car's retail price is not an amount under this rule (owner, 2026-12-29): it is public, so everyone who can open the catalogue sees it. What a client pays stays under it.
 2. **Change log by area.** Every new change-log row carries its area, and a staff member reads only the rows whose area they can read. Rows from before areas existed are owner-only.
 3. **Leads.** Sales and marketing read leads masked; every reveal and export is logged. Until the masked read exists (A8/A9), the raw lead rows are readable only by the roles that can change leads (owner, ops).
 4. **Staff vs access.** HR edits a person's record and switches people off. Only an owner grants a role or invites. Nobody raises their own role.
