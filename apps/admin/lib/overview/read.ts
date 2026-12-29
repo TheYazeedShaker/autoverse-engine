@@ -16,7 +16,7 @@ export type Loaded<T> = { state: "hidden" } | { state: "failed" } | { state: "ok
 const NO_SUCH_FUNCTION = "PGRST202";
 
 /** Whose read it is: the log events carry its name (overview_read_failed, analytics_read_failed). */
-type Page = "overview" | "analytics" | "catalogue";
+type Page = "overview" | "analytics" | "catalogue" | "distribution" | "protection";
 
 interface Answer {
   data: unknown;
