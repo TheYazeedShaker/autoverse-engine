@@ -114,3 +114,11 @@ export function hourWords(hour: number): string {
   if (hour === 12) return "noon";
   return hour < 12 ? `${hour} am` : `${hour - 12} pm`;
 }
+
+/** A trend's ink. The arrow and the number say it too. */
+export const trendInk = (change: Change) =>
+  change?.kind === "up"
+    ? "text-admin-success font-semibold"
+    : change?.kind === "down"
+      ? "text-admin-error font-semibold"
+      : "text-admin-ink-muted";
