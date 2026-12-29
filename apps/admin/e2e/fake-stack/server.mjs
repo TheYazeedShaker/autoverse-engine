@@ -41,8 +41,11 @@ import {
   SECTION_READS,
 } from "./fixtures.mjs";
 import { ANALYTICS_READS, isAnalyticsRead } from "./analytics.mjs";
+import { adminClient, adminClients } from "./clients.mjs";
+import { adminPlans } from "./plans.mjs";
 import { readGrants } from "./grants.mjs";
 import { adminLegacyLeads, legacyLeads } from "./legacy-leads.mjs";
+import { adminPriceBook } from "./price-book.mjs";
 import { newLeadsFake } from "./new-leads.mjs";
 import { answerQuery } from "./page-visits.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
@@ -76,9 +79,13 @@ export function createFakeStack() {
     analyticsOn: false, // admin_analytics (A19b), off by default as on the live project
     pageVisitsOn: false, // admin_page_visits, its second tab's own flag, off as on the live project
     pageVisits: "normal", // what PostHog's query API answers: normal, empty or down
+    clientsOn: false, // admin_clients (A16), off by default as on the live project
+    clients: "normal", // what its reads answer: normal, empty, down, slow, missing or plans-down
     analytics: "normal", // what its reads answer: normal, empty, down, slow or hours-down
     figures: "normal", // what the Overview's reads answer: normal, empty, down or slow
     sections: "normal", // the same for its two lists; "missing": the database has no such function
+    plansOn: false, // admin_plans (A20), off by default as on the live project
+    plans: "normal", // what its two reads answer: normal, empty, down, slow or missing
     leadsFlagOn: false, // the Leads page's own flag (A9), off by default as on the live project
     legacyLeads: "ok", // the older leads read: "ok", "empty", "down" (500), or "unmasked" (a broken mask)
     changesOn: false, // the audit trail's own flag, admin_changes: off, as it ships
@@ -116,10 +123,14 @@ export function createFakeStack() {
     state.overviewOn = false;
     state.figures = "normal";
     state.analyticsOn = false;
+    state.clientsOn = false;
+    state.clients = "normal";
     state.analytics = "normal";
     state.pageVisitsOn = false;
     state.pageVisits = "normal";
     state.sections = "normal";
+    state.plansOn = false;
+    state.plans = "normal";
     state.leadsFlagOn = false;
     state.legacyLeads = "ok";
     state.changesOn = false;
@@ -384,8 +395,10 @@ export function createFakeStack() {
         featureFlags: {
           admin_portal: state.flagOn && b.distinct_id === "admin-portal",
           admin_page_visits: state.pageVisitsOn && b.distinct_id === "admin-portal",
+          admin_clients: state.clientsOn && b.distinct_id === "admin-portal",
           admin_analytics: state.analyticsOn && b.distinct_id === "admin-portal",
           admin_overview: state.overviewOn && b.distinct_id === "admin-portal",
+          admin_plans: state.plansOn && b.distinct_id === "admin-portal",
           admin_leads: state.leadsFlagOn && b.distinct_id === "admin-portal",
           admin_changes: state.changesOn && b.distinct_id === "admin-portal",
           admin_users: state.usersOn && b.distinct_id === "admin-portal",
@@ -420,6 +433,11 @@ export function createFakeStack() {
         if ("mode" in b) state.pageVisits = b.mode;
         return send(res, 200, { pageVisitsOn: state.pageVisitsOn, mode: state.pageVisits });
       }
+      if (p === "/__control/clients") {
+        if ("enabled" in b) state.clientsOn = Boolean(b.enabled);
+        if ("mode" in b) state.clients = b.mode;
+        return send(res, 200, { clientsOn: state.clientsOn, mode: state.clients });
+      }
       if (p === "/__control/overview") {
         if ("enabled" in b) state.overviewOn = Boolean(b.enabled);
         if ("figures" in b) state.figures = b.figures;
@@ -429,6 +447,11 @@ export function createFakeStack() {
           figures: state.figures,
           sections: state.sections,
         });
+      }
+      if (p === "/__control/plans") {
+        if ("enabled" in b) state.plansOn = Boolean(b.enabled);
+        if ("mode" in b) state.plans = b.mode;
+        return send(res, 200, { plansOn: state.plansOn, mode: state.plans });
       }
       if (p === "/__control/leads-flag")
         return (
@@ -644,6 +667,23 @@ export function createFakeStack() {
     }
 
     const claims = readJwt(req.headers.authorization);
+    // The Plans page's and the price book's reads (A15's functions), while its flag is on: the area
+    // first, then the answer for that role.
+    const plansRead = {
+      admin_plans: ["plans", adminPlans],
+      admin_price_book: ["prices", adminPriceBook],
+    }[p.replace("/rest/v1/rpc/", "")];
+    if (m === "POST" && state.plansOn && plansRead) {
+      const [role, [area, answer]] = [claims && staffRole(claims), plansRead];
+      const refuse = (status, code) =>
+        send(res, status, { code, message: "refused", details: null, hint: null });
+      if (state.plans === "missing") return refuse(404, "PGRST202");
+      const allowed = grants[roleOf(claims)].canExecute(`public.${p.slice(13)}`);
+      if (!allowed || !role || !mayAccess(matrix, role, area, "r")) return refuse(403, "42501");
+      if (state.plans === "slow") await new Promise((done) => setTimeout(done, 1500));
+      if (state.plans === "down") return refuse(500, "XX000");
+      return send(res, 200, answer(role, state.plans === "empty"));
+    }
 
     // ---- staff-admin (A7a): the function itself, and the Auth admin calls only it makes
     if (p === "/functions/v1/staff-admin" || p === "/functions/v1/admin-mutate") {
@@ -858,6 +898,26 @@ export function createFakeStack() {
     if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && newLeads.handles(p.slice(13))) {
       const answer = newLeads.rpc(p.slice(13), claims, await body(req));
       return send(res, answer.status, answer.body);
+    }
+    // The Clients page's reads (A15's functions): the area first, then the answer for that role.
+    const commercial = {
+      admin_clients: ["clients", (role) => (state.clients === "empty" ? [] : adminClients(role))],
+      admin_client: ["clients", (role, args) => adminClient(role, args.p_org_id)],
+      admin_plans: ["plans", (role) => adminPlans(role)],
+    }[/^\/rest\/v1\/rpc\/(admin_\w+)$/.exec(p)?.[1] ?? ""];
+    if (m === "POST" && commercial) {
+      const [args, role] = [await body(req), claims && staffRole(claims)];
+      const [area, answer] = commercial;
+      const error = (status, code) =>
+        send(res, status, { code, message: "refused", details: null, hint: null });
+      if (state.clients === "missing") return error(404, "PGRST202");
+      const allowed = grants[roleOf(claims)].canExecute(`public.${p.slice(13)}`);
+      if (!allowed || !role || !mayAccess(matrix, role, area, "r")) return error(403, "42501");
+      if (state.clients === "slow") await new Promise((done) => setTimeout(done, 1500));
+      if (state.clients === "down" || (state.clients === "plans-down" && area === "plans"))
+        return error(500, "XX000");
+      const found = answer(role, args);
+      return found ? send(res, 200, found) : error(404, "PT404");
     }
     // The Overview's (A6) and the Analytics page's (A19b) reads: role-checked functions, which check the area first (require_staff:
     // aal2, active, a role that may read it), then answer. The rows are fixtures.

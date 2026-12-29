@@ -35,12 +35,16 @@ export const FLAGS = {
    * Off, both show the shell with their one line, and every action is refused. One switch for everyone.
    */
   adminUsers: "admin_users",
+  /** The Plans page and the price book (A20, view only). Off, both show the shell with their one line. */
+  adminPlans: "admin_plans",
   /** The audit trail on /changes (A7b). Off, the shell with its one line, and the log isn't read. */
   adminChanges: "admin_changes",
   /** The Analytics page (A19b). Off, the shell with its one line, and no figure is read. */
   adminAnalytics: "admin_analytics",
   /** Its second tab, visits to the brochures and the showroom. Off, no tab and PostHog isn't asked. */
   adminPageVisits: "admin_page_visits",
+  /** The Clients page (A16, view only). Off, the shell with its one line, and no client is read. */
+  adminClients: "admin_clients",
 } as const;
 
 export const ADMIN_DISTINCT_ID = "admin-portal";
