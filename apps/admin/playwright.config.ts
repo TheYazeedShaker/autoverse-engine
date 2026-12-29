@@ -48,6 +48,7 @@ export default defineConfig({
         NEXT_PUBLIC_POSTHOG_KEY: "phc_fixture",
         NEXT_PUBLIC_POSTHOG_HOST: FAKE_URL,
         ADMIN_GOOGLE_SIGNIN: "on",
+        ADMIN_CONFIGURATOR_URL: "https://configurator.example.test",
         POSTHOG_QUERY_HOST: FAKE_URL,
         POSTHOG_QUERY_API_KEY: "phx_fixture",
         POSTHOG_QUERY_PROJECT_ID: "1",

@@ -3,6 +3,10 @@
   - **Changed from the plan:** the approval writes the stored plan itself, so there is no second job kind.
   - **Proof:** local Postgres 17 stand-in, both default-privilege modes: 0050 passes and catches eleven planted faults; a plan of today's size is written in 0.2 s, four times that in 0.5 s.
   - **Next:** the owner runs `docs/runbooks/a11-catalogue-import-precheck.sql`; then the planner (one brand in several markets) and the job; then the page.
+- 2026-12-29: A12, the first part: the Cars pages, view only (G-ui), branch `feat/admin-cars-view`, one PR into `main`. UI only. Behind the new flag `admin_cars` (default off; off, `/catalogue` is the shell with its one line and no car is read).
+  - **Built** (`apps/admin/app/catalogue/`): the list (brand, order, state, lowest price in the chosen market, open the configurator) and one car: identity, card stats, trims with prices per market, options with swatches and trims, specs, media, configurator settings. Nothing on it changes a car, and it says where cars are changed. Before the import: "Today's cars haven't been brought in yet."
+  - **Left out:** `docs/runbooks/admin-catalogue.md` has the list and the reasons.
+  - **Next:** the owner sets `ADMIN_CONFIGURATOR_URL`, then switches `admin_cars` on.
 - 2026-12-29: A12's reads (G-db), branch `feat/catalogue-reads`, one PR into `main`, database and types only; **merging applies it to the live project**, so it waits for the owner's yes.
   - **Built** (migration `20261231100000_catalogue_reads.sql`, test 0049): `public.admin_catalogue_cars` (every car, drafts included, with its lowest price in each market) and `public.admin_catalogue_car` (one car whole), for staff who read the catalogue area at aal2, and one helper nobody can call. Nothing existing is changed and nothing writes.
   - **Decided (owner, 2026-12-29):** a car's retail price is public, so everyone who can open the catalogue sees it (D7 rule 1, `docs/merge-map/decisions.md`).
