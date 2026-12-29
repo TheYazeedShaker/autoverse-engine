@@ -1,4 +1,4 @@
--- 0047_analytics_gaps.test.sql
+-- 0048_analytics_gaps.test.sql
 -- Migration 20261230120000_analytics_gaps.sql (A19b: public.admin_analytics_car_names,
 -- public.admin_analytics_lead_counts and public.admin_ops_traffic). Runs with either default privileges,
 -- like 0034: it reads as a Data API role only through the three.

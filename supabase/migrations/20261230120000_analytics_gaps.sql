@@ -20,7 +20,7 @@
 -- the daily rollups on the same page. admin_legacy_leads, the list, uses Cairo days.
 --
 -- No table, column, policy, trigger, row or existing function is created, changed or dropped, and no
--- table is granted. Safe to run twice (supabase/tests/0047 applies it again and compares).
+-- table is granted. Safe to run twice (supabase/tests/0048 applies it again and compares).
 
 -- =================================================================================================
 -- 0. Settings for this file.
