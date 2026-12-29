@@ -1,5 +1,5 @@
--- 0054_brochures_read.test.sql
--- Migration 20261231150000_brochures_read.sql (the Brochures page's read, which the Cars pages use too).
+-- 0055_brochures_read.test.sql
+-- Migration 20261231160000_brochures_read.sql (the Brochures page's read, which the Cars pages use too).
 -- Runs with either default privileges, like 0049.
 -- Proves:
 --   1. it refuses with 42501: aal1, no aal, a switched-off profile, no profile, a brand user, a non-user
@@ -304,7 +304,7 @@ create function test_helpers.fingerprint() returns text language sql stable as $
 $$;
 insert into test_helpers.fp select 'brochures', test_helpers.fingerprint();
 
-\ir ../migrations/20261231150000_brochures_read.sql
+\ir ../migrations/20261231160000_brochures_read.sql
 
 do $$
 begin

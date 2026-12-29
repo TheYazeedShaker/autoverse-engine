@@ -1,4 +1,4 @@
-// What public.admin_brochures returns (supabase/migrations/20261231150000_brochures_read.sql): where each
+// What public.admin_brochures returns (supabase/migrations/20261231160000_brochures_read.sql): where each
 // car's brochure stands in each market. For staff whose role reads the brochures area, at aal2; every role
 // that reads the catalogue does. Refusals are 42501.
 //

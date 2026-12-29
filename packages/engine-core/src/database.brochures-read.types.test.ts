@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import sql from "../../../supabase/migrations/20261231150000_brochures_read.sql?raw";
+import sql from "../../../supabase/migrations/20261231160000_brochures_read.sql?raw";
 import type { BrochureRow } from "./database.brochures-read.types";
 
 const COLUMNS: Record<keyof BrochureRow, string> = {

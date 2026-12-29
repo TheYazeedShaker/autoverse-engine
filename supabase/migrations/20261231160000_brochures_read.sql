@@ -1,4 +1,4 @@
--- 20261231150000_brochures_read.sql
+-- 20261231160000_brochures_read.sql
 -- The Brochures page's read, which the Cars pages use too (D7, D14; ADR 0032), in the style of A12's.
 -- Read only and additive only: one function the admin calls as the signed-in person, and nothing else.
 --
@@ -40,7 +40,7 @@
 -- empty list here doesn't mean ready to publish.
 --
 -- THE CURRENT ADMIN STAYS THE ONLY WRITER (D14). STABLE. No table, column, policy, trigger, row or existing
--- function is created, changed or dropped, and no table is granted. Safe to run twice (supabase/tests/0054).
+-- function is created, changed or dropped, and no table is granted. Safe to run twice (supabase/tests/0055).
 -- To take it back: drop function public.admin_brochures(uuid).
 
 -- =================================================================================================

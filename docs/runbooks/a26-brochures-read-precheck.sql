@@ -1,4 +1,4 @@
--- Before merging the Brochures page's read (supabase/migrations/20261231150000_brochures_read.sql): what it
+-- Before merging the Brochures page's read (supabase/migrations/20261231160000_brochures_read.sql): what it
 -- expects of the live project. Read only: run it in the SQL editor. Every row must say ok = true.
 -- It returns counts and names of database objects, never a car's name or a brochure's content.
 begin transaction read only;
