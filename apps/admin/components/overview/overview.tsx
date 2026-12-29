@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import { Suspense } from "react";
 import type { StaffMember } from "../../lib/auth/decide";
 import { requestLogger, serverClient } from "../../lib/auth/server";
@@ -6,8 +5,9 @@ import { overviewCards } from "../../lib/overview/cards";
 import { overviewCopy } from "../../lib/overview/copy";
 import { readOverview } from "../../lib/overview/figures";
 import { readSections } from "../../lib/overview/sections";
-import { ALL_MARKETS, MARKET_COOKIE, readChoice } from "../../lib/shell/market-choice";
-import { readMarkets } from "../../lib/shell/markets";
+import { requestCars } from "../../lib/cars/car-map";
+import { catalogueLinks } from "../../lib/cars/links";
+import { marketName } from "../../lib/shell/markets";
 import { KpiRow, KpiRowLoading } from "./kpi-row";
 import { RefreshButton } from "./refresh-button";
 import { Sections } from "./sections";
@@ -16,8 +16,7 @@ import { Sections } from "./sections";
 // activity and Alerts. Pipeline and Approvals have no data yet, so they aren't here (D11). The two
 // parts load apart, so neither can hold the other up or take it down.
 //
-// The market switcher stays (D32), but no figure has a market, so a chosen market gets a line saying
-// the figures cover every one.
+// The figures follow the market chosen in the top bar (D32), by where each car is sold.
 
 const loadedAt = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Africa/Cairo",
@@ -54,20 +53,21 @@ export function Overview({ staff }: { staff: StaffMember }) {
 }
 
 async function Figures({ staff }: { staff: StaffMember }) {
-  const log = await requestLogger();
-  const supabase = await serverClient();
-  const cookie = (await cookies()).get(MARKET_COOKIE)?.value;
-  const [figures, markets] = await Promise.all([
-    readOverview(supabase, staff, log),
-    // The shell checks the choice against the markets; the same check here, only when there is one.
-    cookie && !cookie.endsWith(`.${ALL_MARKETS}`) ? readMarkets(supabase, log) : null,
+  const [supabase, log, { map, market }] = await Promise.all([
+    serverClient(),
+    requestLogger(),
+    requestCars(staff),
   ]);
-  const cards = overviewCards(figures);
-  const oneMarket = readChoice(cookie, staff.userId, markets) !== ALL_MARKETS;
+  const chosen = map.state === "ok" ? { market, sides: map.sides } : { market: null, sides: [] };
+  const cards = overviewCards(await readOverview(supabase, staff, log, new Date(), chosen));
   return (
     <>
-      {oneMarket && cards.length > 0 ? (
-        <p className="text-admin-ink-muted text-dense">{overviewCopy.everyMarket}</p>
+      {market && cards.length > 0 ? (
+        <p className="text-admin-ink-muted text-dense">
+          {map.state === "ok"
+            ? overviewCopy.soldIn(marketName(market))
+            : overviewCopy.everyMarket[map.state === "hidden" ? "role" : "failed"]}
+        </p>
       ) : null}
       <KpiRow cards={cards} />
     </>
@@ -77,6 +77,9 @@ async function Figures({ staff }: { staff: StaffMember }) {
 // Which sections the person gets is known only once the database has answered, so while it does there is
 // one line and no empty frame that might then vanish.
 async function Activity({ staff }: { staff: StaffMember }) {
-  const sections = await readSections(await serverClient(), staff, await requestLogger());
-  return <Sections sections={sections} now={new Date()} />;
+  const [sections, { map, linked }] = await Promise.all([
+    readSections(await serverClient(), staff, await requestLogger()),
+    requestCars(staff),
+  ]);
+  return <Sections sections={sections} now={new Date()} links={catalogueLinks(map, linked)} />;
 }

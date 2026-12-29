@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { NO_LINKS, type CatalogueLinks } from "../../lib/cars/links";
 import { overviewCopy } from "../../lib/overview/copy";
 import type { Loaded } from "../../lib/overview/read";
 import {
@@ -10,6 +11,7 @@ import {
 } from "../../lib/overview/sections";
 import { ago, changeLine, clip, clockOrDay } from "../../lib/overview/words";
 import { STAFF_ROUTES } from "../../lib/routes";
+import { NameLink } from "../name-link";
 
 // The design's two panels under the figures: Recent activity on the left, Alerts on the right (about
 // two to one on a desktop, one above the other below that). A section the person can't read, or whose
@@ -18,7 +20,15 @@ import { STAFF_ROUTES } from "../../lib/routes";
 const copy = overviewCopy;
 const ALERTS_SHOWN = 5;
 
-export function Sections({ sections, now }: { sections: OverviewSections; now: Date }) {
+export function Sections({
+  sections,
+  now,
+  links = NO_LINKS,
+}: {
+  sections: OverviewSections;
+  now: Date;
+  links?: CatalogueLinks;
+}) {
   const { alerts, changes } = sections;
   const both = alerts.state !== "hidden" && changes.state !== "hidden";
   if (alerts.state === "hidden" && changes.state === "hidden") return null;
@@ -26,8 +36,8 @@ export function Sections({ sections, now }: { sections: OverviewSections; now: D
     <div
       className={`grid grid-cols-1 items-start gap-3 ${both ? "lg:grid-cols-[minmax(0,2.1fr)_minmax(0,1fr)]" : ""}`}
     >
-      {changes.state === "hidden" ? null : <Changes changes={changes} now={now} />}
-      {alerts.state === "hidden" ? null : <Alerts alerts={alerts} now={now} />}
+      {changes.state === "hidden" ? null : <Changes changes={changes} now={now} links={links} />}
+      {alerts.state === "hidden" ? null : <Alerts alerts={alerts} now={now} links={links} />}
     </div>
   );
 }
@@ -77,7 +87,9 @@ const DOT: Record<Alert["level"], string> = {
 function Alerts({
   alerts,
   now,
+  links,
 }: {
+  links: CatalogueLinks;
   alerts: Exclude<Loaded<Alert[]>, { state: "hidden" }>;
   now: Date;
 }) {
@@ -108,6 +120,7 @@ function Alerts({
         <ul className="divide-admin-line divide-y">
           {rows.slice(0, ALERTS_SHOWN).map((a) => {
             const loud = a.level === "bad" && !a.read;
+            const about = links.inTitle(a.title);
             return (
               <li
                 key={a.id}
@@ -123,7 +136,14 @@ function Alerts({
                       {copy.alerts.level[a.level]}
                       {a.read ? "" : `, ${copy.alerts.notRead}`}:{" "}
                     </span>
-                    {a.title}
+                    {about ? (
+                      <>
+                        <NameLink name={about.name} href={about.href} />
+                        {about.rest}
+                      </>
+                    ) : (
+                      a.title
+                    )}
                   </p>
                   <p className={`mt-0.5 text-xs ${loud ? "" : "text-admin-ink-muted"}`}>
                     {a.body ? `${clip(a.body)} · ` : null}
@@ -142,7 +162,9 @@ function Alerts({
 function Changes({
   changes,
   now,
+  links,
 }: {
+  links: CatalogueLinks;
   changes: Exclude<Loaded<Change[]>, { state: "hidden" }>;
   now: Date;
 }) {
@@ -190,6 +212,7 @@ function Changes({
           <tbody>
             {changes.data.map((c) => {
               const { who, what, where } = changeLine(c);
+              const place = where ? <NameLink name={where} href={links.ofChange(c)} /> : null;
               return (
                 <tr key={c.id} className="border-admin-line border-b align-top last:border-b-0">
                   <td className="text-admin-ink-muted py-2 ps-4 pe-2.5 whitespace-nowrap tabular-nums">
@@ -200,11 +223,13 @@ function Changes({
                     {what}
                     {/* On a phone the who and the what-to sit under the action. */}
                     <span className="text-admin-ink-muted block text-xs md:hidden">
-                      {[where, who].filter(Boolean).join(" · ")}
+                      {place}
+                      {place && who ? " · " : null}
+                      {who}
                     </span>
                   </td>
                   <td className="text-admin-ink-muted py-2 ps-2.5 pe-4 break-words max-md:hidden">
-                    {where ?? copy.missing}
+                    {place ?? copy.missing}
                   </td>
                 </tr>
               );

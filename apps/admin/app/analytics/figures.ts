@@ -100,6 +100,7 @@ export function changeOf(now: number | null, before: number | null, comparable: 
 /** One car's requests of one kind (public.admin_analytics_lead_counts). */
 export interface LeadCountRow {
   brand_id: string;
+  model_id: string;
   kind: string;
   requests: number;
 }
@@ -159,14 +160,20 @@ export interface GroupFigures extends Totals {
   change: Change;
 }
 
-/** One line per brand, or per model: the ones with a visit, most opened first. */
+/**
+ * One line per brand, or per model: the ones with a visit, most used first, since a page that opens a
+ * configurator nobody touches says little about the car. `brandOf` joins a brand the configurator holds
+ * twice, one for each market.
+ */
 export function groups(
   by: "brand" | "model",
   now: readonly TotalsRow[],
   before: readonly TotalsRow[],
   comparable: boolean,
+  brandOf: (brandId: string) => string = (id) => id,
 ): GroupFigures[] {
-  const keyOf = (r: TotalsRow) => (by === "brand" ? r.brand_id : `${r.brand_id}/${r.model_id}`);
+  const keyOf = (r: TotalsRow) =>
+    by === "brand" ? brandOf(r.brand_id) : `${r.brand_id}/${r.model_id}`;
   const grouped = groupBy(now, keyOf);
   const was = groupBy(before, keyOf);
   return [...grouped]
@@ -180,12 +187,12 @@ export function groups(
           brandId: first.brand_id,
           modelId: by === "model" ? first.model_id : null,
           usedRate: rate(totals.used, totals.opens),
-          change: changeOf(totals.opens, totalsOf(was.get(key) ?? []).opens, comparable),
+          change: changeOf(totals.used, totalsOf(was.get(key) ?? []).used, comparable),
         },
       ];
     })
     .filter((g) => g.opens > 0 || g.sessions > 0)
-    .sort((a, b) => b.opens - a.opens);
+    .sort((a, b) => b.used - a.used || b.opens - a.opens);
 }
 
 export interface Day {
@@ -242,6 +249,7 @@ export interface HourGrid {
   busiest: { dow: number; hour: number } | null;
 }
 
+/** Several answers can hold the same hour: they add up. */
 export function hourGrid(rows: readonly { dow: number; hour: number; opens: number }[]): HourGrid {
   const grid = Array.from({ length: 7 }, () => new Array<number>(24).fill(0));
   let busiest: HourGrid["busiest"] = null;
@@ -249,9 +257,13 @@ export function hourGrid(rows: readonly { dow: number; hour: number; opens: numb
   for (const { dow, hour, opens } of rows) {
     const day = grid[dow];
     if (!day || hour < 0 || hour > 23) continue;
-    day[hour] = opens;
-    if (opens > most) [most, busiest] = [opens, { dow, hour }];
+    day[hour] = (day[hour] ?? 0) + opens;
   }
+  grid.forEach((day, dow) =>
+    day.forEach((opens, hour) => {
+      if (opens > most) [most, busiest] = [opens, { dow, hour }];
+    }),
+  );
   return { grid, most, total: sum(grid.flat()), busiest };
 }
 

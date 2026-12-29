@@ -1,3 +1,7 @@
+- 2026-12-29: the market, on Analytics and the Overview (owner's request; A6, A19b, G-ui), branch `feat/market-on-figures`, one PR into `main`. UI only: no migration, no function, no flag.
+  - **Built** (`apps/admin/lib/cars/`): the top bar's market now changes every figure, chart and list kept by car or brand, from rows already read and `admin_catalogue_links`. Brand and car names open the Catalogue (role and `admin_cars` permitting). `/analytics` takes `?brand=<slug>` and `?car=<id>`. Cars are ranked by use, with opens second; the Overview starts with Used.
+  - **Can't be split:** page speed, one car's days, and on the second tab all but the lists of pages. Each says so beside itself.
+  - **Next:** finance can't read which market a car is in, and days are kept by brand: a small database PR gives both.
 - 2026-12-29: A11/A12: the configurator's links for each market, and the planner that made the copy (G-ui), branch `feat/configurator-links`, one PR into `main`. No migration, no function, no flag.
   - **Owner's decision:** no import button. Today's cars were copied in once with the reviewed plan, so the job, the page and their flag are not built. The database's stored check and approval stay, unused.
   - **Built:** "Open the configurator" comes from `admin_catalogue_links`, one link for each market; a price that is missing reads "No price yet". The planner joins a brand the configurator holds twice (`partOf`), leaves out prices the configurator hides and prices of 0, and no longer connects to a database.

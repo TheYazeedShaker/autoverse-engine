@@ -20,7 +20,12 @@ export function PeriodPicker({
   query: AnalyticsQuery;
   tab?: Tab;
 }) {
-  const said = { dates: copy.badDates, range: copy.badRange, brand: copy.badBrand };
+  const said = {
+    dates: copy.badDates,
+    range: copy.badRange,
+    brand: copy.badBrand,
+    car: copy.badCar,
+  };
   return (
     <>
       <div className="flex flex-wrap items-start gap-2">
@@ -28,7 +33,7 @@ export function PeriodPicker({
           {PERIODS.map((key) => (
             <Link
               key={key}
-              href={analyticsHref({ ...query, key }, query.brand, tab)}
+              href={analyticsHref({ ...query, key }, query, tab)}
               prefetch={false}
               aria-current={key === query.key ? "true" : undefined}
               className={`${PILL} ${key === query.key ? "bg-admin-ink text-admin-panel font-semibold" : "text-admin-ink-muted hover:text-admin-ink"}`}
@@ -44,7 +49,7 @@ export function PeriodPicker({
       <details
         className="group"
         open={query.key === "custom" || undefined}
-        key={`dates ${analyticsHref(query, query.brand, tab)}`}
+        key={`dates ${analyticsHref(query, query, tab)}`}
       >
         <summary className="text-admin-ink-muted hover:text-admin-ink focus-visible:outline-admin-focus text-dense inline-flex min-h-11 cursor-pointer items-center rounded-sm font-semibold focus-visible:outline-2">
           <Opener>{copy.custom}</Opener>
@@ -71,6 +76,7 @@ export function PeriodPicker({
             required
           />
           {query.brand ? <input type="hidden" name="brand" value={query.brand} /> : null}
+          {query.car ? <input type="hidden" name="car" value={query.car} /> : null}
           {tab === "visits" ? <input type="hidden" name="tab" value={tab} /> : null}
           <Button type="submit" className="h-12">
             {copy.show}

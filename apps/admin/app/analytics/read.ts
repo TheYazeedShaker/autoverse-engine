@@ -3,6 +3,7 @@ import { z } from "zod";
 import { AUTH_TIMEOUT_MS } from "../../lib/auth/config";
 import type { StaffMember } from "../../lib/auth/decide";
 import type { Logger } from "../../lib/log";
+import type { Scope } from "../../lib/cars/directory";
 import { dateIn } from "../../lib/overview/figures";
 import { ifAllowed, mayRead, rowsOf, type Loaded } from "../../lib/overview/read";
 import {
@@ -14,6 +15,7 @@ import {
   type TrafficRow,
 } from "./figures";
 import { shiftDay, type AnalyticsQuery } from "./query";
+import type { HourCall } from "./view";
 import type { CarNamesRow } from "./words";
 
 // The Analytics page's reads (A19b), as the signed-in person through A5's role-checked wrappers, each
@@ -59,7 +61,9 @@ const Days = z.array(
   }),
 );
 const Hours = z.array(z.object({ dow: count, hour: count, opens: count }));
-const Checks = z.array(z.object({ checks: count, ok: count })).max(ROWS - 1);
+const Checks = z
+  .array(z.object({ brand_id: z.string(), model_id: z.string(), checks: count, ok: count }))
+  .max(ROWS - 1);
 
 const CarNames = z.array(
   z.object({
@@ -70,7 +74,9 @@ const CarNames = z.array(
   }),
 );
 const LeadCounts = z
-  .array(z.object({ brand_id: z.string(), kind: z.string(), requests: count }))
+  .array(
+    z.object({ brand_id: z.string(), model_id: z.string(), kind: z.string(), requests: count }),
+  )
   .max(ROWS - 1);
 const Traffic = z.array(
   z.object({
@@ -190,27 +196,34 @@ export async function readVisits(
   };
 }
 
-/** Opens by weekday and hour, from the raw events; null when they can't be read. */
+/** Opens by weekday and hour, from the raw events, for each brand or car asked for; null when any can't be read. */
 export async function readHours(
   supabase: SupabaseClient,
-  query: Pick<AnalyticsQuery, "from" | "to" | "brand">,
+  query: Pick<AnalyticsQuery, "from" | "to">,
+  calls: readonly HourCall[],
   log: Logger,
 ): Promise<HourGrid | null> {
-  const rows = await rowsFor(
-    "weekday_hour_opens",
-    Hours,
-    log,
-    async () =>
-      await supabase
-        .rpc("admin_analytics_weekday_hour_opens", {
-          p_from: query.from,
-          p_to: query.to,
-          ...(query.brand ? { p_brand: query.brand } : {}),
-        })
-        .retry(false)
-        .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
+  const answers = await Promise.all(
+    calls.map(({ brand, model }) =>
+      rowsFor(
+        "weekday_hour_opens",
+        Hours,
+        log,
+        async () =>
+          await supabase
+            .rpc("admin_analytics_weekday_hour_opens", {
+              p_from: query.from,
+              p_to: query.to,
+              ...(brand ? { p_brand: brand } : {}),
+              ...(model ? { p_model: model } : {}),
+            })
+            .retry(false)
+            .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
+      ),
+    ),
   );
-  return rows && hourGrid(rows);
+  const rows = answers.flatMap((a) => a ?? []);
+  return answers.includes(null) ? null : hourGrid(rows);
 }
 
 export interface Uptime {
@@ -224,7 +237,7 @@ export interface Uptime {
 export async function readUptime(
   supabase: SupabaseClient,
   staff: StaffMember,
-  brand: string | null,
+  has: Scope["has"],
   now: Date,
   log: Logger,
 ): Promise<Loaded<Uptime>> {
@@ -240,14 +253,14 @@ export async function readUptime(
             .rpc("admin_ops_uptime", {
               p_from: dateIn("Africa/Cairo", now, -29),
               p_to: dateIn("Africa/Cairo", now),
-              ...(brand ? { p_brand: brand } : {}),
             })
             .retry(false)
             .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
       );
       if (!rows) return { state: "failed" };
-      const checks = rows.reduce((n, r) => n + r.checks, 0);
-      const ok = rows.reduce((n, r) => n + r.ok, 0);
+      const mine = rows.filter((r) => has(r.brand_id, r.model_id));
+      const checks = mine.reduce((n, r) => n + r.checks, 0);
+      const ok = mine.reduce((n, r) => n + r.ok, 0);
       const percent = checks > 0 ? Math.round((1000 * ok) / checks) / 10 : null;
       return { state: "ok", data: { checks, ok, percent } };
     },
