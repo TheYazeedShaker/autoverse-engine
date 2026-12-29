@@ -1,12 +1,11 @@
 // The Cars pages (A12), view only, in a real browser against the built admin and the contract fake: the
-// list and one car, a brand, the market, prices by role, the kill path, every state, no control that
+// list and one car, a brand, the market, the kill path, every state, no control that
 // changes anything, and the layout with axe at 390, 768 and 1440 px in both themes. Made-up cars only.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { control, expectShell, proof, requestLog, signInFully, staffEmail } from "./helpers";
 
 const OWNER = staffEmail("superadmin");
-const OPS = staffEmail("ops");
 const VELA = "/catalogue?car=ca400000-0000-4000-8000-000000000002";
 const main = (page: Page) => page.getByRole("main");
 const row = (page: Page, car: string) => page.getByRole("row").filter({ hasText: car });
@@ -85,14 +84,11 @@ test("the market chosen decides which price the list shows", async ({ page }) =>
   await expect(row(page, "Vela 3")).not.toContainText("QXD");
 });
 
-test("a role that may not see amounts sees no price, and is told so", async ({ page }) => {
-  await signInFully(page, OPS, "/catalogue");
-  await expect(main(page).getByText("Prices are shown to owners and advisors only.")).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Price from" })).toHaveCount(0);
+test("everyone who opens the catalogue sees the prices", async ({ page }) => {
+  await signInFully(page, staffEmail("artist"), "/catalogue");
+  await expect(row(page, "Vela 3")).toContainText("QXD 129,900");
   await page.goto(`${VELA}&tab=trims`);
-  await expect(region(page, "Top Line")).toBeVisible();
-  await expect(main(page).getByText("Prices are shown to owners and advisors only.")).toBeVisible();
-  await expect(main(page)).not.toContainText("QXD");
+  await expect(region(page, "Top Line")).toContainText("QXD 145,900");
 });
 
 test("a role without the area is refused", async ({ page }) => {

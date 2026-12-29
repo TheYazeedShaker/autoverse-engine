@@ -4,8 +4,7 @@ import { AUTH_TIMEOUT_MS } from "../../lib/auth/config";
 import type { Logger } from "../../lib/log";
 
 // The Cars pages' two reads (20261231100000_catalogue_reads.sql), as the signed-in person, each with a
-// deadline and no retry. The database checks the role, and leaves every price out for a role that may
-// not see amounts. The types are packages/engine-core's CatalogueCars and CatalogueCar.
+// deadline and no retry. The database checks the role. The types are packages/engine-core's CatalogueCars and CatalogueCar.
 //
 // Logs carry an outcome, a code and a count: never a car.
 
@@ -40,11 +39,11 @@ export type PriceFrom = z.output<typeof PriceFrom>;
 
 const ListedCar = Car.extend({
   trims: z.number(),
-  prices_from: z.array(PriceFrom).nullable(),
+  prices_from: z.array(PriceFrom),
 });
 export type ListedCar = z.output<typeof ListedCar>;
 
-export const CarsAnswer = z.object({ money_withheld: z.boolean(), cars: z.array(ListedCar) });
+export const CarsAnswer = z.object({ cars: z.array(ListedCar) });
 export type CarsAnswer = z.output<typeof CarsAnswer>;
 
 const Price = z.object({ market_code: text, amount: number, on_request: z.boolean() });
@@ -67,7 +66,7 @@ const Trim = z.object({
   fuel: maybe,
   drive: maybe,
   ...stats,
-  prices: z.array(Price).nullable(),
+  prices: z.array(Price),
 });
 export type Trim = z.output<typeof Trim>;
 
@@ -94,7 +93,7 @@ const Option = z.object({
   trim_ids: z.array(text),
   selectable: z.boolean(),
   unavailable_reason_en: maybe,
-  prices: z.array(Price).nullable(),
+  prices: z.array(Price),
 });
 export type Option = z.output<typeof Option>;
 
@@ -134,7 +133,6 @@ export type Picture = z.output<typeof Picture>;
 
 export const CarAnswer = Car.extend({
   ...stats,
-  money_withheld: z.boolean(),
   fuel_category: maybe,
   drive: maybe,
   transmission: maybe,

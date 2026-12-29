@@ -3,7 +3,6 @@
 // catalogue.contract.test.ts parses every answer with the page's own schemas.
 
 const id = (n) => `ca400000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const MONEY_ROLES = ["superadmin", "finance", "advisor"];
 
 const noStats = {
   seats: null,
@@ -216,24 +215,12 @@ const cars = () => [
   car(4, "Lumora", 2, "Orin Electric", { publish_state: "ready", in_configurator: false }),
 ];
 
-/** Every price gone for a role that may not see amounts, as the database answers. */
-function forRole(stored, role) {
-  const withheld = !MONEY_ROLES.includes(role);
-  const hide = (rows) => rows.map((r) => ({ ...r, prices: withheld ? null : r.prices }));
-  return {
-    ...stored,
-    trims: hide(stored.trims),
-    options: hide(stored.options),
-    money_withheld: withheld,
-  };
-}
-
 const LIST_ONLY =
   "id slug name_en name_ar brand_slug brand_name year badge_label body_type fuel order_index publish_state sale_status in_configurator".split(
     " ",
   );
 
-function listed(stored, role) {
+function listed(stored) {
   const prices_from = stored.markets.flatMap((m) => {
     const amounts = stored.trims
       .flatMap((t) => t.prices)
@@ -244,7 +231,7 @@ function listed(stored, role) {
   return {
     ...Object.fromEntries(LIST_ONLY.map((key) => [key, stored[key]])),
     trims: stored.trims.length,
-    prices_from: MONEY_ROLES.includes(role) ? prices_from : null,
+    prices_from,
   };
 }
 
@@ -262,9 +249,8 @@ export function answerCatalogue(mode, name, args, role) {
   if (mode === "down") return refusal(500, "XX000", "down");
   const all = mode === "empty" ? [] : cars();
   if (name === "admin_catalogue_cars") {
-    const money_withheld = !MONEY_ROLES.includes(role);
-    return { status: 200, body: { money_withheld, cars: all.map((c) => listed(c, role)) } };
+    return { status: 200, body: { cars: all.map(listed) } };
   }
   const one = all.find((c) => c.id === args.p_model_id);
-  return one ? { status: 200, body: forRole(one, role) } : refusal(404, "PT404", "no such car");
+  return one ? { status: 200, body: one } : refusal(404, "PT404", "no such car");
 }

@@ -20,7 +20,6 @@ export const carsCopy = {
   refused: "Your role can't open the cars.",
   notFound: "This car isn't here. It may have been deleted.",
   back: "All cars",
-  pricesHidden: "Prices are shown to owners and advisors only.",
   list: {
     title: "Cars",
     brand: "Brand",

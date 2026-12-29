@@ -17,7 +17,7 @@ Until today's cars are imported (`docs/runbooks/catalogue-import.md`) the page s
 | List    | `admin_catalogue_cars`                           | catalogue |
 | One car | `admin_catalogue_car`, for every tab of that car | catalogue |
 
-- **Prices** reach only the roles that may see amounts (D7 rule 1: here owner and advisor). Everyone else is told so.
+- **Prices** are the cars' public ones: everyone who can open the catalogue sees them (owner, 2026-12-29). What clients pay stays under the money rule.
 - **The top bar's market** decides which price the list shows. One car shows every market.
 - **"Open the configurator"** builds the address from the brand's and the car's names, as the configurator server does. A car renamed there gets a new address, and the link follows after the next import.
 

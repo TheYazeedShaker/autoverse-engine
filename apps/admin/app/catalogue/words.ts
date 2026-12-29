@@ -19,8 +19,8 @@ export function money(amount: number, currency: string): string {
 }
 
 /** A car's lowest prices: in the top bar's market, or in each when it is on all of them. */
-export function pricesFrom(prices: readonly PriceFrom[] | null, market: string | null): string[] {
-  const shown = (prices ?? []).filter((p) => market === null || p.market_code === market);
+export function pricesFrom(prices: readonly PriceFrom[], market: string | null): string[] {
+  const shown = prices.filter((p) => market === null || p.market_code === market);
   return shown.map((p) => money(p.amount, p.currency));
 }
 

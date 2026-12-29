@@ -66,9 +66,6 @@ export function CarView({ car, tab, brand, configurator }: CarViewProps) {
         current={tab}
         link={Link}
       />
-      {car.money_withheld && (tab === "trims" || tab === "options") ? (
-        <Quiet>{copy.pricesHidden}</Quiet>
-      ) : null}
       <Part car={car} tab={tab} />
     </>
   );
@@ -202,25 +199,21 @@ function OneTrim({ trim, car }: { trim: Trim; car: CarAnswer }) {
           {own.length === 0 ? c.inherits : own.map((f) => `${f.label} ${f.value}`).join(" · ")}
         </Fact>
       </Facts>
-      {trim.prices ? (
-        <>
-          <h4 className="text-admin-ink-muted text-xs font-semibold">{c.prices}</h4>
-          {car.markets.length === 0 ? (
-            <Quiet>{c.noMarkets}</Quiet>
-          ) : (
-            <Facts>
-              {car.markets.map((m) => (
-                <Fact key={m.market_code} label={m.market_code}>
-                  {priceWords(
-                    trim.prices?.find((p) => p.market_code === m.market_code),
-                    m.currency,
-                  )}
-                </Fact>
-              ))}
-            </Facts>
-          )}
-        </>
-      ) : null}
+      <h4 className="text-admin-ink-muted text-xs font-semibold">{c.prices}</h4>
+      {car.markets.length === 0 ? (
+        <Quiet>{c.noMarkets}</Quiet>
+      ) : (
+        <Facts>
+          {car.markets.map((m) => (
+            <Fact key={m.market_code} label={m.market_code}>
+              {priceWords(
+                trim.prices.find((p) => p.market_code === m.market_code),
+                m.currency,
+              )}
+            </Fact>
+          ))}
+        </Facts>
+      )}
     </Panel>
   );
 }
@@ -246,7 +239,7 @@ function OneOption({ option: o, car }: { option: Option; car: CarAnswer }) {
   const c = copy.options;
   const names = car.trims.filter((t) => o.trim_ids.includes(t.id)).map((t) => t.name_en);
   const currency = new Map(car.markets.map((m) => [m.market_code, m.currency]));
-  const prices = (o.prices ?? []).map(
+  const prices = o.prices.map(
     (p) => `${p.market_code}: ${priceWords(p, currency.get(p.market_code) ?? "")}`,
   );
   return (

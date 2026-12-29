@@ -41,12 +41,10 @@ export function CarsList({
   rows,
   brands,
   brand,
-  pricesHidden,
 }: {
   rows: readonly CarRow[];
   brands: readonly { slug: string; name: string }[];
   brand: string | null;
-  pricesHidden: boolean;
 }) {
   const c = copy.columns;
   const columns: DenseColumn<CarRow>[] = [
@@ -76,27 +74,23 @@ export function CarsList({
       cell: (r) => <Muted>{[r.body_type, r.fuel].filter(Boolean).join(", ")}</Muted>,
     },
     { key: "trims", header: c.trims, kind: "number", cell: (r) => r.trims },
-    ...(pricesHidden
-      ? []
-      : [
-          {
-            key: "price",
-            header: c.price,
-            kind: "number" as const,
-            cell: (r: CarRow) =>
-              r.prices.length === 0 ? (
-                carsCopy.none
-              ) : (
-                <span className="flex flex-col">
-                  {r.prices.map((p) => (
-                    <span key={p} className="whitespace-nowrap">
-                      {p}
-                    </span>
-                  ))}
-                </span>
-              ),
-          },
-        ]),
+    {
+      key: "price",
+      header: c.price,
+      kind: "number",
+      cell: (r) =>
+        r.prices.length === 0 ? (
+          carsCopy.none
+        ) : (
+          <span className="flex flex-col">
+            {r.prices.map((p) => (
+              <span key={p} className="whitespace-nowrap">
+                {p}
+              </span>
+            ))}
+          </span>
+        ),
+    },
     { key: "state", header: c.state, cell: (r) => <CarBadges car={r} /> },
   ];
   return (

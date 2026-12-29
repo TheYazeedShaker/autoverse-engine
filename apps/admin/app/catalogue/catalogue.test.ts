@@ -61,7 +61,7 @@ describe("the words", () => {
     ];
     expect(pricesFrom(prices, null)).toEqual(["QXD 1", "QYD 2"]);
     expect(pricesFrom(prices, "QY")).toEqual(["QYD 2"]);
-    expect(pricesFrom(null, null)).toEqual([]);
+    expect(pricesFrom([], null)).toEqual([]);
   });
 
   it("tells a price on request from one nobody set", () => {
@@ -105,8 +105,6 @@ describe("the reads", () => {
       CarAnswer.parse(
         answerCatalogue("normal", "admin_catalogue_car", { p_model_id: id }, "ops").body,
       );
-    const ops = answerCatalogue("normal", "admin_catalogue_cars", {}, "ops").body;
-    expect(JSON.stringify(ops)).not.toMatch(/"amount"/);
   });
 
   const client = (answer: unknown) => {

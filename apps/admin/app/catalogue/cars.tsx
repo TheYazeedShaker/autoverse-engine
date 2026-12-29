@@ -47,7 +47,7 @@ async function List({ query, userId }: { query: CarsQuery; userId: string }) {
     chosenMarket(userId),
   ]);
   if (read.kind !== "ok") return <Failure kind={read.kind} query={query} />;
-  const { cars, money_withheld } = read.data;
+  const { cars } = read.data;
   if (cars.length === 0) return <Notice {...copy.empty} />;
 
   const brands = [...new Map(cars.map((c) => [c.brand_slug, c.brand_name]))].map(
@@ -65,16 +65,7 @@ async function List({ query, userId }: { query: CarsQuery; userId: string }) {
           {copy.list.badBrand}
         </p>
       ) : null}
-      {money_withheld ? (
-        <p className="text-admin-ink-muted text-dense">{copy.pricesHidden}</p>
-      ) : null}
-      <CarsList
-        key={brand}
-        rows={toRows(shown, market)}
-        brands={brands}
-        brand={brand}
-        pricesHidden={money_withheld}
-      />
+      <CarsList key={brand} rows={toRows(shown, market)} brands={brands} brand={brand} />
     </>
   );
 }
