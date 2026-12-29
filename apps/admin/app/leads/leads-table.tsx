@@ -76,13 +76,14 @@ const COLUMNS: DenseColumn<LeadItem>[] = [
         {l.car ? <NameLink {...l.car} /> : copy.noCar}
         <Small>
           <NameLink {...l.brand} inLine /> · {l.market}
+          {l.client ? (
+            <>
+              {" · "}
+              <NameLink {...l.client} inLine />
+            </>
+          ) : null}
         </Small>
         {l.trim ? <Small>{l.trim}</Small> : null}
-        {l.client ? (
-          <Small>
-            <NameLink {...l.client} />
-          </Small>
-        ) : null}
       </Lines>
     ),
   },

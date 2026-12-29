@@ -72,7 +72,7 @@ test("sales: who waits first, then new and older leads in one list, masked", asy
   const main = page.getByRole("main");
   await expect(main.getByRole("link", { name: "Fixture Lead 01" })).toBeVisible();
   // An older lead is a row and nothing more.
-  await expect(main.getByText("Fixture Person 01")).toBeVisible();
+  await expect(main.getByRole("table").getByText("Fixture Person 01")).toBeVisible();
   await expect(main.getByRole("link", { name: /Fixture Person/ })).toHaveCount(0);
   await expect(main.getByText(/kept no record of consent/)).toBeVisible();
   await expect(main.getByRole("button", { name: /export|reveal/i })).toHaveCount(0);
@@ -116,7 +116,12 @@ test("market, brand and car find both kinds, and each leads on to its car and cl
   await market(page, "QX");
   const newInQx = NEW.filter((l) => l.market_code === "QX").length;
   await showing(page, firstOf(newInQx + 2 * third));
-  await expect(page.getByText(/Market not known/).first()).toBeVisible();
+  await expect(
+    page
+      .getByRole("table")
+      .getByText(/Market not known/)
+      .first(),
+  ).toBeVisible();
 
   await pick(page, "Brand", "FXA QX");
   await expect(page).toHaveURL(/brand=/);
@@ -129,6 +134,10 @@ test("market, brand and car find both kinds, and each leads on to its car and cl
   await expect(row.getByRole("link", { name: "FXA QX" })).toHaveAttribute(
     "href",
     /^\/catalogue\?brand=/,
+  );
+  await expect(row.getByRole("link", { name: "Client: Fixture Motors" })).toHaveAttribute(
+    "href",
+    /^\/clients\?client=/,
   );
   await pick(page, "Car", "FXA QX Alpha One");
   await expect(page).toHaveURL(new RegExp(`car=${FIGURE_CAR_ID}`));
