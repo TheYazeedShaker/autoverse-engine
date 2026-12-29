@@ -186,7 +186,7 @@ begin
        where x ->> 'brand_slug' like '%-48') <> 'First,Second,Model 48' then
     raise exception 'FAIL: the cars, or their order: %', j; end if;
   select x into c from jsonb_array_elements(j -> 'cars') x where x ->> 'slug' = 'first';
-  if c -> 'prices_from' <> '[{"amount": 77701.50, "currency": "QXD", "market_code": "QX"}, {"amount": 77703, "currency": "QYD", "market_code": "QY"}]'
+  if c -> 'prices_from' <> '[{"amount": 77701.50, "currency": "QXD", "is_official": true, "market_code": "QX"}, {"amount": 77703, "currency": "QYD", "is_official": true, "market_code": "QY"}]'
      or c ->> 'trims' <> '2' or c ->> 'body_type' <> 'SUV' or c ->> 'sale_status' <> 'coming_soon' or c ->> 'in_configurator' <> 'true' then
     raise exception 'FAIL: one row of the list: %', c; end if;
   c := test_helpers.answer('superadmin', $q$select public.admin_catalogue_car('48000000-0000-0000-0001-000000000002')$q$);
@@ -273,6 +273,8 @@ $$;
 insert into test_helpers.fp select 'catalogue', test_helpers.fingerprint();
 
 \ir ../migrations/20261231100000_catalogue_reads.sql
+-- Its later version replaces some of these functions, so it follows, as it does on the live project.
+\ir ../migrations/20261231130000_catalogue_sides.sql
 
 do $$
 begin
