@@ -67,6 +67,17 @@ test("the critical flow: invite, switch off, reset two-step, switch on, each in 
   await expect(notice(page, "Fixture sales is switched off.")).toBeVisible();
   await expect(row(page, "Fixture sales")).toContainText("Switched off");
 
+  // Change a role: what the new one can do, then done, and the list agrees.
+  await actionsFor(page, "Fixture artist").click();
+  await page.getByRole("menuitem", { name: "Change role" }).click();
+  const role = page.getByRole("dialog", { name: "Change the role of Fixture artist" });
+  await role.getByLabel("New role").selectOption({ label: "Marketing" });
+  await expect(role.getByText("Change: Brochures")).toBeVisible();
+  await role.getByRole("button", { name: "Change role" }).click();
+  await expect(notice(page, "Fixture artist is Marketing now.")).toBeVisible();
+  await expect(row(page, "Fixture artist")).toContainText("Marketing");
+  await expect(actionsFor(page, "Fixture artist")).toBeFocused();
+
   await choose(page, "Fixture ops", "Reset two-step sign-in");
   await confirm(page, "Reset two-step sign-in");
   await expect(notice(page, "Two-step sign-in reset for Fixture ops.")).toBeVisible();
@@ -75,7 +86,14 @@ test("the critical flow: invite, switch off, reset two-step, switch on, each in 
   await confirm(page, "Switch on");
   await expect(row(page, "Fixture sales")).toContainText("Active");
 
-  expect(await audit()).toEqual(["invite", "switch_off", "reset_totp", "sign_out", "switch_on"]);
+  expect(await audit()).toEqual([
+    "invite",
+    "switch_off",
+    "change_role",
+    "reset_totp",
+    "sign_out",
+    "switch_on",
+  ]);
 });
 
 test("switching someone off ends their access at once", async ({ page, browser }) => {
@@ -91,7 +109,60 @@ test("switching someone off ends their access at once", async ({ page, browser }
   await theirs.context().close();
 });
 
+test("emails, last active and the pending invite, for owner and HR", async ({ page }) => {
+  for (const who of [HR, OWNER]) {
+    await page.context().clearCookies();
+    await signInFully(page, who, "/staff");
+    await expect(row(page, "Fixture sales")).toContainText(staffEmail("sales"));
+    await expect(row(page, "Fixture sales")).toContainText(/ago|[A-Z][a-z]{2}$/);
+    await expect(row(page, "invited@staff.example.test")).toContainText("invite pending");
+  }
+  await expect(users(page).getByText("1 invite pending", { exact: false })).toBeVisible();
+});
+
+test("a role changed takes effect on the person's next page", async ({ page, browser }) => {
+  const theirs = await (await browser.newContext()).newPage();
+  await signInFully(theirs, HR, "/staff");
+  await signInFully(page, OWNER, "/staff");
+  await actionsFor(page, "Fixture hr").click();
+  await page.getByRole("menuitem", { name: "Change role" }).click();
+  await page.getByRole("dialog").getByLabel("New role").selectOption({ label: "Viewer" });
+  await page.getByRole("dialog").getByRole("button", { name: "Change role" }).click();
+  await expect(notice(page, "Fixture hr is Viewer now.")).toBeVisible();
+  await theirs.goto("/staff");
+  await expect(theirs).toHaveURL(/\/no-access$/);
+  await theirs.context().close();
+});
+
+test("a database without the new functions: the page is as it was before them", async ({
+  page,
+}) => {
+  await control("staff-reads", { mode: "missing" });
+  await signInFully(page, OWNER, "/staff");
+  await expect(
+    page.getByText("Changing someone's role isn't available on this page yet."),
+  ).toBeVisible();
+  await expect(users(page).getByRole("columnheader", { name: "Last active" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "What each role can see" })).toBeVisible();
+  await actionsFor(page, "Fixture sales").click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Resend invite",
+    "Reset two-step sign-in",
+    "Switch off",
+  ]);
+});
+
+test("the new reads fail: the list stays, and each part says so", async ({ page }) => {
+  await control("staff-reads", { mode: "down" });
+  await signInFully(page, OWNER, "/staff");
+  await expect(row(page, "Fixture sales")).toBeVisible();
+  await expect(page.getByText("Emails and last activity can't be loaded right now.")).toBeVisible();
+  await expect(page.getByText("What each role can see can't be loaded right now.")).toBeVisible();
+});
+
 test("a refusal stays in the dialog, and nothing changes", async ({ page }) => {
+  // Without the accounts nobody knows who is pending, so the invite is offered and the server refuses.
+  await control("staff-reads", { mode: "missing" });
   await signInFully(page, OWNER, "/staff");
   await choose(page, "Fixture ops", "Resend invite");
   await confirm(page, "Resend invite");
@@ -254,6 +325,15 @@ const SCREENS: { name: string; open: (page: Page) => Promise<void> }[] = [
     open: async (page) => {
       await actionsFor(page, "Fixture sales").click();
       await expect(page.getByRole("menu")).toBeVisible();
+    },
+  },
+  {
+    name: "the role change, with its error",
+    open: async (page) => {
+      await actionsFor(page, "Fixture sales").click();
+      await page.getByRole("menuitem", { name: "Change role" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Change role" }).click();
+      await expect(page.getByText("Choose a role.")).toBeVisible();
     },
   },
   { name: "the question", open: (page) => choose(page, "Fixture sales", "Switch off") },

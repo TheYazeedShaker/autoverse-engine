@@ -1,8 +1,10 @@
 import type { StaffUser } from "./contract";
 import { usersCopy } from "./copy";
 
-/** Who this is, unmistakably: the name, with the end of their id when the name alone doesn't say. */
-export function displayName(user: Pick<StaffUser, "name" | "shortId">): string {
+/** Who this is, unmistakably: when the name alone doesn't say, their email, or the end of their id. */
+export function displayName(user: Pick<StaffUser, "name" | "shortId" | "account">): string {
   const name = user.name ?? usersCopy.noName;
-  return user.shortId ? `${name} (${usersCopy.id(user.shortId)})` : name;
+  if (!user.shortId) return name;
+  const { shortId } = user;
+  return `${name} (${user.account?.email ?? usersCopy.id(shortId)})`;
 }

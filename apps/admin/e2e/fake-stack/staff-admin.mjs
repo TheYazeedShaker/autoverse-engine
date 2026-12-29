@@ -1,16 +1,18 @@
 // staff-admin (A7a) in the fake stack: the function's own handler, run as it is
 // (services/staff-admin/handler.ts; Node strips its types), in front of a fake of what it calls: its
-// three RPCs, written from supabase/migrations/20261217090000_staff_admin.sql, and the Auth admin
+// RPCs, written from supabase/migrations/20261217090000_staff_admin.sql and
+// 20261229110000_staff_accounts.sql (with the Staff page's two reads from there), and the Auth admin
 // endpoints. So the Users page is tested against the function's real order of checks and its real
-// answers. The RPCs here are not the database: SQL test 0038 checks the database itself.
+// answers. The RPCs here are not the database: SQL tests 0038 and 0043 check the database itself.
 import { randomUUID } from "node:crypto";
 import { authAdmin } from "../../../../services/staff-admin/auth-admin.ts";
+import { mayAccess } from "./role-matrix.mjs";
 import { handle } from "../../../../services/staff-admin/handler.ts";
 
 export const SERVICE_KEY = "fixture-service-role";
 const ADMIN_ORIGIN = "http://localhost:3100";
 
-export function staffAdminFake({ state, staffRole, canExecute }) {
+export function staffAdminFake({ state, staffRole, canExecute, matrix }) {
   const raise = (status, code, message) => ({
     status,
     body: { code, message, details: null, hint: null },
@@ -73,6 +75,29 @@ export function staffAdminFake({ state, staffRole, canExecute }) {
       audit(claims, "invite", account.id, { role: b.p_role, active: true });
       return { status: 200, body: { user_id: account.id, role: b.p_role, active: true } };
     },
+    staff_admin_change_role: (claims, b) => {
+      const id = b.p_user_id;
+      const profile = profileOf(id);
+      if (!profile?.platform_role) return raise(404, "PT404", "no such staff member");
+      const role = profile.platform_role;
+      const otherOwner = [...state.accounts.values()].some(
+        (a) => a.id !== id && a.profile?.platform_role === "superadmin" && a.profile.active,
+      );
+      if (role === "superadmin" && profile.active && b.p_role !== "superadmin" && !otherOwner)
+        return raise(
+          409,
+          "PT409",
+          "this is the last active owner (superadmin): make someone else an owner first",
+        );
+      if (id === claims.sub) return raise(409, "PT409", "you can't do this to your own account");
+      if (role === b.p_role) return raise(409, "PT409", "this person already has this role");
+      profile.platform_role = b.p_role;
+      audit(claims, "change_role", id, { role: b.p_role });
+      return {
+        status: 200,
+        body: { user_id: id, role: b.p_role, previous_role: role, active: profile.active },
+      };
+    },
     staff_admin_apply: (claims, b) => {
       const id = b.p_user_id;
       const profile = profileOf(id);
@@ -109,10 +134,54 @@ export function staffAdminFake({ state, staffRole, canExecute }) {
     },
   };
 
+  // The Staff page's reads. state.staffReads: "ok"; "missing": the migration isn't applied (then
+  // change_role isn't there either); "down".
+  const HOUR = 3_600_000;
+  const reads = {
+    admin_staff_accounts: {
+      allowed: (role) => mayAccess(matrix, role, "staff", "r"),
+      rows: () =>
+        [...state.accounts.values()]
+          .filter((a) => a.profile?.platform_role)
+          .map((a, i) => ({
+            user_id: a.id,
+            email: a.email,
+            last_active_at: a.pending ? null : new Date(Date.now() - i * 5 * HOUR).toISOString(),
+            invite_status: a.pending ? "pending" : "accepted",
+          })),
+    },
+    admin_role_matrix: {
+      allowed: (role) => role !== null,
+      rows: () =>
+        matrix.roles.flatMap((role) =>
+          matrix.areas.map((area) => ({
+            role,
+            role_label: matrix.labels[role],
+            role_description: "",
+            area,
+            area_label: matrix.areaLabels[area],
+            access: matrix.access[role][area],
+          })),
+        ),
+    },
+  };
+
+  /** One of the two reads, or null for any other function. */
+  function read(name, claims) {
+    if (!Object.hasOwn(reads, name)) return null;
+    if (state.staffReads === "missing") return raise(404, "PGRST202", "no such function");
+    if (state.staffReads === "down") return raise(500, "XX000", "down");
+    if (!claims || !canExecute(claims, `public.${name}`) || !reads[name].allowed(staffRole(claims)))
+      return raise(403, "42501", "not allowed");
+    return { status: 200, body: reads[name].rows() };
+  }
+
   /** A staff_admin_* RPC through PostgREST, or null for any other function. */
   function rpc(name, claims, b) {
     const run = rpcs[name];
     if (!run) return null;
+    if (name === "staff_admin_change_role" && state.staffReads === "missing")
+      return raise(404, "PGRST202", "no such function");
     if (claims && !canExecute(claims, `public.${name}`))
       return raise(403, "42501", `permission denied for function ${name}`);
     return gate(claims) ?? run(claims, b);
@@ -182,5 +251,5 @@ export function staffAdminFake({ state, staffRole, canExecute }) {
     return state.staffAdmin === "lost" && request.method === "POST" ? null : response;
   }
 
-  return { rpc, auth, serve };
+  return { rpc, read, auth, serve };
 }

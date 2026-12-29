@@ -5,7 +5,9 @@ import { requireStaff } from "../../lib/auth/guard";
 import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
 import { STAFF_ROUTES } from "../../lib/routes";
 import { usersCopy } from "./copy";
+import { requestLogger, serverClient } from "../../lib/auth/server";
 import { RoleAccess } from "./role-access";
+import { readRoleMatrix } from "./role-access-data";
 import { Users, UsersMessage } from "./users";
 
 export const metadata: Metadata = { title: "Staff" };
@@ -16,14 +18,18 @@ export const metadata: Metadata = { title: "Staff" };
 export default async function StaffPage() {
   const staff = await requireStaff(STAFF_ROUTES.staff);
   const enabled = await isFlagEnabled(FLAGS.adminUsers, ADMIN_DISTINCT_ID);
+  // Read once: the invite says what a role can do, and the table shows them all.
+  const matrix = enabled ? readRoleMatrix(await serverClient(), await requestLogger()) : null;
   return (
     <AdminShell staff={staff} area="staff">
-      {enabled ? (
+      {matrix ? (
         <>
           <Suspense fallback={<UsersMessage>{usersCopy.loading}</UsersMessage>}>
-            <Users staff={staff} />
+            <Users staff={staff} matrix={matrix} />
           </Suspense>
-          <RoleAccess />
+          <Suspense>
+            <RoleAccess matrix={matrix} />
+          </Suspense>
         </>
       ) : (
         <ArrivesIn area="staff" />

@@ -6,9 +6,18 @@ import type { StaffAction } from "./contract";
 export const usersCopy = {
   title: "Users",
   invite: "Invite user",
-  counts: (active: number, off: number) =>
-    off > 0 ? `${active} active · ${off} switched off` : `${active} active`,
-  columns: { user: "User", role: "Role", status: "Status" },
+  counts: (active: number, pending: number, off: number) =>
+    [
+      `${active} active`,
+      pending > 0 ? `${pending} ${pending === 1 ? "invite" : "invites"} pending` : null,
+      off > 0 ? `${off} switched off` : null,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  columns: { user: "User", role: "Role", status: "Status", lastActive: "Last active" },
+  pending: "invite pending",
+  never: "never",
+  accountsFailed: "Emails and last activity can't be loaded right now.",
   you: "you",
   noName: "Name not set",
   id: (short: string) => `ID ${short}`,
@@ -51,7 +60,16 @@ export interface ActionCopy {
   done: (name: string) => string;
 }
 
-export const actionCopy: Record<Exclude<StaffAction, "invite">, ActionCopy> = {
+export const changeRoleCopy = {
+  label: "Change role",
+  title: (name: string) => `Change the role of ${name}`,
+  description: (role: string) =>
+    `They are ${role} now. The new role applies the next time they open or save anything; they stay signed in.`,
+  role: "New role",
+  done: (name: string, role: string) => `${name} is ${role} now.`,
+} as const;
+
+export const actionCopy: Record<Exclude<StaffAction, "invite" | "change_role">, ActionCopy> = {
   resend: {
     label: "Resend invite",
     title: (name) => `Resend the invite to ${name}?`,
@@ -102,6 +120,7 @@ export const roleAccessCopy = {
   change: "Change",
   view: "View",
   none: "No access",
+  failed: "What each role can see can't be loaded right now. Reload the page to try again.",
   rules: [
     "Amounts of money show only to Owner, Finance and Advisor, on every page.",
     "Only an owner invites people or gives out roles.",
