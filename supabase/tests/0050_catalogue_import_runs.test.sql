@@ -398,6 +398,8 @@ $$;
 insert into test_helpers.fp select 'catalogue', test_helpers.fingerprint();
 
 \ir ../migrations/20261231110000_catalogue_import.sql
+-- Its later version replaces some of these functions, so it follows, as it does on the live project.
+\ir ../migrations/20261231130000_catalogue_sides.sql
 
 do $$
 begin

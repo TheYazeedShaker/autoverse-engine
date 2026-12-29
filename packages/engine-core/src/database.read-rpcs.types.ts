@@ -62,6 +62,7 @@ export const READ_RPC_AREA = {
   admin_configurator_config: "catalogue",
   admin_catalogue_cars: "catalogue",
   admin_catalogue_car: "catalogue",
+  admin_catalogue_sides: "catalogue",
   admin_ops_alerts: "system",
   admin_audit_log: "changes",
   admin_staff_accounts: "staff",

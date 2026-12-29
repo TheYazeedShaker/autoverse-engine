@@ -32,6 +32,15 @@ Until today's cars are imported (`docs/runbooks/catalogue-import.md`) the page s
 - **The showroom's data is display data** (owner, 2026-12-29), so what came from it isn't shown: option prices, coming soon, the Enhanced link, fuel, and "can't be ordered".
 - **The drawn car** stands in for a picture: the frames are protected and are never made public.
 
+## Where a price came from
+
+`public.trim_prices` says whether a price is official (`is_official`, true unless somebody says otherwise), the page it was seen on and the day (`20261231130000_catalogue_sides.sql`, after `docs/runbooks/a12-catalogue-sides-precheck.sql`). A price that isn't official always has both.
+
+- **The public never gets an unofficial price.** `public.showroom_catalog` leaves it out, and a restrictive policy on the table hides it from everyone but staff, a brand's own people included.
+- **`admin_catalogue_cars`** gives an official and an unofficial "from" price as two rows. A page must mark the second.
+- **The import** never changes a price that has a source, or that it didn't write itself.
+- **`admin_catalogue_sides`** gives each market side with its own settings, the pictures of each trim, the ambient light's type, and which markets' showroom has the car. The pages don't use it yet.
+
 ## Left out, and why
 
 | In the design or the plan                                                                 | Why                                                                       |
