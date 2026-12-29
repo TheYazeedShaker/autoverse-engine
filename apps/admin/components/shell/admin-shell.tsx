@@ -4,12 +4,10 @@ import type { ReactNode } from "react";
 import { areaEntry } from "../../lib/areas";
 import type { StaffMember } from "../../lib/auth/decide";
 import { ROLE_LABELS, type StaffArea } from "../../lib/auth/roles";
-import { requestLogger, serverClient } from "../../lib/auth/server";
 import { shellCopy } from "../../lib/copy";
 import { initials } from "../../lib/shell/initials";
 import { ALL_MARKETS, MARKET_COOKIE, readChoice } from "../../lib/shell/market-choice";
-import { readMarkets } from "../../lib/shell/markets";
-import { readableAreas } from "../../lib/shell/nav";
+import { shellAreas, shellMarkets } from "../../lib/shell/context";
 import {
   deploymentEnvironment,
   readSidebarCollapsed,
@@ -44,12 +42,10 @@ const SIDEBAR_ID = "admin-sidebar";
 
 export async function AdminShell({ staff, area, children }: ShellProps) {
   const entry = areaEntry(area);
-  const log = await requestLogger();
-  const supabase = await serverClient();
   const store = await cookies();
   const [nav, markets] = await Promise.all([
-    readableAreas(supabase, staff, log),
-    entry.companyWide ? Promise.resolve(null) : readMarkets(supabase, log),
+    shellAreas(staff),
+    entry.companyWide ? Promise.resolve(null) : shellMarkets(),
   ]);
   const market = readChoice(store.get(MARKET_COOKIE)?.value, staff.userId, markets);
   const collapsed = readSidebarCollapsed(store.get(SIDEBAR_COOKIE)?.value);

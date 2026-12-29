@@ -13,11 +13,13 @@ export interface SegmentedOption {
   disabled?: boolean;
 }
 
-export type SegmentedToggleSize = "sm" | "md";
+/** "touch": every segment is a full 44 px target, for the admin's toolbars. */
+export type SegmentedToggleSize = "sm" | "md" | "touch";
 
 const ITEM_SIZE: Record<SegmentedToggleSize, string> = {
   sm: "px-2.5 py-1 text-sm",
   md: "px-3.5 py-1.5 text-base",
+  touch: "text-dense min-h-11 min-w-11 px-3.5",
 };
 
 export interface SegmentedToggleProps {
@@ -50,7 +52,8 @@ export const SegmentedToggle = forwardRef<HTMLDivElement, SegmentedToggleProps>(
         dir={dir}
         loop
         className={cn(
-          "inline-flex items-center gap-1 rounded-lg border border-fg/15 p-1",
+          "inline-flex items-center rounded-lg border border-fg/15",
+          size === "touch" ? null : "gap-1 p-1",
           className,
         )}
       >

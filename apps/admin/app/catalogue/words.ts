@@ -47,3 +47,16 @@ export function statWords(s: Stats): { label: string; value: string }[] {
 
 /** Today's ids as words: "Pearl_White" is "Pearl White". */
 export const idWords = (id: string) => id.replaceAll("_", " ");
+
+const whole = new Intl.NumberFormat("en", { maximumFractionDigits: 0 });
+export const num = (n: number) => whole.format(n);
+
+/** Two letters for a brand without a logo here. */
+export const monogram = (name: string) =>
+  name
+    .replace(/[^\p{L}\p{N}]/gu, "")
+    .slice(0, 2)
+    .toUpperCase();
+
+export const list = (words: readonly string[]) =>
+  new Intl.ListFormat("en", { type: "conjunction" }).format(words);

@@ -3,6 +3,9 @@ import { z } from "zod";
 import { AUTH_TIMEOUT_MS } from "../../lib/auth/config";
 import type { Logger } from "../../lib/log";
 
+// Read but not shown, because today it is the showroom's display data and not a fact about the car: whether
+// a car is coming soon, its Enhanced link and fuel, and what an option costs or whether it can be ordered.
+//
 // The Cars pages' two reads (20261231100000_catalogue_reads.sql), as the signed-in person, each with a
 // deadline and no retry. The database checks the role. The types are packages/engine-core's CatalogueCars and CatalogueCar.
 //
@@ -152,7 +155,15 @@ export type CarAnswer = z.output<typeof CarAnswer>;
 
 /** A car as today's configurator has it, a row for each market side, the main one first. */
 const CarLinks = z.array(
-  z.object({ model_id: text, market_code: maybe, brand_name: text, model_name: text }),
+  z.object({
+    model_id: text,
+    market_code: maybe,
+    /** The ids today's configurator, its analytics and its health checks know the car by. */
+    brand_key: text,
+    model_key: text,
+    brand_name: text,
+    model_name: text,
+  }),
 );
 export type CarLink = z.output<typeof CarLinks>[number];
 
@@ -223,21 +234,19 @@ export async function readCar(
   }
 }
 
-/** Where the cars are in today's configurator: all of them, or one. Without an answer, no links. */
+/** Where the cars are in today's configurator, and so which markets each is in: all of them, or one. */
 export async function readLinks(
   supabase: SupabaseClient,
   id: string | null,
   log: Logger,
-): Promise<CarLink[]> {
+): Promise<Read<CarLink[]>> {
   try {
     const answer = await supabase
       .rpc("admin_catalogue_links", id ? { p_model_id: id } : {})
       .retry(false)
       .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
-    const read = settle("links", CarLinks, answer, log);
-    return read.kind === "ok" ? read.data : [];
+    return settle("links", CarLinks, answer, log);
   } catch (err) {
-    threw("links", err, log);
-    return [];
+    return threw("links", err, log);
   }
 }
