@@ -107,7 +107,14 @@ const rowsFor = <T>(
   read: Parameters<typeof rowsOf>[3],
 ) => rowsOf<T>(source, schema, log, read, undefined, "analytics");
 
-function totals(supabase: SupabaseClient, log: Logger, source: string, from: string, to: string) {
+/** What each configurator did between two days, a row for each car that was opened. */
+export function readTotals(
+  supabase: SupabaseClient,
+  log: Logger,
+  source: string,
+  from: string,
+  to: string,
+) {
   return rowsFor(
     source,
     Totals,
@@ -174,8 +181,8 @@ export async function readVisits(
   log: Logger,
 ): Promise<VisitData | null> {
   const [now, before, days, daysBefore, recorded] = await Promise.all([
-    totals(supabase, log, "period_totals", query.from, query.to),
-    totals(supabase, log, "period_totals_before", query.previousFrom, query.previousTo),
+    readTotals(supabase, log, "period_totals", query.from, query.to),
+    readTotals(supabase, log, "period_totals_before", query.previousFrom, query.previousTo),
     brandDays(supabase, log, query.from, query.to),
     brandDays(supabase, log, query.previousFrom, query.previousTo),
     recordedBy(supabase, log, query.previousFrom),

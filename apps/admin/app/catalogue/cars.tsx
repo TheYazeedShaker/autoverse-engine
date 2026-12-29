@@ -1,118 +1,194 @@
-import { Button } from "@autoverse/ui";
-import { cookies } from "next/headers";
+import { Button, Tabs } from "@autoverse/ui";
 import Link from "next/link";
-import { Suspense } from "react";
-import { requestLogger, serverClient } from "../../lib/auth/server";
-import { ALL_MARKETS, MARKET_COOKIE, readChoice } from "../../lib/shell/market-choice";
-import { readMarkets } from "../../lib/shell/markets";
+import { Suspense, type ReactNode } from "react";
+import type { StaffMember } from "../../lib/auth/decide";
+import { marketName } from "../../lib/shell/markets";
+import { Brand } from "./brand";
+import { BrandsTable, type BrandRow } from "./brands-table";
 import { CarView } from "./car-view";
-import { CarsList } from "./cars-list";
-import { configuratorLinks, configuratorOrigin, type ConfiguratorLink } from "./configurator";
+import { CarsBrowser } from "./cars-browser";
+import { currentAdmin } from "./configurator";
 import { carsCopy as copy } from "./copy";
-import { carsHref, type CarsQuery } from "./query";
-import { readCar, readCars, readLinks, type CarsAnswer, type ReadFailure } from "./read";
-import { pricesFrom } from "./words";
+import { Figures } from "./figures";
+import { groupByBrand, type CatalogueCar } from "./groups";
+import { LinksTable } from "./links-table";
+import { loadCar, loadCatalogue, type Catalogue } from "./load";
+import { goTo } from "./model";
+import { carsHref, NEEDS, VIEWS, type CarsQuery, type Need } from "./query";
+import type { ReadFailure } from "./read";
+import { CurrentAdminLink } from "./view-parts";
 
-// The Cars pages (A12), view only: the list, or one car when the address names one. Each loads behind
-// the page's frame, once: nothing is read again until somebody asks. The current admin stays the only
-// place cars are changed (D14), and the page says so.
+// The Catalogue (A12), view only: the cars by brand, the brands, the links to hand out, one brand and
+// one car. Each loads behind the shell. Everything shown is for the market in the top bar. Cars are
+// still added and changed in the current admin, so those buttons open it in a new tab and say so.
 
 const PANEL = "admin-card border-admin-line text-dense rounded-lg border px-4 py-4";
 
-export function Cars({ query, userId }: { query: CarsQuery; userId: string }) {
+export function Cars({ query, staff }: { query: CarsQuery; staff: StaffMember }) {
+  const one = query.car !== null;
   return (
     <Suspense
-      key={query.car ?? `list ${query.brand}`}
+      key={query.car ?? `${query.view} ${query.brand} ${query.need} ${query.q}`}
       fallback={
         <p role="status" className={`${PANEL} text-admin-ink-muted`}>
-          {query.car ? copy.loadingCar : copy.loading}
+          {one ? copy.loadingCar : copy.loading}
         </p>
       }
     >
-      {query.car ? <OneCar id={query.car} query={query} /> : <List query={query} userId={userId} />}
+      {query.car ? (
+        <OneCar id={query.car} query={query} staff={staff} />
+      ) : (
+        <Everything query={query} staff={staff} />
+      )}
     </Suspense>
   );
 }
 
-/** The top bar's market, read as the shell reads it; null for all of them. */
-async function chosenMarket(userId: string): Promise<string | null> {
-  const markets = await readMarkets(await serverClient(), await requestLogger());
-  const choice = readChoice((await cookies()).get(MARKET_COOKIE)?.value, userId, markets);
-  return choice === ALL_MARKETS ? null : choice;
-}
-
-async function List({ query, userId }: { query: CarsQuery; userId: string }) {
-  const [supabase, log] = [await serverClient(), await requestLogger()];
-  const [read, links, market] = await Promise.all([
-    readCars(supabase, log),
-    readLinks(supabase, null, log),
-    chosenMarket(userId),
-  ]);
+async function Everything({ query, staff }: { query: CarsQuery; staff: StaffMember }) {
+  const read = await loadCatalogue(staff);
   if (read.kind !== "ok") return <Failure kind={read.kind} query={query} />;
-  const { cars } = read.data;
-  if (cars.length === 0) return <Notice {...copy.empty} />;
+  const catalogue = read.data;
+  const { cars, market } = catalogue;
+  if (cars.length === 0 && (market === null || catalogue.unfiltered))
+    return <Notice {...copy.empty} />;
 
-  const brands = [...new Map(cars.map((c) => [c.brand_slug, c.brand_name]))].map(
-    ([slug, name]) => ({ slug, name }),
-  );
-  const brand = brands.find((b) => b.slug === query.brand)?.slug ?? null;
-  const shown = cars.filter((c) => brand === null || c.brand_slug === brand);
-  const published = shown.filter((c) => c.publish_state === "published").length;
+  if (query.view === "cars" && query.brand) {
+    const mine = cars.filter((c) => c.brand === query.brand);
+    if (mine.length === 0)
+      return <Gone>{market ? copy.noneInMarket(marketName(market)) : copy.brands.notHere}</Gone>;
+    return (
+      <>
+        <Gaps catalogue={catalogue} />
+        <Brand cars={mine} catalogue={catalogue} />
+        <p className="text-admin-ink-muted text-dense">{copy.viewOnly}</p>
+      </>
+    );
+  }
   return (
     <>
+      <div className="flex flex-wrap items-center gap-3">
+        <Tabs
+          label={copy.views.label}
+          className="flex-1 basis-72"
+          tabs={VIEWS.map((id) => ({
+            id,
+            label: <span className="min-w-11 text-center">{copy.views[id]}</span>,
+            href: carsHref({ view: id }),
+          }))}
+          current={query.view}
+          link={Link}
+        />
+        {catalogue.editor && catalogue.origin ? (
+          <CurrentAdminLink primary href={currentAdmin.cars(catalogue.origin)}>
+            {copy.current.add}
+          </CurrentAdminLink>
+        ) : null}
+      </div>
       <p className="text-admin-ink-muted text-dense">{copy.viewOnly}</p>
-      <p className="text-dense">{copy.list.counts(shown.length, published)}</p>
-      {query.brand && !brand ? (
-        <p role="status" className="text-admin-warning text-dense">
-          {copy.list.badBrand}
-        </p>
-      ) : null}
-      <CarsList
-        key={brand}
-        rows={toRows(shown, configuratorLinks(links, configuratorOrigin()), market)}
-        brands={brands}
-        brand={brand}
-      />
+      <Gaps catalogue={catalogue} />
+      {cars.length === 0 && market ? (
+        <p className={PANEL}>{copy.noneInMarket(marketName(market))}</p>
+      ) : query.view === "links" ? (
+        catalogue.origin ? (
+          <LinksTable cars={cars} brand={query.brand} />
+        ) : (
+          <p className={PANEL}>{copy.handOut.noOrigin}</p>
+        )
+      ) : query.view === "brands" ? (
+        <BrandsTable brands={brandRows(cars)} />
+      ) : (
+        <>
+          <Figures cars={cars} />
+          <CarsBrowser
+            cars={cars}
+            links={brandLinks(cars, catalogue)}
+            needs={answerable(cars)}
+            hasUsage={cars.every((c) => c.used !== null)}
+            need={query.need}
+            q={query.q}
+          />
+        </>
+      )}
     </>
   );
 }
 
-function toRows(
-  cars: CarsAnswer["cars"],
-  links: ReadonlyMap<string, ConfiguratorLink[]>,
-  market: string | null,
-) {
-  return cars.map((c) => ({
-    id: c.id,
-    name_en: c.name_en,
-    brand_name: c.brand_name,
-    badge_label: c.badge_label,
-    year: c.year,
-    body_type: c.body_type,
-    fuel: c.fuel,
-    trims: c.trims,
-    publish_state: c.publish_state,
-    sale_status: c.sale_status,
-    place: c.order_index + 1,
-    prices: pricesFrom(c.prices_from, market),
-    configurator: links.get(c.id) ?? [],
+/** The filters this person's reads can answer. */
+function answerable(cars: readonly CatalogueCar[]): Need[] {
+  const known: Record<Need, boolean> = {
+    price: true,
+    arabic: true,
+    client: cars.some((c) => c.clients !== null),
+    broken: cars.some((c) => c.sides.some((s) => s.health !== null)),
+  };
+  return NEEDS.filter((n) => known[n]);
+}
+
+/** On a brand's own header: its client, analytics and leads. The rest is on its page. */
+function brandLinks(cars: readonly CatalogueCar[], { open }: Catalogue) {
+  const onHeader = new Set(["/clients", "/analytics", "/leads"]);
+  return Object.fromEntries(
+    groupByBrand(cars, "name").map((g) => [
+      g.slug,
+      goTo(g.cars, open)
+        .filter((l) => onHeader.has(l.href.split("?")[0] ?? "") && l.href !== "/leads")
+        .map((l) => ({
+          label:
+            l.href === "/clients"
+              ? copy.go.noClientYet
+              : l.href.startsWith("/clients")
+                ? `${l.label}: ${l.note}`
+                : l.label,
+          href: l.href,
+        })),
+    ]),
+  );
+}
+
+function brandRows(cars: readonly CatalogueCar[]): BrandRow[] {
+  return groupByBrand(cars, "name").map((g) => ({
+    slug: g.slug,
+    name: g.name,
+    markets: [...new Set(g.cars.flatMap((c) => c.sides.flatMap((s) => s.market ?? [])))].join(
+      " · ",
+    ),
+    cars: g.cars.length,
+    used: g.used,
+    noPrice: g.cars.filter((c) => c.needs.includes("price")).length,
+    clients: g.cars[0]?.clients
+      ? [...new Set(g.cars.flatMap((c) => (c.clients ?? []).map((x) => x.name)))]
+      : null,
   }));
 }
 
-async function OneCar({ id, query }: { id: string; query: CarsQuery }) {
-  const [supabase, log] = [await serverClient(), await requestLogger()];
-  const [read, links] = await Promise.all([
-    readCar(supabase, id, log),
-    readLinks(supabase, id, log),
-  ]);
+async function OneCar({ id, query, staff }: { id: string; query: CarsQuery; staff: StaffMember }) {
+  const read = await loadCar(staff, id);
   if (read.kind !== "ok") return <Failure kind={read.kind} query={query} />;
+  const { record, catalogue } = read.data;
+  const [car] = catalogue.cars;
+  if (!car)
+    return <Gone>{copy.notInMarket(record.name_en, marketName(catalogue.market ?? ""))}</Gone>;
   return (
-    <CarView
-      car={read.data}
-      tab={query.tab}
-      brand={query.brand}
-      configurator={configuratorLinks(links, configuratorOrigin()).get(id) ?? []}
-    />
+    <>
+      <Gaps catalogue={catalogue} />
+      <CarView record={record} car={car} catalogue={catalogue} tab={query.tab} />
+    </>
+  );
+}
+
+/** What couldn't be loaded, one line for each; the page shows the rest. */
+function Gaps({ catalogue: { failed, unfiltered, market } }: { catalogue: Catalogue }) {
+  const lines = [
+    ...(unfiltered && market ? [copy.unfiltered] : []),
+    ...failed.map((extra) => copy.gaps[extra]),
+  ];
+  if (lines.length === 0) return null;
+  return (
+    <div role="status" className="text-admin-warning text-dense flex flex-col">
+      {lines.map((l) => (
+        <p key={l}>{l}</p>
+      ))}
+    </div>
   );
 }
 
@@ -125,25 +201,36 @@ function Notice({ title, sentence }: { title: string; sentence: string }) {
   );
 }
 
+function Gone({ children }: { children: ReactNode }) {
+  return (
+    <div className={`${PANEL} flex flex-wrap items-center gap-3`}>
+      <p role="status" className="me-auto">
+        {children}
+      </p>
+      <Button asChild variant="secondary" className="min-h-11">
+        <Link href="/catalogue" prefetch={false}>
+          {copy.back}
+        </Link>
+      </Button>
+    </div>
+  );
+}
+
 function Failure({ kind, query }: { kind: ReadFailure["kind"]; query: CarsQuery }) {
   if (kind === "missing") return <Notice {...copy.notReady} />;
   const words = {
+    failed: query.car ? copy.failedCar : copy.failed,
     refused: copy.refused,
     not_found: copy.notFound,
-    failed: query.car ? copy.failedCar : copy.failed,
   }[kind];
+  const again = kind === "failed";
   return (
     <div role="alert" className={`${PANEL} flex flex-wrap items-center gap-3`}>
-      <p className="text-admin-error me-auto">{words}</p>
-      {kind === "failed" ? (
+      <p className={`me-auto ${again ? "text-admin-error" : ""}`}>{words}</p>
+      {again || query.car ? (
         <Button asChild variant="secondary" className="min-h-11">
-          {/* A plain link: a full load, so the read really runs again. */}
-          <a href={carsHref(query)}>{copy.retry}</a>
-        </Button>
-      ) : null}
-      {kind === "not_found" ? (
-        <Button asChild variant="secondary" className="min-h-11">
-          <Link href={carsHref({ brand: query.brand })}>{copy.back}</Link>
+          {/* A plain link: a full load, so the reads run again. */}
+          <a href={carsHref(again ? query : {})}>{again ? copy.retry : copy.back}</a>
         </Button>
       ) : null}
     </div>

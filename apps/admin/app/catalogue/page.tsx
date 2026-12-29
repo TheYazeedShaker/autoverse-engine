@@ -27,7 +27,7 @@ export default async function CataloguePage({
   return (
     <AdminShell staff={staff} area="catalogue">
       {enabled ? (
-        <Cars query={parseCarsQuery(await searchParams)} userId={staff.userId} />
+        <Cars query={parseCarsQuery(await searchParams)} staff={staff} />
       ) : (
         <ArrivesIn area="catalogue" />
       )}

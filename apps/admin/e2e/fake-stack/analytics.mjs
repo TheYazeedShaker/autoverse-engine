@@ -167,6 +167,7 @@ export const ANALYTICS_READS = {
       return rows;
     },
   },
+  admin_ops_failing_streaks: { area: "system", rows: () => [] },
   admin_ops_uptime: {
     area: "system",
     rows: () => [
