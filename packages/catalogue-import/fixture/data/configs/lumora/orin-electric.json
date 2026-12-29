@@ -1,0 +1,54 @@
+{
+  "model": {
+    "brand": "lumora",
+    "car": "orin-electric",
+    "totalFrames": 92,
+    "framePadding": 4
+  },
+  "paths": {
+    "frames": "frames"
+  },
+  "lightings": [
+    {
+      "id": "Outdoor",
+      "label": "Outdoor",
+      "icon": "sun"
+    }
+  ],
+  "defaults_lighting": "Outdoor",
+  "colors": [
+    {
+      "id": "Pearl_White",
+      "label": "White Pearl",
+      "labelAr": "أبيض",
+      "hex": "#F0F0EE",
+      "colorName": "Pearl_White",
+      "lightingFolders": {
+        "Outdoor": "Pearl_White",
+        "Indoor": "Pearl_White"
+      },
+      "available": true
+    }
+  ],
+  "interiors": [],
+  "grades": [
+    {
+      "id": "ev",
+      "label": "EV",
+      "labelAr": "EV",
+      "folder": "EV",
+      "trimName": "EV",
+      "price": "on demand",
+      "colorIds": ["Pearl_White"],
+      "interiorIds": [],
+      "totalFrames": 92
+    }
+  ],
+  "defaults": {
+    "colorId": "Pearl_White"
+  },
+  "ui": {
+    "showPrice": false
+  },
+  "interactions": []
+}
