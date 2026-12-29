@@ -43,6 +43,8 @@ export const FLAGS = {
   adminPageVisits: "admin_page_visits",
   /** The Cars pages, view only (A12). Off, /catalogue is the shell with its one line and no car is read. */
   adminCars: "admin_cars",
+  /** The Clients page (A16, view only). Off, the shell with its one line, and no client is read. */
+  adminClients: "admin_clients",
 } as const;
 
 export const ADMIN_DISTINCT_ID = "admin-portal";
