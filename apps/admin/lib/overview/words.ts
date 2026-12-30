@@ -12,6 +12,7 @@ const THINGS: Record<string, string> = {
   "accounts.organisation_brands": "client's brand",
   "public.profiles": "person's profile",
   "accounts.staff": "staff record",
+  "public.staff_links": "link we hand out",
   "app_auth.role_area_access": "role's access",
   "public.catalogue_imports": "copy of today's cars",
   "public.configurator_cars": "car's link to the configurator",
