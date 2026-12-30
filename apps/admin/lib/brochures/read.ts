@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { AUTH_TIMEOUT_MS } from "../auth/config";
 import type { Logger } from "../log";
+import { BROCHURE_PARTS } from "./parts";
 import { rowsOf } from "../overview/read";
 
 // Where each car's brochure stands in each market (public.admin_brochures,
@@ -12,9 +13,6 @@ import { rowsOf } from "../overview/read";
 
 const maybe = z.string().nullable();
 const count = z.number().int().nonnegative();
-
-export const BROCHURE_PARTS = ["text", "photos", "figures", "design"] as const;
-export type BrochurePart = (typeof BROCHURE_PARTS)[number];
 
 const Row = z.object({
   /** null: it matches no car in the Catalogue. */

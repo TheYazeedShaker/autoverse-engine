@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import type { StaffMember } from "../../lib/auth/decide";
 import { marketName } from "../../lib/shell/markets";
 import { num } from "../analytics/words";
+import { Board } from "./board/board";
 import { BrochuresTable } from "./brochures-table";
 import { brochuresCopy as copy } from "./copy";
 import type { Line } from "./line";
@@ -17,19 +18,32 @@ import type { BrochuresQuery } from "./query";
 const PANEL = "admin-card border-admin-line text-dense rounded-lg border px-4 py-4";
 const QUIET = "text-admin-ink-muted text-dense";
 
-export function Brochures({ query, staff }: { query: BrochuresQuery; staff: StaffMember }) {
+interface Props {
+  query: BrochuresQuery;
+  staff: StaffMember;
+  /** By what to do (admin_brochures_v2); off, the table of before. */
+  board: boolean;
+}
+
+export function Brochures({ query, staff, board }: Props) {
   return (
     <Suspense
       key={`${query.state} ${query.brand}`}
-      fallback={<AreaSkeleton area="brochures" label={copy.loading} />}
+      fallback={
+        <AreaSkeleton
+          area="brochures"
+          label={copy.loading}
+          parts={board ? ["bar", "cards", "table"] : undefined}
+        />
+      }
     >
-      <Loaded query={query} staff={staff} />
+      <Loaded query={query} staff={staff} board={board} />
     </Suspense>
   );
 }
 
-async function Loaded({ query, staff }: { query: BrochuresQuery; staff: StaffMember }) {
-  const page = await loadBrochures(staff);
+async function Loaded({ query, staff, board }: Props) {
+  const page = await loadBrochures(staff, { pictures: board });
   if (page === "missing")
     return (
       <p role="status" className={`${PANEL} text-admin-ink-muted`}>
@@ -46,7 +60,9 @@ async function Loaded({ query, staff }: { query: BrochuresQuery; staff: StaffMem
         </Button>
       </div>
     );
-  const { lines, market, gaps } = page;
+  const { lines, market } = page;
+  // The published ones' own heading says since when their visits are counted.
+  const gaps = board ? page.gaps.filter((g) => g !== "visitsSince") : page.gaps;
   return (
     <>
       <div className="flex flex-col gap-1">
@@ -59,6 +75,14 @@ async function Loaded({ query, staff }: { query: BrochuresQuery; staff: StaffMem
       </div>
       {lines.length === 0 ? (
         <p className={PANEL}>{market ? copy.noneInMarket(marketName(market)) : copy.empty}</p>
+      ) : board ? (
+        <Board
+          lines={lines}
+          first={query}
+          byUse={page.byUse}
+          hasVisits={page.hasVisits}
+          since={page.gaps.includes("visitsSince")}
+        />
       ) : (
         <>
           <Figures lines={lines} byUse={page.byUse} />

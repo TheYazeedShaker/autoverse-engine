@@ -72,6 +72,8 @@ export const FLAGS = {
   adminBrochures: "admin_brochures",
   /** The top bar's search and alert bell, on every page. Off, neither is there and nothing is read for them. */
   adminTopBar: "admin_top_bar",
+  /** The Brochures page by what to do: finish, published, start next, by brand. Off, the table of before. */
+  adminBrochuresV2: "admin_brochures_v2",
   /** The System page, view only (A7b). Off, the shell with its one line, and nothing is read. */
   adminSystem: "admin_system",
   /** The Finance page, view only (A22). Off, the shell with its one line, and no amount is read. */

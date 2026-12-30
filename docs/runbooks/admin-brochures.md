@@ -9,6 +9,18 @@ Which cars have a published brochure, one in progress or none, in each market; w
 3. `ADMIN_CONFIGURATOR_URL` is already set for the Cars pages. Without it there are no buttons into the current admin.
 4. Switch `admin_brochures` on in PostHog (distinct id `admin-portal`). Off, missing or unreachable: `/brochures` shows "Brochures arrives in A26." and nothing is read.
 
+## The page by what to do
+
+Behind `admin_brochures_v2` (distinct id `admin-portal`), on top of `admin_brochures`. Off, missing or unreachable: the table of before. Both are made of the same lines, so the counts are the same, and `?state=` and `?brand=` mean the same in both.
+
+- **Finish these:** started and not live yet, a new version of a live one included. What misses least comes first. "Ready to check" means nothing is missing in the database; the current admin checks the rest.
+- **Published**, and **Taken down** when there is one, a line for each car and market.
+- **Start next:** at most four cars nobody started, the most used first. The full list is under "By brand".
+- **By brand:** every line once, by its state. A live one with a new version counts as published there, and under "To finish" too, so the numbers at the top can add up to more than "All".
+- **Pictures** are the Catalogue's small ones (`admin_car_pictures`), or the drawn car. This page makes none; the Catalogue does.
+
+To go back, switch `admin_brochures_v2` off.
+
 ## Where each thing comes from
 
 | Part                             | Read                                                                   | When                                                                       |
