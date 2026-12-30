@@ -22,7 +22,7 @@ export const STAFF_ROUTES = {
   cataloguePicture: { path: "/catalogue/picture", area: "catalogue", access: "r" },
   cataloguePictureMake: { path: "/catalogue/picture/make", area: "catalogue", access: "w" },
   /** The links we hand out: for everybody who may open the admin. */
-  links: { path: "/links", area: "overview", access: "r" },
+  links: { path: "/links", area: null, access: "r" },
   brochures: { path: "/brochures", area: "brochures", access: "r" },
   distribution: { path: "/distribution", area: "distribution", access: "r" },
   protection: { path: "/protection", area: "protection", access: "r" },
