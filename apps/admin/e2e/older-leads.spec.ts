@@ -5,6 +5,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { legacyLeads } from "./fake-stack/legacy-leads.mjs";
+import { newLeads } from "./fake-stack/new-leads.mjs";
 import { control, proof, requestLog, signInFully, staffEmail } from "./helpers";
 
 const [OPS, SALES] = [staffEmail("ops"), staffEmail("sales")];
@@ -19,15 +20,63 @@ test.beforeEach(async () => {
   await control("older-lead", { enabled: true });
 });
 
-test("with only older requests, the grey Export says why", async ({ page }) => {
-  await control("new-leads", { mode: "empty" });
+test("one export of everything the list shows, and the file says who recorded no consent", async ({
+  page,
+}) => {
   await signInFully(page, OPS);
-  await page.goto("/leads");
-  await expect(main(page).getByRole("button", { name: "Export new leads" })).toBeDisabled();
-  await expect(main(page).getByText(/^Nothing to export: these are all older/)).toBeVisible();
+  await page.goto("/leads?type=quote");
+  const olderOnes = legacyLeads().filter((l) => l.kind === "build_price").length;
+  const all = olderOnes + newLeads().filter((l) => l.type === "quote").length;
+  await page.getByRole("button", { name: "Export leads" }).click();
+  await expect(main(page)).toContainText(`up to ${all} people, in ${all} leads`);
+  await expect(main(page)).toContainText(
+    `${olderOnes} of them came from the older form, which kept no record of consent.`,
+  );
+  await expect(main(page)).toContainText("recorded in the audit trail");
   const [width, height] = [390, 844];
   await page.setViewportSize({ width, height });
-  await proof(page, "leads-export-why-390");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    width,
+  );
+  await main(page).getByRole("group", { name: "Export leads" }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${process.env.PROOF_DIR ?? "/tmp"}/leads-export-390.png` });
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: `Export ${all} leads` }).click(),
+  ]);
+  const chunks: Buffer[] = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk as Buffer);
+  const rows = Buffer.concat(chunks).toString("utf8").trim().split("\r\n");
+  expect(rows).toHaveLength(all + 1);
+  expect(rows.filter((r) => r.includes("Not recorded (older form)"))).toHaveLength(olderOnes);
+  await expect(page.getByText(/^Exported \d+ people\. Delete the file/)).toBeVisible();
+});
+
+test("an export of one brand's older requests, and none while they can only be read", async ({
+  page,
+}) => {
+  await control("new-leads", { mode: "empty" });
+  await signInFully(page, OPS);
+  await page.goto("/leads?brand=fixture-brand-b");
+  const theirs = legacyLeads().filter((l) => l.brand_id === "fixture-brand-b").length;
+  await page.getByRole("button", { name: "Export leads" }).click();
+  await expect(main(page)).toContainText(
+    `in ${theirs} leads. All of them came from the older form`,
+  );
+  await control("older-lead", { enabled: false });
+  await page.goto("/leads");
+  await expect(main(page).getByRole("button", { name: "Export leads" })).toBeDisabled();
+  await expect(main(page).getByText(/^Nothing to export: these are all older/)).toBeVisible();
+});
+
+test("while older requests can only be read, the export says that they aren't in it", async ({
+  page,
+}) => {
+  await control("older-lead", { enabled: false });
+  await signInFully(page, OPS);
+  await page.goto("/leads");
+  await page.getByRole("button", { name: "Export leads" }).click();
+  await expect(main(page)).toContainText("The older requests in the list aren't in it");
 });
 
 test("operations opens one from the list, reveals, moves it on and writes a note", async ({
@@ -39,7 +88,7 @@ test("operations opens one from the list, reveals, moves it on and writes a note
   });
   await signInFully(page, OPS);
   await page.goto("/leads");
-  await expect(main(page).getByText(/so they can't be exported/)).toBeVisible();
+  await expect(main(page).getByText(/An export says so beside each/)).toBeVisible();
   await page.getByRole("link", { name: LEAD.name }).click();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(LEAD.name);
   await expect(page).toHaveURL(new RegExp(`lead=older-${LEAD.id}$`));

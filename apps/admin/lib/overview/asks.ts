@@ -23,7 +23,10 @@ import { datesAt, type Dates } from "./week";
 // The Overview's questions: the loaders of the pages it links to, each asked once for each request however
 // many parts show its answer. Whether a person may ask is the caller's to check, and the database's.
 
-export const askLeads = cache((staff: StaffMember) => loadLeads(staff, parseLeadsQuery({})));
+/** The Overview offers no export, so what one would hold isn't asked for. */
+export const askLeads = cache((staff: StaffMember) =>
+  loadLeads(staff, parseLeadsQuery({}), { download: false }),
+);
 export const askCatalogue = cache((staff: StaffMember) => loadCatalogue(staff));
 export const askBrochures = cache((staff: StaffMember) => loadBrochures(staff, { figures: false }));
 export const askInvoices = cache(async () =>

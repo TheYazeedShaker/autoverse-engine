@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { CLIENT_LENGTHS as DB_CLIENT_LENGTHS } from "../../packages/engine-core/src/database.clients-edit.types.ts";
 import {
+  CAR_SETTINGS_MAX_BYTES,
   LEAD_EXPORT_MAX as DB_EXPORT_MAX,
   LEAD_NOTE_MAX_LENGTH as DB_NOTE_MAX,
   LINK_CHECKS_MAX as DB_LINK_CHECKS,
@@ -557,6 +558,48 @@ describe("the links we hand out", () => {
   });
 });
 
+const SETTINGS = {
+  ui: { showPrice: false, fonts: { ui: { family: "Fixture Sans" } } },
+  defaults: { frameIndex: 12 },
+  lightings: [{ id: "Outdoor", label: "Outdoor" }],
+  defaults_lighting: "Outdoor",
+  dayNight: null,
+  interactionBase: {},
+  interactions: [],
+};
+
+describe("a car's settings", () => {
+  const save = {
+    brand_key: "fx",
+    model_key: "one",
+    expected_version: 3,
+    based_on: "print-0001",
+    sections: SETTINGS,
+    live_sections: null,
+  };
+  const path = (more: object) => issues("save_car_settings", { ...save, ...more })[0]?.path;
+
+  it("names all seven sections and no other, and logs none of them", () => {
+    const call = ok("save_car_settings", save);
+    expect(call.args(TRACE)).toMatchObject({ p_sections: SETTINGS, p_live_sections: null });
+    expect(call.logIds).toEqual({ expected_version: "3" });
+    for (const key of Object.keys(SETTINGS))
+      expect(path({ sections: { ...SETTINGS, [key]: undefined } }), key).toBe(
+        `input.sections.${key}`,
+      );
+    expect(path({ sections: { ...SETTINGS, colors: [] } })).toBe("input.sections");
+    expect(path({ sections: { ...SETTINGS, interactions: {} } })).toBe(
+      "input.sections.interactions",
+    );
+    expect(path({ sections: { ...SETTINGS, ui: { x: "x".repeat(CAR_SETTINGS_MAX_BYTES) } } })).toBe(
+      "input.sections",
+    );
+    expect(path({ live_sections: undefined })).toBe("input.live_sections");
+    expect(path({ based_on: "a b" })).toBe("input.based_on");
+    expect(path({ brand_key: "../x" })).toBe("input.brand_key");
+  });
+});
+
 // The contract with the database: each RPC exists in the migrations with exactly the parameters the
 // registry sends (DatabaseFunctions is hand-written, so this ties it to the SQL), is granted to
 // authenticated, and checks the area the registry logs.
@@ -641,6 +684,20 @@ describe("contract with the migrations", () => {
     remove_cost: { id: 7, expected_updated_at: SEEN },
     set_fx_rate: { month: "2026-12-01", usd_to_egp: 50.5, note: null, expected_usd_to_egp: null },
     mark_notifications_read: { keys: ["lead_new:older-7"] },
+    save_car_settings: {
+      brand_key: "fx",
+      model_key: "one",
+      expected_version: 0,
+      based_on: "print-0001",
+      sections: SETTINGS,
+      live_sections: SETTINGS,
+    },
+    mark_car_settings_live: {
+      brand_key: "fx",
+      model_key: "one",
+      version: 2,
+      fingerprint: "print-0002",
+    },
     add_car_market: { model_id: ID, market: "QX", configurator_id: null },
     set_car_market_configurator: {
       model_id: ID,
@@ -712,6 +769,8 @@ describe("contract with the migrations", () => {
       ["remove_cost", "finance", "w"],
       ["set_fx_rate", "finance", "w"],
       ["mark_notifications_read", "overview", "r"],
+      ["save_car_settings", "catalogue", "w"],
+      ["mark_car_settings_live", "catalogue", "w"],
     ] as const) {
       const body = sql.split(`function public.${ACTIONS[action].rpc}(`)[1]?.split("$fn$;")[0];
       expect(body, action).toContain(`app_auth.require_staff('${area}', '${needs}')`);
@@ -767,6 +826,7 @@ describe("contract with the migrations", () => {
       "admin_export_legacy_leads",
       "admin_hide_staff_link",
       "admin_mark_alerts_read",
+      "admin_mark_car_settings_live",
       "admin_mark_ngen_sign_in_fine",
       "admin_mark_notifications_read",
       "admin_pause_alert_emails",
@@ -781,6 +841,7 @@ describe("contract with the migrations", () => {
       "admin_reveal_lead_contact",
       "admin_reveal_legacy_lead_contact",
       "admin_save_alert_recipient",
+      "admin_save_car_settings",
       "admin_save_cost",
       "admin_save_staff_link",
       "admin_set_alert_kind",

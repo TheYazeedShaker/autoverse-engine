@@ -95,7 +95,11 @@ export function buildCatalogue(from: Sources): CatalogueCar[] {
         picture: from.pictures ? (sides.find((s) => s.picture)?.picture ?? null) : undefined,
         everywhere: (from.links ?? [])
           .filter((l) => l.model_id === car.id)
-          .map((l) => ({ marketName: nameOfMarket(l), brandKey: l.brand_key })),
+          .map((l) => ({
+            marketName: nameOfMarket(l),
+            brandKey: l.brand_key,
+            modelKey: l.model_key,
+          })),
         prices,
         showroom: from.sides?.find((s) => s.model_id === car.id)?.showroom?.map(marketName) ?? null,
         used: from.usage && total(sides.map((s) => s.used)),

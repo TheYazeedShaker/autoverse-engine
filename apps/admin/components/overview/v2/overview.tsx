@@ -1,3 +1,5 @@
+import { liveTogether } from "../../../lib/live/read";
+import { bothLiveParts } from "../../../lib/overview/home";
 import type { SkeletonPart } from "@autoverse/ui";
 import { Suspense, type ReactNode } from "react";
 import type { StaffMember } from "../../../lib/auth/decide";
@@ -55,6 +57,8 @@ const Row = ({ children }: { children: ReactNode }) => (
 );
 
 export async function OverviewV2({ staff, as }: { staff: StaffMember; as: unknown }) {
+  // Before any part starts to load: one request to the configurator server then answers both of its parts.
+  liveTogether(bothLiveParts(staff));
   const open = await openAreas(staff);
   const role = listFor(staff.role, as);
   const view = VIEWS[role];

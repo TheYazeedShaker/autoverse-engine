@@ -301,6 +301,13 @@ export const LINKS = [
   model_name,
 }));
 
+/** The colour and trim a car turns in behind its interaction buttons, by the configurator's two ids. */
+export function turnBaseOf(brand, model) {
+  const link = LINKS.find((l) => l.brand_key === brand && l.model_key === model);
+  const base = cars().find((c) => c.id === link?.model_id)?.settings?.document.interactionBase;
+  return { colour: base?.exteriorColorId ?? null, trim: base?.gradeId ?? null };
+}
+
 /** The markets a car has a price in, for what keeps them (markets.mjs). */
 export const pricedMarkets = (model) => [
   ...new Set(

@@ -73,9 +73,20 @@ export function rowMaker(sides: readonly CarSide[], linked: boolean) {
   const directory = directoryOf(sides, linked);
   const { marketsOf } = scopeOf(sides, EVERYTHING);
 
+  /** Names and market for the configurator's own two ids, which are all an older request has. */
+  const placeOf = (brandId: string, modelId: string) => {
+    const side = sides.find((s) => s.brandKey === brandId && s.modelKey === modelId);
+    const brand = sides.find((s) => s.brandKey === brandId);
+    return {
+      brand: brand?.brand?.name ?? brand?.brandName ?? nameOf(brandId, "brand"),
+      car: side?.modelName ?? nameOf(modelId, "model"),
+      // A configurator that serves several markets doesn't say which one asked.
+      market: only(marketsOf(brandId, modelId)),
+    };
+  };
+
   const fromOlder = (l: OlderLead): LeadRow => {
-    const side = sides.find((s) => s.brandKey === l.brand_id && s.modelKey === l.model_id);
-    const brand = sides.find((s) => s.brandKey === l.brand_id);
+    const place = placeOf(l.brand_id, l.model_id);
     return {
       key: `older ${l.legacy_id}`,
       id: null,
@@ -94,19 +105,18 @@ export function rowMaker(sides: readonly CarSide[], linked: boolean) {
       hasNotes: l.has_notes,
       brand: {
         value: directory.brandParam(l.brand_id),
-        name: brand?.brand?.name ?? brand?.brandName ?? nameOf(l.brand_id, "brand"),
+        name: place.brand,
         href: directory.brandHref(l.brand_id),
       },
       brandKeys: [l.brand_id],
       car: {
         value: directory.carParam(l.brand_id, l.model_id),
-        name: side?.modelName ?? nameOf(l.model_id, "model"),
+        name: place.car,
         href: directory.carHref(l.brand_id, l.model_id),
       },
       trim: [l.trim_name, l.colour].filter(Boolean).join(" · ") || null,
       source: l.source_host,
-      // A configurator that serves several markets doesn't say which one asked.
-      market: only(marketsOf(l.brand_id, l.model_id)),
+      market: place.market,
     };
   };
 
@@ -157,7 +167,7 @@ export function rowMaker(sides: readonly CarSide[], linked: boolean) {
     };
   };
 
-  return { fromOlder, fromNew };
+  return { fromOlder, fromNew, placeOf };
 }
 
 export const newestFirst = (rows: readonly LeadRow[]) =>

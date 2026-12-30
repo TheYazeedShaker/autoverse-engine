@@ -1,3 +1,5 @@
+import { liveTogether } from "../../lib/live/read";
+import { bothLiveParts } from "../../lib/overview/home";
 import { AreaSkeleton } from "../shell/area-skeleton";
 import { Suspense } from "react";
 import type { StaffMember } from "../../lib/auth/decide";
@@ -30,6 +32,8 @@ const loadedAt = new Intl.DateTimeFormat("en-GB", {
 });
 
 export function Overview({ staff, as }: { staff: StaffMember; as: unknown }) {
+  // Before any part starts to load: one request to the configurator server then answers both of its parts.
+  liveTogether(bothLiveParts(staff));
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">

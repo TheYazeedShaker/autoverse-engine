@@ -80,6 +80,39 @@ const PARTS = { sites: Sites, protection: Protection };
 type Part = keyof typeof PARTS;
 export type Live<T> = { kind: "ok"; data: T } | { kind: "not_connected" | "failed" };
 
+type Fetched = { json: unknown } | { failed: string };
+
+/** One request: a part, or both when none is named, as that server answers it. */
+async function fetchLive(config: LiveConfig, part: Part | null): Promise<Fetched> {
+  try {
+    const response = await fetch(`${config.origin}${PATH}${part ? `?part=${part}` : ""}`, {
+      headers: { authorization: `Bearer ${config.secret}` },
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!response.ok) return { failed: `http_${response.status}` };
+    return { json: await response.json() };
+  } catch (err) {
+    return { failed: err instanceof Error ? err.name : "unknown" };
+  }
+}
+
+/** Both parts in one request, once for each request. */
+// By the address and the secret themselves: the settings are a new object each time they are read.
+const fetchBoth = cache((origin: string, secret: string) => fetchLive({ origin, secret }, null));
+/** Whether this page reads both parts. Only for the request that says so. */
+const wanted = cache(() => ({ both: Promise.resolve(false) }));
+
+/**
+ * For a page that reads the websites and the protection (the Overview): one request then answers both.
+ * Said before any part of the page starts to load, with whether this person gets both. A page that reads
+ * one part asks for that part alone, as before.
+ */
+export function liveTogether(when: Promise<boolean>): void {
+  wanted().both = when.catch(() => false);
+}
+
 async function ask<P extends Part>(
   part: P,
   log: Logger,
@@ -93,23 +126,15 @@ async function ask<P extends Part>(
     log("error", "live_facts_failed", { part, reason });
     return { kind: "failed" } as const;
   };
-  try {
-    const response = await fetch(`${config.origin}${PATH}?part=${part}`, {
-      headers: { authorization: `Bearer ${config.secret}` },
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (!response.ok) return failed(`http_${response.status}`);
-    const answer = z
-      .object({ version: z.literal(1), [part]: PARTS[part] })
-      .safeParse(await response.json());
-    if (!answer.success) return failed("shape");
-    log("info", "live_facts_read", { part });
-    return { kind: "ok", data: answer.data[part] as z.output<(typeof PARTS)[P]> };
-  } catch (err) {
-    return failed(err instanceof Error ? err.name : "unknown");
-  }
+  const fetched = await ((await wanted().both)
+    ? fetchBoth(config.origin, config.secret)
+    : fetchLive(config, part));
+  if ("failed" in fetched) return failed(fetched.failed);
+  // Each part is checked by itself: one that is odd doesn't take the other with it.
+  const answer = z.object({ version: z.literal(1), [part]: PARTS[part] }).safeParse(fetched.json);
+  if (!answer.success) return failed("shape");
+  log("info", "live_facts_read", { part });
+  return { kind: "ok", data: answer.data[part] as z.output<(typeof PARTS)[P]> };
 }
 
 /** Asked once for each request, however many parts of the page look at the answer. */

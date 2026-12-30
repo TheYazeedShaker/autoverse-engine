@@ -11,8 +11,11 @@ import * as session from "../../e2e/fake-stack/session";
 import { fetchFrame, toPicture } from "./make";
 import { pictureName, pictureUrl } from "./names";
 import { listPictures, readPicture, savePicture } from "./store";
+import { listTurn, turnLook } from "./turn";
 
 vi.mock("server-only", () => ({}));
+vi.mock("../auth/server", () => ({}));
+vi.mock("../flags", () => ({}));
 
 const COOKIE = "sb-fixture-auth-token";
 const NAME = "fxa.alpha-01.webp";
@@ -78,6 +81,57 @@ describe("making one", () => {
     await session.control(url, "car-pictures", { frames: "broken" });
     const broken = await ask("fxa", "alpha-01");
     await expect(toPicture("frame" in broken ? broken.frame : Buffer.alloc(0))).rejects.toThrow();
+  });
+});
+
+// Kestrane and Lumora are the fake's; Vela 3 turns in Pearl White, on no trim of its own.
+const VELA = { brandKey: "lumora", modelKey: "car-2" };
+const BASE = { colour: "Pearl_White", trim: null };
+
+describe("a picture of the turn", () => {
+  const look = turnLook(BASE);
+
+  it("has a file for each colour and trim it turns in, and takes no other number or look", () => {
+    expect(look).toMatch(/^[0-9a-f]{8}$/);
+    expect(turnLook({ colour: "Pearl_White", trim: "top" })).not.toBe(look);
+    expect(turnLook({ colour: null, trim: "Pearl_White" })).not.toBe(look);
+    expect(pictureName("lumora", "car-2", { look, frame: 16 })).toBe(
+      `turn/lumora.car-2.${look}.16.webp`,
+    );
+    for (const frame of [0, 1.5, 1000, Number.NaN])
+      expect(pictureName("lumora", "car-2", { look, frame })).toBeNull();
+    for (const bad of ["", "../x", "0A1B2C3D", `${look}0`])
+      expect(pictureName("lumora", "car-2", { look: bad, frame: 1 })).toBeNull();
+    expect(pictureName("../x", "car-2", { look, frame: 1 })).toBeNull();
+  });
+
+  it("is fetched by its number, and each way there is none is told apart", async () => {
+    const ask = (turn: Parameters<typeof fetchFrame>[3]) =>
+      fetchFrame(source(), VELA.brandKey, VELA.modelKey, turn);
+    expect(await ask({ ...BASE, frame: 16 })).toHaveProperty("frame");
+    expect(await ask({ ...BASE, frame: 900 })).toMatchObject({ result: "none" });
+    expect(await ask({ ...BASE, colour: "Red", frame: 16 })).toMatchObject({ result: "changed" });
+    // A server without the address yet says nothing about the car.
+    await session.control(url, "car-pictures", { frames: "older" });
+    expect(await ask({ ...BASE, frame: 16 })).toMatchObject({ result: "not_connected" });
+  });
+
+  it("is listed for its own car and look only, and never among the cars' own", async () => {
+    const owner = await as("superadmin");
+    const name = (frame: number, of = look) =>
+      pictureName(VELA.brandKey, VELA.modelKey, { look: of, frame }) ?? "";
+    for (const file of [name(2), name(16), name(9, turnLook({ colour: "Red", trim: null })), NAME])
+      expect(await savePicture(owner, file, Buffer.from("fixture picture"))).toBeNull();
+    const kept = await listTurn(owner, { ...VELA, look }, [2, 9, 16, 40], vi.fn());
+    expect(Object.keys(kept ?? {})).toEqual(["2", "16"]);
+    expect(kept?.[16]).toMatch(
+      `/catalogue/picture?brand=lumora&model=car-2&look=${look}&frame=16&v=`,
+    );
+    expect([...((await listPictures(owner, vi.fn())) ?? new Map()).keys()]).toEqual([NAME]);
+    expect(await readPicture(owner, "lumora", "car-2", { look, frame: 16 })).not.toBeNull();
+    expect(
+      await savePicture(owner, "turn/nobody.x.0a1b2c3d.1.webp", Buffer.from("x")),
+    ).not.toBeNull();
   });
 });
 
