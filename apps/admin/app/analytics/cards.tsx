@@ -4,6 +4,7 @@ import { NameLink } from "../../components/name-link";
 import type { Directory } from "../../lib/cars/directory";
 import type { Loaded } from "../../lib/overview/read";
 import { marketName } from "../../lib/shell/markets";
+import { list } from "../catalogue/words";
 import { analyticsCopy as copy } from "./copy";
 import {
   changeOf,
@@ -269,6 +270,7 @@ export function GroupTable({
   names,
   directory,
   days,
+  notCounted,
 }: {
   by: "brand" | "model";
   now: readonly TotalsRow[];
@@ -279,20 +281,26 @@ export function GroupTable({
   directory: Directory;
   /** Uses per day of a brand (its address value); null when they can't be shown. */
   days?: (brand: string) => readonly (number | null)[] | null;
+  /** A car whose visits are in no total here: it is listed, without a share. */
+  notCounted?: (brandId: string, modelId: string) => boolean;
 }) {
   const words = by === "brand" ? copy.brands : copy.models;
   const id = `analytics-${by}s`;
   const rows = groups(by, now, before, comparable, directory.brandParam);
   const most = Math.max(1, ...rows.map((r) => r.used));
   const spark = by === "brand" && query.days > 1;
-  const total = rows.reduce((n, r) => n + r.used, 0);
+  const total = rows.reduce(
+    (n, r) => n + (r.modelId !== null && notCounted?.(r.brandId, r.modelId) ? 0 : r.used),
+    0,
+  );
   const side = "max-md:hidden";
 
   const draw = (r: GroupFigures) => {
     const own = names.brand(r.brandId);
     const brand = by === "brand" ? (directory.sharedBrand(r.brandId) ?? own) : own;
     const name = r.modelId === null ? brand : names.model(r.brandId, r.modelId);
-    const market = r.modelId === null ? null : directory.sideMarket(r.brandId, r.modelId);
+    const markets = r.modelId === null ? [] : directory.sideMarkets(r.brandId, r.modelId);
+    const left = r.modelId !== null && notCounted?.(r.brandId, r.modelId);
     const values = spark ? days?.(directory.brandParam(r.brandId)) : null;
     return (
       <tr key={`${r.brandId}/${r.modelId ?? ""}`} className="border-admin-line border-t">
@@ -311,10 +319,10 @@ export function GroupTable({
               <NameLink name={brand} href={directory.brandHref(r.brandId)} />
             </span>
           ) : null}
-          {market ? (
+          {markets.length > 0 ? (
             <span className="text-admin-ink-muted text-xs font-normal">
               {" "}
-              · {marketName(market)}
+              · {list(markets.map(marketName))}
             </span>
           ) : null}
           <span className={`block text-xs md:hidden ${trendInk(r.change)}`}>
@@ -326,7 +334,7 @@ export function GroupTable({
           <span className="flex items-center gap-2">
             <Bar value={(r.used / most) * 100} />
             <span className="text-admin-ink-muted w-10 shrink-0 text-end text-xs tabular-nums">
-              {percent(total > 0 ? (r.used / total) * 100 : null)}
+              {percent(total > 0 && !left ? (r.used / total) * 100 : null)}
             </span>
           </span>
         </td>

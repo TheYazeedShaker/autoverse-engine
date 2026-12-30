@@ -14,6 +14,7 @@ import { openAreas } from "../../lib/shell/open-areas";
 import { requestUsage } from "../analytics/request";
 import { requestClients } from "../clients/request";
 import { readLive } from "../../lib/live/read";
+import { marketsOf } from "../../lib/cars/directory";
 import { sideKey } from "../../lib/live/sides";
 import { brochuresOf, type Brochure } from "./brochures";
 import { configuratorOrigin, currentAdmin } from "./configurator";
@@ -198,7 +199,8 @@ async function load(
       linker: linker === true && origin !== null,
       origin,
       sides:
-        (id && told?.[0]?.sides.filter((s) => market === null || s.market_code === market)) || null,
+        (id && told?.[0]?.sides.filter((s) => market === null || marketsOf(s).includes(market))) ||
+        null,
       brochures:
         rows && rows !== "missing"
           ? brochuresOf(cars.data[0], rows, siteList ?? null, known ?? [], market)
@@ -231,6 +233,9 @@ export async function loadCar(
   if (!record) return { kind: "failed" };
   return {
     kind: "ok",
-    data: { record: inItsMarkets(record, read.data.cars[0]), catalogue: read.data },
+    data: {
+      record: inItsMarkets(record, read.data.cars[0], read.data.market),
+      catalogue: read.data,
+    },
   };
 }

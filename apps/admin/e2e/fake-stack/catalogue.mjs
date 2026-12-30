@@ -293,6 +293,7 @@ const LINKS = [
 ].map(([n, market_code, brand_name, model_name]) => ({
   model_id: id(n),
   market_code,
+  markets: market_code === null ? [] : [market_code],
   is_main: brand_name !== "Lumora qy",
   brand_key: brand_name.toLowerCase().replace(" ", "-"),
   model_key: `car-${n}`,
@@ -300,8 +301,20 @@ const LINKS = [
   model_name,
 }));
 
+/** "shared": K 9's one configurator serves both markets; Vela 3 still has one for each. */
+const linksOf = (mode) =>
+  mode === "shared"
+    ? LINKS.map((l) => (l.model_id === id(1) ? { ...l, markets: ["QX", "QY"] } : l))
+    : LINKS;
+const carsOf = (mode) => {
+  const all = cars();
+  if (mode !== "shared") return all;
+  const { settings } = all.find((c) => c.id === id(2));
+  return all.map((c) => (c.id === id(1) ? { ...c, markets: MARKETS, settings } : c));
+};
+
 /** Each side with its own settings: Vela 3's in QY turn, open and move differently. */
-function sidesOf(stored, whole) {
+function sidesOf(stored, whole, links) {
   const settings = (l) => {
     if (!stored.settings) return null;
     const { saved_at, document } = stored.settings;
@@ -319,14 +332,17 @@ function sidesOf(stored, whole) {
       ambient: "spherical",
     };
   };
-  return LINKS.filter((l) => l.model_id === stored.id).map((l) => ({
-    brand_key: l.brand_key,
-    model_key: l.model_key,
-    market_code: l.market_code,
-    is_main: l.is_main,
-    frames_url: `https://frames.example.test/${l.brand_key}/${l.model_key}/`,
-    ...(whole ? { settings: settings(l) } : {}),
-  }));
+  return links
+    .filter((l) => l.model_id === stored.id)
+    .map((l) => ({
+      brand_key: l.brand_key,
+      model_key: l.model_key,
+      market_code: l.market_code,
+      markets: l.markets,
+      is_main: l.is_main,
+      frames_url: `https://frames.example.test/${l.brand_key}/${l.model_key}/`,
+      ...(whole ? { settings: settings(l) } : {}),
+    }));
 }
 /** The showroom has Vela 3 in one market; nobody can say for K 9. */
 const SHOWROOM = { [id(1)]: null, [id(2)]: ["QX"] };
@@ -353,6 +369,7 @@ export const FIGURE_CARS = [
 ].map(([brand_key, brand_name, market_code, model_key, model_name], i) => ({
   model_id: id(900 + i),
   market_code,
+  markets: [market_code],
   is_main: true,
   brand_key,
   model_key,
@@ -410,7 +427,7 @@ export function answerCatalogue(mode, name, args, role) {
   if (!role) return refusal(403, "42501", "not allowed");
   if (mode === "down") return refusal(500, "XX000", "down");
   if (name === "admin_catalogue_sides") {
-    const some = ["empty", "figures"].includes(mode) ? [] : cars();
+    const some = ["empty", "figures"].includes(mode) ? [] : carsOf(mode);
     const asked = some.filter((c) => !args.p_model_id || c.id === args.p_model_id);
     return {
       status: 200,
@@ -418,7 +435,7 @@ export function answerCatalogue(mode, name, args, role) {
         cars: asked.map((c) => ({
           model_id: c.id,
           showroom: c.id in SHOWROOM ? SHOWROOM[c.id] : [],
-          sides: sidesOf(c, Boolean(args.p_model_id)),
+          sides: sidesOf(c, Boolean(args.p_model_id), linksOf(mode)),
         })),
       },
     };
@@ -432,9 +449,9 @@ export function answerCatalogue(mode, name, args, role) {
       body: name === "admin_catalogue_links" ? FIGURE_CARS : { cars: cars.map(listed) },
     };
   }
-  const all = mode === "empty" ? [] : cars();
+  const all = mode === "empty" ? [] : carsOf(mode);
   if (name === "admin_catalogue_links") {
-    const links = LINKS.filter((l) => !args.p_model_id || l.model_id === args.p_model_id);
+    const links = linksOf(mode).filter((l) => !args.p_model_id || l.model_id === args.p_model_id);
     return { status: 200, body: mode === "empty" ? [] : links };
   }
   if (name === "admin_catalogue_cars") {

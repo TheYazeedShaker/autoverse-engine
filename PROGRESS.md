@@ -1,3 +1,7 @@
+- 2026-12-30: one configurator for more than one market, on the pages (A12, G-ui), branch `feat/car-markets-ui`, one PR into `main`, after `feat/car-markets-db`. UI only: no migration, no function, no flag.
+  - **Built:** a car is under every market its configurator serves, in the Catalogue, links, Setup ("The same configurator as QX"), brochures, Leads, Clients and Where it's shown, and is still one configurator: one link, one health, one count. Prices stay per market.
+  - **Limit:** a visit doesn't say which market it came from. With one market chosen such a car is listed with every market's name, its visits are in no total, and one line says how many were left out.
+  - **Next:** adding a market from the admin, with the other pages' editing.
 - 2026-12-30: "Invoices in draft or late" and "Brochures to finish" on the Overview's list (A6, G-ui), branch `feat/overview-brochures-to-finish`, one PR into `main`. UI only: no migration, no function, no flag.
   - **Invoices** for owner and finance, while the Finance page is on: how many are in draft and how many late, never an amount, opening that page's new filter "Draft or late". Invoices have no market, so the line says it covers every market.
   - **Brochures** for owner and marketing, while the Brochures page is on: that page's "In progress" for the market in the top bar, new versions of live ones included, opening that filter.

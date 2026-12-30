@@ -17,7 +17,7 @@ const side = (n: number, brandKey: string, market: string | null, brand = LUM): 
   id: ID(n),
   brandKey,
   modelKey: `car-${n}`,
-  market,
+  markets: market === null ? [] : [market],
   brandName: brandKey,
   modelName: `Car ${n}`,
   brand,

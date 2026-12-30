@@ -153,9 +153,7 @@ function brandRows(cars: readonly CatalogueCar[]): BrandRow[] {
   return groupByBrand(cars, "name").map((g) => ({
     slug: g.slug,
     name: g.name,
-    markets: [...new Set(g.cars.flatMap((c) => c.sides.flatMap((s) => s.market ?? [])))].join(
-      " · ",
-    ),
+    markets: [...new Set(g.cars.flatMap((c) => c.sides.flatMap((s) => s.markets)))].join(" · "),
     cars: g.cars.length,
     used: g.used,
     noPrice: g.cars.filter((c) => c.needs.includes("price")).length,

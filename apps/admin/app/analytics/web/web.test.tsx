@@ -128,7 +128,7 @@ describe("whose page it is", () => {
     id,
     brandKey,
     modelKey,
-    market,
+    markets: [market],
     brandName: brandKey,
     modelName: modelKey,
     brand: { slug: "fxa", name: "Fixture A" },

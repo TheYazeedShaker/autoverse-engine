@@ -7,7 +7,8 @@ import { Protection, ProtectedCard } from "./pictures-parts";
 
 afterEach(cleanup);
 
-const side = (key: string, market: string) => ({ key, market, marketName: market }) as Side;
+const side = (key: string, market: string) =>
+  ({ key, markets: [market], marketName: market }) as Partial<Side> as Side;
 const car = (id: string, sides: Side[], needs: CatalogueCar["needs"] = []) =>
   ({ id, sides, needs }) as unknown as CatalogueCar;
 const done = {

@@ -99,8 +99,9 @@ function Hero({ record, car, catalogue: { origin, editor } }: Props) {
   const interiors = record.options.filter((x) => x.kind === "interior_color").length;
   const checks = car.sides.reduce((n, s) => n + s.checks, 0);
   const ok = car.sides.reduce((n, s) => n + s.ok, 0);
-  const markets = car.sides.flatMap((s) => (s.market ? [s.marketName] : []));
+  const markets = [...new Set(car.sides.flatMap((s) => s.markets))].map(marketName);
   const several = car.sides.length > 1;
+  const together = car.sides.flatMap((s) => (s.shared ? [s.marketName] : []));
   const brands = brandSides([car]);
   return (
     <section
@@ -143,6 +144,9 @@ function Hero({ record, car, catalogue: { origin, editor } }: Props) {
               <Figure value={`${Math.floor((1000 * ok) / checks) / 10}%`}>{o.working}</Figure>
             ) : null}
           </dl>
+        ) : null}
+        {car.used !== null && together.length > 0 ? (
+          <p className="text-admin-ink-muted">{o.together(list(together))}</p>
         ) : null}
         <div className="flex flex-wrap gap-2">
           {editor && origin

@@ -95,14 +95,12 @@ export function hourCalls(
   known: ReadonlySet<string> | null,
 ): HourCall[] | null {
   if (!scope.narrowed) return [{}];
-  const sold = (brand: string, model: string) =>
-    scope.market === null || scope.marketOf(brand, model) === scope.market;
   let calls: HourCall[];
   if (scope.cars) {
     calls = [...scope.cars].flatMap((c) => {
       const at = c.indexOf("/");
       const [brand, model] = [c.slice(0, at), c.slice(at + 1)];
-      return sold(brand, model) ? [{ brand, model }] : [];
+      return scope.has(brand, model) ? [{ brand, model }] : [];
     });
   } else {
     const brands = scope.brands ?? new Set(sides.map((s) => s.brandKey));

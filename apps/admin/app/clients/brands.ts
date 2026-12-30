@@ -41,7 +41,7 @@ export function brandsOf(ids: readonly string[], map: CarMap, linked: boolean): 
       cars: null,
     };
     brand.keys.push(id);
-    brand.markets = [...new Set([...brand.markets, ...mine.flatMap((s) => s.market ?? [])])].sort();
+    brand.markets = [...new Set([...brand.markets, ...mine.flatMap((s) => s.markets)])].sort();
     const held = sides.filter((s) => brand.keys.includes(s.brandKey));
     brand.cars = held.length > 0 ? new Set(held.map((s) => s.id)).size : null;
     brands.set(key, brand);

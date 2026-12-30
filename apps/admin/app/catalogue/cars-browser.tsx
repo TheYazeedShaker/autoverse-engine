@@ -254,7 +254,7 @@ export function CarsBrowser({
 }
 
 function summaryOf(g: BrandGroup): string {
-  const markets = [...new Set(g.cars.flatMap((c) => c.sides.map((s) => s.market)))].filter(Boolean);
+  const markets = [...new Set(g.cars.flatMap((c) => c.sides.flatMap((s) => s.markets)))];
   return [
     markets.join(", "),
     copy.car.cars(g.cars.length),
@@ -321,7 +321,7 @@ function CarCard({ car }: { car: CatalogueCar }) {
         <span className="flex flex-wrap gap-1.5">
           <CarBadges car={car} />
           <PicturesMark car={car} />
-          {car.sides.map(({ key, market, health }) =>
+          {car.sides.map(({ key, markets, health }) =>
             health ? (
               <Badge
                 key={key}
@@ -329,7 +329,7 @@ function CarCard({ car }: { car: CatalogueCar }) {
                   health === "working" ? "success" : health === "failing" ? "warning" : "neutral"
                 }
               >
-                {c.health(health, car.sides.length > 1 ? market : null)}
+                {c.health(health, car.sides.length > 1 ? markets.join(", ") || null : null)}
               </Badge>
             ) : null,
           )}
@@ -360,7 +360,7 @@ function CarCard({ car }: { car: CatalogueCar }) {
             aria-label={copy.openOf(car.name, links.length > 1 ? s.marketName : null)}
             className={CARD_LINK}
           >
-            {links.length > 1 ? `${s.market ?? s.marketName} ↗` : `${c.configurator} ↗`}
+            {links.length > 1 ? `${s.markets.join(", ") || s.marketName} ↗` : `${c.configurator} ↗`}
           </a>
         ))}
       </div>

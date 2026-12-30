@@ -14,7 +14,7 @@ import type { StaffMember } from "../auth/decide";
 import type { StaffArea } from "../auth/roles";
 import { requestLogger, serverClient } from "../auth/server";
 import { requestCars, type CarMap } from "../cars/car-map";
-import { EVERYTHING, scopeOf } from "../cars/directory";
+import { EVERYTHING, scopeOf, sharedUse, type LeftOut } from "../cars/directory";
 import { readLive } from "../live/read";
 import { readSides } from "../live/sides";
 import { openAreas } from "../shell/open-areas";
@@ -34,6 +34,8 @@ export interface Home {
   facts: Facts;
   /** Everyone who used a configurator in the last 30 days; null: not known. */
   used: number | null;
+  /** The visits a chosen market's number can't have. */
+  shared: LeftOut | null;
   health: ReturnType<typeof healthOf>;
   top: MostUsedCar[];
 }
@@ -104,6 +106,7 @@ export async function loadHome(staff: StaffMember): Promise<Home> {
       newSites,
     },
     used: usage && usage.reduce((n, r) => n + (scope.has(r.brand_id, r.model_id) ? r.used : 0), 0),
+    shared: usage && sharedUse(usage, scope),
     health: cars && healthOf(cars.flatMap((c) => c.sides)),
     top: cars ? mostUsed(cars) : [],
   };
