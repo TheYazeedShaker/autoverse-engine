@@ -49,8 +49,6 @@ export const usersCopy = {
   ownerOnly: "Only an owner can invite people or change their access.",
   notReady:
     "Inviting people and changing their access isn't switched on yet. You can still read this page.",
-  close: "Close",
-  cancel: "Cancel",
 } as const;
 
 export const inviteCopy = {
