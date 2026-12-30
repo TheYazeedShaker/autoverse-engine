@@ -90,7 +90,6 @@ test("an owner sees the page as another role; nobody else can", async ({ page })
   await signInFully(page, OWNER);
   await expect(inList(page, "Trials with no end date")).toBeVisible();
   await page.getByRole("combobox", { name: "See this page as" }).selectOption("Sales");
-  await page.getByRole("button", { name: "Show", exact: true }).click();
   await expect(page).toHaveURL(/as=sales/);
   const theirs = region(page, "The list for Sales");
   await expect(theirs.getByRole("link", { name: "Leads waiting" })).toBeVisible();

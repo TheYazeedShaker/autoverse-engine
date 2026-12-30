@@ -171,6 +171,7 @@ const place = (p: Person) =>
 export function questionLines(answer: SignInsAnswer, now: Date): QuestionLine[] {
   return answer.questions.map((q, i) => ({
     key: `${i}`,
+    signOut: q.flag === "country" && q.country !== null && q.known && !q.staff && q.org_id !== null,
     ask: { at: q.at, flag: q.flag, country: q.country },
     label: q.flag === "country" ? c.flags.country(who(q), place(q)) : c.flags[q.flag](who(q)),
     note: [

@@ -411,6 +411,11 @@ export interface DatabaseFunctions {
     };
     Returns: { id: number; status: LegacyLeadStatus; changed: boolean };
   };
+  /** 20261231340000_older_leads_export.sql. Full contact details: PII, never logged, never kept. */
+  admin_export_legacy_leads: {
+    Args: { p_ids: number[]; p_trace_id?: string };
+    Returns: LegacyLeadExport;
+  };
   admin_add_legacy_lead_note: {
     Args: { p_id: number; p_note: string; p_trace_id?: string };
     Returns: { id: string; at: string };
@@ -613,6 +618,37 @@ export interface LeadExport {
   rows: LeadExportRow[];
 }
 
+/** One exported older request, with full contact details. PII. */
+export interface LegacyLeadExportRow {
+  id: number;
+  created_at: string;
+  /** The configurator's own ids. */
+  brand_id: string;
+  model_id: string;
+  trim_name: string | null;
+  colour: string | null;
+  type: "test_drive" | "quote" | null;
+  legacy_kind: string;
+  status: LegacyLeadStatus;
+  full_name: string;
+  phone: string;
+  email: string | null;
+  city: string | null;
+  preferred_date: string | null;
+  source_host: string | null;
+  /** The visitor's other answers. Never a staff note. */
+  answers: string | null;
+}
+
+export interface LegacyLeadExport {
+  leads: number;
+  /** Different phone numbers among them. */
+  people: number;
+  /** These requests kept no record of consent (D22), and the file must say so. */
+  consent_recorded: false;
+  rows: LegacyLeadExportRow[];
+}
+
 /** The A9 lead writes; each checks app_auth.require_staff('leads', 'w'). */
 export const LEAD_WRITE_RPCS = [
   "admin_reveal_lead_contact",
@@ -630,6 +666,7 @@ export const DAILY_WORK_WRITE_RPCS = [
   "admin_set_legacy_lead_status",
   "admin_add_legacy_lead_note",
   "admin_mark_alerts_read",
+  "admin_export_legacy_leads",
 ] as const satisfies readonly (keyof DatabaseFunctions)[];
 
 /** A person's own read marks. Every staff role has them. */
