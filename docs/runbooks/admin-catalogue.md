@@ -34,7 +34,7 @@ Until today's cars are imported (`docs/runbooks/catalogue-import.md`) the page s
 - **The website code** is letter for letter what the current admin copies. No address is made or changed here.
 - **Setup and Interactions** show one market's settings at a time (`&side=QX`), and list what the other market has differently. Without `admin_catalogue_sides` they show the main market's and say so.
 - **"In the showroom"** is only yes or no and which market. No figure of the showroom is shown.
-- **Brochures** are asked for on a car's page, only for a role that reads them. "Not made in the admin" isn't "no brochure": the website can have one of its own.
+- **Brochures** are asked for on a car's page, only for a role that reads them. They are worked out as on the Brochures page, with the brochure site's own list. When that list can't be read, a car with none says "Not made in the admin", which isn't "no brochure".
 - **Prices** are the cars' public ones: everyone who can open the catalogue sees them (owner, 2026-12-29). What clients pay stays under the money rule.
 - **The showroom's data is display data** (owner, 2026-12-29), so what came from it isn't shown: option prices, coming soon, the Enhanced link, fuel, and "can't be ordered".
 - **The drawn car** stands in for a picture: the frames are protected and are never made public.
@@ -72,10 +72,10 @@ Part of these pages (owner, 2026-12-29), for a role that reads the protection ar
 
 ## Log events
 
-| Event                   | Level | Meaning                                                                                                                                                                                           |
-| ----------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `catalogue_read`        | info  | the list loaded, with how many `cars`                                                                                                                                                             |
-| `catalogue_read_failed` | error | `read` is `cars`, `car`, `links`, `sides`, `brochures`, or a `source` of `uptime` or `failing`; `reason` is `failed` with the database's `code`, `shape`, or an error name such as `TimeoutError` |
-| `catalogue_read_failed` | warn  | `reason` is `missing` (the migration isn't live), `refused` or `not_found`                                                                                                                        |
+| Event                   | Level | Meaning                                                                                                                                                                              |
+| ----------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `catalogue_read`        | info  | the list loaded, with how many `cars`                                                                                                                                                |
+| `catalogue_read_failed` | error | `read` is `cars`, `car`, `links`, `sides`, or a `source` of `uptime` or `failing`; `reason` is `failed` with the database's `code`, `shape`, or an error name such as `TimeoutError` |
+| `catalogue_read_failed` | warn  | `reason` is `missing` (the migration isn't live), `refused` or `not_found`                                                                                                           |
 
 **Alerts:** any `shape`, `missing` or `refused` pages someone; more than 10 others in 5 minutes goes to ops.

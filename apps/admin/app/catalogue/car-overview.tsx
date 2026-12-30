@@ -1,5 +1,6 @@
 import { Button, CarImageFrame, CopyButton } from "@autoverse/ui";
 import { marketName } from "../../lib/shell/markets";
+import type { Brochure } from "./brochures";
 import { currentAdmin } from "./configurator";
 import { carsCopy as copy } from "./copy";
 import { brandSides, type CatalogueCar } from "./groups";
@@ -7,7 +8,7 @@ import type { Catalogue } from "./load";
 import { goTo } from "./model";
 import { CarNeeds, Protection } from "./pictures-parts";
 import { CAR_PARTS, carsHref } from "./query";
-import type { Brochure, CarAnswer } from "./read";
+import type { CarAnswer } from "./read";
 import { TrimPrices } from "./trim-prices";
 import {
   CarBadges,
@@ -18,7 +19,7 @@ import {
   SwatchChip,
   type ListLine,
 } from "./view-parts";
-import { day, list, num, sourced } from "./words";
+import { list, num, sourced } from "./words";
 
 // One car at a glance: how much it is used, where it is, its prices, its colours, the links to give a
 // client, what is still missing, and where to go next.
@@ -183,8 +184,8 @@ const HEALTH_INK = {
 
 const BROCHURE_INK = {
   published: HEALTH_INK.working,
-  in_progress: "font-semibold",
-  taken_down: "text-admin-warning font-semibold",
+  work: "font-semibold",
+  down: "text-admin-warning font-semibold",
   none: "text-admin-ink-muted",
 } as const;
 
@@ -216,14 +217,13 @@ function Where({ car, brochures }: { car: CatalogueCar; brochures: readonly Broc
         ) : null}
         {brochures.map((b, i) => (
           <li key={i} className={card}>
-            <b className="font-semibold">
-              {copy.brochure.title(b.market_code && marketName(b.market_code))}
-            </b>
+            <b className="font-semibold">{copy.brochure.title(b.marketName)}</b>
             <span className={BROCHURE_INK[b.state]}>
-              {b.published_at
-                ? copy.brochure.on(copy.brochure.states[b.state], day(b.published_at))
-                : copy.brochure.states[b.state]}
+              {b.state === "none" && !b.sure ? copy.brochure.unsure : copy.brochure.states[b.state]}
             </span>
+            {b.newVersion ? (
+              <span className="text-admin-ink-muted">{copy.brochure.newVersion}</span>
+            ) : null}
           </li>
         ))}
       </ul>

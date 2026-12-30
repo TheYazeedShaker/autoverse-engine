@@ -50,16 +50,17 @@ const Totals = z
     }),
   )
   .max(ROWS - 1);
-const Days = z.array(
-  z.object({
-    brand_id: z.string(),
-    day: z.string(),
-    opens: count,
-    sessions: count,
-    seen: count.nullable(),
-    used: count,
-  }),
-);
+const Day = z.object({
+  brand_id: z.string(),
+  day: z.string(),
+  opens: count,
+  sessions: count,
+  seen: count.nullable(),
+  used: count,
+});
+const Days = z.array(Day);
+const CarDays = z.array(Day.extend({ model_id: z.string() }));
+export type CarDayRow = z.output<typeof CarDays>[number];
 const Hours = z.array(z.object({ dow: count, hour: count, opens: count }));
 const Checks = z
   .array(z.object({ brand_id: z.string(), model_id: z.string(), checks: count, ok: count }))
@@ -127,32 +128,91 @@ export function readTotals(
   );
 }
 
-/** Every brand's days, page by page past the row cap; null if any page fails. */
+/** Every page of a read past the row cap; null if any page fails, "missing" without the function. */
+async function everyPage<T>(
+  log: Logger,
+  source: string,
+  schema: z.ZodType<T[]>,
+  read: (from: number, to: number) => ReturnType<Parameters<typeof rowsOf>[3]>,
+): Promise<T[] | "missing" | null> {
+  const all: T[] = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const rows = await rowsOf<T[], "missing">(
+      source,
+      schema,
+      log,
+      () => read(page * ROWS, page * ROWS + ROWS - 1),
+      "missing",
+      "analytics",
+    );
+    if (!rows || rows === "missing") return rows;
+    all.push(...rows);
+    if (rows.length < ROWS) return all;
+  }
+  log("error", "analytics_read_failed", { source, reason: "too_many_rows" });
+  return null;
+}
+
+/** Every brand's days. */
 async function brandDays(
   supabase: SupabaseClient,
   log: Logger,
   from: string,
   to: string,
 ): Promise<DayRow[] | null> {
-  const all: DayRow[] = [];
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const rows = await rowsFor(
-      "brand_daily",
-      Days,
-      log,
-      async () =>
-        await supabase
-          .rpc("admin_analytics_brand_daily", { p_from: from, p_to: to })
-          .range(page * ROWS, page * ROWS + ROWS - 1)
-          .retry(false)
-          .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
-    );
-    if (!rows) return null;
-    all.push(...rows);
-    if (rows.length < ROWS) return all;
-  }
-  log("error", "analytics_read_failed", { source: "brand_daily", reason: "too_many_rows" });
-  return null;
+  const rows = await everyPage(
+    log,
+    "brand_daily",
+    Days,
+    async (first, last) =>
+      await supabase
+        .rpc("admin_analytics_brand_daily", { p_from: from, p_to: to })
+        .range(first, last)
+        .retry(false)
+        .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
+  );
+  return rows === "missing" ? null : rows;
+}
+
+/**
+ * The days of the cars or brands asked for, a row for each car, over both periods. "missing": the
+ * database keeps days by brand only (it hasn't 20261231120000_analytics_car_markets.sql).
+ */
+export async function readCarDays(
+  supabase: SupabaseClient,
+  query: AnalyticsQuery,
+  calls: readonly HourCall[],
+  log: Logger,
+): Promise<CarDayRow[] | "missing" | null> {
+  const periods = [
+    [query.previousFrom, query.previousTo],
+    [query.from, query.to],
+  ] as const;
+  const answers = await Promise.all(
+    calls.flatMap(({ brand, model }) =>
+      periods.map(([from, to]) =>
+        everyPage(
+          log,
+          "car_daily",
+          CarDays,
+          async (first, last) =>
+            await supabase
+              .rpc("admin_analytics_car_daily", {
+                p_from: from,
+                p_to: to,
+                ...(brand ? { p_brand: brand } : {}),
+                ...(model ? { p_model: model } : {}),
+              })
+              .range(first, last)
+              .retry(false)
+              .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
+        ),
+      ),
+    ),
+  );
+  if (answers.includes("missing")) return "missing";
+  if (answers.includes(null)) return null;
+  return answers.flatMap((a) => (a === "missing" || a === null ? [] : a));
 }
 
 /** Whether anything was recorded on `day` or in the 399 days before it; null when it can't be read. */

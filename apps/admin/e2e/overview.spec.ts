@@ -139,7 +139,13 @@ test("finance: contracts only, no lead or car asked for, and why the market can'
     expect(asked).not.toContain(read);
   await page.getByRole("button", { name: /^Market: / }).click();
   await page.getByRole("menuitemradio", { name: "QY" }).click();
-  await expect(page.getByText(/your role can't open the Catalogue/)).toBeVisible();
+  await expect(page.getByText(/isn't shown to your role yet/)).toBeVisible();
+  // Its own read of each car's market is there: the page follows the market, still with no way in.
+  await control("analytics", { cars: "normal" });
+  await page.reload();
+  await expect(page.getByText(/^Only what is in/)).toBeVisible();
+  await expect(page.getByText(/isn't shown to your role yet/)).toHaveCount(0);
+  await expect(page.getByRole("main").locator('a[href^="/catalogue"]')).toHaveCount(0);
 });
 
 test("a role with no list and no figures is told so", async ({ page }) => {

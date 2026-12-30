@@ -33,7 +33,7 @@ They come from the same loaders as the pages they are about, for the market in t
 | New leads, 30 days                             | new and older leads together                    | leads                |
 | Alerts                                         | the unread ones of `admin_ops_alerts`           | system               |
 
-A role without the Catalogue (finance) gets every market's clients and use, and the page says so. A lead or client whose market isn't known always counts.
+Finance can't open the Catalogue, so it follows the market through `admin_analytics_cars`; if that read isn't there or fails, every market's clients and use are counted and the page says so. A lead or client whose market isn't known always counts.
 
 ## What changed and Alerts
 

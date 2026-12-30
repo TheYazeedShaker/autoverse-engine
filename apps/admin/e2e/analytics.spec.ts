@@ -176,10 +176,40 @@ test("finance, which can't open the Catalogue, is told the figures cover every m
   await control("cars", { enabled: true, mode: "figures" });
   await signInFully(page, staffEmail("finance"), "/analytics");
   await choose(page, "QY");
-  await expect(page.getByText("your role can't open the Catalogue")).toBeVisible();
+  await expect(page.getByText("where each car is sold isn't shown to your role yet")).toBeVisible();
   await expect(region(page, "Most used models").getByRole("row")).toHaveCount(12);
   await expect(page.locator('main a[href^="/catalogue"]')).toHaveCount(0);
   expect((await requestLog()).some((r) => r.path.includes("admin_catalogue"))).toBe(false);
+});
+
+test("finance follows the market once its own read is there, with no link to the Catalogue", async ({
+  page,
+}) => {
+  await control("cars", { enabled: true, mode: "figures" });
+  await control("analytics", { cars: "normal" });
+  await signInFully(page, staffEmail("finance"), "/analytics");
+  await choose(page, "QX");
+  await expect(page.getByText("Only cars sold in QX.")).toBeVisible();
+  await expect(region(page, "Most used models").getByRole("row")).toHaveCount(3);
+  await expect(page.locator('main a[href^="/catalogue"]')).toHaveCount(0);
+  expect((await requestLog()).some((r) => r.path.includes("admin_catalogue"))).toBe(false);
+});
+
+test("one car has its own days", async ({ page }) => {
+  await control("cars", { enabled: true, mode: "figures" });
+  await control("analytics", { cars: "normal" });
+  await signInFully(page, OPS);
+  await page.goto(`${week}&car=${FIGURE_CAR_ID}`);
+  const chart = region(page, "Day by day");
+  await expect(chart.getByRole("img", { name: /^Used per day/ })).toBeVisible();
+  await expect(page.getByText("These days are kept by brand")).toHaveCount(0);
+  await chart.getByText("Show as a table").click();
+  await expect(chart.getByRole("table").getByRole("row")).toHaveCount(8);
+  await proof(page, "one-car-days");
+  await control("analytics", { cars: "down" });
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(chart.getByText("The days couldn't be loaded.")).toBeVisible();
+  await expect(region(page, "Most used models")).toBeVisible();
 });
 
 test("the picture checks are there for operations, and never asked for a viewer", async ({
