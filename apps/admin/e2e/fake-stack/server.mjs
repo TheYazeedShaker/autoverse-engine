@@ -97,6 +97,7 @@ export function createFakeStack() {
     protectionOn: false, // admin_protection (A19), likewise
     live: "normal", // today's configurator server: normal, empty, down, slow, starting, or not-enforced
     brochuresOn: false, // admin_brochures, off as on the live project
+    brochuresV2: false, // admin_brochures_v2, off as on the live project
     brochures: "normal", // what admin_brochures answers: normal, empty, down, missing or slow
     topBarOn: false, // admin_top_bar: the search and the bell, off as on the live project
     staffLinks: "normal", // what its functions answer: normal, missing or down
@@ -181,6 +182,7 @@ export function createFakeStack() {
     state.carReads = "missing";
     state.viewReads = "normal";
     state.brochuresOn = false;
+    state.brochuresV2 = false;
     state.brochures = "normal";
     state.topBarOn = false;
     state.systemOn = false;
@@ -492,6 +494,7 @@ export function createFakeStack() {
           admin_top_bar: state.topBarOn && b.distinct_id === "admin-portal",
           admin_links: state.linksOn && b.distinct_id === "admin-portal",
           admin_system: state.systemOn && b.distinct_id === "admin-portal",
+          admin_brochures_v2: state.brochuresV2 && b.distinct_id === "admin-portal",
           admin_brochures: state.brochuresOn && b.distinct_id === "admin-portal",
           admin_finance: state.financeOn && b.distinct_id === "admin-portal",
           admin_our_pages: state.ourPagesOn && b.distinct_id === "admin-portal",
@@ -585,6 +588,7 @@ export function createFakeStack() {
       }
       if (p === "/__control/brochures") {
         if ("enabled" in b) state.brochuresOn = Boolean(b.enabled);
+        if ("v2" in b) state.brochuresV2 = Boolean(b.v2);
         if ("mode" in b) state.brochures = b.mode;
         return send(res, 200, { brochuresOn: state.brochuresOn, mode: state.brochures });
       }

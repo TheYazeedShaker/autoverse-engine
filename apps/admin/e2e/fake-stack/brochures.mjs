@@ -65,7 +65,12 @@ export function answerBrochures(mode, args, allowed) {
   if (mode === "missing") return refusal(404, "PGRST202");
   if (!allowed) return refusal(403, "42501");
   if (mode === "down") return refusal(500, "XX000");
-  const rows = mode === "empty" ? [] : ROWS;
+  // ready: the one with photos and a design to do has nothing missing that the database can see.
+  const ready = (r) =>
+    mode === "ready" && r.missing.length === 2 && r.market_code === "QY"
+      ? { ...r, missing: [] }
+      : r;
+  const rows = mode === "empty" ? [] : ROWS.map(ready);
   return {
     status: 200,
     body: rows.filter((r) => !args.p_model_id || r.model_id === args.p_model_id),

@@ -21,6 +21,9 @@
   - **Visual note:** the new lead's page as it is, with a panel for the visitor's answers; "Not recorded: the older form didn't ask" for consent. Checked at 390, 768 and 1440 in light and dark, with axe.
   - **Also:** Leads brings the bell its alerts again; since #204 it did so only while the page was switched off.
   - **Next:** on the day the flag goes on, the current admin's status menu on Leads stops, with its own setting there.
+- 2026-12-30: the Brochures page by what to do (A26, G-ui), branch `feat/brochures-v2`, one PR into `main`, after `feat/admin-loading`. UI only: no migration, no function. Behind the new flag `admin_brochures_v2` (default off; off, the table of before).
+  - **Built** (`apps/admin/app/brochures/board/`, the owner's design): finish these, published, taken down, start next, and every car by brand, from the same loader, lines and counts. The state and the brand stay in the address.
+  - **Next:** the owner switches the flag on; the table goes once nobody misses it.
 - 2026-12-30: which admin changes a car's Setup and Interactions (A12, G-db), branch `feat/settings-switch-db`, one PR into `main`, database only; **merging applies it to the live project**, so it waits for the owner's yes.
   - **Built** (migration `20261231233000_settings_switch.sql`, test 0063): `ops.new_admin_cars`, empty. A row puts one car on the new admin. The configurator server may read it and nothing but the database's owner may change it; each switch is in the change log.
   - **Next:** the owner runs `docs/runbooks/a12-settings-switch-precheck.sql`, then merges; then the configurator server's side, off until its setting is on.
