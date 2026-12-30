@@ -33,6 +33,11 @@ export const FLAGS = {
    */
   adminLeads: "admin_leads",
   /**
+   * Working the older test-drive requests on the Leads page (A9, editing step 2): opening one, showing its
+   * phone or email, its status and a note. Off, they are rows to read, and every action on one is refused.
+   */
+  adminOlderLeads: "admin_older_leads",
+  /**
    * The Users page (A7b): the staff list and its actions on /staff, and the role table on /access.
    * Off, both show the shell with their one line, and every action is refused. One switch for everyone.
    */
@@ -74,8 +79,12 @@ export const FLAGS = {
   adminBrochures: "admin_brochures",
   /** The top bar's search and alert bell, on every page. Off, neither is there and nothing is read for them. */
   adminTopBar: "admin_top_bar",
+  /** The Brochures page by what to do: finish, published, start next, by brand. Off, the table of before. */
+  adminBrochuresV2: "admin_brochures_v2",
   /** The System page, view only (A7b). Off, the shell with its one line, and nothing is read. */
   adminSystem: "admin_system",
+  /** The Links page and its place in the menu. Off, neither is there and no link is read. */
+  adminLinks: "admin_links",
   /** The Finance page, view only (A22). Off, the shell with its one line, and no amount is read. */
   adminFinance: "admin_finance",
 } as const;

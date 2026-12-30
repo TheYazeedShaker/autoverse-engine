@@ -2,6 +2,12 @@
   - **Built:** what is working, the last 7 full days against the 7 before, what needs the person, this month against the last, our products, the biggest changes, by market, the clients' tokens and what is coming up. Each role has its own parts; an area somebody can't read is never asked for.
   - **Left out, no read has it:** when the last check ran, whether the brochures, N-Gen and the website are up, and last month's number of clients.
   - **Next:** the owner turns the flag on after merging.
+- 2026-12-30: the showroom plan, step 2a: the footer (SPEC-component-footer, first part), branch `feat/showroom-footer`, one PR into `main`. No migration. Behind the new flag `showroom_footer` (default off; off, the page ends at the range, as before).
+  - **Built:** `SiteFooter` in `packages/ui`, from the approved page: headline, test drive and WhatsApp, the brand's words, models, cities, contact, up to two columns of the brand's own links, social links. All of it is the brand-market's own data; what is missing is left out. Every link is checked before it reaches the page (`apps/consumer/lib/showroom/footer.ts`): one bad link is dropped and logged as `showroom_footer_dropped`, and never costs the page.
+  - **Also:** the whole consumer app is kept out of search engines from now on (`noindex, nofollow`). The model dock stops at the end of the range.
+  - **Not here:** a showroom list with addresses and hours, and a legal line (no fields yet: step 3a); the privacy page and the analytics notice (the text is the owner's).
+  - **Known, and older:** `/` is 494 KB of JavaScript against D31's 180, and `/compare` 280 against 160, on `main` too. The footer adds 0.2 KB.
+  - **Next:** the range (step 2b).
 - 2026-12-30: the showroom plan, step 1, second part: publishing a showroom (G-db + `security-review`), branch `db/showroom-publish`, one PR into `main`, database only; **merging applies it to the live project**, so it waits for the owner's yes, and for `db/showroom-markets`.
   - **Built** (migration `20261231310000_showroom_publish.sql`, test 0071): `showrooms` (on or off for each market, and which version) and `showroom_versions` (every published copy, for good), with four staff functions: look, preview, publish, switch or bring back. No page calls them yet, and they aren't in `admin-mutate` yet.
   - **Rules:** only the owner and operations publish, and never without who agreed at the client, on which day and where that is kept. Publishing never publishes the car. Prices are read each time, official ones only. A showroom that was never published is read as before.
@@ -13,6 +19,15 @@
   - **Built** (migration `20261231320000_role_notifications.sql`, test 0072): a new or waiting lead for sales, a late invoice for finance, a client's tokens running low or used up for operations, a brochure to check for marketing; the owner has them all (a late invoice as the system alert it is already). A person's own read marks. For the configurator server alone, the urgent ones of the last two days.
   - **Rules:** worked out when the bell is read: no timer, nothing copied. The role has to be named and to read the area. A lead's has the car, the kind and the city, never a name, phone or email. System alerts stay as they are.
   - **Next:** the owner runs `docs/runbooks/a6-role-notifications-precheck.sql`, merges, and deploys `admin-mutate`; then the bell, behind `admin_role_notifications`; then the two emails in the configurator server's existing check.
+- 2026-12-30: editing, step 2: the older requests' form (A9), branch `feat/older-requests-form`, one PR into `main`, behind the new flag `admin_older_leads`, off by default.
+  - **Built:** an older test-drive request opens from the Leads list like a new lead: reveal its phone or email, change its status, add a note, and read what else the visitor wrote. The database part is merged (#196).
+  - **Rules:** as the database's: four roles reveal, the owner and operations change. It is never exported. A status somebody else changed first isn't saved, and the page shows what is there.
+  - **Visual note:** the new lead's page as it is, with a panel for the visitor's answers; "Not recorded: the older form didn't ask" for consent. Checked at 390, 768 and 1440 in light and dark, with axe.
+  - **Also:** Leads brings the bell its alerts again; since #204 it did so only while the page was switched off.
+  - **Next:** on the day the flag goes on, the current admin's status menu on Leads stops, with its own setting there.
+- 2026-12-30: the Brochures page by what to do (A26, G-ui), branch `feat/brochures-v2`, one PR into `main`, after `feat/admin-loading`. UI only: no migration, no function. Behind the new flag `admin_brochures_v2` (default off; off, the table of before).
+  - **Built** (`apps/admin/app/brochures/board/`, the owner's design): finish these, published, taken down, start next, and every car by brand, from the same loader, lines and counts. The state and the brand stay in the address.
+  - **Next:** the owner switches the flag on; the table goes once nobody misses it.
 - 2026-12-30: which admin changes a car's Setup and Interactions (A12, G-db), branch `feat/settings-switch-db`, one PR into `main`, database only; **merging applies it to the live project**, so it waits for the owner's yes.
   - **Built** (migration `20261231233000_settings_switch.sql`, test 0063): `ops.new_admin_cars`, empty. A row puts one car on the new admin. The configurator server may read it and nothing but the database's owner may change it; each switch is in the change log.
   - **Next:** the owner runs `docs/runbooks/a12-settings-switch-precheck.sql`, then merges; then the configurator server's side, off until its setting is on.
@@ -130,6 +145,9 @@
   - **Built** (`apps/admin/app/analytics/pages/`): the website, profile, pitch, pricing, brochures and showroom, all first: visits, visitors, time, days, where they come from, countries, languages, devices, sections reached, buttons and dead clicks; latest visits without names, only for people who read leads. A group nothing counts says "Not counted yet", never 0.
   - **To know:** the queries were never run against PostHog, only against the test stand-in.
   - **Next:** somebody with PostHog access runs the eight queries and compares; then the owner switches the flag on.
+- 2026-12-30: the Links page (G-ui + `security-review`), branch `feat/links-page`, one PR into `main`, after the links' database part and "Our pages". Behind the new flag `admin_links` (default off; off, there is no page and no line in the menu). No migration, no function, no timer.
+  - **Built** (`apps/admin/app/links/`): the links by what they are for, one search, Copy, WhatsApp and Email, never for one that is down or for the team; "Check now"; adding, changing, hiding and order for owner, operations and marketing; one line each for the brochures and configurators; visits from "Our pages". Runbook: `docs/runbooks/admin-links.md`.
+  - **Next:** the owner merges the database part, deploys `admin-mutate`, runs the one-time list, then switches the flag on.
 - 2026-12-29: A12, the catalogue's sources and sides (G-ui), branch `feat/catalogue-sources`, one PR into `main`. UI only: no migration, no function. Behind `admin_cars`.
   - **Built:** "Not official" beside every price that isn't, with its source and day on the car's page, and "Price not official" to filter by; each market's own Setup and Interactions with what differs; colour and interior counts; in the showroom or not; one car's brochures (`admin_brochures`); one link to Analytics by the catalogue's own ids.
   - **Next:** the unofficial prices are loaded once this is deployed; protection moves into the Catalogue.

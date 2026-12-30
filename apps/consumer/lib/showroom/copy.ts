@@ -77,6 +77,15 @@ export const COPY = {
     frontView: (name: string) => `${name}, front three-quarter view`,
     announceModel: (name: string, position: string, total: string) =>
       `${name}, ${position} of ${total}`,
+    // Footer (the showroom plan, step 2a).
+    footerModels: "Models",
+    footerPlaces: "Where we are",
+    footerContact: "Contact",
+    footerCall: "Call",
+    footerWhatsapp: "WhatsApp us",
+    footerSocial: "Social media",
+    newTab: "opens in a new tab",
+    poweredBy: "Powered by Nmesis",
   },
   ar: {
     priceOnRequest: "السعر عند الطلب",
@@ -204,6 +213,14 @@ export const COPY = {
     frontView: (name: string) => `${name}، منظر أمامي جانبي`,
     announceModel: (name: string, position: string, total: string) =>
       `${name}، ${position} من ${total}`,
+    footerModels: "الطرازات",
+    footerPlaces: "أماكننا",
+    footerContact: "تواصل معنا",
+    footerCall: "اتصل بنا",
+    footerWhatsapp: "راسلنا على واتساب",
+    footerSocial: "وسائل التواصل الاجتماعي",
+    newTab: "يفتح في نافذة جديدة",
+    poweredBy: "بدعم من Nmesis",
   },
 } as const;
 

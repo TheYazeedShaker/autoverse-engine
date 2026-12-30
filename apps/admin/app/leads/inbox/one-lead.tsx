@@ -18,7 +18,7 @@ import type { LeadListItem, TimelineEntry } from "./types";
 // goes to the browser, field by field, and the controls for working it only when the database says the
 // person may.
 
-const PANEL = "admin-card border-admin-line text-dense rounded-lg border px-4 py-4";
+export const PANEL = "admin-card border-admin-line text-dense rounded-lg border px-4 py-4";
 
 export function OneLead(props: { id: string; query: LeadsQuery }) {
   return (
@@ -45,8 +45,7 @@ async function Lead({ id, query }: { id: string; query: LeadsQuery }) {
         trim: lead.trim_name,
         preferredTime: lead.preferred_time,
         reference: lead.reference,
-        consentAt: lead.consent_at,
-        consentVersion: lead.consent_text_version,
+        consent: { at: lead.consent_at, version: lead.consent_text_version },
         timeline: lead.timeline.map(toEntry),
       }}
       backHref={back}
@@ -89,13 +88,21 @@ export function toEntry(t: TimelineRow): TimelineEntry {
   };
 }
 
-function Failure({ kind, retry }: { kind: ReadFailure["kind"]; retry: string }) {
+export function Failure({
+  kind,
+  retry,
+  missing = detailCopy.missing,
+}: {
+  kind: ReadFailure["kind"];
+  retry: string;
+  missing?: string;
+}) {
   if (kind === "failed") return <Problem words={detailCopy.failed} retry={retry} />;
   if (kind === "refused") return <Problem words={leadsCopy.refused} retry={null} />;
   return (
     <div role="alert" className={`${PANEL} flex flex-wrap items-center gap-3`}>
       <p className="text-admin-error me-auto">
-        {kind === "missing" ? detailCopy.missing : detailCopy.notFound}
+        {kind === "missing" ? missing : detailCopy.notFound}
       </p>
       <Button asChild variant="secondary" className="min-h-11">
         <Link href="/leads">{detailCopy.back}</Link>

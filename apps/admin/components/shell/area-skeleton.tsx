@@ -1,5 +1,5 @@
 import { Skeleton, type SkeletonPart } from "@autoverse/ui";
-import { AREA_LABELS, type StaffArea } from "../../lib/auth/roles";
+import { labelOf, type ShellEntry } from "../../lib/areas";
 import { shellCopy } from "../../lib/copy";
 import { SHAPES } from "../../lib/shell/shapes";
 
@@ -10,10 +10,10 @@ import { SHAPES } from "../../lib/shell/shapes";
  */
 export function AreaSkeleton({
   area,
-  label = shellCopy.loading(AREA_LABELS[area]),
+  label = shellCopy.loading(labelOf(area)),
   parts = SHAPES[area],
 }: {
-  area: StaffArea;
+  area: ShellEntry["id"];
   label?: string;
   parts?: readonly SkeletonPart[];
 }) {

@@ -4,6 +4,7 @@ import {
   type LedgerRowFields,
 } from "@autoverse/engine-core";
 import type { Logger } from "../log";
+import { buildFooter, type ShowroomFooter } from "./footer";
 import type {
   CatalogAssetRow,
   CatalogModelRow,
@@ -118,6 +119,7 @@ export interface Showroom {
     cities: { id: string; name: Bilingual }[];
     whatsapp: string | null;
   };
+  footer: ShowroomFooter;
   models: ShowroomModel[];
   facets: { body: FacetOption[]; fuel: FacetOption[]; drive: FacetOption[]; seats: FacetOption[] };
 }
@@ -203,6 +205,7 @@ export function buildShowroom(snapshot: CatalogSnapshot, log: Logger): Showroom 
       cities: market.lead_cities.map((c) => ({ id: c.id, name: { en: c.en, ar: c.ar } })),
       whatsapp: market.whatsapp_number,
     },
+    footer: buildFooter(snapshot, log),
     models,
     facets: {
       body: facet(models, (m) => [m.body]),

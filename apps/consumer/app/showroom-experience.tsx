@@ -235,11 +235,14 @@ export function ShowroomExperience({
           onPick={pick}
           label={t.modelsLabel}
           shown={heroPast}
+          // Its margin stops the dock before the end of the range, so it never floats over the footer.
+          // The section takes the same space back: nothing moves.
+          className="peer mb-20"
         />
       ) : null}
       <section
         aria-labelledby="range-title"
-        className="bg-surface-panel px-4 pt-20 pb-36 sm:px-[6.5vw] lg:pt-16"
+        className="bg-surface-panel px-4 pt-20 pb-36 peer-data-[shown]:-mt-20 sm:px-[6.5vw] lg:pt-16"
       >
         <div className="mx-auto max-w-[120rem]">
           <CompareContext.Provider value={compareApi}>

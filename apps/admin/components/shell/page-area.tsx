@@ -49,7 +49,7 @@ export function PageArea({
           {shellCopy.navIncomplete}
         </p>
       ) : null}
-      {next ? <AreaSkeleton area={next.area} parts={shapeOf(next.area, params)} /> : null}
+      {next ? <AreaSkeleton area={next.id} parts={shapeOf(next.id, params)} /> : null}
       <div
         hidden={next !== undefined}
         className={`min-w-0 flex-1 flex-col gap-4 ${next ? "" : "flex"} ${busy ? "opacity-60" : ""}`}

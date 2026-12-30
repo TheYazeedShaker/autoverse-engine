@@ -92,6 +92,13 @@ export function parseLeadId(params: SearchParams): string | null {
   return typeof params.lead === "string" && UUID.test(params.lead) ? params.lead : null;
 }
 
+/** An older request's number, from `?lead=older-12`. Never long enough to be a phone number. */
+export function parseOlderId(params: SearchParams): number | null {
+  const number = typeof params.lead === "string" && /^older-([1-9]\d{0,7})$/.exec(params.lead)?.[1];
+  return number ? Number(number) : null;
+}
+export const olderKey = (id: number | string) => `older-${id}`;
+
 /** The address of a page of these filters, or of one lead that goes back to it. */
 export function leadsHref(filters: Partial<LeadFilters>, page = 1, leadId?: string): string {
   const params = new URLSearchParams();

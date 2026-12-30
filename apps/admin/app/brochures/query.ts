@@ -14,6 +14,15 @@ export interface BrochuresQuery {
 
 export const brochuresHref = ({ state }: { state: Filter }) => `/brochures?state=${state}`;
 
+/** The page with its state and brand chosen; neither is the whole page. */
+export function boardHref({ state, brand }: BrochuresQuery): string {
+  const params = new URLSearchParams();
+  if (state) params.set("state", state);
+  if (brand) params.set("brand", brand);
+  const query = params.toString();
+  return query ? `/brochures?${query}` : "/brochures";
+}
+
 export const parseBrochuresQuery = ({ state, brand }: SearchParams): BrochuresQuery => ({
   state: FILTERS.find((f) => f === state) ?? "",
   brand: typeof brand === "string" && SLUG.test(brand) ? brand : "",

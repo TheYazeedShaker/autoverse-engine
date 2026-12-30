@@ -1,10 +1,13 @@
 import type { SkeletonPart } from "@autoverse/ui";
-import type { StaffArea } from "../auth/roles";
+import type { ShellEntry } from "../areas";
+
+type Id = ShellEntry["id"];
 
 // What each area's page is made of, from the top, for the time it loads (components/shell/area-skeleton.tsx).
 
-export const SHAPES: Record<StaffArea, readonly SkeletonPart[]> = {
+export const SHAPES: Record<Id, readonly SkeletonPart[]> = {
   overview: ["line", "panel", "figures", "panels"],
+  links: ["bar", "table", "table"],
   catalogue: ["bar", "figures", "cards"],
   brochures: ["bar", "table"],
   distribution: ["bar", "figures", "table"],
@@ -25,7 +28,7 @@ export const SHAPES: Record<StaffArea, readonly SkeletonPart[]> = {
 export const RECORD: readonly SkeletonPart[] = ["line", "bar", "panel", "panels"];
 
 /** The address's own words for one record, by page. */
-const RECORDS: Partial<Record<StaffArea, string>> = {
+const RECORDS: Partial<Record<Id, string>> = {
   catalogue: "car",
   clients: "client",
   leads: "lead",
@@ -34,7 +37,7 @@ const RECORDS: Partial<Record<StaffArea, string>> = {
 
 /** The shape of the page an address opens. */
 export function shapeOf(
-  area: StaffArea,
+  area: Id,
   params: { has: (name: string) => boolean },
 ): readonly SkeletonPart[] {
   const record = RECORDS[area];
