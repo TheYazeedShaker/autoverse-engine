@@ -41,7 +41,7 @@ The pending list is what is committed but not yet live: before A1 applies, what 
 A migration that adds an object to `accounts`, `analytics`, `brochures` or `ops` lists it in `later-objects.json` **in the same PR**, keyed as the drift check names dump entries (`table brochures.model_ids`, `constraint brochures.model_ids.model_ids_pkey`, `index brochures.model_ids_brand_idx`, `trigger brochures.model_ids.model_ids_set_updated_at`, `rls brochures.model_ids`; CHECK constraints are part of their table's entry, comments and ACLs have none). Otherwise the drift check reports the object as on neither list.
 
 - A listed migration's objects are all pending until it applies and all present after. Some present and some missing fails as partly applied.
-- Only presence, ACLs and policies are compared, not definitions. A later change to a baseline object's definition still shows as "definition differs".
+- Only presence, ACLs and policies are compared, not definitions. A later change to a baseline object's definition still shows as "definition differs". Expected so far, besides DB-2's: `analytics.rollup_day` and `table analytics.events`, both from `20261231360000_test_drive_clicked.sql`.
 - Policies and functions can't be listed yet: the loader refuses them.
 - The list starts at `20261209120000`. DB-2 (`20261203120000`) predates it: its new objects and its changes to `ops.audit_log` and `accounts.staff` show as drift until the A2 drift run records them.
 - The file decides what the drift check accepts, so any change to it goes through `security-review`, as `studio-objects.json` does.

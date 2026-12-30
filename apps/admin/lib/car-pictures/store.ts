@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Logger } from "../log";
-import { pictureName } from "./names";
+import { pictureName, type TurnFrame } from "./names";
 
 // The private bucket the cars' small pictures are kept in (20261231150000_car_pictures.sql), read and
 // written with the signed-in person's own token: the bucket's policies decide, and there is no other key.
@@ -35,8 +35,9 @@ export async function readPicture(
   supabase: SupabaseClient,
   brandKey: string,
   modelKey: string,
+  turn?: TurnFrame,
 ): Promise<ArrayBuffer | null> {
-  const name = pictureName(brandKey, modelKey);
+  const name = pictureName(brandKey, modelKey, turn);
   if (!name) return null;
   const { data } = await supabase.storage.from(BUCKET).download(name);
   return data ? data.arrayBuffer() : null;

@@ -236,7 +236,7 @@ test("one car: its overview, its configurator's settings, and everything else", 
     .click();
   await expect(page.getByRole("heading", { name: "QY configurator" })).toBeVisible();
   await expect(region(page, "Turning the car")).toContainText("9 px a picture");
-  await expect(main(page).getByRole("link", { name: /^Edit\. / })).toHaveAttribute(
+  await expect(main(page).getByRole("link", { name: /^Edit in today's admin\. / })).toHaveAttribute(
     "href",
     `${SERVER}/admin?brand=lumora-qy`,
   );
@@ -262,6 +262,76 @@ test("one car: its overview, its configurator's settings, and everything else", 
   await expect(main(page).getByText(/QXD|Arrives in May|Coming soon/)).toHaveCount(0);
   await page.goto(`${VELA}&tab=specs`);
   await expect(region(page, "Battery and charging")).toContainText("Differs by trim");
+});
+
+test("an interaction's button is shown on the car's own pictures, made once", async ({ page }) => {
+  await control("car-pictures", { enabled: true });
+  await signInFully(page, OWNER);
+  const asked = async () =>
+    (await requestLog()).filter((r) => r.path === "/api/internal/turn-frame").length;
+  const doors = region(page, "Doors");
+  await page.goto(`${VELA}&tab=interactions`);
+  const pictures = doors.locator("[data-turn-picture]");
+  await expect(pictures).toHaveCount(2);
+  for (const [n, end, number] of [
+    [0, "A", 2],
+    [1, "B", 16],
+  ] as const) {
+    const one = pictures.nth(n);
+    await expect(one).toHaveAttribute("data-turn-picture", "picture");
+    const img = one.getByRole("img", {
+      name: `Doors, position ${end}: the car on picture ${number} of its turn`,
+    });
+    await img.scrollIntoViewIfNeeded();
+    await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(640);
+    // The mark's middle is where the configurator puts the button.
+    const [frame, mark] = [await one.boundingBox(), await one.locator("[data-spot]").boundingBox()];
+    if (!frame || !mark) throw new Error("not drawn");
+    const across = ((mark.x + mark.width / 2 - frame.x) / frame.width) * 100;
+    const down = ((mark.y + mark.height / 2 - frame.y) / frame.height) * 100;
+    expect(Math.abs(across - (end === "A" ? 43.8 : 23.3))).toBeLessThan(0.6);
+    expect(Math.abs(down - (end === "A" ? 47.6 : 47.4))).toBeLessThan(0.6);
+  }
+  expect(await asked()).toBe(2);
+  // Kept: opened again, even by somebody else, nothing more is asked of the configurator.
+  await page.reload();
+  await expect(doors.locator('[data-turn-picture="picture"]')).toHaveCount(2);
+  await page.context().clearCookies();
+  await signInFully(page, staffEmail("read_only"));
+  await page.goto(`${VELA}&tab=interactions`);
+  await expect(doors.locator('[data-turn-picture="picture"]')).toHaveCount(2);
+  expect(await asked()).toBe(2);
+  // The other market has its own configurator, so its own pictures: somebody who can't make them is told.
+  await page.goto(`${VELA}&tab=interactions&side=QY`);
+  await expect(doors).toContainText("This picture hasn't been made yet.");
+  await expect(main(page).getByText("Only signed-in staff can see these pictures.")).toBeVisible();
+});
+
+for (const [frames, why] of [
+  ["none", "The configurator has no picture with this number."],
+  ["changed", /has another colour or trim than here/],
+  ["older", "This picture can't be fetched from the configurator yet."],
+  ["down", "This picture couldn't be made or read."],
+] as const) {
+  test(`a picture that can't be had says why, and nothing is drawn: ${frames}`, async ({
+    page,
+  }) => {
+    await control("car-pictures", { enabled: true, frames });
+    await signInFully(page, OWNER);
+    await page.goto(`${VELA}&tab=interactions`);
+    const doors = region(page, "Doors");
+    await expect(doors.locator('[data-turn-picture="none"]')).toHaveText([why, why]);
+    await expect(doors.getByRole("img")).toHaveCount(0);
+  });
+}
+
+test("with the cars' pictures switched off, the tab says so and asks for none", async ({
+  page,
+}) => {
+  await signInFully(page, OWNER);
+  await page.goto(`${VELA}&tab=interactions`);
+  await expect(region(page, "Doors")).toContainText("The cars' pictures are switched off.");
+  expect((await requestLog()).some((r) => r.path.includes("turn-frame"))).toBe(false);
 });
 
 test("a price that isn't official says so, with where and when it was seen", async ({ page }) => {
@@ -500,7 +570,11 @@ for (const [width, height] of [
             .toEqual([]);
         };
         for (const [part, address] of Object.entries(PARTS)) {
+          // The car's own pictures behind the buttons; every other part as it is without any.
+          await control("car-pictures", { enabled: part === "interactions" });
           await page.goto(address);
+          if (part === "interactions")
+            await expect(page.locator('[data-turn-picture="picture"]')).toHaveCount(2);
           await check(part);
         }
         await page.goto("/catalogue?need=price");

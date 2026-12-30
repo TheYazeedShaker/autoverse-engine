@@ -12,6 +12,7 @@ import {
   type LeadExport,
 } from "../../../../../packages/engine-core/src/database.types";
 import { ROLE_ORDER, staffEmail } from "../../../e2e/fake-stack/fixtures.mjs";
+import { legacyLeads } from "../../../e2e/fake-stack/legacy-leads.mjs";
 import { newLeads } from "../../../e2e/fake-stack/new-leads.mjs";
 import { createFakeStack, type FakeStack } from "../../../e2e/fake-stack/server.mjs";
 import * as session from "../../../e2e/fake-stack/session";
@@ -45,6 +46,7 @@ const { addLeadNote, exportLeads, revealLeadContact, setLeadStatus } = await imp
 const [LEAD] = newLeads();
 const ID = LEAD!.id;
 const ALL = { market: null, type: null, status: null, from: null, to: null };
+const NEW_ONLY = { fresh: ALL, older: [] };
 const saved = { ...process.env };
 let stack: FakeStack;
 let url: string;
@@ -139,7 +141,7 @@ describe("the reads", () => {
 describe("who may act", () => {
   const everything = async () => [
     await revealLeadContact(ID, "phone"),
-    await exportLeads(ALL),
+    await exportLeads(NEW_ONLY),
     await setLeadStatus(ID, "won"),
     await addLeadNote(ID, "A note"),
   ];
@@ -177,7 +179,7 @@ describe("reveal and export", () => {
   it("give the value to the caller only, and leave one audit row of the act", async () => {
     await signIn("ops");
     expect(await revealLeadContact(ID, "phone")).toEqual({ ok: true, value: LEAD!.phone });
-    const file = await exportLeads({ ...ALL, market: "QX" });
+    const file = await exportLeads({ fresh: { ...ALL, market: "QX" }, older: [] });
     if (!file.ok) throw new Error(file.reason);
     const inQx = newLeads().filter((l) => l.market_code === "QX");
     expect([file.leads, file.people]).toEqual([inQx.length, inQx.length]);
@@ -194,11 +196,79 @@ describe("reveal and export", () => {
 
   it("stop at the database's caps, with its own sentence", async () => {
     await signIn("ops");
-    for (let i = 0; i < 5; i++) expect((await exportLeads(ALL)).ok).toBe(true);
-    expect(await exportLeads(ALL)).toEqual({
+    for (let i = 0; i < 5; i++) expect((await exportLeads(NEW_ONLY)).ok).toBe(true);
+    expect(await exportLeads(NEW_ONLY)).toEqual({
       ok: false,
       reason: "Too many exports: at most 5 in 24 hours. Try again later.",
     });
+  });
+});
+
+describe("the export of older requests", () => {
+  const older = legacyLeads();
+  const [FIRST, SECOND] = older;
+  const ids = [FIRST!.id, SECOND!.id];
+  beforeEach(() => session.control(url, "older-lead", { enabled: true }));
+  const lines = (csv: string) => csv.trim().split("\r\n");
+
+  it("is one file with the new leads, the newest first, and says who recorded no consent", async () => {
+    await signIn("ops");
+    const file = await exportLeads({ fresh: ALL, older: ids });
+    if (!file.ok) throw new Error(file.reason);
+    const all = newLeads().length;
+    expect([file.leads, file.missing]).toEqual([all + 2, null]);
+    const [head, ...rows] = lines(file.csv);
+    expect(rows).toHaveLength(all + 2);
+    expect(head).toContain('"Consent text","Consent recorded","Colour","Their answers"');
+    const none = rows.filter((r) => r.includes('"Not recorded (older form)","No"'));
+    expect(none).toHaveLength(2);
+    expect(none.join()).toContain(FIRST!.phone);
+    expect(none.join()).toContain(SECOND!.notes);
+    const times = rows.map((r) => r.split('","')[0]!);
+    expect(times).toEqual([...times].sort().reverse());
+    // Two lists, two rows of the act, and no contact in either or in a log.
+    expect(acts().map((r) => [r.action, (r.after as { older?: boolean }).older])).toEqual([
+      ["lead.export", true],
+      ["lead.export", undefined],
+    ]);
+    const kept = JSON.stringify([logged, stack.state.functionLog, stack.state.audit]);
+    expectNoContact(kept);
+    expect(kept).not.toContain(FIRST!.phone);
+    expect(kept).not.toContain(FIRST!.name);
+  });
+
+  it("alone asks nothing of the new leads", async () => {
+    await signIn("superadmin");
+    const file = await exportLeads({ fresh: null, older: ids });
+    expect(file).toMatchObject({ ok: true, leads: 2, people: 2, missing: null });
+    expect(acts()).toHaveLength(1);
+  });
+
+  it("with only the last of the day's five left has the older ones, and says what isn't in it", async () => {
+    await signIn("ops");
+    for (let i = 0; i < 4; i++) expect((await exportLeads(NEW_ONLY)).ok).toBe(true);
+    expect(await exportLeads({ fresh: ALL, older: ids })).toMatchObject({
+      ok: true,
+      leads: 2,
+      missing: expect.stringMatching(/^The new leads aren't in the file. Too many exports/),
+    });
+    expect(await exportLeads({ fresh: ALL, older: ids })).toMatchObject({ ok: false });
+    expect(acts()).toHaveLength(5);
+  });
+
+  it("isn't for sales, nor while older requests are switched off, nor by anything but numbers", async () => {
+    await signIn("sales");
+    const ask = { fresh: null, older: ids };
+    expect(await exportLeads(ask)).toEqual({ ok: false, reason: failureCopy.notAllowed });
+    await signIn("ops");
+    for (const bad of [["1"], [1.5], [-1], Array.from({ length: 501 }, (_, i) => i + 1)])
+      expect(await exportLeads({ fresh: null, older: bad })).toEqual({
+        ok: false,
+        reason: failureCopy.invalid,
+      });
+    await session.control(url, "older-lead", { enabled: false });
+    expect(await exportLeads(ask)).toEqual({ ok: false, reason: failureCopy.olderOff });
+    expect(acts()).toEqual([]);
   });
 });
 
@@ -225,7 +295,8 @@ describe("when it doesn't work", () => {
     const calls = [
       revealLeadContact(ID, "full_name"),
       revealLeadContact("1", "phone"),
-      exportLeads({ ...ALL, market: "qx" }),
+      exportLeads({ fresh: { ...ALL, market: "qx" }, older: [] }),
+      exportLeads({ fresh: null, older: [] }),
       exportLeads({}),
       exportLeads(null),
       setLeadStatus(ID, "nurture"),
