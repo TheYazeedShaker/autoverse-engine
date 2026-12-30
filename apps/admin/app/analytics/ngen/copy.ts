@@ -23,6 +23,13 @@ export const ngenCopy = {
       `Only ${market}: by the car's market, or the client's when the car isn't known. A client's tokens are for all its markets.`,
     unknown: (pictures: number) =>
       `${plural(pictures, "picture has", "pictures have")} no known market and ${pictures === 1 ? "is" : "are"} always counted.`,
+    apart: (pictures: number, failed: number) =>
+      `Not in these totals: ${[
+        plural(pictures, "picture"),
+        ...(failed > 0 ? [`${failed} that didn't finish`] : []),
+      ].join(
+        " and ",
+      )}, of cars or clients in several markets. N-Gen doesn't say which market a picture was for.`,
     not: {
       hidden:
         "These figures cover every market: where each car is sold isn't shown to your role yet.",

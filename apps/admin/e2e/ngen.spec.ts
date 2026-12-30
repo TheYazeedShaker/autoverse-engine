@@ -138,6 +138,25 @@ test("the market: by the car, then the client; what nobody knows stays and is sa
   await expect(page.locator('main a[href^="/catalogue"]')).toHaveCount(0);
 });
 
+test("a car that one configurator sells in two markets is named with both, and in no market's totals", async ({
+  page,
+}) => {
+  await control("cars", { mode: "figures-shared" });
+  await signInFully(page, OPS);
+  await page.goto(TAB);
+  await expect(figure(page, "Pictures made")).toContainText("18");
+  await expect(page.getByText(/^Not in these totals/)).toHaveCount(0);
+  await market(page, "QY");
+  await expect(
+    page.getByText(/^Not in these totals: \d+ pictures.* N-Gen doesn't say which market/),
+  ).toBeVisible();
+  await expect(figure(page, "Pictures made")).toContainText("8");
+  await expect(
+    region(page, "By car").getByRole("listitem").filter({ hasText: "Alpha One" }),
+  ).toContainText("QX and QY");
+  await proof(page, "shared-ngen-qy");
+});
+
 test("a client's AI Studio tab has its own, and asks for that client only", async ({ page }) => {
   await signInFully(page, OPS);
   await page.goto(STUDIO);

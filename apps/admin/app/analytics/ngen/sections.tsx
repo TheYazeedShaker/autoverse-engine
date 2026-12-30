@@ -3,6 +3,8 @@ import { Fragment } from "react";
 import { NameLink } from "../../../components/name-link";
 import { count, daysBetween } from "../../../lib/commercial/words";
 import { shortTime } from "../../leads/inbox/when";
+import { marketName } from "../../../lib/shell/markets";
+import { list } from "../../catalogue/words";
 import { niceTop } from "../lines";
 import { AsTable, Bar, Bars, CELL, HEAD, Line, NUMBER, Panel } from "../parts";
 import { dayWords, fullDay, percent } from "../words";
@@ -250,6 +252,8 @@ const RANKED = 8;
 
 export function Rankings({ view }: { view: NgenView }) {
   const { rows, answer, places } = view;
+  // A car of several markets stays in the list, named with them, though no total has its pictures.
+  const several = view.apart.filter((r) => r.car && places.carOf(r.car).markets.length > 1);
   const b = copy.by;
   const none = { name: copy.notRecorded, href: null };
   const people = rankedBy(rows, (r) => `${r.client} ${r.person}`).map((r) => {
@@ -265,11 +269,17 @@ export function Rankings({ view }: { view: NgenView }) {
     {
       id: "car",
       title: b.car,
-      list: rankedBy(rows, (r) => r.car).map((r) => ({
-        ...r,
-        label: r.key === null ? none : places.carOf(r.key),
-        of: null,
-      })),
+      list: rankedBy([...rows, ...several], (r) => r.car).map((r) => {
+        const car = r.key === null ? null : places.carOf(r.key);
+        return {
+          ...r,
+          label: car ?? none,
+          of:
+            view.market && car && car.markets.length > 1
+              ? { name: list(car.markets.map(marketName)), href: null }
+              : null,
+        };
+      }),
     },
     ...(["size", "tool"] as const).map((id) => ({
       id,
@@ -281,16 +291,17 @@ export function Rankings({ view }: { view: NgenView }) {
       })),
     })),
   ];
-  if (view.totals.pictures === 0) return null;
+  if (view.totals.pictures === 0 && several.length === 0) return null;
   return (
     <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
-      {lists.map(({ id, title, list }) => {
-        const most = Math.max(...list.map((r) => r.pictures));
-        const rest = list.slice(RANKED);
+      {lists.map(({ id, title, list: all }) => {
+        if (all.length === 0) return null;
+        const most = Math.max(...all.map((r) => r.pictures));
+        const rest = all.slice(RANKED);
         return (
           <Panel key={id} id={`ngen-${id}`} title={title}>
             <ul className="flex flex-col gap-2.5 px-4 py-3">
-              {list.slice(0, RANKED).map((r) => (
+              {all.slice(0, RANKED).map((r) => (
                 <li key={r.key ?? "none"} className="flex flex-col gap-1">
                   <span className="flex items-baseline justify-between gap-3">
                     <span className="min-w-0 break-words">

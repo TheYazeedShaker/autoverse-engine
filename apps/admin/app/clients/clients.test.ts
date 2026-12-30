@@ -158,7 +158,7 @@ describe("a client's brands", () => {
     id: `car-${slug}`,
     brandKey,
     modelKey: "one",
-    market,
+    markets: market === null ? [] : [market],
     brandName: `${brandKey} own`,
     modelName: "One",
     brand: slug === null ? null : { slug, name: slug.toUpperCase() },

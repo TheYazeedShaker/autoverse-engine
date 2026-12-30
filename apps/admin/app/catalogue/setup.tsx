@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { marketsOf } from "../../lib/cars/directory";
 import { marketName } from "../../lib/shell/markets";
 import { currentAdmin } from "./configurator";
 import { carsCopy as copy } from "./copy";
@@ -36,7 +37,9 @@ interface Props {
 
 /** One market's configurator, with what its settings say. */
 interface Shown {
+  /** The market it is shown for, and the others it serves. */
   market: string | null;
+  others: string[];
   marketName: string;
   brandKey: string | undefined;
   settings: Pick<SideSettings, "saved_at" | "document"> | null;
@@ -52,6 +55,7 @@ function shownSides({ record, car, catalogue, side }: Props): Shown[] {
     return [
       {
         market: null,
+        others: [],
         marketName: main?.marketName ?? "",
         brandKey: main?.brandKey,
         settings: record.settings,
@@ -60,15 +64,21 @@ function shownSides({ record, car, catalogue, side }: Props): Shown[] {
       },
     ];
   }
-  const all = catalogue.sides.map((s) => ({
-    market: s.market_code,
-    marketName: s.market_code ? marketName(s.market_code) : copy.noMarket,
-    brandKey: s.brand_key,
-    settings: s.settings ?? null,
-    more: s.settings ?? null,
-    folder: s.frames_url,
-  }));
-  return [...all].sort((a, b) => Number(b.market === side) - Number(a.market === side));
+  const wanted = side ?? catalogue.market;
+  const all = catalogue.sides.map((s) => {
+    const markets = marketsOf(s);
+    const market = markets.find((m) => m === wanted) ?? markets[0] ?? null;
+    return {
+      market,
+      others: markets.filter((m) => m !== market).map(marketName),
+      marketName: market ? marketName(market) : copy.noMarket,
+      brandKey: s.brand_key,
+      settings: s.settings ?? null,
+      more: s.settings ?? null,
+      folder: s.frames_url,
+    };
+  });
+  return [...all].sort((a, b) => Number(b.market === wanted) - Number(a.market === wanted));
 }
 
 /** Whose settings these are, the other market's, and where to change them. */
@@ -77,7 +87,8 @@ function Whose({ shown, car, catalogue, tab }: Props & { tab: CarTab; shown: Sho
   const [one] = shown;
   const [main, ...others] = car.everywhere;
   if (!one) return null;
-  const picks = catalogue.sides?.flatMap((s) => s.market_code ?? []) ?? [];
+  // With one market chosen in the top bar there is nothing to pick.
+  const picks = catalogue.market ? [] : (catalogue.sides?.flatMap((s) => marketsOf(s)) ?? []);
   return (
     <div className="text-dense flex flex-wrap items-center gap-3">
       <div className="min-w-0 flex-1 basis-64">
@@ -89,6 +100,7 @@ function Whose({ shown, car, catalogue, tab }: Props & { tab: CarTab; shown: Sho
             {c.onlyMain(main.marketName, list(others.map((o) => o.marketName)))}
           </p>
         ) : null}
+        {one.others.length > 0 ? <p>{c.sameAs(list(one.others))}</p> : null}
         {one.settings ? (
           <p className="text-admin-ink-muted">{c.copied(day(one.settings.saved_at))}</p>
         ) : null}

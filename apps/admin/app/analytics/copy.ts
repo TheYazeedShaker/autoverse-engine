@@ -20,6 +20,8 @@ export const analyticsCopy = {
   onlyBrand: ["Showing ", " only."],
   showAllBrands: "Show every car",
   soldIn: (market: string) => `Only cars sold in ${market}.`,
+  everyOne: (markets: string) =>
+    `These figures are for ${markets} together: one configurator serves them, and a visit doesn't say which market it came from.`,
   everyMarket: {
     role: "These figures cover every market: where each car is sold isn't shown to your role yet.",
     failed:

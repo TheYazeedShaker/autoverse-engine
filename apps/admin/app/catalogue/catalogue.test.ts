@@ -5,7 +5,7 @@ import type { StaffArea } from "../../lib/auth/roles";
 import type { BrochureRow } from "../../lib/brochures/read";
 import { brochuresOf } from "./brochures";
 import { configuratorOrigin, configuratorUrl, currentAdmin, websiteCode } from "./configurator";
-import { groupByBrand, healthOf, picturesToMake, type Sort } from "./groups";
+import { countedUse, groupByBrand, healthOf, leftOut, picturesToMake, type Sort } from "./groups";
 import {
   asListed,
   buildCatalogue,
@@ -148,6 +148,24 @@ describe("the market in the top bar", () => {
     return car;
   };
 
+  it("counts a configurator that serves two markets once, and in neither market's totals", () => {
+    const links = answerCatalogue("shared", "admin_catalogue_links", {}, "superadmin")
+      .body as typeof from.links;
+    const every = buildCatalogue({ ...from, links });
+    expect(every.find((c) => c.name === "K 9")?.sides.map((s) => s.markets)).toEqual([
+      ["QX", "QY"],
+    ]);
+    expect(countedUse(every)).toBe(952);
+    expect(leftOut(every)).toBeNull();
+    const qy = buildCatalogue({ ...from, links, market: "QY" });
+    expect(qy.map((c) => [c.name, c.used, c.sides[0]?.marketName])).toEqual([
+      ["K 9", 40, "QX and QY"],
+      ["Vela 3", 12, "QY"],
+    ]);
+    expect([countedUse(qy), leftOut(qy)]).toEqual([12, { cars: 1, visits: 40 }]);
+    expect(groupByBrand(qy, "name").map((g) => g.used)).toEqual([null, 12]);
+  });
+
   it("finds each side's picture, and says what is missing only when it knows", () => {
     expect([one({}).picture, picturesToMake([one({})])]).toEqual([undefined, []]);
     const pictures = new Map([["lumora-qy.car-2.webp", "v1"]]);
@@ -155,7 +173,6 @@ describe("the market in the top bar", () => {
     // The main side has none, so the other's stands for the car.
     expect(car.picture).toBe("/catalogue/picture?brand=lumora-qy&model=car-2&v=v1");
     expect(picturesToMake([car])).toEqual([{ brandKey: "lumora", modelKey: "car-2" }]);
-    expect(picturesToMake([car], true)).toEqual([{ brandKey: "lumora-qy", modelKey: "car-2" }]);
     expect(one({ pictures, market: "QX" }).picture).toBeNull();
     // In no configurator: nothing to make, and the frame the others have.
     expect([
@@ -166,7 +183,7 @@ describe("the market in the top bar", () => {
 
   it("filters the cars, their prices, links and figures together", () => {
     const all = one({});
-    expect(all.sides.map((s) => s.market)).toEqual(["QX", "QY"]);
+    expect(all.sides.map((s) => s.markets)).toEqual([["QX"], ["QY"]]);
     expect(all.prices.map((p) => p.text)).toEqual(["QXD 129,900", "QYD 88,000.50"]);
     expect([all.used, all.opens]).toEqual([912, 5060]);
 
@@ -277,10 +294,10 @@ describe("the market in the top bar", () => {
       interiors: listed?.interiors,
       prices_from: listed?.prices_from,
     });
-    const inQy = inItsMarkets(record, one({ market: "QY" }));
+    const inQy = inItsMarkets(record, one({ market: "QY" }), "QY");
     expect(inQy.markets.map((m) => m.market_code)).toEqual(["QY"]);
     expect(inQy.trims.flatMap((t) => t.prices.map((p) => p.market_code))).toEqual(["QY", "QY"]);
-    expect(inItsMarkets(record, undefined)).toBe(record);
+    expect(inItsMarkets(record, undefined, null)).toBe(record);
   });
 });
 

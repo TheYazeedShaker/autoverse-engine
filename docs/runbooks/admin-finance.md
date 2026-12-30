@@ -21,22 +21,24 @@ What needs doing about money, the figures, then the invoices, the contracts and 
 | Hosting and AI, what it costs | `admin_finance_costs`              | whole months. Hosting: Amazon, Railway, Supabase, Vercel, domains. AI: Anthropic, providers   |
 | Exceptions running out        | `admin_finance_exceptions(60)`     | from today to 60 days ahead, clients only                                                     |
 
+**Amazon against its budget** is `admin_finance_aws_budget`: what the current admin last kept of Amazon's own answer, with that day beside it. It warns when Amazon expects the month to pass the budget, and in red once it has.
+
 - **Two currencies are never added together** and nothing is converted. The current admin converts with the rate finance types in, so its totals differ when both currencies are in one.
 - **The large figures are in whole units**; the lists have the exact amounts.
 - **A part that couldn't be read says so.** It is never shown as 0.
 
 ## Left out, and why
 
-| In the current admin                                                                              | Why                                                                                    |
-| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Making, sending, editing and voiding an invoice; payments; costs; the rate; "Draft and check now" | The current admin is the only writer until the switch-over (D14)                       |
-| The USD/EGP switch and one total in one currency                                                  | Kept apart on purpose (above)                                                          |
-| Margin, for the company and each client; each client's own costs                                  | It needs one currency, and part of a month's costs for a shorter period: a later step  |
-| Revenue a month over the last 12 months                                                           | It is drawn from today's contracts and prices, so it isn't what was true then          |
-| Choosing the period                                                                               | The figures here are this month, the last 30 days and the last 12 months               |
-| Cost for each 1,000 opens and each client; Amazon against its budget                              | No read gives the budget; the first two follow from costs once one currency is decided |
-| Export CSV                                                                                        | An export has to be recorded, so it needs a database function                          |
-| An invoice's lines and payments; our bank and tax details                                         | The invoice opens in the current admin                                                 |
+| In the current admin                                                                              | Why                                                                                   |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Making, sending, editing and voiding an invoice; payments; costs; the rate; "Draft and check now" | The current admin is the only writer until the switch-over (D14)                      |
+| The USD/EGP switch and one total in one currency                                                  | Kept apart on purpose (above)                                                         |
+| Margin, for the company and each client; each client's own costs                                  | It needs one currency, and part of a month's costs for a shorter period: a later step |
+| Revenue a month over the last 12 months                                                           | It is drawn from today's contracts and prices, so it isn't what was true then         |
+| Choosing the period                                                                               | The figures here are this month, the last 30 days and the last 12 months              |
+| Cost for each 1,000 opens and each client                                                         | They follow from costs once one currency is decided                                   |
+| Export CSV                                                                                        | An export has to be recorded, so it needs a database function                         |
+| An invoice's lines and payments; our bank and tax details                                         | The invoice opens in the current admin                                                |
 
 ## Log events
 

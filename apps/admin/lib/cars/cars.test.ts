@@ -10,7 +10,15 @@ import { namesOf } from "../../app/analytics/words";
 import type { StaffMember } from "../auth/decide";
 import type { Change } from "../overview/sections";
 import { readCarMap } from "./car-map";
-import { directoryOf, EVERYTHING, scopeOf, type CarSide } from "./directory";
+import {
+  directoryOf,
+  EVERYTHING,
+  leftOutWords,
+  marketsOf,
+  scopeOf,
+  sharedUse,
+  type CarSide,
+} from "./directory";
 import { catalogueLinks } from "./links";
 
 vi.mock("server-only", () => ({}));
@@ -27,7 +35,7 @@ const side = (
   id: ID(n),
   brandKey,
   modelKey,
-  market,
+  markets: market === null ? [] : [market],
   brandName: brandKey,
   modelName: modelKey,
   brand,
@@ -58,7 +66,7 @@ describe("a market", () => {
   it("holds a car the Catalogue doesn't have when its brand sells only there", () => {
     expect(qx.has("fxa", "unknown")).toBe(true);
     expect(qx.has("mix", "unknown")).toBe(false);
-    expect(qx.marketOf("nobody", "x")).toBeNull();
+    expect(qx.marketsOf("nobody", "x")).toEqual([]);
   });
 
   it("knows which brands' own figures it can use", () => {
@@ -71,6 +79,53 @@ describe("a market", () => {
     ]);
     expect(scope({}).brand("nobody")).toBe("all");
   });
+});
+
+describe("one configurator for two markets", () => {
+  const both = { ...side(6, "fxa", "both", null), markets: ["QX", "QY"] };
+  const sides = [...SIDES, both];
+  const at = (more: Partial<typeof EVERYTHING>) => scopeOf(sides, { ...EVERYTHING, ...more });
+  const use = (model_id: string, used: number) => ({ brand_id: "fxa", model_id, used });
+
+  it("is in no single market's totals, in every market's, and named in both", () => {
+    for (const market of ["QX", "QY"]) {
+      expect(at({ market }).has("fxa", "both")).toBe(false);
+      expect(at({ market }).shared("fxa", "both")).toBe(true);
+    }
+    expect(at({ market: "QZ" }).shared("fxa", "both")).toBe(false);
+    expect([at({}).has("fxa", "both"), at({}).shared("fxa", "both")]).toEqual([true, false]);
+    expect(at({ market: "QX" }).brand("fxa")).toBe("some");
+    // A car nobody knows could now be in either.
+    expect(at({ market: "QX" }).has("fxa", "unknown")).toBe(false);
+    expect(directoryOf(sides, true).sideMarkets("fxa", "both")).toEqual(["QX", "QY"]);
+  });
+
+  it("has its own figures when it is what was asked for", () => {
+    const asked = at({ market: "QX", cars: new Set(["fxa/both"]) });
+    expect([asked.has("fxa", "both"), asked.shared("fxa", "both")]).toEqual([true, true]);
+    expect(hourCalls(asked, sides, null)).toEqual([{ brand: "fxa", model: "both" }]);
+    expect(hourCalls(at({ market: "QX", brands: new Set(["fxa"]) }), sides, null)).toEqual([
+      { brand: "fxa", model: "one" },
+      { brand: "fxa", model: "two" },
+    ]);
+  });
+
+  it("is counted once in what was left out", () => {
+    const rows = [use("one", 5), use("both", 1200), use("two", 1)];
+    const left = sharedUse(rows, at({ market: "QY" }));
+    expect(left).toEqual({ cars: 1, visits: 1200 });
+    expect(leftOutWords(left ?? { cars: 0, visits: 0 })).toBe(
+      "Not in these totals: 1,200 visits that used a car sold in several markets from one configurator. A visit doesn't say which market it came from.",
+    );
+    expect(sharedUse(rows, at({}))).toBeNull();
+    expect(sharedUse([use("both", 0)], at({ market: "QY" }))).toBeNull();
+  });
+});
+
+it("a database that says only the configurator's own market is read as before", () => {
+  expect(marketsOf({ market_code: "QX" })).toEqual(["QX"]);
+  expect(marketsOf({ market_code: null })).toEqual([]);
+  expect(marketsOf({ market_code: "QX", markets: ["QX", "QY"] })).toEqual(["QX", "QY"]);
 });
 
 describe("the address", () => {
@@ -138,7 +193,7 @@ describe("the names' links", () => {
     const d = directoryOf(SIDES, true);
     expect([d.brandParam("fxa-y"), d.brandParam("nobody")]).toEqual(["fxa", "nobody"]);
     expect([d.sharedBrand("fxa"), d.sharedBrand("mix")]).toEqual(["Fixture A", null]);
-    expect([d.sideMarket("fxa-y", "one"), d.sideMarket("fxa", "two")]).toEqual(["QY", null]);
+    expect([d.sideMarkets("fxa-y", "one"), d.sideMarkets("fxa", "two")]).toEqual([["QY"], []]);
     expect([d.carHref("fxa", "two"), d.brandHref("bare")]).toEqual([
       `/catalogue?car=${ID(2)}`,
       null,
@@ -211,7 +266,7 @@ describe("the read", () => {
     expect(map).toMatchObject({ state: "ok", opens: false, cars: [] });
     const own = await read("ops", "figures");
     const markets = (m: typeof map) =>
-      m.state === "ok" && m.sides.map((x) => [x.brandKey, x.modelKey, x.market, x.brand?.slug]);
+      m.state === "ok" && m.sides.map((x) => [x.brandKey, x.modelKey, x.markets, x.brand?.slug]);
     expect(markets(map)).toEqual(markets(own.map));
     // hr reads neither area.
     expect((await read("hr", "figures")).map.state).toBe("hidden");
@@ -225,7 +280,7 @@ describe("the read", () => {
     expect(map.state === "ok" && map.sides[0]).toMatchObject({
       brandKey: "fxa",
       modelKey: "alpha-01",
-      market: "QX",
+      markets: ["QX"],
       brand: { slug: "fxa" },
     });
   });

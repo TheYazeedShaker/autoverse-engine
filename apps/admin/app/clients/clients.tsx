@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Failure, Loading } from "../../components/read-failure";
 import type { StaffMember } from "../../lib/auth/decide";
 import { count } from "../../lib/commercial/words";
+import { leftOutWords } from "../../lib/cars/directory";
 import { marketName } from "../../lib/shell/markets";
 import { currentAdmin } from "../catalogue/configurator";
 import { CurrentAdminLink, FigureRow } from "../catalogue/view-parts";
@@ -30,7 +31,7 @@ async function List({ staff, show }: { staff: StaffMember; show: Show | null }) 
   const read = await loadClients(staff);
   if (read.kind !== "ok")
     return <Failure kind={read.kind} words={copy.failures} retry="/clients" />;
-  const { today, market, cars, clients, left, unlinked, origin, limitsFailed } = read.data;
+  const { today, market, cars, clients, left, shared, unlinked, origin, limitsFailed } = read.data;
   const items = byWhatEndsFirst(
     clients.filter(
       (c) =>
@@ -85,6 +86,7 @@ async function List({ staff, show }: { staff: StaffMember; show: Show | null }) 
         ) : null}
       </div>
       <OpenToSupport clients={clients.map((c) => ({ id: c.row.org_id, name: c.row.name }))} />
+      {shared ? <p className={line}>{leftOutWords(shared)}</p> : null}
       <ClientsTable
         clients={items}
         empty={

@@ -28,11 +28,12 @@ Until today's cars are imported (`docs/runbooks/catalogue-import.md`) the page s
 | May change cars, clients, protection | `staff_role_for(area, 'w')`                        | any        |
 
 - **Used, health and clients** are asked for only when the person's role reads that area and that page's own flag is on. Otherwise the page leaves them out. When one fails, one line says which.
-- **The market in the top bar** filters the cars, counts, prices, figures and links of every catalogue page. A car's markets are its sides in `admin_catalogue_links`. If that read fails, every car is shown and the page says so.
+- **The market in the top bar** filters the cars, counts, prices, figures and links of every catalogue page. A car's markets are those its configurators serve, in `admin_catalogue_links`. If that read fails, every car is shown and the page says so.
 - **"Used it"** counts visits that used the configurator, as on Analytics. **"Working"** is the newest check of each configurator.
 - **Links onward** go only to areas the person can open whose page is built and switched on, with the brand's id from today's configurator. Analytics gets one link, by the catalogue's own brand or car id; its market is the top bar's.
 - **The website code** is letter for letter what the current admin copies. No address is made or changed here.
-- **Setup and Interactions** show one market's settings at a time (`&side=QX`), and list what the other market has differently. Without `admin_catalogue_sides` they show the main market's and say so.
+- **One configurator for several markets** is one configurator everywhere: one link, one health, one protection, named with every market. With one market chosen the car stays in the lists, its visits are in no total, and one line says how many were left out: a visit doesn't say which market it came from.
+- **Setup and Interactions** show one market's settings at a time (`&side=QX`), and list what the other market has differently. Where both have the same configurator the page says "The same configurator as QX." Without `admin_catalogue_sides` they show the main market's and say so.
 - **"In the showroom"** is only yes or no and which market. No figure of the showroom is shown.
 - **Brochures** are asked for on a car's page, only for a role that reads them. They are worked out as on the Brochures page, with the brochure site's own list. When that list can't be read, a car with none says "Not made in the admin", which isn't "no brochure".
 - **Prices** are the cars' public ones: everyone who can open the catalogue sees them (owner, 2026-12-29). What clients pay stays under the money rule.

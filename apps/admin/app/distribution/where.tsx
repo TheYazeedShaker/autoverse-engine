@@ -8,6 +8,7 @@ import { readLive, type LiveSites } from "../../lib/live/read";
 import { readSides, sideKey, type CarSide } from "../../lib/live/sides";
 import { dayWords, num } from "../../lib/live/words";
 import { chosenMarket } from "../../lib/shell/context";
+import { leftOutWords } from "../../lib/cars/directory";
 import { marketName } from "../../lib/shell/markets";
 import { CurrentAdminLink, FigureRow, LineList, type ListLine } from "../catalogue/view-parts";
 import { whereCopy as copy } from "./copy";
@@ -62,7 +63,7 @@ async function Loaded({ query, staff }: { query: WhereQuery; staff: StaffMember 
     return <Notice>{market ? copy.noneInMarket(marketName(market)) : copy.noCars}</Notice>;
 
   const lists = live.kind === "ok" ? live.data : null;
-  const where = opens && buildWhere(cars.sides, opens, lists);
+  const where = opens && buildWhere(cars.sides, opens, lists, market);
   const shown = where?.cars.filter((c) => !query.car || c.carId === query.car) ?? [];
   return (
     <>
@@ -138,6 +139,9 @@ async function Loaded({ query, staff }: { query: WhereQuery; staff: StaffMember 
       ) : (
         <Notice retry={whereHref(query)}>{copy.gaps.opens}</Notice>
       )}
+      {where?.leftOut ? (
+        <p className="text-admin-ink-muted text-dense">{leftOutWords(where.leftOut, "opens")}</p>
+      ) : null}
       {query.view === "cars" || !lists ? null : market ? (
         <p className="text-admin-ink-muted text-dense">{copy.lists.market(marketName(market))}</p>
       ) : (
@@ -161,7 +165,7 @@ function Figures({ where, lists }: { where: Where; lists: LiveSites | null }) {
       <KpiCard label={f.websites} value={num(outside.length)} meta={f.days} />
       <KpiCard
         label={f.opens}
-        value={num(outside.reduce((n, w) => n + w.opens, 0))}
+        value={num(outside.reduce((n, w) => n + (w.opens ?? 0), 0))}
         meta={f.days}
         help={{ label: f.about, text: f.help }}
       />

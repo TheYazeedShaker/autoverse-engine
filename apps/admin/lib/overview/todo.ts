@@ -299,6 +299,8 @@ export interface MostUsedCar {
   id: string;
   name: string;
   brand: string;
+  /** In words, when one market is chosen and the visits are of several. */
+  markets: string | null;
   used: number;
 }
 
@@ -306,7 +308,19 @@ const TOP = 6;
 
 export function mostUsed(cars: readonly CatalogueCar[]): MostUsedCar[] {
   return cars
-    .flatMap((c) => (c.used ? [{ id: c.id, name: c.name, brand: c.brandName, used: c.used }] : []))
+    .flatMap((c) =>
+      c.used
+        ? [
+            {
+              id: c.id,
+              name: c.name,
+              brand: c.brandName,
+              markets: c.sides.find((s) => s.shared)?.marketName ?? null,
+              used: c.used,
+            },
+          ]
+        : [],
+    )
     .sort((a, b) => b.used - a.used || a.name.localeCompare(b.name, "en"))
     .slice(0, TOP);
 }

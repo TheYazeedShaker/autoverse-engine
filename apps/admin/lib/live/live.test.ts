@@ -40,7 +40,7 @@ const all = buildSides(CARS, LINKS, null);
 
 describe("the cars, a row for each market", () => {
   it("lists a car once in each of its markets, and leaves out one the configurator doesn't have", () => {
-    expect(all.map((s) => [s.car, s.market])).toEqual([
+    expect(all.map((s) => [s.car, s.markets[0] ?? null])).toEqual([
       ["K 9", "QX"],
       ["Vela 3", "QX"],
       ["Vela 3", "QY"],
@@ -64,6 +64,20 @@ describe("where it's shown", () => {
     const where = buildWhere(buildSides(CARS, LINKS, "QY"), OPENS, lists);
     expect(where.websites.map((w) => [w.host, w.opens])).toEqual([["shared.example.test", 1]]);
     expect([where.notNamed, where.tooMany]).toEqual([0, 0]);
+  });
+
+  it("names a shared configurator's websites under one market, and adds up none of its opens", () => {
+    const links = LINKS.map((l) =>
+      l.brand_key === "kestrane" ? { ...l, markets: ["QX", "QY"] } : l,
+    );
+    const where = buildWhere(buildSides(CARS, links, "QY"), OPENS, lists, "QY");
+    expect(where.websites.map((w) => [w.host, w.opens, w.cars])).toEqual([
+      ["shared.example.test", 1, 2],
+      ["www.kestrane.example.test", null, 1],
+    ]);
+    expect(where.cars.map((c) => c.opens)).toEqual([15, 1]);
+    expect(where.leftOut).toEqual({ cars: 1, visits: 15 });
+    expect(buildWhere(buildSides(CARS, links, null), OPENS, lists).leftOut).toBeNull();
   });
 
   it("says no state when the lists couldn't be read", () => {

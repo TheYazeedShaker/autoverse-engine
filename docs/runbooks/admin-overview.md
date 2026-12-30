@@ -23,6 +23,8 @@ Each role has its own lines (`apps/admin/lib/overview/todo.ts`), and each line o
 
 **Invoices in draft or late** is for owner and finance, while the Finance page is on. It counts invoices and never shows an amount. Invoices have no market, so it is the same whichever market is chosen, and says so.
 
+**Clients past their plan** is for owner, sales and advisor, from `admin_client_limits`: more cars online, or more N-Gen seats, than the plan and its exceptions allow. One client opens that client's Plan & Billing; more open `/clients?show=over`.
+
 ## The figures
 
 They come from the same loaders as the pages they are about, for the market in the top bar.
@@ -35,6 +37,8 @@ They come from the same loaders as the pages they are about, for the market in t
 | Alerts                                         | the unread ones of `admin_ops_alerts`           | system               |
 
 Finance can't open the Catalogue, so it follows the market through `admin_analytics_cars`; if that read isn't there or fails, every market's clients and use are counted and the page says so. A lead or client whose market isn't known always counts.
+
+**Right now** is `admin_analytics_live`: opens in the last hour and in the last 24, hour by hour, and the cars opened most. Everyone who can open Analytics gets it, while that page is on. It is read with the page and by Refresh, never on a timer. It follows the market; "the last visitor on any configurator" doesn't, so a quiet market isn't mistaken for a recording that stopped. A failed read logs `overview_read_failed` with `source` `live`; without the function the panel is hidden.
 
 ## What changed and Alerts
 

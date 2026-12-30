@@ -1,12 +1,13 @@
 import type { StaffArea } from "../../lib/auth/roles";
 import { pictureUrl } from "../../lib/car-pictures/names";
+import { marketsOf } from "../../lib/cars/directory";
 import { marketName } from "../../lib/shell/markets";
 import { configuratorUrl, websiteCode } from "./configurator";
 import { carsCopy as copy } from "./copy";
 import { carsHref, NEEDS, type Need } from "./query";
 import type { CarAnswer, CarLink, CarSides, ListedCar } from "./read";
 import { total, type CatalogueCar, type Side } from "./groups";
-import { pricesFrom } from "./words";
+import { list, pricesFrom } from "./words";
 
 // The Catalogue's cars as its pages show them, for the market in the top bar: every list, count, price
 // and link comes from here, so the market filters all of them the same way. A car's markets are its
@@ -52,13 +53,13 @@ export function buildCatalogue(from: Sources): CatalogueCar[] {
   const market = from.links ? from.market : null;
   const byCar = new Map<string, CarLink[]>();
   for (const l of from.links ?? [])
-    if (market === null || l.market_code === market)
+    if (market === null || marketsOf(l).includes(market))
       byCar.set(l.model_id, [...(byCar.get(l.model_id) ?? []), l]);
 
   return from.cars.flatMap((car) => {
     const mine = byCar.get(car.id) ?? [];
     if (market !== null && mine.length === 0) return [];
-    const sides = mine.map((l) => sideOf(l, from));
+    const sides = mine.map((l) => sideOf(l, from, market));
     const prices = pricesFrom(car.prices_from, market);
     const keys = new Set(sides.map((s) => s.brandKey));
     const clients =
@@ -106,9 +107,13 @@ export function buildCatalogue(from: Sources): CatalogueCar[] {
   });
 }
 
-const nameOfMarket = (l: CarLink) => (l.market_code ? marketName(l.market_code) : copy.noMarket);
+const nameOfMarket = (l: CarLink) => list(marketsOf(l).map(marketName)) || copy.noMarket;
 
-function sideOf(link: CarLink, { origin, usage, health, pictures }: Sources): Side {
+function sideOf(
+  link: CarLink,
+  { origin, usage, health, pictures }: Sources,
+  market: string | null,
+): Side {
   const same = (r: { brand_id: string; model_id: string }) =>
     r.brand_id === link.brand_key && r.model_id === link.model_key;
   // No row is a car nobody opened in the period: the read has every car that was.
@@ -116,7 +121,8 @@ function sideOf(link: CarLink, { origin, usage, health, pictures }: Sources): Si
   const checked = health?.checks.find(same);
   return {
     key: `${link.brand_key}/${link.model_key}`,
-    market: link.market_code,
+    markets: marketsOf(link),
+    shared: market !== null && marketsOf(link).length > 1,
     marketName: nameOfMarket(link),
     brandKey: link.brand_key,
     modelKey: link.model_key,
@@ -189,8 +195,13 @@ export function goTo(
 }
 
 /** The car with only the markets shown: a brand's markets can be more than the car's own. */
-export function inItsMarkets(record: CarAnswer, car: CatalogueCar | undefined): CarAnswer {
-  const mine = new Set(car?.sides.flatMap((s) => s.market ?? []));
+export function inItsMarkets(
+  record: CarAnswer,
+  car: CatalogueCar | undefined,
+  market: string | null,
+): CarAnswer {
+  const known = car?.sides.flatMap((s) => s.markets) ?? [];
+  const mine = new Set(market === null ? known : known.filter((m) => m === market));
   if (mine.size === 0) return record;
   const shown = <T extends { market_code: string }>(rows: readonly T[]) =>
     rows.filter((r) => mine.has(r.market_code));

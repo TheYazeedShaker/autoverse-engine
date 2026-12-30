@@ -23,6 +23,8 @@ The last three come from `20261230120000_analytics_gaps.sql`. A database without
 
 The sums are in `apps/admin/app/analytics/figures.ts`. "—" or "Not recorded" is never 0: `seen` began on 18 November 2026.
 
+**What visitors chose**: colours and trims are in the period totals, so they are shown for whatever is chosen. Interiors are in no daily figure: `admin_analytics_interiors` counts one car's visits, at most 93 days, so they are read only when a car is chosen and the page says why otherwise. A database without it (`20261231210000_view_reads.sql`) shows colours and trims alone.
+
 ## Market, brand and car
 
 The top bar's market keeps the cars sold there; the brand or car is in the address:
@@ -35,7 +37,7 @@ A car the Catalogue doesn't have counts in its brand's market when that brand se
 
 Finance can't open the Catalogue, so it reads each car's market from `admin_analytics_cars` instead, with no links; its Clients page follows the market the same way. One car's days, and those of a brand sold in two markets, come from `admin_analytics_car_daily`. Both are in `20261231120000_analytics_car_markets.sql`; a database without them says that finance's figures cover every market, and that days are kept by brand.
 
-**A configurator that serves two markets** is one row with both in `markets`. Its opens are recorded once, without a market, so they can be shown for the car and for every market together, and never for one of its markets.
+**A configurator that serves two markets** is one row with both in `markets`. Its opens are recorded once, without a market, so they can be shown for the car and for every market together, and never for one of its markets: with a market chosen the car is listed with every market's name, a line says how many visits the totals leave out, and its own page says that its figures are for all of them together. The Overview, Clients and Where it's shown do the same.
 
 ## Log events
 

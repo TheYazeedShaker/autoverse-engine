@@ -1,6 +1,7 @@
 import type { CarMap } from "../../lib/cars/car-map";
 import { clip } from "../../lib/overview/words";
 import { marketName } from "../../lib/shell/markets";
+import { list } from "../catalogue/words";
 import { countryName, nameOf, shiftDays } from "./words";
 import { systemCopy as copy } from "./copy";
 import type { CheckRow, CheckState, ClientRow, SignInRow } from "./rows";
@@ -37,7 +38,7 @@ export function namesFrom(map: CarMap): Names {
         name: car?.name ?? side?.modelName ?? nameOf(modelKey, "model"),
         under: [
           car?.brand.name ?? side?.brandName ?? nameOf(brandKey, "brand"),
-          side?.market && marketName(side.market),
+          side && list(side.markets.map(marketName)),
         ]
           .filter(Boolean)
           .join(" · "),

@@ -59,7 +59,7 @@ test("what visitors chose: colours and trims for all, interiors for one car", as
   );
   await expect(chose(page)).toContainText("Shown for one car");
   expect(await asked("admin_analytics_interiors")).toBe(0);
-  await page.getByRole("link", { name: "Figures for Alpha One" }).click();
+  await page.getByRole("link", { name: "Figures for Alpha 01" }).click();
   await expect(chose(page)).toContainText("Tan Leather60 · 60%");
   await expect(chose(page)).toContainText("Not named10 · 10%");
   await page.goto("/analytics?from=2026-01-01&to=2026-06-01&car=fxa/alpha-01");

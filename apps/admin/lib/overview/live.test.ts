@@ -15,7 +15,7 @@ const side = (brandKey: string, market: string): CarSide => ({
   id: "car-1",
   brandKey,
   modelKey: "m1",
-  market,
+  markets: [market],
   brandName: brandKey,
   modelName: "Alpha",
   brand: { slug: "fxa", name: "Fixture A" },
