@@ -14,6 +14,8 @@ import type {
   AlertKind,
   ClientRole,
   CarSettingsSections,
+  ChargeKind,
+  ContractStatusToSet,
   DatabaseFunctions,
   LeadContactField,
   LeadStatus,
@@ -229,6 +231,81 @@ const costNote = z
   .trim()
   .max(2000, "note must be at most 2000 characters")
   .nullable();
+/** The database's own limits for a client's contract (registry.test.ts compares them). */
+export const CONTRACT_LENGTHS = {
+  notes: 2000,
+  charge: 200,
+  exception_reason: 500,
+  topup_note: 500,
+  topup_reason: 400,
+} as const;
+export const TOPUP_TOKENS_MAX = 100_000_000;
+export const CHARGE_QUANTITY_MAX = 99_999;
+const CONTRACT_STATUSES = [
+  "trial",
+  "active",
+  "past_due",
+  "paused",
+] as const satisfies readonly ContractStatusToSet[];
+const CHARGE_KINDS = [
+  "configurator",
+  "addon",
+  "production",
+] as const satisfies readonly ChargeKind[];
+const amount = (name: string) =>
+  decimals(name, 2, 9_999_999_999.99).min(0, `${name} must be 0 or more`);
+const contractText = (name: string, max: number) =>
+  z
+    .string({ error: `${name} must be text or null` })
+    .trim()
+    .max(max, `${name} must be at most ${max} characters`);
+const contractReason = (max: number) => contractText("reason", max).min(1, "a reason is required");
+const chargeLine = (name: string) =>
+  contractText(name, CONTRACT_LENGTHS.charge).regex(
+    // eslint-disable-next-line no-control-regex -- matching control characters is the point
+    /^[^\u0000-\u001f\u007f]*$/,
+    `${name} must be on one line`,
+  );
+const wholeTokens = (min: number) => {
+  const says = `tokens must be a whole number from ${min} to ${TOPUP_TOKENS_MAX}`;
+  return z.number({ error: says }).int(says).min(min, says).max(TOPUP_TOKENS_MAX, says);
+};
+/** What was changed, and only that: a field that isn't there stays as it is. */
+const changed = <S extends z.ZodRawShape>(shape: S) =>
+  z
+    .strictObject(shape)
+    .refine((changes) => Object.keys(changes).length > 0, { error: "nothing to save" });
+const ofContract = {
+  organisation_id: z.guid({ error: "organisation_id must be a UUID" }),
+  expected_state: z
+    .string({ error: "expected_state is required" })
+    .regex(/^[0-9a-f]{32}$/, "expected_state must be the state the read gave"),
+};
+/** preview: say what it would do to the client, and save nothing. confirmed: that answer's `confirm`. */
+const ofClientChange = {
+  ...ofContract,
+  confirmed: z
+    .string({ error: "confirmed must be the preview's confirm, or null" })
+    .regex(/^[0-9a-f]{32}$/, "confirmed must be the preview's confirm, or null")
+    .nullable(),
+  preview: yesNo("preview"),
+};
+const clientChange = (
+  input: { expected_state: string; confirmed: string | null; preview: boolean },
+  traceId: string,
+) => ({
+  p_expected_state: input.expected_state,
+  p_confirmed: input.confirmed,
+  p_preview: input.preview,
+  p_trace_id: traceId,
+});
+const changeIds = (input: { organisation_id: string; preview: boolean }) => ({
+  organisation_id: input.organisation_id,
+  preview: String(input.preview),
+});
+const featureKey = z
+  .string({ error: "key is required" })
+  .regex(/^[a-z0-9_.]{1,100}$/, "key must be a feature's");
 const CAR_SETTINGS_BYTES = 24_000;
 const configuratorKey = (name: string) =>
   z.string({ error: `${name} is required` }).regex(/^[A-Za-z0-9_-]{1,64}$/, `${name} is not an id`);
@@ -1102,6 +1179,183 @@ export const ACTIONS = {
       p_trace_id: traceId,
     }),
     logIds: (input) => ({ month: input.month }),
+  }),
+  // A client's contract, charges, exceptions and top-ups. The database says what a change does to the client, and
+  // refuses one that nobody said yes to. No amount, name or note is ever logged.
+  save_contract: defineAction({
+    rpc: "admin_save_contract",
+    access: "w",
+    input: z.strictObject({
+      ...ofClientChange,
+      changes: changed({
+        plan_id: z.string({ error: "plan_id is required" }).min(1).max(64).optional(),
+        status: z
+          .enum(CONTRACT_STATUSES, { error: "status must be trial, active, past_due or paused" })
+          .optional(),
+        billing_cycle: z
+          .enum(["monthly", "yearly"], { error: "billing_cycle must be monthly or yearly" })
+          .optional(),
+        starts_on: day("starts_on").optional(),
+        renews_on: day("renews_on").nullable().optional(),
+        ends_on: day("ends_on").nullable().optional(),
+        trial_ends_on: day("trial_ends_on").nullable().optional(),
+        auto_pause_on_end: yesNo("auto_pause_on_end").optional(),
+        price: amount("price").nullable().optional(),
+        notes: contractText("notes", CONTRACT_LENGTHS.notes).nullable().optional(),
+      }),
+    }),
+    area: () => "clients",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_fields: input.changes,
+      ...clientChange(input, traceId),
+    }),
+    logIds: changeIds,
+  }),
+  end_contract: defineAction({
+    rpc: "admin_end_contract",
+    access: "w",
+    input: z.strictObject({
+      ...ofClientChange,
+      /** null only for the preview: the database compares it before it saves. */
+      typed_name: z.string({ error: "type the client's name" }).trim().max(200).nullable(),
+    }),
+    area: () => "clients",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_typed_name: input.typed_name,
+      ...clientChange(input, traceId),
+    }),
+    logIds: changeIds,
+  }),
+  save_charge: defineAction({
+    rpc: "admin_save_charge",
+    access: "w",
+    input: z.strictObject({
+      ...ofContract,
+      id: rowId("id").nullable(),
+      changes: changed({
+        kind: z
+          .enum(CHARGE_KINDS, { error: "kind must be configurator, addon or production" })
+          .optional(),
+        ref: chargeLine("ref").nullable().optional(),
+        label: chargeLine("label").nullable().optional(),
+        quantity: z
+          .number({ error: "quantity must be a number" })
+          .int("quantity must be a whole number")
+          .min(1, "quantity must be 1 or more")
+          .max(CHARGE_QUANTITY_MAX, `quantity must be at most ${CHARGE_QUANTITY_MAX}`)
+          .optional(),
+        unit_price: amount("unit_price").nullable().optional(),
+        recurring: yesNo("recurring").optional(),
+        starts_on: day("starts_on").nullable().optional(),
+        ends_on: day("ends_on").nullable().optional(),
+      }),
+    }),
+    area: () => "clients",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_id: input.id,
+      p_fields: input.changes,
+      p_expected_state: input.expected_state,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({
+      organisation_id: input.organisation_id,
+      id: String(input.id ?? "new"),
+    }),
+  }),
+  remove_charge: defineAction({
+    rpc: "admin_remove_charge",
+    access: "w",
+    input: z.strictObject({ ...ofContract, id: rowId("id") }),
+    area: () => "clients",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_id: input.id,
+      p_expected_state: input.expected_state,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ organisation_id: input.organisation_id, id: String(input.id) }),
+  }),
+  save_exception: defineAction({
+    rpc: "admin_save_exception",
+    access: "w",
+    input: z.strictObject({
+      ...ofClientChange,
+      key: featureKey,
+      value: z.union([z.boolean(), z.number(), z.string().max(100), z.null()], {
+        error: "value must be on or off, a number, a choice, or null for no limit",
+      }),
+      reason: contractReason(CONTRACT_LENGTHS.exception_reason),
+      expires_on: day("expires_on").nullable(),
+    }),
+    area: () => "prices",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_key: input.key,
+      p_value: input.value,
+      p_reason: input.reason,
+      p_expires_on: input.expires_on,
+      ...clientChange(input, traceId),
+    }),
+    logIds: (input) => ({ ...changeIds(input), feature: input.key }),
+  }),
+  end_exception: defineAction({
+    rpc: "admin_end_exception",
+    access: "w",
+    input: z.strictObject({ ...ofClientChange, key: featureKey }),
+    area: () => "prices",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_key: input.key,
+      ...clientChange(input, traceId),
+    }),
+    logIds: (input) => ({ ...changeIds(input), feature: input.key }),
+  }),
+  add_topup: defineAction({
+    rpc: "admin_add_topup",
+    access: "w",
+    input: z.strictObject({
+      ...ofClientChange,
+      tokens: wholeTokens(1),
+      price: amount("price"),
+      bought_on: day("bought_on").nullable(),
+      expires_on: day("expires_on").nullable(),
+      note: contractText("note", CONTRACT_LENGTHS.topup_note).nullable(),
+    }),
+    area: () => "prices",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_tokens: input.tokens,
+      p_price: input.price,
+      p_bought_on: input.bought_on,
+      p_expires_on: input.expires_on,
+      p_note: input.note,
+      ...clientChange(input, traceId),
+    }),
+    logIds: changeIds,
+  }),
+  correct_topup: defineAction({
+    rpc: "admin_correct_topup",
+    access: "w",
+    input: z.strictObject({
+      ...ofClientChange,
+      id: rowId("id"),
+      tokens: wholeTokens(0),
+      price: amount("price"),
+      reason: contractReason(CONTRACT_LENGTHS.topup_reason),
+    }),
+    area: () => "prices",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_id: input.id,
+      p_tokens: input.tokens,
+      p_price: input.price,
+      p_reason: input.reason,
+      ...clientChange(input, traceId),
+    }),
+    logIds: (input) => ({ ...changeIds(input), id: String(input.id) }),
   }),
 };
 

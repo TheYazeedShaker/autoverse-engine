@@ -634,6 +634,71 @@ export interface DatabaseFunctions {
     };
     Returns: { month: string; usd_to_egp: number; changed: boolean };
   };
+  // A client's contract, charges, exceptions and top-ups (20261231390000_contracts_edit.sql). p_expected_state is the
+  // read's `state`; PT409 if anything of the four changed since. p_preview answers what the change would do to the
+  // client and saves nothing; a save sends that answer's `confirm` back, and is refused when it would do anything else.
+  admin_save_contract: {
+    Args: { p_org_id: string; p_fields: ContractFields } & ClientChangeArgs;
+    Returns: ClientChange<{ id?: string }>;
+  };
+  /** p_typed_name: the client's name in full; null is enough for the preview. */
+  admin_end_contract: {
+    Args: { p_org_id: string; p_typed_name: string | null } & ClientChangeArgs;
+    Returns: ClientChange<{ id?: string }>;
+  };
+  /** p_id: null for a new one. A charge never changes what the client can use. */
+  admin_save_charge: {
+    Args: {
+      p_org_id: string;
+      p_id: number | null;
+      p_fields: ChargeFields;
+      p_expected_state: string;
+      p_trace_id?: string;
+    };
+    Returns: { id: number; changed: boolean; state: string };
+  };
+  admin_remove_charge: {
+    Args: { p_org_id: string; p_id: number; p_expected_state: string; p_trace_id?: string };
+    Returns: { id: number; removed: true; state: string };
+  };
+  /** p_value: a JSON null is "no limit". */
+  admin_save_exception: {
+    Args: {
+      p_org_id: string;
+      p_key: string;
+      p_value: Json;
+      p_reason: string;
+      p_expires_on: string | null;
+    } & ClientChangeArgs;
+    Returns: ClientChange<{ key: string }>;
+  };
+  admin_end_exception: {
+    Args: { p_org_id: string; p_key: string } & ClientChangeArgs;
+    Returns: ClientChange<{ key: string }>;
+  };
+  /** p_bought_on: null for today. p_expires_on: null for the price list's months. */
+  admin_add_topup: {
+    Args: {
+      p_org_id: string;
+      p_tokens: number;
+      p_price: number;
+      p_bought_on: string | null;
+      p_expires_on: string | null;
+      p_note: string | null;
+    } & ClientChangeArgs;
+    Returns: ClientChange<{ id?: number; expires_on: string }>;
+  };
+  /** How much of a wrong top-up to take back: by a second entry, never by deleting. */
+  admin_correct_topup: {
+    Args: {
+      p_org_id: string;
+      p_id: number;
+      p_tokens: number;
+      p_price: number;
+      p_reason: string;
+    } & ClientChangeArgs;
+    Returns: ClientChange<{ id?: number }>;
+  };
   // The catalogue writes (A10, migration 20261216220000_catalogue_expand.sql), area catalogue.
   // Not registered in services/admin-mutate yet: each joins it with its page (A12, A13).
   admin_set_model_sale_status: {
@@ -805,6 +870,87 @@ export const CLIENT_WRITE_RPCS = [
   "admin_set_brand_contact",
   "admin_set_client_person_role",
   "admin_remove_client_person",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+
+/** What a person can set a contract to. past_due comes from a late invoice; ending has its own function. */
+export type ContractStatusToSet = "trial" | "active" | "past_due" | "paused";
+export type ChargeKind = "configurator" | "addon" | "production";
+/** A field that is there is saved. price: only the owner (null for the plan's own). */
+export interface ContractFields {
+  plan_id?: string;
+  status?: ContractStatusToSet;
+  billing_cycle?: "monthly" | "yearly";
+  starts_on?: string;
+  renews_on?: string | null;
+  ends_on?: string | null;
+  trial_ends_on?: string | null;
+  auto_pause_on_end?: boolean;
+  price?: number | null;
+  notes?: string | null;
+}
+export interface ChargeFields {
+  kind?: ChargeKind;
+  ref?: string | null;
+  label?: string | null;
+  quantity?: number;
+  unit_price?: number | null;
+  recurring?: boolean;
+  starts_on?: string | null;
+  ends_on?: string | null;
+}
+/** What the client can use, and what happens to it without anybody doing anything. */
+export interface ClientUse {
+  status: string | null;
+  /** false: no plan, so nothing is limited. */
+  managed: boolean | null;
+  trial_ended: boolean;
+  tokens: {
+    /** What the plan and the exceptions give; null for no limit. */
+    monthly?: number | null;
+    /** The whole contract's, where the AI Studio gives them at once. */
+    allowance?: number | null;
+    term?: boolean;
+    term_months?: number;
+    period_from?: string | null;
+    period_to?: string | null;
+    packs?: number;
+    used?: number;
+    total?: number | null;
+  };
+  bills: boolean;
+  next_invoice_on: string | null;
+  configurators_pause_on: string | null;
+}
+export interface ClientEffect {
+  /** null: the client notices nothing. */
+  confirm: string | null;
+  features: { key: string; before: Json; after: Json }[];
+  before: ClientUse;
+  after: ClientUse;
+}
+export interface ClientChangeArgs {
+  p_expected_state: string;
+  p_confirmed: string | null;
+  p_preview: boolean;
+  p_trace_id?: string;
+}
+/** saved: false for a preview, and when there was nothing to change. */
+export type ClientChange<T> = T & {
+  saved: boolean;
+  changed: boolean;
+  state: string;
+  effect: ClientEffect;
+};
+/** A client's contract and charges (area clients), exceptions and top-ups (area prices). */
+export const CONTRACT_WRITE_RPCS = [
+  "admin_save_contract",
+  "admin_end_contract",
+  "admin_save_charge",
+  "admin_remove_charge",
+  "admin_save_exception",
+  "admin_end_exception",
+  "admin_add_topup",
+  "admin_correct_topup",
 ] as const satisfies readonly (keyof DatabaseFunctions)[];
 
 /** Typed costs and exchange rates (area finance). */
