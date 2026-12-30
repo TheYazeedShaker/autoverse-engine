@@ -16,6 +16,27 @@ export type LeadType = "test_drive" | "quote" | "contact" | "whatsapp" | "reserv
 /** D12's lead statuses, in the enum's order (migration 20261216180000 added scheduled and closed). */
 export type LeadStatus =
   "new" | "contacted" | "scheduled" | "qualified" | "won" | "lost" | "closed";
+/** The costs a person types. The other three categories are read by the daily run. */
+export type TypedCostCategory =
+  "railway" | "supabase" | "vercel" | "domains" | "production" | "salaries" | "other";
+/** What somebody can be emailed about: the configurator server's own kinds. */
+export type AlertKind =
+  | "pictures_down"
+  | "pictures_up"
+  | "protected_frames_down"
+  | "unusual"
+  | "budget_80"
+  | "budget_100"
+  | "contract_soon"
+  | "contract_ended"
+  | "trial_soon"
+  | "trial_ended"
+  | "invoice_overdue"
+  | "invoice_past_due";
+/** One address, as admin_ops_alert_settings gives it. Its kinds as stored: null for every kind. */
+export type AlertRecipientState = { on: boolean; kinds: string[] | null };
+/** An older request's statuses (ops.leads), in D12's words. */
+export type LegacyLeadStatus = "new" | "contacted" | "scheduled" | "closed";
 export type ActivityKind = "status_change" | "contact_attempt" | "note" | "score_update";
 export type EfficiencyIconKind = "pump" | "battery" | "range";
 /** D26's sale status on a model (migration 20261216220000). */
@@ -373,6 +394,126 @@ export interface DatabaseFunctions {
     };
     Returns: Json;
   };
+  // The older requests and the alerts (20261231240000_daily_work.sql). p_expected_status: the status on the screen;
+  // PT409 if somebody else changed it. An alert's read mark is everybody's.
+  admin_reveal_legacy_lead_contact: {
+    Args: { p_id: number; p_field: "phone" | "email"; p_trace_id?: string };
+    Returns: { field: "phone" | "email"; value: string };
+  };
+  admin_set_legacy_lead_status: {
+    Args: {
+      p_id: number;
+      p_status: LegacyLeadStatus;
+      p_expected_status: LegacyLeadStatus;
+      p_trace_id?: string;
+    };
+    Returns: { id: number; status: LegacyLeadStatus; changed: boolean };
+  };
+  admin_add_legacy_lead_note: {
+    Args: { p_id: number; p_note: string; p_trace_id?: string };
+    Returns: { id: string; at: string };
+  };
+  admin_mark_alerts_read: {
+    Args: { p_ids: number[]; p_trace_id?: string };
+    Returns: { marked: number };
+  };
+  // Unusual activity (20261231250000_unusual_activity.sql): the owner only. Rows are named, never "all".
+  admin_solve_problem: {
+    Args: { p_id: number; p_trace_id?: string };
+    Returns: { id: number; changed: boolean };
+  };
+  admin_put_away_problems: {
+    Args: { p_ids: number[]; p_trace_id?: string };
+    Returns: { put_away: number };
+  };
+  admin_bring_back_problems: {
+    Args: { p_ids: number[]; p_trace_id?: string };
+    Returns: { brought_back: number };
+  };
+  // Alert emails (20261231260000_alert_emails.sql). An address only for who may see it. Each takes what the screen
+  // showed; PT409 if somebody else changed it.
+  admin_save_alert_recipient: {
+    Args: {
+      p_address: string;
+      p_on: boolean;
+      /** Null for every kind. */
+      p_kinds: AlertKind[] | null;
+      /** Null for an address that isn't on the list. */
+      p_expected: AlertRecipientState | null;
+      p_trace_id?: string;
+    };
+    Returns: AlertRecipientState & { changed: boolean };
+  };
+  admin_remove_alert_recipient: {
+    Args: { p_address: string; p_expected: AlertRecipientState; p_trace_id?: string };
+    Returns: { removed: true };
+  };
+  admin_set_alert_kind: {
+    Args: { p_kind: AlertKind; p_on: boolean; p_expected_on: boolean; p_trace_id?: string };
+    Returns: { kind: AlertKind; on: boolean; changed: boolean };
+  };
+  admin_pause_alert_emails: {
+    Args: {
+      p_paused: boolean;
+      /** The pause's last day (UTC), or null until somebody ends it. */
+      p_until: string | null;
+      p_expected_paused: boolean;
+      p_expected_until: string | null;
+      p_trace_id?: string;
+    };
+    Returns: { paused: boolean; until: string | null; changed: boolean };
+  };
+  // N-Gen's sign-ins (20261231270000_ngen_sign_in_answers.sql). A question is named by what admin_ngen_sign_ins
+  // gives everybody: its newest time, its reason and its country.
+  admin_mark_ngen_sign_in_fine: {
+    Args: {
+      p_at: string;
+      p_flag: "country" | "many_refused" | "no_access";
+      p_country: string | null;
+      p_trace_id?: string;
+    };
+    /** How many sign-ins the answer covers. */
+    Returns: { answered: number };
+  };
+  admin_set_ngen_countries: {
+    /** p_expected: the countries on the screen. An empty p_countries takes the rule away. */
+    Args: { p_org_id: string; p_countries: string[]; p_expected: string[]; p_trace_id?: string };
+    Returns: { countries: string[]; changed: boolean };
+  };
+  // Typed costs and exchange rates (20261231280000_costs.sql). A month is its first day. PT409 if somebody else
+  // changed it, or the daily run reads the figure.
+  admin_save_cost: {
+    Args: {
+      /** Null for a new cost, and then p_expected_updated_at is null too. */
+      p_id: number | null;
+      p_month: string;
+      p_category: TypedCostCategory;
+      p_amount: number;
+      p_currency: "USD" | "EGP";
+      p_org_id: string | null;
+      p_note: string | null;
+      p_recurring: boolean;
+      p_expected_updated_at: string | null;
+      p_trace_id?: string;
+    };
+    Returns: { id: number; updated_at: string; changed: boolean };
+  };
+  admin_remove_cost: {
+    Args: { p_id: number; p_expected_updated_at: string; p_trace_id?: string };
+    Returns: { id: number; removed: true };
+  };
+  admin_set_fx_rate: {
+    Args: {
+      p_month: string;
+      p_usd_to_egp: number;
+      /** Replaces the note. */
+      p_note: string | null;
+      /** The rate on the screen, or null for a month with none. */
+      p_expected_usd_to_egp: number | null;
+      p_trace_id?: string;
+    };
+    Returns: { month: string; usd_to_egp: number; changed: boolean };
+  };
   // The catalogue writes (A10, migration 20261216220000_catalogue_expand.sql), area catalogue.
   // Not registered in services/admin-mutate yet: each joins it with its page (A12, A13).
   admin_set_model_sale_status: {
@@ -469,6 +610,42 @@ export const LEAD_WRITE_RPCS = [
 /** The most leads one export holds, and a note's most characters. */
 export const LEAD_EXPORT_MAX = 500;
 export const LEAD_NOTE_MAX_LENGTH = 2000;
+
+/** Step 2's first writes: the older requests (area leads) and the alerts (area system). */
+export const DAILY_WORK_WRITE_RPCS = [
+  "admin_reveal_legacy_lead_contact",
+  "admin_set_legacy_lead_status",
+  "admin_add_legacy_lead_note",
+  "admin_mark_alerts_read",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+
+/** Typed costs and exchange rates (area finance). */
+export const COST_WRITE_RPCS = [
+  "admin_save_cost",
+  "admin_remove_cost",
+  "admin_set_fx_rate",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+
+/** N-Gen's sign-ins: an answer, and a client's expected countries (area system). */
+export const NGEN_SIGN_IN_WRITE_RPCS = [
+  "admin_mark_ngen_sign_in_fine",
+  "admin_set_ngen_countries",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+
+/** Alert emails: who, which kinds, and the pause (area system; an address needs the staff area too). */
+export const ALERT_EMAIL_WRITE_RPCS = [
+  "admin_save_alert_recipient",
+  "admin_remove_alert_recipient",
+  "admin_set_alert_kind",
+  "admin_pause_alert_emails",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+
+/** Unusual activity: solved, put away, brought back (area overview, which only the owner may change). */
+export const UNUSUAL_ACTIVITY_WRITE_RPCS = [
+  "admin_solve_problem",
+  "admin_put_away_problems",
+  "admin_bring_back_problems",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
 
 /** The writes of a car's and a brand's markets; each checks app_auth.require_staff('catalogue', 'w'). */
 export const MARKET_WRITE_RPCS = [
