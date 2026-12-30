@@ -2,6 +2,9 @@
   - **Built:** what one read already answers isn't asked twice. The Overview takes the websites and the protection from one answer of the configurator server, and no longer counts an export it doesn't show; a car's page reads its brochures once; Clients takes a client's users from the plan limits; Leads counts its export from the list's own read when both have the same filters.
   - **Measured** with made-up data, 60 ms a question: Overview 31 to 29 questions, a car 19 to 18, Clients 21 to 20. Every other page asked nothing twice. Nothing is kept from one request to the next.
   - **Next:** nothing for the owner.
+- 2026-12-30: one export of the leads the list shows, new and older (A9, D22, G-ui), branch `feat/leads-export-all`, one PR into `main`. UI only: no migration, no function, no new flag.
+  - **Built:** one Export button on Leads. It asks once: how many people, how many of them kept no record of consent, and that it is recorded; the file says it beside each of those. The older ones follow every filter, and need `admin_older_leads`.
+  - **To know:** a list with both kinds is two of a person's five exports a day, because it is two functions.
 - 2026-12-30: the export of the older requests (A9, D22, G-db + `security-review`), branch `feat/older-leads-export-db`, one PR into `main`, database, types and `admin-mutate` only; **merging applies it to the live project and is the owner's yes to exporting requests that kept no record of consent.**
   - **Built** (migration `20261231340000_older_leads_export.sql`, test 0074): owner and operations export the requests named, at most 500; five exports in 24 hours over both lists; one audit row with the counts and ids, never a person's details. No row of `ops.leads` changes.
   - **Proof:** local Postgres 17 stand-in, both default-privilege modes: 0074 passes and catches thirteen planted faults.

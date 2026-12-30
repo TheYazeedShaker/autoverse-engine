@@ -151,18 +151,64 @@ export function olderLeadsFake({ state, access }) {
       return { id, at };
     },
   };
+  /** The export (20261231340000_older_leads_export.sql): by numbers, and counted with the new leads'. */
+  const exported = (claims, ids) => {
+    if (!Array.isArray(ids) || ids.length < 1 || ids.length > 500)
+      return raise(400, "22023", "ids must be 1 to 500 requests");
+    const made = state.audit.filter((r) => r.actor_id === claims.sub && r.action === "lead.export");
+    if (made.length >= 5)
+      return raise(429, "PT429", "too many exports: at most 5 in 24 hours. Try again later");
+    const mine = rows().filter((l) => ids.includes(l.id));
+    if (mine.length === 0)
+      return raise(404, "PT404", "no requests match, so there is nothing to export");
+    const people = new Set(mine.map((l) => l.phone.replace(/\D/g, ""))).size;
+    state.audit.push({
+      actor_id: claims.sub,
+      action: "lead.export",
+      entity_id: null,
+      after: { people, leads: mine.length, older: true, ids: mine.map((l) => l.id) },
+    });
+    return {
+      status: 200,
+      body: {
+        leads: mine.length,
+        people,
+        consent_recorded: false,
+        rows: mine.map((l) => ({
+          id: l.id,
+          created_at: l.at,
+          brand_id: l.brand_id,
+          model_id: l.model_id,
+          trim_name: l.trim,
+          colour: l.colour,
+          type: l.kind === "test_drive" ? "test_drive" : "quote",
+          legacy_kind: l.kind,
+          status: word(l.status),
+          full_name: l.name,
+          phone: l.phone,
+          email: l.email,
+          city: l.city,
+          preferred_date: l.preferred_date,
+          source_host: l.source_host,
+          answers: l.notes,
+        })),
+      },
+    };
+  };
+  const EXPORT = "admin_export_legacy_leads";
   const READS = ["admin_legacy_lead", "admin_reveal_legacy_lead_contact"];
   return {
     rows,
     reset: () => void (changes = new Map()),
     /** Somebody else's change, for the tests. */
     change: (id, status) => record(id, status, { event: "status_change", actor: null }),
-    handles: (name) => Object.hasOwn(rpcs, name),
+    handles: (name) => name === EXPORT || Object.hasOwn(rpcs, name),
     rpc(name, claims, args) {
       if (state.olderLead === "missing") return raise(404, "PGRST202", "no such function");
       if (!claims || !access(claims, READS.includes(name) ? "r" : "w"))
         return raise(403, "42501", "not allowed");
       if (state.legacyLeads === "down") return raise(500, "XX000", "down");
+      if (name === EXPORT) return exported(claims, args.p_ids);
       const lead = rows().find((l) => l.id === args.p_id);
       if (!lead) return raise(404, "PT404", "no such request");
       const answer = rpcs[name](claims, args, lead);
