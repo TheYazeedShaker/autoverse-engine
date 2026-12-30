@@ -654,36 +654,55 @@ comment on function public.admin_ask_money_run(text) is
 -- =================================================================================================
 -- 9. Owners and EXECUTE, by name.
 -- =================================================================================================
-do $grants$
-declare
-  f text;
-begin
-  foreach f in array array[
-    'public.admin_invoice_form()', 'public.admin_invoice_to_edit(uuid)',
-    'public.admin_save_invoice(uuid,uuid,text,date,date,date,date,numeric,text,jsonb,timestamptz,text)',
-    'public.admin_void_invoice(uuid,text,text,timestamptz,text)',
-    'public.admin_record_payment(uuid,numeric,date,text,text,text,timestamptz,text)',
-    'public.admin_void_payment(bigint,text,timestamptz,text)', 'public.admin_send_invoice(uuid,text,text,timestamptz,text)',
-    'public.admin_settle_invoice_send(uuid,boolean,text)', 'public.admin_ask_money_run(text)',
-    'app_auth.invoice_book()', 'app_auth.invoice_locked(uuid,timestamptz)', 'app_auth.invoice_paid(uuid)', 'app_auth.invoice_facts(uuid)',
-    'app_auth.invoice_history(text,uuid,uuid,jsonb,jsonb)', 'app_auth.invoice_text(text,text,integer,boolean)', 'app_auth.invoice_not_sent(uuid)',
-    'accounts.take_invoice_send(uuid)', 'accounts.finish_invoice_send(uuid,text,text)'] loop
-    execute 'alter function ' || f || ' owner to postgres';
-    execute 'revoke execute on function ' || f || ' from public, anon, authenticated, service_role';
-  end loop;
-end
-$grants$;
-grant execute on function public.admin_invoice_form()                        to authenticated;
-grant execute on function public.admin_invoice_to_edit(uuid)                 to authenticated;
+alter function public.admin_invoice_form() owner to postgres;
+alter function public.admin_invoice_to_edit(uuid) owner to postgres;
+alter function public.admin_save_invoice(uuid, uuid, text, date, date, date, date, numeric, text, jsonb, timestamptz, text) owner to postgres;
+alter function public.admin_void_invoice(uuid, text, text, timestamptz, text) owner to postgres;
+alter function public.admin_record_payment(uuid, numeric, date, text, text, text, timestamptz, text) owner to postgres;
+alter function public.admin_void_payment(bigint, text, timestamptz, text) owner to postgres;
+alter function public.admin_send_invoice(uuid, text, text, timestamptz, text) owner to postgres;
+alter function public.admin_settle_invoice_send(uuid, boolean, text) owner to postgres;
+alter function public.admin_ask_money_run(text) owner to postgres;
+alter function app_auth.invoice_book() owner to postgres;
+alter function app_auth.invoice_locked(uuid, timestamptz) owner to postgres;
+alter function app_auth.invoice_paid(uuid) owner to postgres;
+alter function app_auth.invoice_facts(uuid) owner to postgres;
+alter function app_auth.invoice_history(text, uuid, uuid, jsonb, jsonb) owner to postgres;
+alter function app_auth.invoice_text(text, text, integer, boolean) owner to postgres;
+alter function app_auth.invoice_not_sent(uuid) owner to postgres;
+alter function accounts.take_invoice_send(uuid) owner to postgres;
+alter function accounts.finish_invoice_send(uuid, text, text) owner to postgres;
+
+revoke execute on function public.admin_invoice_form() from public, anon, authenticated, service_role;
+revoke execute on function public.admin_invoice_to_edit(uuid) from public, anon, authenticated, service_role;
+revoke execute on function public.admin_save_invoice(uuid, uuid, text, date, date, date, date, numeric, text, jsonb, timestamptz, text) from public, anon, authenticated, service_role;
+revoke execute on function public.admin_void_invoice(uuid, text, text, timestamptz, text) from public, anon, authenticated, service_role;
+revoke execute on function public.admin_record_payment(uuid, numeric, date, text, text, text, timestamptz, text) from public, anon, authenticated, service_role;
+revoke execute on function public.admin_void_payment(bigint, text, timestamptz, text) from public, anon, authenticated, service_role;
+revoke execute on function public.admin_send_invoice(uuid, text, text, timestamptz, text) from public, anon, authenticated, service_role;
+revoke execute on function public.admin_settle_invoice_send(uuid, boolean, text) from public, anon, authenticated, service_role;
+revoke execute on function public.admin_ask_money_run(text) from public, anon, authenticated, service_role;
+revoke execute on function app_auth.invoice_book() from public, anon, authenticated, service_role;
+revoke execute on function app_auth.invoice_locked(uuid, timestamptz) from public, anon, authenticated, service_role;
+revoke execute on function app_auth.invoice_paid(uuid) from public, anon, authenticated, service_role;
+revoke execute on function app_auth.invoice_facts(uuid) from public, anon, authenticated, service_role;
+revoke execute on function app_auth.invoice_history(text, uuid, uuid, jsonb, jsonb) from public, anon, authenticated, service_role;
+revoke execute on function app_auth.invoice_text(text, text, integer, boolean) from public, anon, authenticated, service_role;
+revoke execute on function app_auth.invoice_not_sent(uuid) from public, anon, authenticated, service_role;
+revoke execute on function accounts.take_invoice_send(uuid) from public, anon, authenticated, service_role;
+revoke execute on function accounts.finish_invoice_send(uuid, text, text) from public, anon, authenticated, service_role;
+
+grant execute on function public.admin_invoice_form() to authenticated;
+grant execute on function public.admin_invoice_to_edit(uuid) to authenticated;
 grant execute on function public.admin_save_invoice(uuid, uuid, text, date, date, date, date, numeric, text, jsonb, timestamptz, text) to authenticated;
-grant execute on function public.admin_void_invoice(uuid, text, text, timestamptz, text)                        to authenticated;
+grant execute on function public.admin_void_invoice(uuid, text, text, timestamptz, text) to authenticated;
 grant execute on function public.admin_record_payment(uuid, numeric, date, text, text, text, timestamptz, text) to authenticated;
-grant execute on function public.admin_void_payment(bigint, text, timestamptz, text)                            to authenticated;
-grant execute on function public.admin_send_invoice(uuid, text, text, timestamptz, text)                        to authenticated;
-grant execute on function public.admin_settle_invoice_send(uuid, boolean, text)                                 to authenticated;
-grant execute on function public.admin_ask_money_run(text)                   to authenticated;
-grant execute on function accounts.take_invoice_send(uuid)                   to service_role;
-grant execute on function accounts.finish_invoice_send(uuid, text, text)     to service_role;
+grant execute on function public.admin_void_payment(bigint, text, timestamptz, text) to authenticated;
+grant execute on function public.admin_send_invoice(uuid, text, text, timestamptz, text) to authenticated;
+grant execute on function public.admin_settle_invoice_send(uuid, boolean, text) to authenticated;
+grant execute on function public.admin_ask_money_run(text) to authenticated;
+grant execute on function accounts.take_invoice_send(uuid) to service_role;
+grant execute on function accounts.finish_invoice_send(uuid, text, text) to service_role;
 
 -- =================================================================================================
 -- 10. Asserts (read only): a project that differs from the repo fails and rolls back.
