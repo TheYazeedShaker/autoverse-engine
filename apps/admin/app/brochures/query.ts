@@ -12,6 +12,8 @@ export interface BrochuresQuery {
   brand: string;
 }
 
+export const brochuresHref = ({ state }: { state: Filter }) => `/brochures?state=${state}`;
+
 export const parseBrochuresQuery = ({ state, brand }: SearchParams): BrochuresQuery => ({
   state: FILTERS.find((f) => f === state) ?? "",
   brand: typeof brand === "string" && SLUG.test(brand) ? brand : "",

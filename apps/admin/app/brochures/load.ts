@@ -43,11 +43,15 @@ async function readVisits(log: Logger, now: Date) {
   };
 }
 
-export async function loadBrochures(staff: StaffMember): Promise<Page | "missing" | "failed"> {
+/** `figures: false`: the lines alone, without asking for visits or use. */
+export async function loadBrochures(
+  staff: StaffMember,
+  { figures = true }: { figures?: boolean } = {},
+): Promise<Page | "missing" | "failed"> {
   const [supabase, log, now] = [await serverClient(), await requestLogger(), new Date()];
   const { from, to } = parseAnalyticsQuery({}, now);
   const analytics = openAreas(staff).then(async (open) => {
-    if (!open.has("analytics")) return { visits: undefined, totals: null };
+    if (!figures || !open.has("analytics")) return { visits: undefined, totals: null };
     const [visits, totals] = await Promise.all([
       isFlagEnabled(FLAGS.adminPageVisits, ADMIN_DISTINCT_ID).then((on) =>
         on ? readVisits(log, now) : undefined,

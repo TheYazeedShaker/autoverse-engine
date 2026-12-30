@@ -49,6 +49,7 @@ import { answerFinance, FINANCE_READS } from "./finance.mjs";
 import { answerQuery } from "./page-visits.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
 import { staffAdminFake } from "./staff-admin.mjs";
+import { answerSystem, SYSTEM_READS } from "./system.mjs";
 import { randomSecret, verifyTotp } from "./totp.mjs";
 
 /** The older leads (legacy-leads.mjs answers them). */
@@ -86,6 +87,8 @@ export function createFakeStack() {
     live: "normal", // today's configurator server: normal, empty, down, slow, starting, or not-enforced
     brochuresOn: false, // admin_brochures, off as on the live project
     brochures: "normal", // what admin_brochures answers: normal, empty, down, missing or slow
+    systemOn: false, // admin_system (A7b), off as on the live project
+    system: "normal", // what its own four reads answer: normal, empty, down, missing, slow or many
     financeOn: false, // admin_finance (A22), off by default as on the live project
     finance: "normal", // what its reads answer: normal, empty, down, missing, slow, or no-exceptions
     pageVisitsOn: false, // admin_page_visits, its second tab's own flag, off as on the live project
@@ -146,6 +149,8 @@ export function createFakeStack() {
     state.carReads = "missing";
     state.brochuresOn = false;
     state.brochures = "normal";
+    state.systemOn = false;
+    state.system = "normal";
     state.financeOn = false;
     state.finance = "normal";
     state.pageVisitsOn = false;
@@ -427,6 +432,7 @@ export function createFakeStack() {
       return send(res, 200, {
         featureFlags: {
           admin_portal: state.flagOn && b.distinct_id === "admin-portal",
+          admin_system: state.systemOn && b.distinct_id === "admin-portal",
           admin_brochures: state.brochuresOn && b.distinct_id === "admin-portal",
           admin_finance: state.financeOn && b.distinct_id === "admin-portal",
           admin_page_visits: state.pageVisitsOn && b.distinct_id === "admin-portal",
@@ -481,6 +487,11 @@ export function createFakeStack() {
         if ("late" in b) state.lateReads = b.late;
         if ("cars" in b) state.carReads = b.cars;
         return send(res, 200, { analyticsOn: state.analyticsOn, mode: state.analytics });
+      }
+      if (p === "/__control/system") {
+        if ("enabled" in b) state.systemOn = Boolean(b.enabled);
+        if ("mode" in b) state.system = b.mode;
+        return send(res, 200, { systemOn: state.systemOn, mode: state.system });
       }
       if (p === "/__control/brochures") {
         if ("enabled" in b) state.brochuresOn = Boolean(b.enabled);
@@ -969,6 +980,17 @@ export function createFakeStack() {
         mayAccess(matrix, role, "brochures", "r");
       if (state.brochures === "slow") await new Promise((done) => setTimeout(done, 1500));
       const answer = answerBrochures(state.brochures, await body(req), Boolean(allowed));
+      return send(res, answer.status, answer.body);
+    }
+    // The System page's own reads (A7b).
+    const systemRead = SYSTEM_READS.find((n) => p === `/rest/v1/rpc/${n}`);
+    if (systemRead && m === "POST") {
+      const role = claims && staffRole(claims);
+      const reads = (area) => Boolean(role && mayAccess(matrix, role, area, "r"));
+      const allowed = grants[roleOf(claims)].canExecute(`public.${systemRead}`) && reads("system");
+      if (state.system === "slow") await new Promise((done) => setTimeout(done, 1500));
+      const may = allowed ? { emails: reads("staff"), names: reads("clients") } : null;
+      const answer = answerSystem(state.system, systemRead, await body(req), may);
       return send(res, answer.status, answer.body);
     }
     // The Cars pages' reads (A12).

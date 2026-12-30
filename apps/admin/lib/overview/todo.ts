@@ -1,7 +1,12 @@
+import type { Line as BrochureLine } from "../../app/brochures/line";
+import { brochuresHref } from "../../app/brochures/query";
 import { carsHref } from "../../app/catalogue/query";
 import type { CatalogueCar } from "../../app/catalogue/groups";
 import type { ClientRow } from "../../app/clients/read";
 import { byWhatEndsFirst, SHOWS, standing, type Show } from "../../app/clients/words";
+import { needsWork } from "../../app/finance/model";
+import { financeHref } from "../../app/finance/query";
+import type { InvoiceRow } from "../../app/finance/read";
 import { whereHref } from "../../app/distribution/query";
 import { TYPE_WORDS } from "../../app/leads/lead-words";
 import { shortDay } from "../../app/leads/inbox/when";
@@ -13,9 +18,6 @@ import { overviewCopy as copy } from "./copy";
 // "Your list": what needs doing, for a role. A role only chooses which lines are asked for; each line is
 // made of a read the signed-in person may call, so a line nobody gave the facts for is not there. Each
 // links to the page that lists what it counts. Pure.
-//
-// Not here, because the admin has no read of them yet: invoices in draft, and brochures to finish or
-// missing.
 
 export type Todo =
   | "pictures"
@@ -26,16 +28,27 @@ export type Todo =
   | "ending"
   | "client"
   | "price"
-  | "arabic";
+  | "arabic"
+  | "brochures"
+  | "invoices";
 type Role = (typeof PLATFORM_ROLES)[number];
 
 /** Each role's list, the most urgent first. */
 export const LISTS: Record<Role, readonly Todo[]> = {
-  superadmin: ["waiting", "broken", "openTrial", "ending", "price", "pictures"],
+  superadmin: [
+    "waiting",
+    "broken",
+    "invoices",
+    "openTrial",
+    "ending",
+    "price",
+    "brochures",
+    "pictures",
+  ],
   ops: ["waiting", "broken", "openTrial", "ending", "client", "price", "pictures", "websites"],
   sales: ["waiting", "client", "ending", "price"],
-  marketing: ["waiting", "price", "arabic"],
-  finance: ["openTrial", "ending"],
+  marketing: ["waiting", "brochures", "price", "arabic"],
+  finance: ["invoices", "openTrial", "ending"],
   tech: ["broken", "pictures", "websites"],
   artist: ["arabic"],
   advisor: ["openTrial", "ending", "price"],
@@ -54,6 +67,8 @@ export const AREA_OF: Record<Todo, StaffArea> = {
   arabic: "catalogue",
   pictures: "protection",
   websites: "distribution",
+  brochures: "brochures",
+  invoices: "finance",
 };
 
 /** Whose list is shown: anyone's for an owner who asks, and otherwise only the person's own. */
@@ -68,6 +83,8 @@ export interface Facts {
   leads: LeadFigures | null;
   clients: readonly ClientRow[] | null;
   cars: readonly CatalogueCar[] | null;
+  brochures: readonly BrochureLine[] | null;
+  invoices: readonly InvoiceRow[] | null;
   /** The websites on no list, the one that shows our cars most first. */
   newSites: readonly string[] | null;
 }
@@ -145,6 +162,25 @@ const MAKERS: Record<Todo, (facts: Facts) => Omit<TodoLine, "key" | "title">> = 
     // Always the filtered list, also for one car: the work is done car by car from there.
     const { names, count } = carsLine(cars, "unprotected");
     return { count, detail: names, href: carsHref({ need: "unprotected" }) };
+  },
+  // A new version of a live page is one to finish too, as on the Brochures page.
+  brochures: ({ brochures }) => {
+    const mine = (brochures ?? []).filter((b) => b.work);
+    return {
+      count: mine.length,
+      detail: named(mine.map((b) => `${b.brandName} ${b.name}, ${b.marketName}`)),
+      href: brochuresHref({ state: "work" }),
+    };
+  },
+  // How many, never how much: the amounts are on the Finance page.
+  invoices: ({ invoices, today }) => {
+    const mine = (invoices ?? []).filter((r) => needsWork(r, today));
+    const drafts = mine.filter((r) => r.status === "draft").length;
+    return {
+      count: mine.length,
+      detail: copy.detail.invoices(drafts, mine.length - drafts),
+      href: financeHref("invoices", "todo"),
+    };
   },
   websites: ({ newSites }) => ({
     count: newSites?.length ?? 0,
