@@ -1,3 +1,7 @@
+- 2026-12-30: editing, step 2: typed costs and the dollar rate on Finance (A22, G-ui), branch `feat/finance-edit`, one PR into `main`. UI only: no migration, no function. Behind the new flag `admin_finance_edit` (default off; off, as before).
+  - **Built** (`apps/admin/app/finance/costs/`): adding, changing and removing a cost somebody typed, and each month's rate, for owner and finance. The amount, the currency and the month are said back before anything is saved. On the shared dialog and page action.
+  - **To know:** a fixed cost removed from this month alone comes back that night from last month's; the question says so.
+  - **Next:** switch it on the day the current admin's cost and rate forms stop.
 - 2026-12-30: fewer questions for each page, second round (all areas, G-ui), branch `perf/admin-fewer-reads`, one PR into `main`. UI only: no migration, no function, no flag; no page shows anything different.
   - **Built:** what one read already answers isn't asked twice. The Overview takes the websites and the protection from one answer of the configurator server, and no longer counts an export it doesn't show; a car's page reads its brochures once; Clients takes a client's users from the plan limits; Leads counts its export from the list's own read when both have the same filters.
   - **Measured** with made-up data, 60 ms a question: Overview 31 to 29 questions, a car 19 to 18, Clients 21 to 20. Every other page asked nothing twice. Nothing is kept from one request to the next.

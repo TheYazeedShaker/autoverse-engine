@@ -125,14 +125,25 @@ const CATEGORIES = [
 export type CostCategory = (typeof CATEGORIES)[number];
 const Costs = z.array(
   z.object({
+    id: z.number().int(),
     month: day,
     category: z.enum(CATEGORIES),
     amount,
     currency,
     source: z.enum(["auto", "manual"]),
+    org_id: z.string().nullable(),
+    note: z.string().nullable(),
+    recurring: z.boolean(),
+    updated_at: z.string(),
   }),
 );
 export type CostRow = z.output<typeof Costs>[number];
+
+/** How many Egyptian pounds a dollar buys, for the months somebody typed one. */
+const Rates = z.array(
+  z.object({ month: day, usd_to_egp: amount.positive(), note: z.string().nullable() }),
+);
+export type RateRow = z.output<typeof Rates>[number];
 
 const Exceptions = z.array(
   z.object({
@@ -233,6 +244,15 @@ export const readCosts = (supabase: SupabaseClient, period: Period, log: Logger)
     log,
     async (deadline) =>
       await supabase.rpc("admin_finance_costs", period).retry(false).abortSignal(deadline),
+  );
+
+export const readRates = (supabase: SupabaseClient, log: Logger) =>
+  readCommercial(
+    "admin_finance_fx_rates",
+    Rates,
+    log,
+    async (deadline) =>
+      await supabase.rpc("admin_finance_fx_rates").retry(false).abortSignal(deadline),
   );
 
 export const readExceptions = (supabase: SupabaseClient, days: number, log: Logger) =>

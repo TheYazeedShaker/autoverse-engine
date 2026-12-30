@@ -1,0 +1,80 @@
+// The words of the costs and exchange rates that can be changed on the Finance page.
+
+export const costsCopy = {
+  title: "Typed costs",
+  note: "Amazon, Anthropic and the AI providers are read automatically and can't be typed.",
+  viewOnly:
+    "Costs and the dollar rate are changed here. Invoices, payments and contracts are still made and changed in the current admin.",
+  add: "Add a cost",
+  addTitle: "Add a cost",
+  addNote: "It counts in the month you choose.",
+  change: "Change",
+  changeOf: (what: string) => `Change ${what}`,
+  changeTitle: "Change a cost",
+  changeNote: "The figures before and after are kept in Changes.",
+  remove: "Remove",
+  removeOf: (what: string) => `Remove ${what}`,
+  removeTitle: (what: string) => `Remove ${what}?`,
+  removeNote: (amount: string, month: string) =>
+    `${amount} no longer counts in ${month}. The figure is kept in Changes.`,
+  comesBack: (amount: string, month: string) =>
+    `${amount} goes from ${month} now and comes back tonight: it is a fixed cost, and last month has it too. To end it, first change last month's so it no longer repeats.`,
+  removeLabel: "Remove it",
+  none: "Nothing typed in this month.",
+  save: "Save",
+  next: "Continue",
+  sure: {
+    add: "Add this cost?",
+    change: "Save this change?",
+    rate: "Save this rate?",
+    cost: (amount: string, currency: string, what: string, month: string) =>
+      `${amount} in ${currency}, in ${month}. For: ${what}.`,
+    client: (name: string) => `For ${name}.`,
+    repeats: "It repeats every month.",
+    was: (before: string) => `Before: ${before}.`,
+    one: (rate: string, month: string) => `One US dollar is ${rate} Egyptian pounds in ${month}.`,
+  },
+  month: "Month",
+  category: "What for",
+  amount: "Amount",
+  amountWrong: "Write an amount, like 1234.50.",
+  currency: "Currency",
+  currencies: { USD: "US dollars", EGP: "Egyptian pounds" },
+  client: "For a client",
+  noClient: "No client: for us",
+  aClient: "A client",
+  goneClient: "The client it has now",
+  noteLabel: "Note",
+  noteLong: "At most 2,000 characters.",
+  repeats: "It repeats every month",
+  repeatsTag: "every month",
+  saved: "Saved.",
+  removed: "Removed.",
+  rates: {
+    title: "Exchange rates",
+    note: "How many Egyptian pounds one US dollar buys, month by month.",
+    none: "No rate",
+    earlier: "Earlier months",
+    set: "Set the rate",
+    setOf: (month: string) => `Set the rate of ${month}`,
+    changeOf: (month: string) => `Change the rate of ${month}`,
+    dialog: (month: string) => `The rate of ${month}`,
+    dialogNote:
+      "The current admin's totals in one currency use it from now on, also for that month.",
+    rate: "Pounds for one dollar",
+    wrong: "Write a rate above 0 and at most 10,000, like 50.25.",
+    failed: "The exchange rates couldn't be loaded.",
+    saved: (month: string) => `Saved the rate of ${month}.`,
+  },
+} as const;
+
+export const costsFailure = {
+  pageOff: "Changing costs here is switched off. Nothing was changed.",
+  notAllowed: "Your role can't change this. Nothing was changed.",
+  guardFailed: "Your access couldn't be checked. Nothing was changed. Try again.",
+  invalid: "That request isn't valid. Nothing was changed.",
+  notReady: "This isn't switched on yet. Nothing was changed.",
+  signInAgain: "Your sign-in has expired. Nothing was changed. Sign in again.",
+  unconfirmed:
+    "We couldn't confirm whether this was saved. Close this and look at the list before trying again.",
+} as const;

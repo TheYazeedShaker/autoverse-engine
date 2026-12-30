@@ -12,7 +12,7 @@ import { parseFinanceQuery, type SearchParams } from "../../finance/query";
 
 export const metadata: Metadata = { title: "Finance" };
 
-// Finance (A22, view only), behind admin_finance: off, the shell with its one line, and nothing is read.
+// Finance (A22), view only but for typed costs and rates with admin_finance_edit. Behind admin_finance: off, the shell with its one line, and nothing is read.
 export default async function FinancePage({
   searchParams,
 }: {
@@ -31,7 +31,11 @@ export default async function FinancePage({
       {enabled && query.invoice ? (
         <Invoice id={query.invoice} staff={staff} />
       ) : enabled ? (
-        <Finance query={query} staff={staff} />
+        <Finance
+          query={query}
+          staff={staff}
+          changes={await isFlagEnabled(FLAGS.adminFinanceEdit, ADMIN_DISTINCT_ID)}
+        />
       ) : (
         <ArrivesIn area="finance" />
       )}
