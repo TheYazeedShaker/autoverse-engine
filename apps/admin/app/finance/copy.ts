@@ -90,6 +90,23 @@ export const financeCopy = {
     none: "Nobody bought or used a token in this time.",
     unknown: "A client",
   },
+  aws: {
+    title: "Amazon against its budget",
+    of: (budget: string, month: string) => `of ${budget} spent in ${month}`,
+    spent: (month: string) => `spent in ${month}`,
+    past: (by: string) =>
+      `${by} past the budget. Look at what grew, or raise the budget at Amazon.`,
+    willPass: (total: string) =>
+      `Amazon expects ${total} by the end of the month, past the budget.`,
+    forecast: (total: string) => `Amazon expects ${total} by the end of the month.`,
+    asOf: (day: string) => `As Amazon had it on ${day}.`,
+    old: (day: string) =>
+      `Not read this month yet: these are from ${day}. Opening the costs in the current admin reads them.`,
+    noBudget: "No budget is set at Amazon.",
+    noFigure: "Amazon gave no figure.",
+    never: "Not read yet. Opening the costs in the current admin reads it from Amazon.",
+    failed: "Amazon's budget couldn't be loaded.",
+  },
   costs: {
     title: "What it costs to run",
     note: "By month",

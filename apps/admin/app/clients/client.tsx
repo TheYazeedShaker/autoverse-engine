@@ -17,6 +17,7 @@ import { LineList } from "../catalogue/view-parts";
 import { Badge } from "../leads/badge";
 import { brandsOf, goTo, marketsWords, type ClientBrand } from "./brands";
 import { clientsCopy as copy, ITEM_KIND, RELATIONSHIP } from "./copy";
+import { PlanUse, SupportAccess } from "./limits-parts";
 import { readClient, type ClientRecord, type Contract } from "./read";
 import { marketWords, seatWords, standing, tokenWords } from "./words";
 
@@ -96,9 +97,13 @@ async function Record({ id, tab, staff }: { id: string; tab: string; staff: Staf
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-col gap-4 lg:flex-[3]">
           {tab === "plan" ? (
-            <Billing r={r} plans={plans?.kind === "ok" ? plans.data : null} />
+            <>
+              <PlanUse id={id} />
+              <Billing r={r} plans={plans?.kind === "ok" ? plans.data : null} />
+            </>
           ) : tab === "studio" ? (
             <>
+              <SupportAccess id={id} />
               <Studio r={r} />
               <NgenOnClient staff={staff} client={id} map={map} linked={linked} />
             </>

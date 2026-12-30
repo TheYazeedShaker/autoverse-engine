@@ -1,8 +1,32 @@
 "use client";
 
 import { CarImageFrame } from "@autoverse/ui";
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { madeOf, onMade, type PictureCar } from "../lib/car-pictures/queue";
+
+/**
+ * The picture's own shape, 16:9, at every width, so the whole car always shows: give it a width and never a
+ * height. The drawn car has the same frame.
+ */
+export function PictureFrame({
+  shows,
+  className = "",
+  children,
+}: {
+  shows?: "picture" | "drawn";
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      data-picture-frame=""
+      data-car-picture={shows}
+      className={`bg-admin-well relative flex aspect-video w-full shrink-0 items-center justify-center overflow-hidden ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
 
 /**
  * A car's small picture, filling its frame edge to edge: the picture has the configurator's own scene
@@ -31,10 +55,7 @@ export function CarPicture({
   const src = loaded ?? made;
   const [failed, setFailed] = useState<string | null>(null);
   return (
-    <div
-      data-car-picture={src && failed !== src ? "picture" : "drawn"}
-      className={`bg-admin-well relative flex aspect-video w-full items-center justify-center overflow-hidden ${className}`}
-    >
+    <PictureFrame shows={src && failed !== src ? "picture" : "drawn"} className={className}>
       {src && failed !== src ? (
         // A plain <img>: the address answers only this person, so Next's image service can't fetch it.
         <img
@@ -50,6 +71,6 @@ export function CarPicture({
       ) : (
         <CarImageFrame view="side" image={null} placeholder="shape" placeholderLabel={label} />
       )}
-    </div>
+    </PictureFrame>
   );
 }

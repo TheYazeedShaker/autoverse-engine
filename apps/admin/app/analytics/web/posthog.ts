@@ -34,7 +34,8 @@ export function webConfig(env: NodeJS.ProcessEnv = process.env): WebConfig | nul
 
 const TIMEOUT_MS = 8_000;
 
-const moment = (iso: string) => {
+/** A moment for a query: only ever a whole hour, so nothing else can get in. */
+export const moment = (iso: string) => {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:00:00\.000Z$/.test(iso)) throw new Error("not an hour");
   return `toDateTime('${iso.slice(0, 19).replace("T", " ")}', 'UTC')`;
 };
@@ -130,18 +131,20 @@ export class WebReadError extends Error {
   }
 }
 
-async function run<K extends QueryName>(
+/** One fixed query's rows, checked against their shape. */
+export async function runQuery<T>(
   config: WebConfig,
-  name: K,
-  window: Window,
-): Promise<WebRows[K]> {
+  name: string,
+  query: string,
+  shape: z.ZodType<T>,
+): Promise<T> {
   let response: Response;
   let body: unknown;
   try {
     response = await fetch(`${config.host}/api/projects/${config.project}/query/`, {
       method: "POST",
       headers: { authorization: `Bearer ${config.key}`, "content-type": "application/json" },
-      body: JSON.stringify({ name, query: { kind: "HogQLQuery", query: QUERIES[name](window) } }),
+      body: JSON.stringify({ name, query: { kind: "HogQLQuery", query } }),
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -155,10 +158,13 @@ async function run<K extends QueryName>(
     throw new WebReadError(name, `http_${response.status}`, after > 0 ? after : null);
   }
   const results = z.object({ results: z.unknown() }).safeParse(body).data?.results;
-  const rows = Rows[name].safeParse(results);
+  const rows = shape.safeParse(results);
   if (!rows.success) throw new WebReadError(name, "shape");
-  return rows.data as WebRows[K];
+  return rows.data;
 }
+
+const run = <K extends QueryName>(config: WebConfig, name: K, window: Window) =>
+  runQuery(config, name, QUERIES[name](window), Rows[name] as unknown as z.ZodType<WebRows[K]>);
 
 /** All four answers, or the first failure: never a half page. */
 export async function readWebRows(config: WebConfig, window: Window): Promise<WebRows> {

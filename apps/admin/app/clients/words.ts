@@ -167,9 +167,10 @@ export const SHOWS = {
     r.subscription_status === "trial" && !r.trial_ends_on,
   ending: (r: ClientRow, today: string) => isDue(datesOf(r), today),
 } as const;
-export type Show = keyof typeof SHOWS;
+/** "over": past the plan, which isn't in the client's row (limits.ts). */
+export type Show = keyof typeof SHOWS | "over";
 export const parseShow = (value: unknown): Show | null =>
-  value === "open-trial" || value === "ending" ? value : null;
+  value === "open-trial" || value === "ending" || value === "over" ? value : null;
 
 /** Contracts ending soon first, the nearest (or longest past) on top; then everyone by name. */
 export function byWhatEndsFirst<T extends { row: ClientRow }>(
@@ -186,7 +187,7 @@ export function byWhatEndsFirst<T extends { row: ClientRow }>(
 }
 
 export function toItem(
-  { row: r, brands, users, used }: ClientsData["clients"][number],
+  { row: r, brands, users, used, over }: ClientsData["clients"][number],
   today: string,
 ): ClientItem {
   const value =
@@ -203,6 +204,7 @@ export function toItem(
     brands: brands.map(({ name, href, cars }) => ({ name, href, cars })),
     plan: [r.plan_name ?? copy.noPlan, value].filter(Boolean).join(" · "),
     standing: standing(datesOf(r), today),
+    over,
     due: isDue(datesOf(r), today),
     users: users === null ? copy.none : count(users),
     used: used === null ? copy.none : count(used),

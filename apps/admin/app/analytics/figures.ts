@@ -15,6 +15,9 @@ export interface TotalsRow {
   avg_seconds: number | null;
   used_avg_seconds: number | null;
   used_timed_sessions: number;
+  /** What visitors changed to, by its id; null for a car nobody changed. */
+  colours?: Record<string, number> | null;
+  trims?: Record<string, number> | null;
   devices: Record<string, number>;
   countries: Record<string, number>;
   cities: Record<string, number>;

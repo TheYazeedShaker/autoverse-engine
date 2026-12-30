@@ -19,6 +19,8 @@ export interface ClientItem {
   brands: { name: string; href: string | null; cars: number | null }[];
   plan: string;
   standing: Standing;
+  /** How it is past its plan; null when it isn't. */
+  over: string | null;
   /** Ends or renews soon, or should have. */
   due: boolean;
   users: string;
@@ -74,6 +76,12 @@ const CLIENTS: DenseColumn<ClientItem>[] = [
       <span className={`inline-flex flex-col items-start gap-1 ${END}`}>
         <Badge tone={r.standing.tone}>{r.standing.label}</Badge>
         <Small>{r.plan}</Small>
+        {r.over ? (
+          <>
+            <Badge tone="warning">{copy.pastPlan}</Badge>
+            <Small>{r.over}</Small>
+          </>
+        ) : null}
       </span>
     ),
   },
