@@ -1,10 +1,11 @@
-// The Catalogue's address: the cars (`?need=<filter>&q=<search>`), `?view=brands`, `?view=links&brand=…`,
+// The Catalogue's address: the cars (`?need=<filter>&q=<search>`), `?view=brands`, `?view=deleted`, `?view=links&brand=…`,
 // `?brand=<slug>` for one brand, `?car=<id>&tab=<tab>&side=<market>` for one car, with `&edit=1` to change it. A value that isn't one of those is
 // dropped.
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 
-export const VIEWS = ["cars", "brands", "links"] as const;
+/** "deleted" only while admin_recycle_bin is on (bin/on-page.tsx). */
+export const VIEWS = ["cars", "brands", "links", "deleted"] as const;
 export type View = (typeof VIEWS)[number];
 
 export const CAR_TABS = ["overview", "setup", "interactions"] as const;
