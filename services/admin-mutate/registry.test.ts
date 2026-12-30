@@ -3,17 +3,25 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { CLIENT_LENGTHS as DB_CLIENT_LENGTHS } from "../../packages/engine-core/src/database.clients-edit.types.ts";
 import {
+  CHARGE_QUANTITY_MAX as DB_CHARGE_QUANTITY,
+  CONTRACT_LENGTHS as DB_CONTRACT_LENGTHS,
+  TOPUP_TOKENS_MAX as DB_TOPUP_TOKENS,
+} from "../../packages/engine-core/src/database.contracts-edit.types.ts";
+import {
   CAR_SETTINGS_MAX_BYTES,
   LEAD_EXPORT_MAX as DB_EXPORT_MAX,
   LEAD_NOTE_MAX_LENGTH as DB_NOTE_MAX,
   LINK_CHECKS_MAX as DB_LINK_CHECKS,
   LINK_LENGTHS as DB_LINK_LENGTHS,
+  STAFF_NAME_MAX as DB_NAME_MAX,
 } from "../../packages/engine-core/src/database.types.ts";
 import {
   ACTIONS,
   ALERTS_MARK_MAX,
   ACTION_NAMES,
   CLIENT_LENGTHS,
+  CHARGE_QUANTITY_MAX,
+  CONTRACT_LENGTHS,
   LEAD_EXPORT_MAX,
   LEAD_NOTE_MAX_LENGTH,
   LINK_CHECKS_MAX,
@@ -23,6 +31,8 @@ import {
   NOTIFICATIONS_MARK_MAX,
   prepare,
   SOFT_DELETE_AREA,
+  TOPUP_TOKENS_MAX,
+  STAFF_NAME_MAX,
   type ActionName,
 } from "./registry.ts";
 
@@ -155,6 +165,81 @@ describe("clients", () => {
       expect(issues(action, { ...CLIENT_SAMPLES[action], [key]: undefined })[0]?.path).toBe(
         `input.${key}`,
       );
+  });
+});
+
+const STATE = "0123456789abcdef0123456789abcdef";
+const CHANGE = { organisation_id: ORG, expected_state: STATE, confirmed: null, preview: true };
+const CONTRACT_SAMPLES = {
+  save_contract: { ...CHANGE, changes: { ends_on: null } },
+  end_contract: { ...CHANGE, typed_name: "A" },
+  save_charge: {
+    organisation_id: ORG,
+    expected_state: STATE,
+    id: null,
+    changes: { kind: "addon", label: "A" },
+  },
+  remove_charge: { organisation_id: ORG, expected_state: STATE, id: 7 },
+  save_exception: { ...CHANGE, key: "a.b", value: null, reason: "R", expires_on: null },
+  end_exception: { ...CHANGE, key: "a.b" },
+  add_topup: { ...CHANGE, tokens: 10, price: 0, bought_on: null, expires_on: null, note: null },
+  correct_topup: { ...CHANGE, id: 7, tokens: 10, price: 0, reason: "R" },
+} as const;
+
+describe("a client's contract", () => {
+  it("send what was confirmed and whether it is a preview, and log no amount, name or note", () => {
+    const save = { ...CONTRACT_SAMPLES.save_contract, confirmed: STATE, preview: false };
+    expect(ok("save_contract", save).args(TRACE)).toEqual({
+      p_org_id: ORG,
+      p_fields: { ends_on: null },
+      p_expected_state: STATE,
+      p_confirmed: STATE,
+      p_preview: false,
+      p_trace_id: TRACE,
+    });
+    expect(ok("end_contract", CONTRACT_SAMPLES.end_contract).logIds).toEqual({
+      organisation_id: ORG,
+      preview: "true",
+    });
+    expect(ok("correct_topup", CONTRACT_SAMPLES.correct_topup).logIds).toEqual({
+      organisation_id: ORG,
+      preview: "true",
+      id: "7",
+    });
+    expect(CONTRACT_LENGTHS).toEqual(DB_CONTRACT_LENGTHS);
+    expect([TOPUP_TOKENS_MAX, CHARGE_QUANTITY_MAX]).toEqual([DB_TOPUP_TOKENS, DB_CHARGE_QUANTITY]);
+  });
+
+  it("never take a missing yes, or a missing state, for one", () => {
+    for (const [action, sample] of Object.entries(CONTRACT_SAMPLES))
+      for (const key of ["expected_state", "confirmed", "preview"].filter((k) => k in sample))
+        expect(issues(action as ActionName, { ...sample, [key]: undefined })[0]?.path).toBe(
+          `input.${key}`,
+        );
+    expect(
+      issues("add_topup", { ...CONTRACT_SAMPLES.add_topup, expires_on: undefined })[0]?.path,
+    ).toBe("input.expires_on");
+  });
+
+  it("refuse nothing to save, an ending by hand, and amounts and tokens that can't be", () => {
+    const contract = (changes: unknown) =>
+      issues("save_contract", { ...CONTRACT_SAMPLES.save_contract, changes })[0];
+    expect(contract({})).toEqual({ path: "input.changes", message: "nothing to save" });
+    expect(contract({ status: "ended" })?.path).toBe("input.changes.status");
+    expect(contract({ currency: "USD" })?.path).toBe("input.changes");
+    expect(contract({ price: 1.005 })?.message).toBe("price must have at most 2 decimals");
+    expect(contract({ starts_on: null })?.path).toBe("input.changes.starts_on");
+    for (const tokens of [0, -1, 1.5, TOPUP_TOKENS_MAX + 1])
+      expect(issues("add_topup", { ...CONTRACT_SAMPLES.add_topup, tokens })[0]?.path).toBe(
+        "input.tokens",
+      );
+    expect(
+      issues("save_exception", { ...CONTRACT_SAMPLES.save_exception, reason: " " })[0]?.message,
+    ).toBe("a reason is required");
+    expect(
+      issues("save_charge", { ...CONTRACT_SAMPLES.save_charge, changes: { label: "a\nb" } })[0]
+        ?.message,
+    ).toBe("label must be on one line");
   });
 });
 
@@ -294,6 +379,93 @@ describe("costs and exchange rates", () => {
     ])
       expect(issues("set_fx_rate", { ...rate, ...wrong })).toHaveLength(1);
     expect(issues("remove_cost", { id: 7 })).toHaveLength(1);
+  });
+});
+
+describe("invoices and payments", () => {
+  const line = {
+    id: null,
+    description: " Setup ",
+    description_ar: null,
+    kind: "other",
+    quantity: 1.5,
+    unit_price: -10.01,
+  };
+  const invoice = {
+    id: ID,
+    organisation_id: ORG,
+    currency: "USD",
+    issue_date: "2026-12-01",
+    due_date: "2026-12-15",
+    period_from: null,
+    period_to: null,
+    tax_rate: 0.14,
+    notes: null,
+    lines: [line],
+    expected_updated_at: SEEN,
+  };
+  it("a draft needs every key, and a line can't say what it bills", () => {
+    const call = ok("save_invoice", invoice);
+    expect(call.args(TRACE)).toMatchObject({ p_lines: [{ ...line, description: "Setup" }] });
+    expect(call.logIds).toEqual({ id: ID, lines: "1" });
+    for (const key of Object.keys(invoice))
+      expect(issues("save_invoice", { ...invoice, [key]: undefined }).length, key).toBe(1);
+    for (const wrong of [
+      { tax_rate: 14 },
+      { tax_rate: 0.12345 },
+      { currency: "EUR" },
+      { lines: [] },
+      { lines: Array(61).fill(line) },
+      ...[
+        { ref: "item:1" },
+        { quantity: 0 },
+        { quantity: 1.0001 },
+        { unit_price: 1.005 },
+        { unit_price: "5" },
+        { kind: "odd" },
+        { description: " " },
+      ].map((odd) => ({ lines: [{ ...line, ...odd }] })),
+    ])
+      expect(
+        issues("save_invoice", { ...invoice, ...wrong }).length,
+        JSON.stringify(wrong),
+      ).toBeGreaterThan(0);
+  });
+
+  it("sending needs the number and the address, and logs neither", () => {
+    const send = {
+      id: ID,
+      typed_number: " NM-2026-0001 ",
+      send_to: "x@y.test",
+      expected_updated_at: SEEN,
+    };
+    const call = ok("send_invoice", send);
+    expect(call.args(TRACE)).toMatchObject({ p_typed_number: "NM-2026-0001" });
+    expect(call.logIds).toEqual({ id: ID });
+    for (const wrong of [{ typed_number: null }, { typed_number: "1" }, { send_to: "" }])
+      expect(issues("send_invoice", { ...send, ...wrong })).toHaveLength(1);
+    expect(issues("settle_invoice_send", { send_id: ID })).toHaveLength(1);
+  });
+
+  it("a void needs its reason, and a payment what arrived; no amount or word is logged", () => {
+    const gone = { id: ID, typed_number: null, reason: "Wrong", expected_updated_at: SEEN };
+    expect(ok("void_invoice", gone).logIds).toEqual({ id: ID });
+    expect(issues("void_invoice", { ...gone, reason: " " })).toHaveLength(1);
+    expect(issues("void_payment", { id: 7, reason: "", expected_updated_at: SEEN })).toHaveLength(
+      1,
+    );
+    const paid = {
+      invoice_id: ID,
+      amount: 10.5,
+      paid_on: "2026-12-02",
+      method: "cash",
+      reference: "R1",
+      note: null,
+      expected_updated_at: SEEN,
+    };
+    expect(ok("record_payment", paid).logIds).toEqual({ invoice: ID });
+    for (const wrong of [{ amount: 0 }, { amount: 1.005 }, { method: "odd" }, { paid_on: "x" }])
+      expect(issues("record_payment", { ...paid, ...wrong })).toHaveLength(1);
   });
 });
 
@@ -600,6 +772,24 @@ describe("a car's settings", () => {
   });
 });
 
+describe("a staff member's name", () => {
+  it("is one line of 1 to 120 characters, and is never logged", () => {
+    const own = (name: unknown) => ({ name, expected_name: null });
+    expect(ok("set_own_name", own("  Zoë O'Neil ")).args(TRACE)).toMatchObject({
+      p_name: "Zoë O'Neil",
+      p_expected_name: null,
+    });
+    expect(ok("set_own_name", own("سارة")).logIds).toEqual({});
+    expect(ok("set_staff_name", { user_id: ID, name: "A", expected_name: "B" }).logIds).toEqual({
+      user_id: ID,
+    });
+    for (const bad of ["", "  ", "x".repeat(STAFF_NAME_MAX + 1), "two\nlines", null, 5])
+      expect(issues("set_own_name", own(bad))[0]?.path).toBe("input.name");
+    expect(issues("set_own_name", { name: "A" })[0]?.path).toBe("input.expected_name");
+    expect(STAFF_NAME_MAX).toBe(DB_NAME_MAX);
+  });
+});
+
 // The contract with the database: each RPC exists in the migrations with exactly the parameters the
 // registry sends (DatabaseFunctions is hand-written, so this ties it to the SQL), is granted to
 // authenticated, and checks the area the registry logs.
@@ -625,6 +815,7 @@ describe("contract with the migrations", () => {
 
   const sample: Record<ActionName, unknown> = {
     ...CLIENT_SAMPLES,
+    ...CONTRACT_SAMPLES,
     soft_delete: { entity: "brand", id: ID },
     restore: { entity: "brand", id: ID },
     set_brand_link_market: { organisation_id: ORG, brand_id: "b", market: "eg" },
@@ -683,6 +874,49 @@ describe("contract with the migrations", () => {
     },
     remove_cost: { id: 7, expected_updated_at: SEEN },
     set_fx_rate: { month: "2026-12-01", usd_to_egp: 50.5, note: null, expected_usd_to_egp: null },
+    save_invoice: {
+      id: null,
+      organisation_id: ORG,
+      currency: "USD",
+      issue_date: "2026-12-01",
+      due_date: "2026-12-15",
+      period_from: null,
+      period_to: null,
+      tax_rate: 0,
+      notes: null,
+      lines: [
+        {
+          id: null,
+          description: "a",
+          description_ar: null,
+          kind: "other",
+          quantity: 1,
+          unit_price: 5,
+        },
+      ],
+      expected_updated_at: null,
+    },
+    void_invoice: { id: ID, typed_number: null, reason: "r", expected_updated_at: SEEN },
+    record_payment: {
+      invoice_id: ID,
+      amount: 5,
+      paid_on: "2026-12-02",
+      method: "cash",
+      reference: null,
+      note: null,
+      expected_updated_at: SEEN,
+    },
+    void_payment: { id: 7, reason: "r", expected_updated_at: SEEN },
+    send_invoice: {
+      id: ID,
+      typed_number: "NM-2026-0001",
+      send_to: "x@y.test",
+      expected_updated_at: SEEN,
+    },
+    settle_invoice_send: { send_id: ID, arrived: false },
+    ask_money_run: {},
+    set_own_name: { name: "A Person", expected_name: null },
+    set_staff_name: { user_id: ID, name: "A Person", expected_name: null },
     mark_notifications_read: { keys: ["lead_new:older-7"] },
     save_car_settings: {
       brand_key: "fx",
@@ -768,7 +1002,24 @@ describe("contract with the migrations", () => {
       ["save_cost", "finance", "w"],
       ["remove_cost", "finance", "w"],
       ["set_fx_rate", "finance", "w"],
+      ["save_contract", "clients", "w"],
+      ["end_contract", "clients", "w"],
+      ["save_charge", "clients", "w"],
+      ["remove_charge", "clients", "w"],
+      ["save_exception", "prices", "w"],
+      ["end_exception", "prices", "w"],
+      ["add_topup", "prices", "w"],
+      ["correct_topup", "prices", "w"],
+      ["save_invoice", "finance", "w"],
+      ["void_invoice", "finance", "w"],
+      ["record_payment", "finance", "w"],
+      ["void_payment", "finance", "w"],
+      ["send_invoice", "finance", "w"],
+      ["settle_invoice_send", "finance", "w"],
+      ["ask_money_run", "finance", "w"],
       ["mark_notifications_read", "overview", "r"],
+      ["set_own_name", "overview", "r"],
+      ["set_staff_name", "staff", "w"],
       ["save_car_settings", "catalogue", "w"],
       ["mark_car_settings_live", "catalogue", "w"],
     ] as const) {
@@ -818,10 +1069,15 @@ describe("contract with the migrations", () => {
       "admin_add_client_brand",
       "admin_add_lead_note",
       "admin_add_legacy_lead_note",
+      "admin_add_topup",
       "admin_archive_client",
+      "admin_ask_money_run",
       "admin_bring_back_client",
       "admin_bring_back_problems",
       "admin_change_client_brand_market",
+      "admin_correct_topup",
+      "admin_end_contract",
+      "admin_end_exception",
       "admin_export_leads",
       "admin_export_legacy_leads",
       "admin_hide_staff_link",
@@ -831,10 +1087,12 @@ describe("contract with the migrations", () => {
       "admin_mark_notifications_read",
       "admin_pause_alert_emails",
       "admin_put_away_problems",
+      "admin_record_payment",
       "admin_recycle_bin",
       "admin_remove_alert_recipient",
       "admin_remove_brand_market",
       "admin_remove_car_market",
+      "admin_remove_charge",
       "admin_remove_client_person",
       "admin_remove_cost",
       "admin_restore",
@@ -842,8 +1100,13 @@ describe("contract with the migrations", () => {
       "admin_reveal_legacy_lead_contact",
       "admin_save_alert_recipient",
       "admin_save_car_settings",
+      "admin_save_charge",
+      "admin_save_contract",
       "admin_save_cost",
+      "admin_save_exception",
+      "admin_save_invoice",
       "admin_save_staff_link",
+      "admin_send_invoice",
       "admin_set_alert_kind",
       "admin_set_brand_contact",
       "admin_set_brand_link_market",
@@ -853,12 +1116,17 @@ describe("contract with the migrations", () => {
       "admin_set_lead_status",
       "admin_set_legacy_lead_status",
       "admin_set_ngen_countries",
+      "admin_set_own_name",
+      "admin_set_staff_name",
+      "admin_settle_invoice_send",
       "admin_sign_out_ngen_person",
       "admin_soft_delete",
       "admin_solve_problem",
       "admin_staff_links_checked",
       "admin_take_off_client_brand",
       "admin_update_client",
+      "admin_void_invoice",
+      "admin_void_payment",
     ]);
   });
 });

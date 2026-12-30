@@ -37,6 +37,8 @@ export async function callAdminMutate(
   input: Record<string, unknown>,
   log: Logger,
   timeoutMs: number = ADMIN_MUTATE_TIMEOUT_MS,
+  /** client-people sends an email too, and answers in the same shape. */
+  fn: "admin-mutate" | "client-people" = "admin-mutate",
 ): Promise<MutateResult> {
   // The admin's own trace id can have characters the audit log refuses. Logged, so the two can be joined.
   const auditTrace = crypto.randomUUID();
@@ -45,6 +47,7 @@ export async function callAdminMutate(
     const level =
       result.kind === "done" ? "info" : result.kind === "unconfirmed" ? "error" : "warn";
     log(level, "admin_mutate_call", {
+      ...(fn === "admin-mutate" ? {} : { function: fn }),
       action,
       outcome,
       status,
@@ -57,7 +60,7 @@ export async function callAdminMutate(
   let response: Response;
   let body: unknown = null;
   try {
-    response = await fetch(`${config.url.replace(/\/+$/, "")}/functions/v1/admin-mutate`, {
+    response = await fetch(`${config.url.replace(/\/+$/, "")}/functions/v1/${fn}`, {
       method: "POST",
       headers: {
         apikey: config.anonKey,

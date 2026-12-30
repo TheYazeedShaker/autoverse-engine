@@ -1,12 +1,14 @@
 import Link from "../../components/link";
-import type { ReactNode } from "react";
+import { Button } from "@autoverse/ui";
+import { Suspense, type ReactNode } from "react";
 import { marketsOf } from "../../lib/cars/directory";
 import { loadTurn } from "../../lib/car-pictures/turn";
 import { sideKey } from "../../lib/live/sides";
 import { marketName } from "../../lib/shell/markets";
 import { currentAdmin } from "./configurator";
 import { carsCopy as copy } from "./copy";
-import type { CatalogueCar } from "./groups";
+import { editCopy } from "./edit/copy";
+import { readLiveSettings, type LiveAnswer } from "./edit/live";
 import type { Catalogue } from "./load";
 import { carsHref, type CarTab } from "./query";
 import type { CarAnswer, SideSettings } from "./read";
@@ -20,77 +22,30 @@ import {
   type SettingsView,
 } from "./settings";
 import { TurnPictures, TurnProtection, type Spot as Marked } from "./turn-pictures";
+import { shownSides, type Shown, type SidesProps as Props } from "./sides";
 import { CurrentAdminLink, Fact, Facts, Panel, Quiet } from "./view-parts";
 import { day, idWords, list } from "./words";
 
 // The car's configurator, as it is set up: the Setup and the Interactions tabs. Only to look at: nothing
-// is drawn as a field, and Edit opens the current admin. A car sold in two markets has a configurator,
+// is drawn as a field. Edit opens the current admin, until the car has moved: then its settings are read from the
+// live file and are changed here (edit/). A car sold in two markets has a configurator,
 // and settings, for each; the page shows one at a time and says what the other has differently. A
 // database that can't give both yet gives the main one's, and the page says whose they are.
 
 const c = copy.setup;
 
-interface Props {
-  record: CarAnswer;
-  car: CatalogueCar;
-  catalogue: Catalogue;
-  /** The market asked for in the address. */
-  side: string | null;
-}
-
-/** One market's configurator, with what its settings say. */
-interface Shown {
-  /** The market it is shown for, and the others it serves. */
-  market: string | null;
-  others: string[];
-  marketName: string;
-  brandKey: string | undefined;
-  modelKey: string | undefined;
-  settings: Pick<SideSettings, "saved_at" | "document"> | null;
-  /** null: not read. */
-  more: Pick<SideSettings, "turns" | "ambient"> | null;
-  folder: string | null;
-}
-
-const onlyOne = <T,>(of: readonly T[]) => (of.length === 1 ? of[0] : undefined);
-
-/** The sides that can be shown, the one asked for first. */
-function shownSides({ record, car, catalogue, side }: Props): Shown[] {
-  if (!catalogue.sides?.length) {
-    const [main] = car.everywhere;
-    return [
-      {
-        market: null,
-        others: [],
-        marketName: main?.marketName ?? "",
-        brandKey: main?.brandKey,
-        modelKey: main?.modelKey,
-        settings: record.settings,
-        more: null,
-        folder: record.asset_base_path,
-      },
-    ];
-  }
-  const wanted = side ?? catalogue.market;
-  const all = catalogue.sides.map((s) => {
-    const markets = marketsOf(s);
-    const market = markets.find((m) => m === wanted) ?? markets[0] ?? null;
-    return {
-      market,
-      others: markets.filter((m) => m !== market).map(marketName),
-      marketName: market ? marketName(market) : copy.noMarket,
-      brandKey: s.brand_key,
-      modelKey: onlyOne(car.everywhere.filter((e) => e.brandKey === s.brand_key))?.modelKey,
-      settings: s.settings ?? null,
-      more: s.settings ?? null,
-      folder: s.frames_url,
-    };
-  });
-  return [...all].sort((a, b) => Number(b.market === wanted) - Number(a.market === wanted));
-}
+/** The car is changed in this admin. */
+const isOurs = (answer: LiveAnswer): answer is Extract<LiveAnswer, { kind: "ok" }> =>
+  answer.kind === "ok" && answer.live.onNewAdmin === true;
 
 /** Whose settings these are, the other market's, and where to change them. */
-function Whose({ shown, car, catalogue, tab }: Props & { tab: CarTab; shown: Shown[] }) {
+function Whose({
+  shown,
+  live,
+  car,
+  catalogue,
+  tab,
+}: Props & { tab: CarTab; shown: Shown[]; live: LiveAnswer }) {
   const { origin, editor, sides } = catalogue;
   const [one] = shown;
   const [main, ...others] = car.everywhere;
@@ -109,9 +64,12 @@ function Whose({ shown, car, catalogue, tab }: Props & { tab: CarTab; shown: Sho
           </p>
         ) : null}
         {one.others.length > 0 ? <p>{c.sameAs(list(one.others))}</p> : null}
-        {one.settings ? (
+        {isOurs(live) ? (
+          <p className="text-admin-ink-muted">{editCopy.live}</p>
+        ) : one.settings ? (
           <p className="text-admin-ink-muted">{c.copied(day(one.settings.saved_at))}</p>
         ) : null}
+        {live.kind === "failed" ? <p className="text-admin-warning">{editCopy.notRead}</p> : null}
       </div>
       {picks.length > 1 ? (
         <nav aria-label={c.which}>
@@ -131,7 +89,16 @@ function Whose({ shown, car, catalogue, tab }: Props & { tab: CarTab; shown: Sho
           </ul>
         </nav>
       ) : null}
-      {editor && origin ? (
+      {editor && isOurs(live) ? (
+        <Button asChild size="sm" className="min-h-11">
+          <Link
+            href={carsHref({ car: car.id, tab, side: one.market, edit: true })}
+            prefetch={false}
+          >
+            {editCopy.edit}
+          </Link>
+        </Button>
+      ) : editor && origin ? (
         <CurrentAdminLink primary href={currentAdmin.cars(origin, one.brandKey)}>
           {c.edit}
         </CurrentAdminLink>
@@ -140,27 +107,44 @@ function Whose({ shown, car, catalogue, tab }: Props & { tab: CarTab; shown: Sho
   );
 }
 
-function Tab({
-  children,
-  tell,
-  ...props
-}: Props & {
+interface TabProps extends Props {
   tab: CarTab;
   /** This tab's settings in words, for telling two markets apart. */
   tell: (s: SettingsView, shown: Shown) => Record<string, string>;
-  children: (s: SettingsView, shown: Shown) => ReactNode;
-}) {
-  const shown = shownSides(props);
-  const [one, other] = shown;
-  if (!one) return null;
+  /** `films`: the folders that have a film; null when that isn't known. */
+  children: (s: SettingsView, shown: Shown, films: string[] | null) => ReactNode;
+}
+
+const Tab = (props: TabProps) => (
+  <Suspense
+    fallback={
+      <p role="status" className="text-admin-ink-muted text-dense">
+        {editCopy.reading}
+      </p>
+    }
+  >
+    <WholeTab {...props} />
+  </Suspense>
+);
+
+async function WholeTab({ children, tell, ...props }: TabProps) {
+  const [first, ...rest] = shownSides(props);
+  if (!first) return null;
+  // Off with its switch: nothing is asked, and the page is the copy's, as before.
+  const live = await readLiveSettings(first.brandKey ?? "", first.modelKey ?? "");
+  const one: Shown = isOurs(live)
+    ? { ...first, settings: { saved_at: "", document: { ...live.live.sections } } }
+    : first;
+  const [other] = rest;
+  const shown = [one, ...rest];
   const read = (s: Shown) => s.settings && readSettings(s.settings.document);
   const [mine, theirs] = [read(one), other ? read(other) : null];
   const apart = mine && theirs && other ? differences(tell(mine, one), tell(theirs, other)) : [];
   return (
     <>
-      <Whose {...props} shown={shown} />
+      <Whose {...props} shown={shown} live={live} />
       {mine ? (
-        children(mine, one)
+        children(mine, one, live.kind === "ok" ? live.live.choices.films : null)
       ) : (
         <p className="admin-card border-admin-line text-admin-ink-muted text-dense rounded-lg border px-4 py-4">
           {c.empty}
@@ -360,7 +344,7 @@ const TEXTS = [
 export function Interactions(props: Props) {
   return (
     <Tab {...props} tab="interactions" tell={(s) => tellInteractions(props.record, s)}>
-      {(s, one) => (
+      {(s, one, films) => (
         <>
           <Panel title={c.behind} note={c.behindNote}>
             <Facts>
@@ -375,7 +359,7 @@ export function Interactions(props: Props) {
               {c.noInteractions}
             </p>
           ) : (
-            <AllInteractions of={s} shown={one} catalogue={props.catalogue} />
+            <AllInteractions of={s} shown={one} films={films} catalogue={props.catalogue} />
           )}
         </>
       )}
@@ -397,10 +381,12 @@ const ENDS = ["A", "B"];
 function AllInteractions({
   of: { interactions, interactionBase },
   shown: { brandKey = "", modelKey = "" },
+  films,
   catalogue,
 }: {
   of: SettingsView;
   shown: Shown;
+  films: string[] | null;
   catalogue: Catalogue;
 }) {
   const car = {
@@ -424,6 +410,7 @@ function AllInteractions({
           <OneInteraction
             key={i.id}
             of={i}
+            hidden={Boolean(films && i.folder && !films.includes(i.folder))}
             pictures={
               <TurnPictures
                 later={later}
@@ -440,10 +427,20 @@ function AllInteractions({
   );
 }
 
-function OneInteraction({ of: i, pictures }: { of: Interaction; pictures: ReactNode }) {
+function OneInteraction({
+  of: i,
+  hidden,
+  pictures,
+}: {
+  of: Interaction;
+  /** Its film is missing, so the configurator leaves its button out. */
+  hidden: boolean;
+  pictures: ReactNode;
+}) {
   const [a, b] = i.positions;
   return (
     <Panel title={i.label} note={i.visibleRange ? c.showsOn(...i.visibleRange) : undefined}>
+      {hidden ? <p className="text-admin-warning">{editCopy.hidden}</p> : null}
       {pictures}
       <p className="text-admin-ink-muted text-xs">{c.moves}</p>
       <dl className="grid grid-cols-2 content-start gap-x-6 gap-y-3">

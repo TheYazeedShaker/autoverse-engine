@@ -50,6 +50,21 @@ export function brandsOf(ids: readonly string[], map: CarMap, linked: boolean): 
   return [...brands.values()].sort((a, b) => a.name.localeCompare(b.name, "en"));
 }
 
+/** Each of the configurator's ids with a name of its own: two for one brand say which is which. */
+export function brandNames(
+  ids: readonly string[],
+  map: CarMap,
+  linked: boolean,
+): Map<string, string> {
+  const names = ids.map((id) => brandsOf([id], map, linked)[0]!.name);
+  return new Map(
+    ids.map((id, i) => {
+      const name = names[i]!;
+      return [id, names.filter((n) => n === name).length > 1 ? `${name} (${id})` : name];
+    }),
+  );
+}
+
 /** In the market when one of its brands is; a client whose market nobody knows is never left out. */
 export function inMarket(brands: readonly ClientBrand[], market: string | null): boolean {
   if (market === null) return true;

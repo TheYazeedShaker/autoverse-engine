@@ -1,4 +1,4 @@
-/** The Clients page's words (A16, view only). */
+/** The Clients page's words (A16); its forms' are in edit-copy.ts. */
 export const clientsCopy = {
   loading: "Loading the clients…",
   loadingOne: "Loading this client…",

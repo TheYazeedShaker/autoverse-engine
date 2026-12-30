@@ -29,6 +29,7 @@ export const carsCopy = {
     cars: "Cars",
     brands: "Brands",
     links: "Links to hand out",
+    deleted: "Recently deleted",
   },
   unfiltered: "The cars' markets couldn't be read, so this is every market's cars.",
   noneInMarket: (market: string) =>

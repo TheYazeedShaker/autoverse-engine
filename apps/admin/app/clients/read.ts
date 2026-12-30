@@ -22,6 +22,7 @@ export const ClientRows = z.array(
     org_id: z.string(),
     name: z.string(),
     kind,
+    status: relationship,
     brand_ids: z.array(z.string()),
     plan_id: text,
     plan_name: text,

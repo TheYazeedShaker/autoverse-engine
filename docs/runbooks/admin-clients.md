@@ -1,6 +1,6 @@
-# Runbook: the admin's Clients page (A16, view only)
+# Runbook: the admin's Clients page (A16)
 
-Every client with its brands and contract, and one client's record. It changes nothing: until the writes come (A15 part 2), clients are changed in the current admin. Read on each load, never on a timer.
+Every client with its brands and contract, and one client's record. It changes something only for who may change clients, and only with the second flag on ("Changing a client"). Read on each load, never on a timer.
 
 ## The flag
 
@@ -23,13 +23,35 @@ The market chosen in the top bar is followed through the client's brands, as on 
 
 The first three come with `20261230100000_commercial_reads.sql`. Without them the page says clients aren't available yet. Amounts, and notes that mention money, are withheld by the database, not by the page: owner, finance and advisor get them. A trial's tokens are always "for the trial"; with no end date nothing is said about a next time, whether or not the database gives the period a last day.
 
+## Changing a client
+
+`admin_clients_edit`, a flag of its own, off as it ships. Off: no form, nothing more is read, and every change is refused. On: the owner, operations and sales get the forms (`clients`, w); every other role gets the page as it was.
+
+Before it is switched on: `20261231380000_clients_edit.sql` is live, and `admin-mutate` and `client-people` are deployed (`services/client-people/README.md`). Without the migration the page stays view only; without a function its form says that it isn't switched on yet.
+
+| Change                                            | Asked first                                      | Sent to         |
+| ------------------------------------------------- | ------------------------------------------------ | --------------- |
+| Add a client, edit its details, a brand's contact | no                                               | `admin-mutate`  |
+| Archive (no contract running, nobody in N-Gen)    | yes, and the name is typed                       | `admin-mutate`  |
+| Bring back                                        | yes                                              | `admin-mutate`  |
+| Give a brand, change its market                   | the form says what it does in N-Gen              | `admin-mutate`  |
+| Take a brand off                                  | yes, with how many cars N-Gen closes, or doesn't | `admin-mutate`  |
+| Invite a person, send again                       | yes: it sends an email                           | `client-people` |
+| Change a role; remove a person                    | the form; yes                                    | `admin-mutate`  |
+
+Each form keeps what was on the screen when it opened: if somebody else saved meanwhile, the change is refused, also on a second press. Contracts, what is paid for and which cars N-Gen has are changed in the current admin.
+
+Archived clients leave the list and are at `/clients?show=archived`.
+
 ## Log events
 
 | Event                    | Level         | Meaning                                                                                                                                                                 |
 | ------------------------ | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `commercial_read_failed` | error or warn | one read failed: `read` is the function, `reason` the database's code, `shape` or an error name such as `TimeoutError`. Warn: not there yet, refused, or no such client |
+| `clients_action_refused` | warn          | nothing was sent: `reason` is `flag_off`, `invalid` or `no_token`                                                                                                       |
+| `admin_mutate_call`      | info to error | one change; `function` is `client-people` for the two that send an email                                                                                                |
 
-No line carries a client's name, id or amount.
+No line carries a client's name, an address, a note or an amount.
 
 ## Alerts to set
 

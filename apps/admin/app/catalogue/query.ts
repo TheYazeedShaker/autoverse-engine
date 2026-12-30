@@ -1,10 +1,11 @@
-// The Catalogue's address: the cars (`?need=<filter>&q=<search>`), `?view=brands`, `?view=links&brand=…`,
-// `?brand=<slug>` for one brand, `?car=<id>&tab=<tab>&side=<market>` for one car. A value that isn't one of those is
+// The Catalogue's address: the cars (`?need=<filter>&q=<search>`), `?view=brands`, `?view=deleted`, `?view=links&brand=…`,
+// `?brand=<slug>` for one brand, `?car=<id>&tab=<tab>&side=<market>` for one car, with `&edit=1` to change it. A value that isn't one of those is
 // dropped.
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 
-export const VIEWS = ["cars", "brands", "links"] as const;
+/** "deleted" only while admin_recycle_bin is on (bin/on-page.tsx). */
+export const VIEWS = ["cars", "brands", "links", "deleted"] as const;
 export type View = (typeof VIEWS)[number];
 
 export const CAR_TABS = ["overview", "setup", "interactions"] as const;
@@ -29,29 +30,42 @@ export interface CarsQuery {
   tab: CarTab;
   /** Which market's configurator the Setup and Interactions tabs show. */
   side: string | null;
+  /** The Setup or the Interactions tab as a form (edit/). */
+  edit: boolean;
   need: Need | null;
   q: string;
 }
 
 export function parseCarsQuery(params: SearchParams): CarsQuery {
-  const { view, brand, car, tab, side, need, q } = params;
+  const { view, brand, car, tab, side, edit, need, q } = params;
   return {
     view: VIEWS.find((v) => v === view) ?? "cars",
     brand: typeof brand === "string" && SLUG.test(brand) ? brand : null,
     car: typeof car === "string" && UUID.test(car) ? car : null,
     tab: [...CAR_TABS, ...CAR_PARTS].find((t) => t === tab) ?? "overview",
     side: typeof side === "string" && MARKET.test(side) ? side : null,
+    edit: edit === "1" && (tab === "setup" || tab === "interactions"),
     need: NEEDS.find((n) => n === need) ?? null,
     q: typeof q === "string" ? q.slice(0, MAX_SEARCH) : "",
   };
 }
 
-export function carsHref({ view, brand, car, tab, side, need, q }: Partial<CarsQuery>): string {
+export function carsHref({
+  view,
+  brand,
+  car,
+  tab,
+  side,
+  edit,
+  need,
+  q,
+}: Partial<CarsQuery>): string {
   const params = new URLSearchParams();
   if (car) {
     params.set("car", car);
     if (tab && tab !== "overview") params.set("tab", tab);
     if (side) params.set("side", side);
+    if (edit) params.set("edit", "1");
   } else {
     if (view && view !== "cars") params.set("view", view);
     if (brand) params.set("brand", brand);

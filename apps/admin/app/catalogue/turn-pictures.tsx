@@ -10,7 +10,9 @@ import {
 } from "../../lib/car-pictures/queue";
 import type { TurnPictures } from "../../lib/car-pictures/turn";
 import { carsCopy as copy } from "./copy";
+import { editCopy as edit } from "./edit/copy";
 import { useLater, type PicturesPromise } from "./use-later";
+import { useMark } from "./use-mark";
 import { Quiet } from "./view-parts";
 
 // The pictures an interaction's button sits on, as the configurator shows them: the car turning in one
@@ -55,6 +57,7 @@ export function TurnPictures({
   spots,
   name,
   maker,
+  onMove,
 }: {
   later: Promise<TurnPictures>;
   car: Turning;
@@ -63,13 +66,22 @@ export function TurnPictures({
   name: string;
   /** May have a missing one made. */
   maker: boolean;
+  /** Moves a mark, in the form. Without it a mark is only shown. */
+  onMove?: (end: string, x: number, y: number) => void;
 }) {
   const turn = useTurn(later);
   return (
     <ul className="grid gap-3 sm:grid-cols-2">
       {spots.map((spot) => (
         <li key={spot.end} className="flex min-w-0 flex-col gap-1">
-          <OnePicture turn={turn} car={car} spot={spot} name={name} maker={maker} />
+          <OnePicture
+            turn={turn}
+            car={car}
+            spot={spot}
+            name={name}
+            maker={maker}
+            onMove={onMove && ((x, y) => onMove(spot.end, x, y))}
+          />
           <span className="text-xs">
             <strong className="font-semibold">{spot.end}</strong>{" "}
             <span className="text-admin-ink-muted">{c.picture(spot.frame)}</span>
@@ -86,12 +98,14 @@ function OnePicture({
   spot: { end, frame, x, y },
   name,
   maker,
+  onMove,
 }: {
   turn: Later;
   car: Turning;
   spot: Spot;
   name: string;
   maker: boolean;
+  onMove: ((x: number, y: number) => void) | undefined;
 }) {
   const look = turn?.kind === "ok" ? turn.look : null;
   const kept = turn?.kind === "ok" ? turn.urls[frame] : undefined;
@@ -146,14 +160,7 @@ function OnePicture({
             onError={() => setBroken(shown)}
             className="absolute inset-0 size-full object-cover"
           />
-          <span
-            aria-hidden="true"
-            data-spot={end}
-            className="border-admin-ink bg-admin-panel text-admin-ink absolute flex size-7 -translate-1/2 items-center justify-center rounded-full border-2 text-xs font-bold"
-            style={{ left: `${x}%`, top: `${y}%` }}
-          >
-            {end}
-          </span>
+          <Mark end={end} name={name} x={x} y={y} onMove={onMove} />
         </>
       ) : why ? (
         <p className="text-admin-ink-muted px-4 text-center text-xs">{why}</p>
@@ -163,6 +170,45 @@ function OnePicture({
         </p>
       )}
     </div>
+  );
+}
+
+const MARK =
+  "border-admin-ink bg-admin-panel text-admin-ink flex size-7 items-center justify-center rounded-full border-2 text-xs font-bold";
+const PLACED = "absolute flex -translate-1/2 items-center justify-center rounded-full";
+
+/** Where the button is. In the form it can be moved: it looks the same, and takes a finger's width. */
+function Mark({
+  end,
+  name,
+  x,
+  y,
+  onMove,
+}: Pick<Spot, "end" | "x" | "y"> & {
+  name: string;
+  onMove: ((x: number, y: number) => void) | undefined;
+}) {
+  const move = useMark(onMove, x, y);
+  const at = { left: `${x}%`, top: `${y}%` };
+  if (!move)
+    return (
+      <span aria-hidden="true" data-spot={end} className={PLACED} style={at}>
+        <span className={MARK}>{end}</span>
+      </span>
+    );
+  const { held, ...handlers } = move;
+  return (
+    <button
+      type="button"
+      data-spot={end}
+      // Said again as it moves: the name ends with where it is.
+      aria-label={`${edit.mark(end, name)}: ${edit.markAt(x, y)}`}
+      className={`${PLACED} focus-visible:outline-admin-focus size-11 touch-none focus-visible:outline-2 focus-visible:outline-offset-2 ${held ? "cursor-grabbing" : "cursor-grab"}`}
+      style={at}
+      {...handlers}
+    >
+      <span className={MARK}>{end}</span>
+    </button>
   );
 }
 

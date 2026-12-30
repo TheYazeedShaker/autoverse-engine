@@ -53,7 +53,7 @@ const balance = (monthly, used, from, to, packs = 0) => ({
 });
 
 /** One client: what it is, its contract, and the parts of its record that aren't empty. */
-function fixtures() {
+export function clientFixtures() {
   const yearly = contract(1, "growth", "active", {
     billing_cycle: "yearly",
     price: 10777,
@@ -179,9 +179,9 @@ const base = (o) => ({
   created_at: "2026-03-01T10:00:00+00:00",
 });
 
-export function adminClients(role) {
+export function adminClients(role, all = clientFixtures()) {
   const money = seesMoney(role);
-  return fixtures()
+  return [...all]
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((o) => {
       const c = o.live ?? o.past?.[0];
@@ -210,9 +210,9 @@ export function adminClients(role) {
 }
 
 /** One client's record, or null when there is no such client. */
-export function adminClient(role, id) {
+export function adminClient(role, id, all = clientFixtures()) {
   const money = seesMoney(role);
-  const o = fixtures().find((f) => f.id === id);
+  const o = all.find((f) => f.id === id);
   if (!o) return null;
   return {
     today: cairoToday(),
