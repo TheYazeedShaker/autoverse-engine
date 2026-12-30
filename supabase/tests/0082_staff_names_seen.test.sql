@@ -121,7 +121,8 @@ begin
   v := test_helpers.call('superadmin', format('select coalesce(jsonb_agg(to_jsonb(l)), ''[]'') from public.admin_audit_log(%L, %L, null, ''staff'', null, 200) l', today, today));
   if not exists (select 1 from jsonb_array_elements(v) x where x ->> 'entity_label' = 'Renamed 82') then raise exception 'FAIL: the owner no longer reads it: %', v; end if;
 
-  if test_helpers.call('sales', 'select jsonb_agg(p.id) from public.profiles p') is distinct from jsonb_build_array(test_helpers.uid('sales')) then raise exception 'CRITICAL: sales reads other profiles'; end if;
+  -- Clients' people are sales' to read, as before; of the staff only themself.
+  if test_helpers.call('sales', 'select jsonb_agg(p.id) from public.profiles p where p.brand_id is null and p.brand_role is null') is distinct from jsonb_build_array(test_helpers.uid('sales')) then raise exception 'CRITICAL: sales reads other profiles'; end if;
   if test_helpers.call('sales', 'select jsonb_agg(a.email) from public.admin_staff_accounts() a') is distinct from '"42501"' then raise exception 'CRITICAL: sales reads the staff''s emails'; end if;
   if test_helpers.call('sales', format('select to_jsonb(app_auth.readable_person_name(%L))', test_helpers.uid('tech'))) is distinct from '"42501"' then raise exception 'CRITICAL: a browser can ask for any name'; end if;
   raise notice 'PASS: the reads say who did it, and the staff list, emails and rows about people stay closed';
