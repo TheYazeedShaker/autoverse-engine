@@ -2,6 +2,7 @@ import type { CarMarkets } from "../read";
 import { marketName } from "../../../lib/shell/markets";
 import { list } from "../words";
 import { marketsCopy as copy } from "./copy";
+import { NONE } from "./none";
 import type { OnSite } from "./on-site";
 
 // A car's markets as the panel shows them. Pure.
@@ -10,9 +11,6 @@ export interface Choice {
   value: string;
   label: string;
 }
-/** The value of "none" in a list: a configurator's id never is. */
-export const NONE = "none";
-
 export interface MarketLine {
   market: string;
   name: string;

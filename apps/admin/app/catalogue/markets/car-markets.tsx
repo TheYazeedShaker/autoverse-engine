@@ -10,7 +10,8 @@ import { runMarketAction } from "./actions";
 import type { MarketRequest } from "./contract";
 import { marketsCopy as copy, marketsFailure } from "./copy";
 import { Choose, Hint, LINE, Notice, pickMarket, useDialog } from "./parts";
-import { NONE, type CarMarketsView, type MarketLine } from "./view";
+import { NONE } from "./none";
+import type { CarMarketsView, MarketLine } from "./view";
 
 // A car's markets: which configurator serves each, and for a person who may, adding one, changing what
 // serves it and removing it. What keeps a market is said on its line, so nobody has to try.

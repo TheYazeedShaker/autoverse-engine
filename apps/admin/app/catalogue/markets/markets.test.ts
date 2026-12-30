@@ -17,7 +17,8 @@ import { readBrandMarkets, readCarMarkets, type BrandMarkets, type CarMarkets } 
 import { MarketRequest, toMutate } from "./contract";
 import { marketsCopy as copy, marketsFailure } from "./copy";
 import { COUNTRIES } from "./countries";
-import { carMarketsView, NONE } from "./view";
+import { NONE } from "./none";
+import { carMarketsView } from "./view";
 
 const next = vi.hoisted(() => ({ jar: new Map<string, string>(), flag: true }));
 const revalidatePath = vi.hoisted(() => vi.fn());
