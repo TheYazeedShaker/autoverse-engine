@@ -4,6 +4,7 @@ import { TextField } from "@autoverse/ui";
 import { useState, type FormEvent } from "react";
 import { ActionDialog, ActionFooter } from "../../components/action-dialog";
 import { ConfirmAction } from "../../components/confirm-action";
+import { NameLink } from "../../components/name-link";
 import { useAction } from "../../components/use-action";
 import { Choose, Hint, Notice, useDialog } from "../catalogue/markets/parts";
 import { clientsFailure, editCopy } from "./edit-copy";
@@ -16,7 +17,13 @@ import { EMAIL } from "./edit-rules";
 const copy = editCopy.brand;
 const unconfirmed = clientsFailure.unconfirmed;
 type Named = { id: string; name: string };
-export type BrandToEdit = ClientToEdit["brands"][number] & { name: string };
+export type BrandToEdit = ClientToEdit["brands"][number] & {
+  name: string;
+  /** Its page in the Catalogue, for who can open it. */
+  href: string | null;
+  /** Where it is sold and opens, in words. */
+  where: string;
+};
 
 export function AddBrand({ client, free }: { client: Named; free: Named[] }) {
   const dialog = useDialog<null>();
@@ -160,7 +167,7 @@ export function BrandActions({
     onDone: dialog.done,
   };
   return (
-    <div className="border-admin-line border-t px-4 py-1">
+    <div className="px-4 py-1">
       <Notice>{dialog.notice}</Notice>
       <ul aria-label="Change a brand" className="empty:hidden">
         {brands.map((brand) => (
@@ -169,7 +176,10 @@ export function BrandActions({
             className="border-admin-line flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b py-2 last:border-b-0"
           >
             <span className="min-w-0 break-words">
-              <b className="font-semibold">{brand.name}</b>
+              <b className="font-semibold">
+                <NameLink name={brand.name} href={brand.href} />
+              </b>
+              <span className="text-admin-ink-muted block text-xs">{brand.where}</span>
               {brand.contact.contact_name || brand.contact.contact_email ? (
                 <span className="text-admin-ink-muted block text-xs break-words">
                   {[brand.contact.contact_name, brand.contact.contact_email]

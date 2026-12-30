@@ -229,7 +229,7 @@ function Profile({
       <Panel id="client-brands" title="Brands and markets">
         {r.brands.length === 0 ? (
           <Line>This client has no brands yet.</Line>
-        ) : (
+        ) : edit ? null : (
           <Rows
             caption="Brands and markets"
             columns={[
@@ -258,7 +258,20 @@ function Profile({
           <BrandActions
             client={edit.client}
             archived={edit.archived}
-            brands={edit.brands.map((b) => ({ ...b, name: nameOfBrand(b.brand_id) }))}
+            brands={edit.brands
+              .map((b) => {
+                const known = brands.find((k) => k.keys.includes(b.brand_id));
+                return {
+                  ...b,
+                  name: nameOfBrand(b.brand_id),
+                  href: known?.href ?? null,
+                  where: editCopy.brand.where(
+                    known && known.markets.length > 0 ? marketsWords(known.markets) : null,
+                    marketWords(b.market),
+                  ),
+                };
+              })
+              .sort((x, y) => x.name.localeCompare(y.name, "en"))}
           />
         ) : null}
         {edit && !edit.archived ? (

@@ -114,14 +114,14 @@ test("brands: given, another market, a contact, and taken off with what it close
   await expect(dialog(page)).toContainText("It can't be global");
   await dialog(page).getByLabel("Market code").fill("QY");
   await inDialog(page, "Add a brand").click();
-  await expect(brands.getByRole("table")).toContainText("QY");
+  await expect(brands).toContainText("Opens under QY");
   await expect(page.getByText("The brand was added.")).toBeVisible();
 
   await button(page, /^Market: Free Two/).click();
   await expect(dialog(page).getByLabel("Market code")).toHaveValue("qy");
   await dialog(page).getByLabel("Opens under, in N-Gen").selectOption("eg");
   await inDialog(page, "Save").click();
-  await expect(brands.getByRole("table")).toContainText("EG");
+  await expect(brands).toContainText("Opens under EG");
 
   await button(page, /^Contact: Free Two/).click();
   await dialog(page).getByLabel("Contact person").fill("Sam Contact");

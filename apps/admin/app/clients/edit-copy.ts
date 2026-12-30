@@ -86,6 +86,8 @@ export const editCopy = {
     contactDescription: "Only our team sees this, and nothing is sent.",
     person: "Contact person",
     email: "Contact email",
+    where: (sold: string | null, market: string) =>
+      `${sold ? `Sold in ${sold}` : "Where it is sold isn't known"} · Opens under ${market}, in N-Gen`,
     off: "Take off",
     offName: (brand: string) => `Take off: ${brand}`,
     offTitle: (brand: string, client: string) => `Take ${brand} off ${client}?`,
