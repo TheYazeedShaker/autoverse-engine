@@ -137,7 +137,12 @@ export function InvoiceForm({
   const waiting = busy || saved !== null;
 
   return (
-    <form method="post" noValidate onSubmit={submit} className="flex flex-col gap-3">
+    <form
+      method="post"
+      noValidate
+      onSubmit={submit}
+      className="flex flex-col gap-3 [--av-status-error:var(--av-admin-error)]"
+    >
       <div className={PANEL}>
         <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {form.id ? (
