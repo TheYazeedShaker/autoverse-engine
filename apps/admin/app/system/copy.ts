@@ -6,6 +6,12 @@ export const systemCopy = {
   loading: "Checking what is working…",
   viewOnly: "View only. Settings are still changed in the current admin.",
   refresh: "Refresh",
+  tabs: {
+    label: "Parts of System",
+    configurators: "Configurators",
+    alerts: "Alerts",
+    "n-gen": "N-Gen access",
+  },
   figures: {
     down: "Not working now",
     of: (all: number) => `of ${many(all, "configurator", "configurators")}`,

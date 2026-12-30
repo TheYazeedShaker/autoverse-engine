@@ -1,5 +1,6 @@
-import { Button, KpiCard } from "@autoverse/ui";
-import { Suspense } from "react";
+import { Button, KpiCard, Tabs } from "@autoverse/ui";
+import Link from "next/link";
+import { Suspense, type ReactNode } from "react";
 import type { StaffMember } from "../../lib/auth/decide";
 import { requestLogger, serverClient } from "../../lib/auth/server";
 import { requestCars } from "../../lib/cars/car-map";
@@ -14,7 +15,6 @@ import { parseAnalyticsQuery } from "../analytics/query";
 import { readTraffic } from "../analytics/read";
 import { Speed } from "../analytics/speed";
 import { configuratorOrigin } from "../catalogue/configurator";
-import { carsHref } from "../catalogue/query";
 import {
   CurrentAdminLink,
   FigureRow,
@@ -33,18 +33,16 @@ import {
   signInRows,
   wrongNow,
 } from "./model";
-import { CHECK_DAYS, readSystem, type AlertEmails, type Part, type SignInsAnswer } from "./read";
+import { placeHref, systemHref, TABS, type Place, type SystemTab } from "./query";
+import { CHECK_DAYS, readSystem, type AlertEmails, type Answer, type SignInsAnswer } from "./read";
 import type { CheckRow } from "./rows";
 import { AlertsTable, ChecksTable, CountriesTable, RecipientsTable, SignInsTable } from "./tables";
 
-// System (A7b), view only: what is wrong now, how the configurators and the server did, who gets alert
-// emails, and who signs in to N-Gen. Tech and operations first; the owner also sees addresses. Company
+// System (A7b), view only: what is wrong now, and under it a tab for the configurators and the server, one
+// for the alerts and their emails, and one for who signs in to N-Gen. Tech and operations first; the owner also sees addresses. Company
 // wide: no market changes it. Read on each load, never on a timer. A part that can't be read says so.
 
-const HERE = "/system";
-const N_GEN = "n-gen";
-
-export function System({ staff }: { staff: StaffMember }) {
+export function System({ staff, tab }: { staff: StaffMember; tab: SystemTab }) {
   return (
     <Suspense
       fallback={
@@ -53,17 +51,17 @@ export function System({ staff }: { staff: StaffMember }) {
         </p>
       }
     >
-      <Loaded staff={staff} />
+      <Loaded staff={staff} tab={tab} />
     </Suspense>
   );
 }
 
-async function Loaded({ staff }: { staff: StaffMember }) {
+async function Loaded({ staff, tab }: { staff: StaffMember; tab: SystemTab }) {
   const [supabase, log, now] = [await serverClient(), await requestLogger(), new Date()];
   const week = parseAnalyticsQuery({ period: "7d" }, now);
   const [read, traffic, cars, open, { areas }, changes] = await Promise.all([
     readSystem(supabase, log),
-    readTraffic(supabase, staff, week, log),
+    tab === "configurators" ? readTraffic(supabase, staff, week, log) : null,
     requestCars(staff),
     openAreas(staff),
     shellAreas(staff),
@@ -80,31 +78,25 @@ async function Loaded({ staff }: { staff: StaffMember }) {
   const nGen = known(read.nGen)?.data ?? null;
 
   const checks = daily && checkRows(daily, failing, names, dateIn("Africa/Cairo", now), CHECK_DAYS);
-  const gaps = (
-    [
-      [read.open, copy.parts.open],
-      [read.daily, copy.parts.checks],
-      [read.emails, copy.parts.emails],
-      [read.nGen, copy.parts.nGen],
-    ] as const
-  ).flatMap(([part, name]) => (part === "missing" ? [name] : []));
+  const here = systemHref(tab);
   const lines: ListLine[] = wrongNow(failing ?? [], problems ?? [], names, now).map((l) => ({
     key: l.key,
     label: l.label,
     note: l.note,
-    ...(l.car && cars.linked ? { href: carsHref({ car: l.car }) } : {}),
+    href: placeHref(l.place),
   }));
   if (nGen && nGen.questions.length > 0)
     lines.push({
       key: "sign-ins",
       count: nGen.questions.length,
       label: copy.now.signIns(nGen.questions.length),
-      href: `#${N_GEN}`,
+      href: placeHref("sign-ins"),
     });
   if (emails?.paused)
     lines.push({
       key: "paused",
       label: copy.now.paused,
+      href: placeHref("emails"),
       note: emails.until ? copy.figures.until(dayWords(emails.until)) : copy.figures.noEnd,
     });
   const whole = failing !== null && problems !== null && nGen !== null && emails !== null;
@@ -115,14 +107,11 @@ async function Loaded({ staff }: { staff: StaffMember }) {
         <p className="text-admin-ink-muted text-dense me-auto">{copy.viewOnly}</p>
         <Button asChild size="sm" variant="secondary" className="min-h-11">
           {/* A plain link: a full load, so everything is read again. */}
-          <a href={HERE}>{copy.refresh}</a>
+          <a href={here}>{copy.refresh}</a>
         </Button>
       </div>
-      {gaps.map((name) => (
-        <Notice key={name}>{copy.missing(name)}</Notice>
-      ))}
-      {read.failing === null ? <Notice retry={HERE}>{copy.downFailed}</Notice> : null}
-      {read.open === null ? <Notice retry={HERE}>{copy.openFailed}</Notice> : null}
+      {read.failing === null ? <Notice retry={here}>{copy.downFailed}</Notice> : null}
+      <Gap part={read.open} name={copy.parts.open} failed={copy.openFailed} here={here} />
       {cars.map.state === "ok" ? null : <Notice>{copy.namesFailed}</Notice>}
 
       <LineList
@@ -137,49 +126,72 @@ async function Loaded({ staff }: { staff: StaffMember }) {
         emails={emails}
       />
 
-      {checks ? (
+      <Tabs
+        label={copy.tabs.label}
+        tabs={TABS.map((id) => ({ id, label: copy.tabs[id], href: systemHref(id) }))}
+        current={tab}
+        link={Link}
+      />
+      {tab === "configurators" ? (
         <>
-          <ChecksTable rows={checks} linked={cars.linked} days={CHECK_DAYS} />
-          <p className="text-admin-ink-muted text-dense">{copy.checks.note}</p>
+          <Part id="checks">
+            <Gap
+              part={read.daily}
+              name={copy.parts.checks}
+              failed={copy.checks.failed}
+              here={here}
+            />
+            {checks ? (
+              <>
+                <ChecksTable rows={checks} linked={cars.linked} days={CHECK_DAYS} />
+                <p className="text-admin-ink-muted text-dense">{copy.checks.note}</p>
+              </>
+            ) : null}
+          </Part>
+          <Part id="speed">
+            <ChartPanel id="system-speed" title={copy.speed.title} note={copy.speed.note}>
+              {traffic?.state === "ok" ? (
+                <Speed rows={traffic.data} query={week} />
+              ) : traffic?.state === "failed" ? (
+                <FailedLine>{copy.speed.failed}</FailedLine>
+              ) : (
+                <Line>{copy.speed.missing}</Line>
+              )}
+            </ChartPanel>
+          </Part>
         </>
-      ) : read.daily === null ? (
-        <Notice retry={HERE}>{copy.checks.failed}</Notice>
-      ) : null}
-      <ChartPanel id="system-speed" title={copy.speed.title} note={copy.speed.note}>
-        {traffic.state === "ok" ? (
-          <Speed rows={traffic.data} query={week} />
-        ) : traffic.state === "failed" ? (
-          <FailedLine>{copy.speed.failed}</FailedLine>
-        ) : (
-          <Line>{copy.speed.missing}</Line>
-        )}
-      </ChartPanel>
-
-      {alerts ? (
-        <AlertsTable rows={alertRows(alerts, now)} />
+      ) : tab === "alerts" ? (
+        <>
+          {alerts ? (
+            <AlertsTable rows={alertRows(alerts, now)} />
+          ) : (
+            <Notice retry={here}>{copy.alerts.failed}</Notice>
+          )}
+          <Part id="emails">
+            <Gap
+              part={read.emails}
+              name={copy.parts.emails}
+              failed={copy.emails.failed}
+              here={here}
+            />
+            {emails ? <Emails emails={emails} change={current("/admin/settings")} /> : null}
+          </Part>
+        </>
       ) : (
-        <Notice retry={HERE}>{copy.alerts.failed}</Notice>
+        <Part id="sign-ins">
+          <Gap part={read.nGen} name={copy.parts.nGen} failed={copy.nGen.failed} here={here} />
+          {nGen ? (
+            <NGen
+              answer={nGen}
+              clients={open.has("clients")}
+              change={current("/admin/studio-access")}
+              now={now}
+            />
+          ) : known(read.nGen) ? (
+            <Notice>{copy.nGen.notHere}</Notice>
+          ) : null}
+        </Part>
       )}
-      {emails ? (
-        <Emails emails={emails} change={current("/admin/settings")} />
-      ) : read.emails === null ? (
-        <Notice retry={HERE}>{copy.emails.failed}</Notice>
-      ) : null}
-
-      <section id={N_GEN} aria-label="N-Gen" className="flex scroll-mt-20 flex-col gap-4">
-        {nGen ? (
-          <NGen
-            answer={nGen}
-            clients={open.has("clients")}
-            change={current("/admin/studio-access")}
-            now={now}
-          />
-        ) : read.nGen === null ? (
-          <Notice retry={HERE}>{copy.nGen.failed}</Notice>
-        ) : read.nGen === "missing" ? null : (
-          <Notice>{copy.nGen.notHere}</Notice>
-        )}
-      </section>
 
       <Elsewhere
         links={[
@@ -196,7 +208,30 @@ async function Loaded({ staff }: { staff: StaffMember }) {
   );
 }
 
-const known = <T,>(part: Part<T>): T | null => (part === "missing" ? null : part);
+/** A part of a tab that a line of "Wrong now" can lead to. */
+const Part = ({ id, children }: { id: Place; children: ReactNode }) => (
+  <div id={id} className="flex scroll-mt-20 flex-col gap-4">
+    {children}
+  </div>
+);
+
+/** What is said in place of a part that couldn't be read, or that the database can't give yet. */
+function Gap({
+  part,
+  name,
+  failed,
+  here,
+}: {
+  part: unknown;
+  name: string;
+  failed: string;
+  here: string;
+}) {
+  if (part === null) return <Notice retry={here}>{failed}</Notice>;
+  return part === "missing" ? <Notice>{copy.missing(name)}</Notice> : null;
+}
+
+const known = <T,>(part: Answer<T>): T | null => (part === "missing" ? null : part);
 
 function Figures({
   down,

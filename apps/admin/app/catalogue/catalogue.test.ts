@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import { answerBrochures, OPEN_LIST } from "../../e2e/fake-stack/brochures.mjs";
 import { answerCatalogue, CARS_ELSEWHERE } from "../../e2e/fake-stack/catalogue.mjs";
 import type { StaffArea } from "../../lib/auth/roles";
+import type { BrochureRow } from "../../lib/brochures/read";
+import { brochuresOf } from "./brochures";
 import { configuratorOrigin, configuratorUrl, currentAdmin, websiteCode } from "./configurator";
 import { groupByBrand, healthOf, type Sort } from "./groups";
 import {
@@ -16,7 +19,6 @@ import { carsHref, parseCarsQuery } from "./query";
 import {
   CarAnswer,
   CarsAnswer,
-  readBrochures,
   readCar,
   readCars,
   readSides,
@@ -25,6 +27,8 @@ import {
 } from "./read";
 import { differences, isShown, readSettings } from "./settings";
 import { idWords, money, pricesFrom, priceWords, sourced, statWords } from "./words";
+
+vi.mock("server-only", () => ({}));
 
 const VELA = "ca400000-0000-4000-8000-000000000002";
 
@@ -218,6 +222,33 @@ describe("the market in the top bar", () => {
     expect(goTo([one({})], new Set(["analytics"]), "car")[0]?.href).toBe(`/analytics?car=${VELA}`);
   });
 
+  it("a car's brochures are the Brochures page's, and an unasked site is never a no", () => {
+    const { body } = answerBrochures("normal", {}, true);
+    const rows = body as BrochureRow[];
+    const of = (name: string, open: Parameters<typeof brochuresOf>[2], market: string | null) =>
+      brochuresOf(
+        cars.find((c) => c.name_en === name),
+        rows,
+        open,
+        links,
+        market,
+      );
+    expect(of("Vela 3", OPEN_LIST.brochures, null)).toEqual([
+      { marketName: "QY", state: "work", newVersion: false, sure: true },
+      { marketName: "QX", state: "published", newVersion: false, sure: true },
+    ]);
+    expect(of("Vela 3", OPEN_LIST.brochures, "QY").map((b) => b.marketName)).toEqual(["QY"]);
+    // The site draws it from its own files, and a new version is started.
+    expect(of("K 9", OPEN_LIST.brochures, "QX")).toEqual([
+      { marketName: "QX", state: "published", newVersion: true, sure: true },
+    ]);
+    for (const open of ["not_connected", null] as const)
+      expect(of("Orin Hybrid", open, null)).toEqual([
+        { marketName: null, state: "none", newVersion: false, sure: false },
+      ]);
+    expect(brochuresOf(undefined, rows, [], links, null)).toEqual([]);
+  });
+
   it("one car says what the list says, in its own markets only", () => {
     const record = CarAnswer.parse(
       answerCatalogue("normal", "admin_catalogue_car", { p_model_id: VELA }, "ops").body,
@@ -356,16 +387,15 @@ describe("the reads", () => {
   it("a read the database doesn't have yet is missing, never an empty answer", async () => {
     const gone = client({ data: null, error: { code: "PGRST202" } });
     expect(await readSides(gone, VELA, vi.fn())).toEqual({ kind: "missing" });
-    expect(await readBrochures(gone, VELA, vi.fn())).toEqual({ kind: "missing" });
-    for (const [name, read] of [
-      ["admin_catalogue_sides", readSides],
-      ["admin_brochures", readBrochures],
-    ] as const) {
-      const { body } = answerCatalogue("normal", name, { p_model_id: VELA }, "ops");
-      expect(await read(client({ data: body, error: null }), VELA, vi.fn())).toMatchObject({
-        kind: "ok",
-      });
-    }
+    const { body } = answerCatalogue(
+      "normal",
+      "admin_catalogue_sides",
+      { p_model_id: VELA },
+      "ops",
+    );
+    expect(await readSides(client({ data: body, error: null }), VELA, vi.fn())).toMatchObject({
+      kind: "ok",
+    });
   });
 
   it("refuses an answer of another shape", async () => {

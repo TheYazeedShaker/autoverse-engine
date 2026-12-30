@@ -21,7 +21,7 @@ export const overviewCopy = {
   },
   soldIn: (market: string) => `Only what is in ${market}, and what has no known market.`,
   everyMarket: {
-    role: "Cars and clients of every market are counted: your role can't open the Catalogue, which says where each car is sold.",
+    role: "Cars and clients of every market are counted: where each car is sold isn't shown to your role yet.",
     failed:
       "Cars and clients of every market are counted: where each car is sold couldn't be read. Refresh to try again.",
   },

@@ -3,6 +3,7 @@ import { answerSystem } from "../../e2e/fake-stack/system.mjs";
 import type { CarMap } from "../../lib/cars/car-map";
 import { checkRows, clientRows, namesFrom, questionLines, signInRows, wrongNow } from "./model";
 import { readSystem, type DailyRow, type OpenRow, type SignInsAnswer } from "./read";
+import { parseTab, placeHref } from "./query";
 import { when } from "./words";
 
 const NOW = new Date("2026-12-30T12:00:00Z");
@@ -17,6 +18,7 @@ const side = (brandKey: string, market: string, id = "id-2") => ({
 });
 const map: CarMap = {
   state: "ok",
+  opens: true,
   cars: [{ id: "id-2", name: "Vela 3", brand: { slug: "lumora", name: "Lumora" } }],
   sides: [side("lumora", "QX"), side("lumora-qy", "QY")],
 };
@@ -45,10 +47,10 @@ describe("what is wrong now", () => {
       names,
       NOW,
     );
-    expect(lines.map((l) => [l.label, l.note, l.car])).toEqual([
-      ["Lumora Vela 3, QY isn't working", "since 29 Dec, 10:00", "id-2"],
-      ["The configurator server is failing or slow", "since 29 Dec, 10:00", null],
-      ["Lumora Vela 3, QX has gone quiet", "since 29 Dec, 10:00", "id-2"],
+    expect(lines.map((l) => [l.label, l.note, l.place])).toEqual([
+      ["Lumora Vela 3, QY isn't working", "since 29 Dec, 10:00", "checks"],
+      ["The configurator server is failing or slow", "since 29 Dec, 10:00", "speed"],
+      ["Lumora Vela 3, QX has gone quiet", "since 29 Dec, 10:00", "checks"],
     ]);
   });
 
@@ -57,7 +59,7 @@ describe("what is wrong now", () => {
     expect(line).toMatchObject({
       label: "ABC Atto 08 isn't working",
       note: "its newest check failed, today 13:55",
-      car: null,
+      place: "checks",
     });
   });
 });
@@ -95,6 +97,31 @@ describe("the checks", () => {
     ]);
     expect(rows(null).map((r) => r.state)).toEqual([null, null]);
   });
+});
+
+it("puts every car with a failed check before one without, and one down before both", () => {
+  const car = (model_id: string, ok: number) => ({
+    brand_id: "b",
+    model_id,
+    days: [{ day: "2026-12-30", checks: 10_000, ok }],
+  });
+  const rows = checkRows(
+    [car("a-fine", 10_000), car("one-miss", 9_999), car("many", 5_000), car("down", 9_998)],
+    [{ brand_id: "b", model_id: "down", since: "2026-12-30T11:55:00Z" }],
+    namesFrom({ state: "failed" }),
+    "2026-12-30",
+    14,
+  );
+  expect(rows.map((r) => r.key)).toEqual(["b/down", "b/many", "b/one-miss", "b/a-fine"]);
+});
+
+it("each line leads to its tab, and the tab in the address is one of the three", () => {
+  expect(placeHref("checks")).toBe("/system#checks");
+  expect(placeHref("sign-ins")).toBe("/system?tab=n-gen#sign-ins");
+  expect(parseTab({ tab: "alerts" })).toBe("alerts");
+  expect([parseTab({}), parseTab({ tab: ["alerts"] }), parseTab({ tab: "x" })]).toEqual(
+    Array(3).fill("configurators"),
+  );
 });
 
 describe("N-Gen's sign-ins", () => {

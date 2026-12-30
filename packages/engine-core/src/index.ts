@@ -85,6 +85,10 @@ export type {
   LegacyLeadRow,
   LegacySource,
   LegacySystem,
+  NgenAnalytics,
+  NgenClient,
+  NgenFailure,
+  NgenGroup,
   PeriodTotalsRow,
   UptimeRow,
   WeekdayHourOpensRow,
@@ -94,6 +98,7 @@ export {
   LEADS_MAX_OFFSET,
   LEGACY_LEADS_MAX_LIMIT,
   LEGACY_LEADS_MAX_OFFSET,
+  NGEN_MAX_DAYS,
   READ_RPC_AREA,
   READ_RPC_MAX_DAYS,
 } from "./database.read-rpcs.types";

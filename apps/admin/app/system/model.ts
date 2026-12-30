@@ -4,6 +4,7 @@ import { marketName } from "../../lib/shell/markets";
 import { countryName, nameOf, shiftDays } from "./words";
 import { systemCopy as copy } from "./copy";
 import type { CheckRow, CheckState, ClientRow, SignInRow } from "./rows";
+import type { Place } from "./query";
 import type { AlertRow, DailyRow, FailingRow, OpenRow, SignInsAnswer } from "./read";
 import { when } from "./words";
 
@@ -49,8 +50,8 @@ export interface NowLine {
   key: string;
   label: string;
   note: string;
-  /** The Catalogue's car. */
-  car: string | null;
+  /** Where the page says more. */
+  place: Place;
 }
 
 /** What is wrong now: what doesn't work, then the server, then what looks unusual. */
@@ -62,42 +63,37 @@ export function wrongNow(
 ): NowLine[] {
   const c = copy.now;
   const nameOfCar = (r: { brand_id: string | null; model_id: string | null }) => {
-    if (r.brand_id === null || r.model_id === null) return { id: null, words: c.aCar };
-    const { id, name, under } = names.of(r.brand_id, r.model_id);
+    if (r.brand_id === null || r.model_id === null) return c.aCar;
+    const { name, under } = names.of(r.brand_id, r.model_id);
     const [brand, market] = under.split(" · ");
-    return { id, words: [`${brand} ${name}`, market].filter(Boolean).join(", ") };
+    return [`${brand} ${name}`, market].filter(Boolean).join(", ");
   };
   const same = (r: OpenRow, f: FailingRow) =>
     r.kind === "pictures" && r.brand_id === f.brand_id && r.model_id === f.model_id;
-  const down = failing.map((f) => {
-    const car = nameOfCar(f);
+  const down = failing.map((f): NowLine => {
     // The open problem knows when it began; a streak of one only knows its newest check.
     const began = open.find((r) => same(r, f));
     return {
       key: `down ${f.brand_id}/${f.model_id}`,
-      label: c.down(car.words),
+      label: c.down(nameOfCar(f)),
       note: began ? c.downSince(when(began.at, now)) : c.downLast(when(f.since, now)),
-      car: car.id,
+      place: "checks",
     };
   });
   const rest = open
     .filter((r) => !failing.some((f) => same(r, f)))
-    .map((r, i) => {
-      const car = nameOfCar(r);
-      return {
-        key: `${r.kind} ${i}`,
-        label: c.kinds[r.kind](car.words),
-        note: c.since(when(r.at, now)),
-        car: car.id,
-        server: r.kind === "problems",
-      };
-    })
-    .sort((a, b) => Number(b.server) - Number(a.server))
-    .map(({ key, label, note, car }) => ({ key, label, note, car }));
+    .map((r, i): NowLine => ({
+      key: `${r.kind} ${i}`,
+      label: c.kinds[r.kind](nameOfCar(r)),
+      note: c.since(when(r.at, now)),
+      place: r.kind === "problems" ? "speed" : "checks",
+    }))
+    .sort((a, b) => Number(b.place === "speed") - Number(a.place === "speed"));
   return [...down, ...rest];
 }
 
-/** The last `days` Cairo days, oldest first, for each configurator: the worst first. */
+/** The last `days` Cairo days, oldest first, for each configurator: what is down first, then what
+ * failed a check (the most first), then the rest. */
 export function checkRows(
   daily: readonly DailyRow[],
   failing: readonly FailingRow[] | null,

@@ -112,12 +112,18 @@ const refusal = (status, code) => ({
   body: { code, message: "refused", details: null, hint: null },
 });
 
+/** As many configurators as the live project has: two with failed checks, in the middle of the list. */
+const MANY = Array.from({ length: 39 }, (_, i) =>
+  daily("fleet", `unit-${i + 1}`, 14, i === 20 ? { 2: 9 } : i === 30 ? { 5: 90 } : {}),
+);
+
 /** `may`: { emails, names }, whether the role reads staff and clients; null when it can't read System. */
 export function answerSystem(mode, name, args, may) {
   if (mode === "missing") return refusal(404, "PGRST202");
   if (!may) return refusal(403, "42501");
   if (mode === "down") return refusal(500, "XX000");
   if (mode === "empty") return { status: 200, body: EMPTY[name] };
+  if (mode === "many" && name === "admin_ops_uptime_daily") return { status: 200, body: MANY };
   const hidden = Object.keys(HIDDEN).flatMap((k) => (may[k] ? [] : HIDDEN[k]));
   const body = JSON.stringify(ANSWERS[name](args, may), (key, value) =>
     hidden.includes(key) ? null : value,

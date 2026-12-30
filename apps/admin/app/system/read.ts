@@ -96,7 +96,7 @@ export type SignInsAnswer = NonNullable<z.output<typeof SignIns>>;
 export const CHECK_DAYS = 14;
 const SIGN_IN_DAYS = 7;
 
-export type Part<T> = T | "missing" | null;
+export type Answer<T> = T | "missing" | null;
 
 const deadline = () => AbortSignal.timeout(AUTH_TIMEOUT_MS);
 
@@ -105,7 +105,7 @@ export async function readSystem(supabase: SupabaseClient, log: Logger) {
     source: string,
     schema: z.ZodType<T>,
     read: Parameters<typeof rowsOf<T, "missing">>[3],
-  ): Promise<Part<T>> => rowsOf(source, schema, log, read, "missing", "system");
+  ): Promise<Answer<T>> => rowsOf(source, schema, log, read, "missing", "system");
   const [failing, open, daily, alerts, emails, nGen] = await Promise.all([
     rows<FailingRow[]>(
       "failing",

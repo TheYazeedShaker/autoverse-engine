@@ -1,12 +1,30 @@
 "use client";
 
 import { DenseTable, type DenseColumn } from "@autoverse/ui";
+import { useSyncExternalStore } from "react";
 import { NameLink } from "../../components/name-link";
 import { CarName } from "../../lib/live/car-link";
 import { num } from "../../lib/live/words";
 import { Badge } from "../leads/badge";
 import { systemCopy } from "./copy";
 import type { AlertLine, CheckRow, CheckState, ClientRow, RecipientRow, SignInRow } from "./rows";
+
+/** The width at which DenseTable turns its rows into cards. */
+const PHONE = "not all and (min-width: 48rem)";
+function watchWidth(changed: () => void) {
+  const query = window.matchMedia(PHONE);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+}
+/** Ten rows a page, and five where a row is a card. */
+function usePageSize(): number {
+  const phone = useSyncExternalStore(
+    watchWidth,
+    () => window.matchMedia(PHONE).matches,
+    () => false,
+  );
+  return phone ? 5 : 10;
+}
 
 const STATE = { failing: "warning", working: "success", unchecked: "neutral" } as const;
 const State = ({ state }: { state: CheckState | null }) =>
@@ -47,6 +65,7 @@ export function ChecksTable({
   linked: boolean;
   days: number;
 }) {
+  const pageSize = usePageSize();
   const copy = systemCopy.checks;
   const columns: DenseColumn<CheckRow>[] = [
     {
@@ -78,7 +97,7 @@ export function ChecksTable({
       rows={rows}
       columns={columns}
       rowKey={(r) => r.key}
-      pageSize={10}
+      pageSize={pageSize}
       empty={copy.empty}
       search={{ label: copy.search, noMatches: copy.noMatches }}
     />
@@ -88,6 +107,7 @@ export function ChecksTable({
 const LEVEL = { bad: "warning", warning: "warning", info: "info" } as const;
 
 export function AlertsTable({ rows }: { rows: AlertLine[] }) {
+  const pageSize = usePageSize();
   const copy = systemCopy.alerts;
   const columns: DenseColumn<AlertLine>[] = [
     {
@@ -116,7 +136,7 @@ export function AlertsTable({ rows }: { rows: AlertLine[] }) {
       rows={rows}
       columns={columns}
       rowKey={(r) => String(r.id)}
-      pageSize={5}
+      pageSize={pageSize}
       empty={copy.empty}
     />
   );
@@ -162,6 +182,7 @@ const SIGN_IN = {
 } as const;
 
 export function SignInsTable({ rows }: { rows: SignInRow[] }) {
+  const pageSize = usePageSize();
   const copy = systemCopy.nGen;
   const words = {
     ...copy.kinds,
@@ -195,7 +216,7 @@ export function SignInsTable({ rows }: { rows: SignInRow[] }) {
       rows={rows}
       columns={columns}
       rowKey={(r) => r.key}
-      pageSize={10}
+      pageSize={pageSize}
       empty={copy.empty}
       search={{ label: copy.search, noMatches: copy.noMatches }}
     />

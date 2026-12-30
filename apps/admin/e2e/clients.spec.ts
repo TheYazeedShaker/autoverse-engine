@@ -161,6 +161,19 @@ test("finance, who can't read the Catalogue, gets every client, the reason, and 
   expect((await requestLog()).some((r) => r.path.includes("admin_catalogue"))).toBe(false);
 });
 
+test("finance follows the market once its own read is there, still with no way in", async ({
+  page,
+}) => {
+  await control("cars", { enabled: true, mode: "figures" });
+  await control("analytics", { cars: "normal" });
+  await signInFully(page, FINANCE, "/clients");
+  await choose(page, "QY");
+  await expect(page.getByText(/^Clients in QY/)).toBeVisible();
+  await expect(page.getByText("Your role can't read which market a brand is in")).toHaveCount(0);
+  await expect(page.getByRole("main").locator('a[href^="/catalogue"]')).toHaveCount(0);
+  expect((await requestLog()).some((r) => r.path.includes("admin_catalogue"))).toBe(false);
+});
+
 test("a trial with no end date has tokens for the trial, whatever last day the database gives", async ({
   page,
 }) => {

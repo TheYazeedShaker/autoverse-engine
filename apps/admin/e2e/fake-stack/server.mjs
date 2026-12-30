@@ -35,7 +35,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FIXTURE_BRAND_MARKETS, fixtureAccounts, SECTION_READS } from "./fixtures.mjs";
-import { ANALYTICS_READS, LATE_READS } from "./analytics.mjs";
+import { ANALYTICS_READS, CAR_READS, LATE_READS } from "./analytics.mjs";
 import { answerLive } from "./live-facts.mjs";
 import { answerCatalogue, CARS_ELSEWHERE, CATALOGUE_READS, CLIENT_OF_CARS } from "./catalogue.mjs";
 import { adminClient, adminClients } from "./clients.mjs";
@@ -87,12 +87,13 @@ export function createFakeStack() {
     brochuresOn: false, // admin_brochures, off as on the live project
     brochures: "normal", // what admin_brochures answers: normal, empty, down, missing or slow
     systemOn: false, // admin_system (A7b), off as on the live project
-    system: "normal", // what its own four reads answer: normal, empty, down, missing or slow
+    system: "normal", // what its own four reads answer: normal, empty, down, missing, slow or many
     pageVisitsOn: false, // admin_page_visits, its second tab's own flag, off as on the live project
     pageVisits: "normal", // what PostHog's query API answers: normal, empty or down
     clientsOn: false, // admin_clients (A16), off by default as on the live project
     clients: "normal", // what its reads answer: normal, empty, down, slow, missing or plans-down
     lateReads: "missing", // names, requests and speed: missing (a database without them), normal or down
+    carReads: "missing", // each car's market and days: missing, normal or down
     analytics: "normal", // what its reads answer: normal, empty, down, slow or hours-down
     sections: "normal", // the same for its two lists; "missing": the database has no such function
     plansOn: false, // admin_plans (A20), off by default as on the live project
@@ -142,6 +143,7 @@ export function createFakeStack() {
     state.protectionOn = false;
     state.live = "normal";
     state.lateReads = "missing";
+    state.carReads = "missing";
     state.brochuresOn = false;
     state.brochures = "normal";
     state.systemOn = false;
@@ -477,6 +479,7 @@ export function createFakeStack() {
         if ("enabled" in b) state.analyticsOn = Boolean(b.enabled);
         if ("mode" in b) state.analytics = b.mode;
         if ("late" in b) state.lateReads = b.late;
+        if ("cars" in b) state.carReads = b.cars;
         return send(res, 200, { analyticsOn: state.analyticsOn, mode: state.analytics });
       }
       if (p === "/__control/system") {
@@ -958,8 +961,8 @@ export function createFakeStack() {
       const answer = newLeads.rpc(p.slice(13), claims, await body(req));
       return send(res, answer.status, answer.body);
     }
-    // The Brochures page's read (A26), while that page is on.
-    if (state.brochuresOn && p === "/rest/v1/rpc/admin_brochures" && m === "POST") {
+    // The brochures' read (A26): the Brochures page's and a car's.
+    if (p === "/rest/v1/rpc/admin_brochures" && m === "POST") {
       const role = claims && staffRole(claims);
       const allowed =
         grants[roleOf(claims)].canExecute("public.admin_brochures") &&
@@ -983,10 +986,9 @@ export function createFakeStack() {
     const catalogueRead = CATALOGUE_READS.find((n) => p === `/rest/v1/rpc/${n}`);
     if (catalogueRead && m === "POST") {
       const role = claims && staffRole(claims);
-      const area = catalogueRead === "admin_brochures" ? "brochures" : "catalogue";
       const allowed =
         grants[roleOf(claims)].canExecute(`public.${catalogueRead}`) &&
-        mayAccess(matrix, role, area, "r");
+        mayAccess(matrix, role, "catalogue", "r");
       if (state.cars === "slow") await new Promise((done) => setTimeout(done, 1500));
       const args = await body(req);
       const answer = answerCatalogue(state.cars, catalogueRead, args, allowed ? role : null);
@@ -1023,17 +1025,19 @@ export function createFakeStack() {
       const args = await body(req);
       const isAnalytics = Object.hasOwn(ANALYTICS_READS, name);
       const mode =
-        LATE_READS.includes(name) && state.lateReads !== "normal"
-          ? state.lateReads
-          : isAnalytics
-            ? state.analytics === "hours-down"
-              ? name.endsWith("weekday_hour_opens")
-                ? "down"
-                : "normal"
-              : state.analytics
-            : isList
-              ? state.sections
-              : "normal";
+        CAR_READS.includes(name) && state.carReads !== "normal"
+          ? state.carReads
+          : LATE_READS.includes(name) && state.lateReads !== "normal"
+            ? state.lateReads
+            : isAnalytics
+              ? state.analytics === "hours-down"
+                ? name.endsWith("weekday_hour_opens")
+                  ? "down"
+                  : "normal"
+                : state.analytics
+              : isList
+                ? state.sections
+                : "normal";
       if (mode === "missing")
         return send(res, 404, {
           code: "PGRST202",

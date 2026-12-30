@@ -24,6 +24,7 @@ import {
 } from "./figures";
 import { analyticsHref, parseAnalyticsQuery, shiftDay } from "./query";
 import {
+  readCarDays,
   readCarNames,
   readHours,
   readLeadCounts,
@@ -406,6 +407,25 @@ describe("the reads", () => {
     const viewer = await late("read_only");
     expect(viewer.traffic).toEqual({ state: "hidden" });
     expect(viewer.names).toHaveLength(3);
+  });
+
+  it("give one car's days, both periods, that add up to its own figures", async () => {
+    const { supabase, log } = await as("finance");
+    const query = custom(shiftDay(today(), -7), shiftDay(today(), -1));
+    const one = [{ brand: "fxa", model: "alpha-01" }];
+    expect(await readCarDays(supabase, query, one, log)).toBe("missing");
+    expect(await readCarDays(supabase, query, [], log)).toEqual([]);
+    await session.control(url, "analytics", { cars: "normal" });
+    const days = await readCarDays(supabase, query, one, log);
+    if (!days || days === "missing") throw new Error("no days");
+    expect(new Set(days.map((d) => d.model_id))).toEqual(new Set(["alpha-01"]));
+    expect(days).toHaveLength(14);
+    const visits = await readVisits(supabase, query, log);
+    const mine = (visits?.now ?? []).filter((r) => r.model_id === "alpha-01");
+    const used = days.filter((d) => d.day >= query.from).reduce((n, d) => n + d.used, 0);
+    expect(used).toBe(totalsOf(mine).used);
+    await session.control(url, "analytics", { cars: "down" });
+    expect(await readCarDays(supabase, query, one, log)).toBeNull();
   });
 
   it("say which of the three failed", async () => {

@@ -165,6 +165,7 @@ describe("a client's brands", () => {
   });
   const map = {
     state: "ok" as const,
+    opens: true,
     cars: [],
     sides: [side("fxa", "QX", "fxa"), side("fxa-y", "QY", "fxa"), side("solo", null, "solo")],
   };
