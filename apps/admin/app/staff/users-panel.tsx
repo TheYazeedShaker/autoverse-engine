@@ -6,6 +6,8 @@ import { MoreHorizontal, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ROLE_LABELS, STAFF_AREAS } from "../../lib/auth/roles";
 import { initials } from "../../lib/shell/initials";
+import { profileCopy } from "../profile/copy";
+import { ChangeName } from "./change-name";
 import { ChangeRole } from "./change-role";
 import { ConfirmAction } from "./confirm-action";
 import type { RoleAreas, StaffAction, StaffUser } from "./contract";
@@ -15,8 +17,9 @@ import { InviteUser } from "./invite-user";
 import type { StaffList } from "./read-users";
 
 type PersonAction = Exclude<StaffAction, "invite">;
+type Offered = PersonAction | "change_name";
 type Open = { opener: HTMLElement | null } & (
-  { kind: "invite" } | { kind: "person"; action: PersonAction; user: StaffUser }
+  { kind: "invite" } | { kind: "person"; action: Offered; user: StaffUser }
 );
 
 // The staff list and its actions, as the approved design's "Users" panel. What a person may do is
@@ -28,6 +31,7 @@ export function UsersPanel({
   areas,
   canManage,
   ready,
+  canName = false,
 }: {
   users: readonly StaffUser[];
   /** Whether the sign-in accounts came too; "missing": the database can't change a role either. */
@@ -38,6 +42,8 @@ export function UsersPanel({
   canManage: boolean;
   /** staff-admin is deployed and has its settings. */
   ready: boolean;
+  /** May set somebody's name: who may change Staff. */
+  canName?: boolean;
 }) {
   const [open, setOpen] = useState<Open | null>(null);
   const [notice, setNotice] = useState("");
@@ -92,11 +98,14 @@ export function UsersPanel({
           </div>
         }
         rowActions={
-          offered
+          offered || canName
             ? (user) =>
-                user.you ? null : (
+                // An owner's name is an owner's to change, as the database has it.
+                user.you || (user.role === "superadmin" && !canManage) ? null : (
                   <PersonActions
                     user={user}
+                    canName={canName}
+                    canManage={offered}
                     canChangeRole={accounts !== "missing"}
                     onChoose={(action, opener) => begin({ kind: "person", action, user, opener })}
                   />
@@ -129,7 +138,10 @@ export function UsersPanel({
           onDone={done}
         />
       ) : null}
-      {open?.kind === "person" && open.action !== "change_role" ? (
+      {open?.kind === "person" && open.action === "change_name" ? (
+        <ChangeName user={open.user} opener={open.opener} onClose={close} onDone={done} />
+      ) : null}
+      {open?.kind === "person" && open.action !== "change_role" && open.action !== "change_name" ? (
         <ConfirmAction
           user={open.user}
           action={open.action}
@@ -252,23 +264,28 @@ const LAST_ACTIVE: DenseColumn<StaffUser> = {
 
 function PersonActions({
   user,
+  canName,
+  canManage,
   canChangeRole,
   onChoose,
 }: {
   user: StaffUser;
+  canName: boolean;
+  canManage: boolean;
   canChangeRole: boolean;
-  onChoose: (action: PersonAction, opener: HTMLElement | null) => void;
+  onChoose: (action: Offered, opener: HTMLElement | null) => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   // Someone switched off is switched on first: the other two would do nothing useful for them.
   // An invite is sent again only to someone who hasn't signed in, and only someone who has can have a
   // two-step sign-in to reset. When nobody knows which, both are offered and the server decides.
   const pending = user.account?.pending;
-  const actions: PersonAction[] = [
-    ...(canChangeRole ? (["change_role"] as const) : []),
-    ...(user.active && pending !== false ? (["resend"] as const) : []),
-    ...(user.active && pending !== true ? (["reset_totp"] as const) : []),
-    user.active ? "switch_off" : "switch_on",
+  const actions: Offered[] = [
+    ...(canName ? (["change_name"] as const) : []),
+    ...(canManage && canChangeRole ? (["change_role"] as const) : []),
+    ...(canManage && user.active && pending !== false ? (["resend"] as const) : []),
+    ...(canManage && user.active && pending !== true ? (["reset_totp"] as const) : []),
+    ...(canManage ? ([user.active ? "switch_off" : "switch_on"] as const) : []),
   ];
   return (
     <Menu.Root modal={false}>
@@ -291,7 +308,11 @@ function PersonActions({
               onSelect={() => onChoose(action, trigger.current)}
               className="text-dense data-[highlighted]:bg-admin-well flex min-h-11 cursor-pointer items-center rounded-sm px-3 outline-none select-none"
             >
-              {action === "change_role" ? changeRoleCopy.label : actionCopy[action].label}
+              {action === "change_name"
+                ? profileCopy.other.action
+                : action === "change_role"
+                  ? changeRoleCopy.label
+                  : actionCopy[action].label}
             </Menu.Item>
           ))}
         </Menu.Content>

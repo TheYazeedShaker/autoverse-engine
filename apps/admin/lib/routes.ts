@@ -38,6 +38,8 @@ export const STAFF_ROUTES = {
   staff: { path: "/staff", area: "staff", access: "r" },
   access: { path: "/access", area: "access", access: "r" },
   setPassword: { path: "/set-password", area: null, access: "r" },
+  /** About the person themself. */
+  profile: { path: "/profile", area: null, access: "r" },
 } as const satisfies Record<string, StaffRoute>;
 
 /** The staff page at a path; for one that isn't listed, only what every page asks: active staff at aal2. */
