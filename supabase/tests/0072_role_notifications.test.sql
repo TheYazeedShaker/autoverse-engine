@@ -144,11 +144,11 @@ begin
   raise notice 'PASS: a role that no longer reads an area is given nothing of it';
 end $$;
 
--- ---- 2. what each says ----
+-- ---- 2. what each says (without the times: 42.39997 has a phone's 999 in it) ----
 do $$
 declare v jsonb := test_helpers.mine('superadmin'); x jsonb; t date := (now() at time zone 'Africa/Cairo')::date;
 begin
-  if v::text ~* 'SECRET|999|client-72|@' then raise exception 'CRITICAL: a person''s details, or a brochure''s words: %', v; end if;
+  if pg_catalog.regexp_replace(v::text, '"at": "[^"]*"', '', 'g') ~* 'SECRET|999|client-72|@' then raise exception 'CRITICAL: a person''s details, or a brochure''s words: %', v; end if;
   x := test_helpers.one(v, 'lead_new:72');
   if x ->> 'lead' <> '72000000-0000-0000-0002-000000000001' or x ->> 'brand' <> 'Brand 72' or x ->> 'car' <> 'Car 1' or x ->> 'city' <> 'Quay City' or x ->> 'lead_type' <> 'test_drive' or x ->> 'market' <> 'QX'
      or (x ->> 'urgent')::boolean then raise exception 'FAIL: a new lead: %', x; end if;
@@ -204,7 +204,7 @@ begin
   v := test_helpers.call('service_role', '(select jsonb_agg(x) from public.server_urgent_notices() x)');
   -- Not the one that passed 24 hours nine days ago.
   if test_helpers.keys(v) <> 'lead_waiting:#2/2 lead_waiting:older-7202 tokens_out:#3/b:' || (select d from test_helpers.per) then raise exception 'FAIL: the server''s: %', test_helpers.keys(v); end if;
-  if v::text ~* 'SECRET|999|client-72|@' then raise exception 'CRITICAL: a person''s details for an email: %', v; end if;
+  if pg_catalog.regexp_replace(v::text, '"at": "[^"]*"', '', 'g') ~* 'SECRET|999|client-72|@' then raise exception 'CRITICAL: a person''s details for an email: %', v; end if;
   if (app_auth.alert_kinds())[13:14] <> array['lead_waiting', 'tokens_out'] or cardinality(app_auth.alert_kinds()) <> 14 then raise exception 'FAIL: the kinds'; end if;
   if jsonb_typeof(test_helpers.call('ops', 'public.admin_set_alert_kind(''lead_waiting'', false, true)')) <> 'object' then raise exception 'FAIL: a new kind can''t be switched off'; end if;
   raise notice 'PASS: only the server is given the urgent ones of the last two days, and both kinds can be switched';
