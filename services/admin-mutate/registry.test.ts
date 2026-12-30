@@ -422,7 +422,7 @@ describe("contract with the migrations", () => {
   });
 
   it("knows the database's alert kinds", () => {
-    const at = sql.lastIndexOf("function app_auth.alert_kinds()");
+    const at = sql.lastIndexOf("create or replace function app_auth.alert_kinds()");
     const kinds = [...sql.slice(at, sql.indexOf("$fn$;", at)).matchAll(/'(\w+)'/g)].map(
       (m) => m[1],
     );
