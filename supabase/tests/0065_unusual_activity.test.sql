@@ -89,7 +89,7 @@ begin
   if (select dismissed_by from ops.anomaly_dismissals where anomaly_id = 651) <> 'Staff superadmin' then raise exception 'FAIL: who put it away'; end if;
   if exists (select 1 from ops.anomalies where id in (651, 652, 654) and resolved_at is not null) then raise exception 'CRITICAL: putting away closed one'; end if;
   select * into a from ops.audit_log where trace_id = 'trace-65-away';
-  if a.actor_id is distinct from '00000000-0000-0000-0000-0000000065b0' or a.action <> 'problems.put_away' or a.target <> '2 problems' or a.area <> 'system'
+  if a.actor_id is distinct from '00000000-0000-0000-0000-0000000065b0' or a.action is distinct from 'problems.put_away' or a.target <> '2 problems' or a.area <> 'system'
      or a.entity_id is not null or a.before <> '{"put_away":false}' or a.after <> '{"put_away":true,"ids":[651,652]}' then raise exception 'CRITICAL: its audit row: %', a; end if;
 
   v := test_helpers.call('superadmin', '(select jsonb_agg(x) from public.admin_ops_put_away_problems() x)');
@@ -100,7 +100,7 @@ begin
   v := test_helpers.call('superadmin', 'public.admin_bring_back_problems(array[654, 653], ''trace-65-back'')');
   if v <> '{"brought_back":1}' or (select string_agg(anomaly_id::text, ',' order by anomaly_id) from ops.anomaly_dismissals) <> '651,652' then raise exception 'FAIL: brought back %', v; end if;
   select * into a from ops.audit_log where trace_id = 'trace-65-back';
-  if a.action <> 'problems.brought_back' or a.target <> '1 problem' or a.entity_id <> '654' or a.after <> '{"put_away":false,"ids":[654]}' then raise exception 'CRITICAL: its audit row: %', a; end if;
+  if a.action is distinct from 'problems.brought_back' or a.target <> '1 problem' or a.entity_id <> '654' or a.after <> '{"put_away":false,"ids":[654]}' then raise exception 'CRITICAL: its audit row: %', a; end if;
   select count(*) into n from ops.audit_log;
   if test_helpers.call('superadmin', 'public.admin_bring_back_problems(array[654])') <> '{"brought_back":0}'
      or test_helpers.call('superadmin', 'public.admin_put_away_problems(array[651])') <> '{"put_away":0}'
@@ -117,11 +117,11 @@ begin
   select * into r from ops.anomalies where id = 651;
   if v <> '{"id":651,"changed":true}' or r.resolved_at is null or r.detail <> '{"sentence":"Quiet 65","resolvedBy":"Staff superadmin","resolvedByHand":true}' then raise exception 'FAIL: solved: % %', v, r; end if;
   select * into a from ops.audit_log where trace_id = 'trace-65-solved';
-  if a.actor_id is distinct from '00000000-0000-0000-0000-0000000065b0' or a.action <> 'problem.solved' or a.target <> 'silent brand-65/model-65' or a.area <> 'system'
+  if a.actor_id is distinct from '00000000-0000-0000-0000-0000000065b0' or a.action is distinct from 'problem.solved' or a.target <> 'silent brand-65/model-65' or a.area <> 'system'
      or a.entity_type <> 'ops.anomalies' or a.entity_id <> '651' or a.before <> '{"solved":false}' or a.after <> '{"solved":true}' then raise exception 'CRITICAL: its audit row: %', a; end if;
-  if test_helpers.call('superadmin', 'public.admin_solve_problem(652)') ->> 'changed' <> 'true' or (select detail ->> 'resolvedByHand' from ops.anomalies where id = 652) <> 'true' then
+  if test_helpers.call('superadmin', 'public.admin_solve_problem(652)') ->> 'changed' is distinct from 'true' or (select detail ->> 'resolvedByHand' from ops.anomalies where id = 652) <> 'true' then
     raise exception 'FAIL: one with no detail'; end if;
-  if test_helpers.call('superadmin', 'public.admin_solve_problem(653)') ->> 'changed' <> 'false' or (select resolved_at from ops.anomalies where id = 653) <> t then raise exception 'CRITICAL: solved again'; end if;
+  if test_helpers.call('superadmin', 'public.admin_solve_problem(653)') ->> 'changed' is distinct from 'false' or (select resolved_at from ops.anomalies where id = 653) <> t then raise exception 'CRITICAL: solved again'; end if;
   if (select count(*) from ops.audit_log where action = 'problem.solved') <> 2 then raise exception 'FAIL: the rows recorded'; end if;
   if (select count(*) from ops.anomalies where resolved_at is null) <> 1 then raise exception 'CRITICAL: another was closed'; end if;
   -- The server's check can open a new one for the same car, and nobody put that away.
