@@ -20,9 +20,15 @@ const press = (name: string | RegExp) =>
   act(async () => void fireEvent.click(screen.getByRole("button", { name })));
 
 const exporting = (onExport: () => Promise<ExportResult>) =>
-  render(<ExportButton people={31} leads={32} onExport={onExport} />);
+  render(<ExportButton people={31} leads={32} none="Nobody." onExport={onExport} />);
 
 describe("ExportButton", () => {
+  it("says why it can't be pressed", () => {
+    render(<ExportButton people={0} leads={0} none="Only older ones." onExport={vi.fn()} />);
+    expect(screen.getByRole("button", { name: inboxCopy.export.open })).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("Only older ones.");
+  });
+
   it("says how many people the export holds before making it", async () => {
     const onExport = vi.fn(async () => ({
       ok: true as const,
