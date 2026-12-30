@@ -59,6 +59,8 @@ export type {
 } from "./components/ModelCarousel";
 export { ModelDock } from "./components/ModelDock";
 export { TopBar } from "./components/TopBar";
+export { SiteFooter } from "./components/SiteFooter";
+export type { SiteFooterProps, SiteFooterColumn, SiteFooterLink } from "./components/SiteFooter";
 export { CompareTray, CompareToggle } from "./components/CompareTray";
 export type {
   CompareTrayProps,

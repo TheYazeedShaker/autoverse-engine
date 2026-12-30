@@ -1,3 +1,9 @@
+- 2026-12-30: the showroom plan, step 2a: the footer (SPEC-component-footer, first part), branch `feat/showroom-footer`, one PR into `main`. No migration. Behind the new flag `showroom_footer` (default off; off, the page ends at the range, as before).
+  - **Built:** `SiteFooter` in `packages/ui`, from the approved page: headline, test drive and WhatsApp, the brand's words, models, cities, contact, up to two columns of the brand's own links, social links. All of it is the brand-market's own data; what is missing is left out. Every link is checked before it reaches the page (`apps/consumer/lib/showroom/footer.ts`): one bad link is dropped and logged as `showroom_footer_dropped`, and never costs the page.
+  - **Also:** the whole consumer app is kept out of search engines from now on (`noindex, nofollow`). The model dock stops at the end of the range.
+  - **Not here:** a showroom list with addresses and hours, and a legal line (no fields yet: step 3a); the privacy page and the analytics notice (the text is the owner's).
+  - **Known, and older:** `/` is 494 KB of JavaScript against D31's 180, and `/compare` 280 against 160, on `main` too. The footer adds 0.2 KB.
+  - **Next:** the range (step 2b).
 - 2026-12-30: which admin changes a car's Setup and Interactions (A12, G-db), branch `feat/settings-switch-db`, one PR into `main`, database only; **merging applies it to the live project**, so it waits for the owner's yes.
   - **Built** (migration `20261231233000_settings_switch.sql`, test 0063): `ops.new_admin_cars`, empty. A row puts one car on the new admin. The configurator server may read it and nothing but the database's owner may change it; each switch is in the change log.
   - **Next:** the owner runs `docs/runbooks/a12-settings-switch-precheck.sql`, then merges; then the configurator server's side, off until its setting is on.
