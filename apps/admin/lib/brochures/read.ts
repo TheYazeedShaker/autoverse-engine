@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { cache } from "react";
 import { z } from "zod";
 import { AUTH_TIMEOUT_MS } from "../auth/config";
 import type { Logger } from "../log";
@@ -42,20 +43,23 @@ export type BrochureRow = z.output<typeof Row>;
 const Rows = z.array(Row).max(999);
 
 /** Every car's rows, or one car's. "missing": the database doesn't have the function yet. null: it failed. */
-export const readBrochures = (
-  supabase: SupabaseClient,
-  log: Logger,
-  carId?: string,
-): Promise<BrochureRow[] | "missing" | null> =>
-  rowsOf<BrochureRow[], "missing">(
-    "brochures",
-    Rows,
-    log,
-    async () =>
-      await supabase
-        .rpc("admin_brochures", carId ? { p_model_id: carId } : {})
-        .retry(false)
-        .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
-    "missing",
-    "brochures",
-  );
+/** Asked once for each request and car, however many parts of the page read the answer. */
+export const readBrochures = cache(
+  (
+    supabase: SupabaseClient,
+    log: Logger,
+    carId?: string,
+  ): Promise<BrochureRow[] | "missing" | null> =>
+    rowsOf<BrochureRow[], "missing">(
+      "brochures",
+      Rows,
+      log,
+      async () =>
+        await supabase
+          .rpc("admin_brochures", carId ? { p_model_id: carId } : {})
+          .retry(false)
+          .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
+      "missing",
+      "brochures",
+    ),
+);

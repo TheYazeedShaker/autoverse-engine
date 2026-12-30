@@ -134,3 +134,9 @@ export async function loadHome(staff: StaffMember): Promise<Home> {
     top: cars ? mostUsed(cars) : [],
   };
 }
+
+/** The Overview reads the websites and the protection for a person who may open all three: one answer then. */
+export const bothLiveParts = (staff: StaffMember): Promise<boolean> =>
+  openAreas(staff).then((open) =>
+    (["catalogue", "protection", "distribution"] as const).every((area) => open.has(area)),
+  );

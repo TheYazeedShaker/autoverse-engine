@@ -16,7 +16,7 @@ import { NativeSelect } from "./inbox/native-select";
 import { age, shortDay } from "./inbox/when";
 import { LEAD_STATUSES, statusInList, TYPE_WORDS } from "./lead-words";
 import { LeadsTable, type LeadItem } from "./leads-table";
-import { loadLeads, type LeadsData } from "./load";
+import { EXPORT_MAX, loadLeads, type LeadsData } from "./load";
 import { Pager } from "./pager";
 import { Problem } from "./problem";
 import { leadsHref, olderKey, PAGE_SIZE, type LeadsQuery } from "./query";
@@ -45,7 +45,7 @@ export function Leads(props: Props) {
 }
 
 async function List({ staff, query, olderOpen }: Props) {
-  const read = await loadLeads(staff, query);
+  const read = await loadLeads(staff, query, { olderOpen });
   const here = leadsHref(query, query.page);
   if (read.kind !== "ok")
     return <Problem words={copy[read.kind]} retry={read.kind === "failed" ? here : null} />;
@@ -104,15 +104,29 @@ async function List({ staff, query, olderOpen }: Props) {
         ) : (
           <span />
         )}
-        {download ? (
+        {download === "narrowed" ? (
+          <p className={MUTED}>{copy.exportNarrowed}</p>
+        ) : download ? (
           <ExportButton
             people={download.people}
             leads={download.leads}
-            none={download.older ? copy.exportOnlyOlder : copy.exportNone}
-            onExport={exportLeads.bind(null, download.request)}
+            older={download.older}
+            leftOut={download.olderLeftOut ? copy.exportLeftOut : null}
+            why={
+              download.tooMany
+                ? copy.exportTooMany(EXPORT_MAX)
+                : download.leads > 0
+                  ? null
+                  : download.olderLeftOut
+                    ? copy.exportOnlyOlder
+                    : copy.exportNone
+            }
+            // The numbers of too many would only be sent to be refused.
+            onExport={exportLeads.bind(
+              null,
+              download.tooMany ? { fresh: null, older: [] } : download.request,
+            )}
           />
-        ) : data.mayWork ? (
-          <p className={MUTED}>{copy.exportNarrowed}</p>
         ) : null}
       </div>
       <LeadsTable

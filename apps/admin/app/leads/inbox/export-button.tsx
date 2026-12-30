@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import { failureCopy, inboxCopy } from "./copy";
 import type { ExportResult } from "./types";
 
-// The export (A9): first how many people the file will hold, then the file. The server builds it,
+// The export (A9): first how many people the file will hold and which of them never recorded consent, then the file. The server builds it,
 // writes the audit entry and checks the role again; this only asks, and hands the file to the browser.
 
 const copy = inboxCopy.export;
@@ -14,13 +14,19 @@ const copy = inboxCopy.export;
 export function ExportButton({
   people,
   leads,
-  none,
+  older,
+  why,
+  leftOut = null,
   onExport,
 }: {
   people: number;
   leads: number;
-  /** Why the button is grey, when there is nobody to export. */
-  none: string;
+  /** How many of them are older requests, which kept no record of consent. */
+  older: number;
+  /** Why the button is grey; null: it isn't. */
+  why: string | null;
+  /** What the list shows and the file won't hold. */
+  leftOut?: string | null;
   onExport: () => Promise<ExportResult>;
 }) {
   const [asking, setAsking] = useState(false);
@@ -50,7 +56,10 @@ export function ExportButton({
       link.download = result.fileName;
       link.click();
       URL.revokeObjectURL(url);
-      setMessage({ ok: true, text: copy.done(result.people) });
+      setMessage({
+        ok: result.missing === null,
+        text: [copy.done(result.people), result.missing].filter(Boolean).join(" "),
+      });
     });
 
   return (
@@ -61,9 +70,9 @@ export function ExportButton({
           aria-label={copy.open}
           className="admin-card border-admin-line text-dense flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3"
         >
-          <p>{copy.ask(people, leads)}</p>
+          <p>{[copy.ask(people, leads, older), leftOut].filter(Boolean).join(" ")}</p>
           <Button size="sm" className="min-h-11" loading={pending} onClick={run} autoFocus>
-            {copy.confirm(people)}
+            {copy.confirm(leads)}
           </Button>
           <Button
             size="sm"
@@ -80,7 +89,7 @@ export function ExportButton({
           size="sm"
           variant="secondary"
           className="min-h-11"
-          disabled={people === 0}
+          disabled={why !== null}
           onClick={() => {
             setMessage(null);
             setAsking(true);
@@ -93,7 +102,7 @@ export function ExportButton({
         role="status"
         className={`text-xs ${message?.ok === false ? "text-admin-error" : "text-admin-ink-muted"}`}
       >
-        {message?.text ?? (people === 0 ? none : null)}
+        {message?.text ?? why}
       </p>
     </div>
   );

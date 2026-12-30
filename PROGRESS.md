@@ -4,10 +4,27 @@
   - **History:** names, addresses, notes and contacts only as "changed" (ADR 0031); a person by id. No trigger on the tables the current admin and the AI Studio write, so somebody who may not see amounts reads who, what and which client, without the values.
   - **Proof:** local Postgres 17 stand-in, both default-privilege modes: 0078 passes and catches twenty-three planted faults.
   - **Next:** the owner runs `docs/runbooks/a16-clients-edit-precheck.sql`, merges, deploys `admin-mutate` and `client-people` (its README has the steps); then the forms on the Clients page, behind `admin_clients_edit`.
+- 2026-12-30: fewer questions for each page, second round (all areas, G-ui), branch `perf/admin-fewer-reads`, one PR into `main`. UI only: no migration, no function, no flag; no page shows anything different.
+  - **Built:** what one read already answers isn't asked twice. The Overview takes the websites and the protection from one answer of the configurator server, and no longer counts an export it doesn't show; a car's page reads its brochures once; Clients takes a client's users from the plan limits; Leads counts its export from the list's own read when both have the same filters.
+  - **Measured** with made-up data, 60 ms a question: Overview 31 to 29 questions, a car 19 to 18, Clients 21 to 20. Every other page asked nothing twice. Nothing is kept from one request to the next.
+  - **Next:** nothing for the owner.
+- 2026-12-30: one export of the leads the list shows, new and older (A9, D22, G-ui), branch `feat/leads-export-all`, one PR into `main`. UI only: no migration, no function, no new flag.
+  - **Built:** one Export button on Leads. It asks once: how many people, how many of them kept no record of consent, and that it is recorded; the file says it beside each of those. The older ones follow every filter, and need `admin_older_leads`.
+  - **To know:** a list with both kinds is two of a person's five exports a day, because it is two functions.
 - 2026-12-30: the private bucket also takes a car's turn pictures (A12, G-db + `security-review`), branch `feat/turn-pictures-db`, one PR into `main`, database only; **merging applies it to the live project**, so it waits for the owner's yes.
   - **Built** (migration `20261231350000_turn_pictures.sql`, test 0075): one more kind of file name in `car-pictures`, `turn/<brand>.<car>.<look>.<number>.webp`, for the pictures the Interactions tab shows its buttons on. Each is made once and kept.
   - **Rules:** the same four roles save and the same eight see, as for the car's own picture; only a real car's name, exactly as written; nobody deletes. No table, policy or bucket setting changes. 0054 applies both migrations again, because this one replaces a function of the first.
   - **Next:** the owner runs `docs/runbooks/a12-turn-pictures-precheck.sql`, then merges; then the configurator server's address for one turn picture, then the tab.
+- 2026-12-30: the press of "Test Drive" can be kept (A19b, G-db), branch `db/test-drive-clicked`, one PR into `main`, database only; **merging applies it to the live project**, so it waits for the owner's yes.
+  - **Built** (migration `20261231360000_test_drive_clicked.sql`, test 0076): one more kind of event, `test_drive_clicked`, and a visit with it counts as "used", as one with `build_price_clicked` does. No row and no day is changed.
+  - **To know:** nothing is counted until the configurator server is told the new kind, and it must not be told before this is live. No page shows the number of presses, of either button.
+  - **Next:** the owner runs `docs/runbooks/a19b-test-drive-clicked-precheck.sql`, then merges; then the configurator server.
+- 2026-12-30: the Interactions tab shows the real pictures (A12, G-ui), branch `feat/interactions-pictures`, one PR into `main`. UI only: no migration, no function. Under the flag of the cars' small pictures, `admin_car_pictures`.
+  - **Built:** each interaction's two pictures of the car's turn, where the configurator draws its button, for the market shown, with A and B where they really sit. Made once, the first time somebody who may change the Catalogue opens the tab, then kept in the private bucket. The tab says whether the car's pictures are protected.
+  - **When there is no picture** its frame says why (not made yet, no such picture, another colour or trim in the configurator by now, busy, not connected, failed, switched off). Never a drawn car.
+  - **Also:** the button on Setup and Interactions reads "Edit in today's admin".
+  - **Needs:** `20261231350000_turn_pictures.sql`, and the configurator server's `POST /api/internal/turn-frame`. Until both are there the frames say so.
+  - **Next:** editing (steps 3 and 4 of the setup editing plan).
 - 2026-12-30: the export of the older requests (A9, D22, G-db + `security-review`), branch `feat/older-leads-export-db`, one PR into `main`, database, types and `admin-mutate` only; **merging applies it to the live project and is the owner's yes to exporting requests that kept no record of consent.**
   - **Built** (migration `20261231340000_older_leads_export.sql`, test 0074): owner and operations export the requests named, at most 500; five exports in 24 hours over both lists; one audit row with the counts and ids, never a person's details. No row of `ops.leads` changes.
   - **Proof:** local Postgres 17 stand-in, both default-privilege modes: 0074 passes and catches thirteen planted faults.
