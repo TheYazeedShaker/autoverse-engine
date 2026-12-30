@@ -1,5 +1,5 @@
 // The fake's new leads (A9): made-up people, the six functions as
-// supabase/migrations/20261229100000_leads_inbox.sql writes them (the role check first, then the
+// supabase/migrations/20261229100000_leads_inbox.sql and 20261231230000_lead_reveal_readers.sql write them (the role check first, then the
 // arguments, then the row), and the admin-mutate function's own handler in front of the four that
 // change or give something. The full phones and emails exist only here, on the "database" side, so the
 // tests can prove which answers carry them. This is not the database: SQL test 0042 checks that.
@@ -150,6 +150,8 @@ export function newLeadsFake({ state, access, canExecute }) {
           consent_text_version: lead.consent_text_version,
           consent_at: lead.consent_at,
           can_work: work,
+          // "no-reveal": the database before 20261231230000_lead_reveal_readers.sql.
+          ...(state.newLeads === "no-reveal" ? {} : { can_reveal: true }),
           timeline: lead.timeline.map((t) => ({
             id: t.id,
             at: t.at,
@@ -225,9 +227,8 @@ export function newLeadsFake({ state, access, canExecute }) {
       return { status: 200, body: { id: entry.id, at: entry.at } };
     },
   };
-  const WRITES = new Set(
-    Object.keys(rpcs).filter((n) => !["admin_leads", "admin_lead"].includes(n)),
-  );
+  const READS = ["admin_leads", "admin_lead", "admin_reveal_lead_contact"];
+  const WRITES = new Set(Object.keys(rpcs).filter((n) => !READS.includes(n)));
 
   return {
     reset: () => void (rows = newLeads()),

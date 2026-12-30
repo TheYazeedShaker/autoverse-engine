@@ -4,7 +4,8 @@ import type { LeadFilters } from "../query";
 
 // What the inbox's screens show and do (A9). Two rules hold everywhere here: a full phone or email
 // reaches the browser only as the answer to a reveal or an export, never in a page's data; and the
-// controls for working a lead are given only when the database says the person may (can_work).
+// controls are given only when the database says the person may: can_reveal for a phone or email,
+// can_work for the rest.
 
 export interface LeadListItem {
   id: string;
@@ -51,8 +52,9 @@ export interface ExportRequest extends Pick<LeadFilters, "type" | "status" | "fr
   market: string | null;
 }
 
+export type Reveal = (leadId: string, field: ContactField) => Promise<RevealResult>;
+
 export interface LeadActions {
-  reveal: (leadId: string, field: ContactField) => Promise<RevealResult>;
   setStatus: (leadId: string, status: LeadStatus) => Promise<SaveResult>;
   addNote: (leadId: string, note: string) => Promise<SaveResult>;
 }

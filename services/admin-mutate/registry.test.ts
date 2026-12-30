@@ -273,14 +273,19 @@ describe("contract with the migrations", () => {
     expect(sql).toContain(
       "select case p_entity when 'brand' then 'clients' when 'model' then 'catalogue' end",
     );
-    for (const rpc of [
-      "reveal_lead_contact",
-      "export_leads",
-      "set_lead_status",
-      "add_lead_note",
+    // A reveal is for whoever reads leads (owner, 2026-12-30); it is still counted as a write.
+    for (const [rpc, needs] of [
+      ["reveal_lead_contact", "r"],
+      ["export_leads", "w"],
+      ["set_lead_status", "w"],
+      ["add_lead_note", "w"],
     ] as const) {
-      const body = sql.split(`function public.${ACTIONS[rpc].rpc}(`)[1]?.split("$fn$;")[0];
-      expect(body, rpc).toContain("app_auth.require_staff('leads', 'w')");
+      const body = sql
+        .split(`create or replace function public.${ACTIONS[rpc].rpc}(`)
+        .at(-1)
+        ?.split("$fn$;")[0];
+      expect(body, rpc).toContain(`app_auth.require_staff('leads', '${needs}')`);
+      expect(body, rpc).toContain("app_auth.take_staff_write()");
       expect(ok(rpc, sample[rpc])).toMatchObject({ area: "leads", access: "w" });
     }
     for (const action of MARKET_ACTIONS) {
