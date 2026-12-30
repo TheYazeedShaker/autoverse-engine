@@ -58,7 +58,7 @@ test("the lists filter in the browser, link to the client, and open the current 
   const draft = invoices.getByRole("row").filter({ hasText: "FX-2026-0009" });
   await expect(draft.getByRole("link", { name: /^Invoice FX-2026-0009/ })).toHaveAttribute(
     "href",
-    `${ADMIN}/invoice/47000000-0000-4000-8000-000000000009`,
+    "/finance?invoice=47000000-0000-4000-8000-000000000009",
   );
   await expect(draft.getByRole("link", { name: /^Check and send/ })).toHaveAttribute(
     "href",
