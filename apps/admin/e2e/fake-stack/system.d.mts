@@ -4,4 +4,5 @@ export function answerSystem(
   name: string,
   args: { p_days?: number },
   may: { emails: boolean; names: boolean } | null,
+  changed?: (name: string, body: unknown) => unknown,
 ): { status: number; body: unknown };

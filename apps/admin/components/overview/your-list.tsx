@@ -59,7 +59,7 @@ export function YourList({
 /** A form, so it works before any script runs. */
 export function SeeAs({ role }: { role: Role }) {
   return (
-    <Form action="/" className="flex flex-wrap items-end gap-2" title={copy.as.note}>
+    <Form action="/" className="flex flex-wrap items-end gap-2 max-sm:flex-1" title={copy.as.note}>
       <FormGoing />
       <NativeSelect
         label={copy.as.label}

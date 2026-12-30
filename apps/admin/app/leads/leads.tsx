@@ -216,7 +216,10 @@ function Filters({ query, options }: { query: LeadsQuery; options: LeadsData["op
         />
       ))}
       {(["from", "to"] as const).map((name) => (
-        <label key={name} className="text-admin-ink-muted flex items-center gap-2 text-xs">
+        <label
+          key={name}
+          className="text-admin-ink-muted flex items-center gap-2 text-xs max-sm:flex-col max-sm:items-stretch max-sm:gap-1"
+        >
           {f[name]}
           <input
             type="date"

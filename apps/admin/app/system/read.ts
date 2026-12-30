@@ -20,6 +20,7 @@ const Failing = z.array(
 );
 const Open = z.array(
   z.object({
+    id: z.number(),
     at: z.string(),
     kind: z.enum(["drop", "silent", "spike", "problems", "pictures"]),
     brand_id: maybe,
@@ -172,3 +173,15 @@ export async function readSystem(supabase: SupabaseClient, log: Logger) {
   ]);
   return { failing, open, daily, alerts, emails, nGen };
 }
+
+/** What somebody put away and is still open: asked for only where it can be brought back. */
+export const readPutAway = (supabase: SupabaseClient, log: Logger) =>
+  rowsOf<OpenRow[], "missing">(
+    "put_away",
+    Open,
+    log,
+    async () =>
+      await supabase.rpc("admin_ops_put_away_problems").retry(false).abortSignal(deadline()),
+    "missing",
+    "system",
+  );

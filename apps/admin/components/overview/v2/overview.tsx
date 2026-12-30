@@ -67,7 +67,7 @@ export async function OverviewV2({ staff, as }: { staff: StaffMember; as: unknow
         <Suspense fallback={<span />}>
           <Market staff={staff} />
         </Suspense>
-        <div className="ms-auto flex flex-wrap items-end gap-3">
+        <div className="ms-auto flex flex-wrap items-end gap-3 max-sm:w-full max-sm:justify-end">
           {staff.role === "superadmin" ? <SeeAs role={role} /> : null}
           <RefreshButton />
         </div>
