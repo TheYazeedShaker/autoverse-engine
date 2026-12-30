@@ -52,11 +52,8 @@ async function Lead({ id, query }: { id: string; query: LeadsQuery }) {
         timeline: lead.timeline.map(toEntry),
       }}
       backHref={back}
-      actions={
-        lead.can_work
-          ? { reveal: revealLeadContact, setStatus: setLeadStatus, addNote: addLeadNote }
-          : undefined
-      }
+      reveal={lead.can_reveal || lead.can_work ? revealLeadContact : undefined}
+      actions={lead.can_work ? { setStatus: setLeadStatus, addNote: addLeadNote } : undefined}
     />
   );
 }
