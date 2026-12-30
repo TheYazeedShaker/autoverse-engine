@@ -9,6 +9,10 @@
   - **Built** (migration `20261231350000_turn_pictures.sql`, test 0075): one more kind of file name in `car-pictures`, `turn/<brand>.<car>.<look>.<number>.webp`, for the pictures the Interactions tab shows its buttons on. Each is made once and kept.
   - **Rules:** the same four roles save and the same eight see, as for the car's own picture; only a real car's name, exactly as written; nobody deletes. No table, policy or bucket setting changes. 0054 applies both migrations again, because this one replaces a function of the first.
   - **Next:** the owner runs `docs/runbooks/a12-turn-pictures-precheck.sql`, then merges; then the configurator server's address for one turn picture, then the tab.
+- 2026-12-30: the press of "Test Drive" can be kept (A19b, G-db), branch `db/test-drive-clicked`, one PR into `main`, database only; **merging applies it to the live project**, so it waits for the owner's yes.
+  - **Built** (migration `20261231360000_test_drive_clicked.sql`, test 0076): one more kind of event, `test_drive_clicked`, and a visit with it counts as "used", as one with `build_price_clicked` does. No row and no day is changed.
+  - **To know:** nothing is counted until the configurator server is told the new kind, and it must not be told before this is live. No page shows the number of presses, of either button.
+  - **Next:** the owner runs `docs/runbooks/a19b-test-drive-clicked-precheck.sql`, then merges; then the configurator server.
 - 2026-12-30: the export of the older requests (A9, D22, G-db + `security-review`), branch `feat/older-leads-export-db`, one PR into `main`, database, types and `admin-mutate` only; **merging applies it to the live project and is the owner's yes to exporting requests that kept no record of consent.**
   - **Built** (migration `20261231340000_older_leads_export.sql`, test 0074): owner and operations export the requests named, at most 500; five exports in 24 hours over both lists; one audit row with the counts and ids, never a person's details. No row of `ops.leads` changes.
   - **Proof:** local Postgres 17 stand-in, both default-privilege modes: 0074 passes and catches thirteen planted faults.
