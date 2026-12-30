@@ -76,6 +76,13 @@ describe("MakePictures", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
+  it("counts an answer it doesn't know as failed", async () => {
+    vi.stubGlobal("fetch", async () => Response.json({ result: "something else" }));
+    render(<MakePictures cars={cars.slice(0, 1)} />);
+    press(/Make 1/);
+    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/failed/));
+  });
+
   it("isn't there when nothing is missing", () => {
     const { container } = render(<MakePictures cars={[]} />);
     expect(container.innerHTML).toBe("");

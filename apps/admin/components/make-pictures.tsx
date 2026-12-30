@@ -3,7 +3,6 @@
 import { Button } from "@autoverse/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { z } from "zod";
 import { MAKE_RESULTS, type MakeResult } from "../lib/car-pictures/names";
 import { picturesCopy as copy } from "../lib/car-pictures/copy";
 
@@ -15,7 +14,11 @@ export interface PictureCar {
   modelKey: string;
 }
 
-const Answer = z.object({ result: z.enum(MAKE_RESULTS) });
+/** One of the words the address answers with; anything else counts as failed. By hand, because Zod would put the page over its size limit. */
+function resultOf(answer: unknown): MakeResult {
+  const said = typeof answer === "object" && answer && "result" in answer ? answer.result : null;
+  return MAKE_RESULTS.find((r) => r === said) ?? "failed";
+}
 
 async function make({ brandKey, modelKey }: PictureCar): Promise<MakeResult> {
   try {
@@ -25,8 +28,7 @@ async function make({ brandKey, modelKey }: PictureCar): Promise<MakeResult> {
       body: JSON.stringify({ brand: brandKey, model: modelKey }),
       redirect: "error",
     });
-    const answer = Answer.safeParse(await response.json());
-    return answer.success ? answer.data.result : "failed";
+    return resultOf(await response.json());
   } catch {
     return "failed";
   }
