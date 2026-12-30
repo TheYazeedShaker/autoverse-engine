@@ -4,15 +4,18 @@ import { LEAD_TYPES } from "@autoverse/types";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { callAdminMutate, type MutateResult } from "../../../lib/admin-mutate";
+import type { StaffMember } from "../../../lib/auth/decide";
 import type { StaffAccess } from "../../../lib/auth/roles";
 import { evaluateStaff } from "../../../lib/auth/staff";
+import { requestCars } from "../../../lib/cars/car-map";
 import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../lib/flags";
 import type { Logger } from "../../../lib/log";
 import { runPageAction, type PageAction } from "../../../lib/page-action";
 import { STAFF_ROUTES } from "../../../lib/routes";
 import { LEAD_STATUSES, OLDER_STATUSES } from "../lead-words";
-import { failureCopy, NOTE_MAX_LENGTH } from "./copy";
-import { exportFile, ExportAnswer } from "./export-file";
+import { failureCopy, inboxCopy, NOTE_MAX_LENGTH } from "./copy";
+import { rowMaker } from "../rows";
+import { exportFile, ExportAnswer, OlderExportAnswer } from "./export-file";
 import type { ExportResult, Failed, RevealResult, SaveResult } from "./types";
 
 // Everything the page does to a lead: reveal, status, note, and the new leads' export. lib/page-action.ts checks the
@@ -36,6 +39,7 @@ const OlderStatus = z.strictObject({
   expected_status: z.enum(OLDER_STATUSES),
 });
 const OlderNote = Note.extend({ id: olderId });
+const OlderExport = z.strictObject({ ids: z.array(olderId).min(1).max(500) });
 const Export = z.strictObject({
   market: z
     .string()
@@ -66,12 +70,21 @@ async function run(
   input: unknown,
   access: StaffAccess = "w",
   kind: Kind = "new",
-): Promise<{ ok: true; data: unknown; log: Logger } | Failed> {
+): Promise<{ ok: true; data: unknown; log: Logger; staff: StaffMember } | Failed> {
   // The older requests' own switch is on top of the page's.
   if (kind === "older" && !(await isFlagEnabled(FLAGS.adminLeads, ADMIN_DISTINCT_ID)))
     return failed(failureCopy.pageOff);
+  let staff: StaffMember | null = null;
+  const checked = page(action, access, kind);
   const result = await runPageAction(
-    page(action, access, kind),
+    {
+      ...checked,
+      guard: async (supabase, log) => {
+        const guard = await checked.guard(supabase, log);
+        if (guard.kind === "allow") staff = guard.staff;
+        return guard;
+      },
+    },
     schema,
     input,
     async ({ config, token, request, log }) => {
@@ -80,7 +93,7 @@ async function run(
     },
   );
   return result.kind === "done"
-    ? { ok: true, data: result.data, log: result.log }
+    ? { ok: true, data: result.data, log: result.log, staff: staff! }
     : explain(result);
 }
 
@@ -121,7 +134,7 @@ function shown(
   return { ok: true, value: answer.data.value };
 }
 
-// The same three for an older request, whose id is a number. Its export doesn't exist (D22).
+// The same three for an older request, whose id is a number.
 export async function revealOlderContact(leadId: string, field: string): Promise<RevealResult> {
   const action = "reveal_legacy_lead_contact";
   const input = { id: Number(leadId), field };
@@ -143,13 +156,54 @@ export async function addOlderNote(leadId: string, note: string): Promise<SaveRe
   return saved(await run("add_legacy_lead_note", OlderNote, input, "w", "older"));
 }
 
-export async function exportLeads(request: unknown): Promise<ExportResult> {
-  const result = await run("export_leads", Export, request);
+const Both = z.object({ fresh: z.unknown(), older: z.array(z.unknown()) });
+
+/** One list's part of an export, read and counted: a cut answer is never a whole file. */
+async function part<T extends { leads: number; rows: unknown[] }>(
+  action: string,
+  answer: z.ZodType<T>,
+  ran: ReturnType<typeof run>,
+): Promise<{ ok: true; data: T; staff: StaffMember } | Failed> {
+  const result = await ran;
   if (!result.ok) return result;
-  const answer = ExportAnswer.safeParse(result.data);
-  if (!answer.success || answer.data.rows.length !== answer.data.leads)
-    return unreadable(result.log, "export_leads");
-  return exportFile(answer.data, new Date());
+  const read = answer.safeParse(result.data);
+  if (!read.success || read.data.rows.length !== read.data.leads)
+    return unreadable(result.log, action);
+  return { ok: true, data: read.data, staff: result.staff };
+}
+
+/**
+ * What the list shows, in one file. The two lists are two functions of the database, so an export of both is two
+ * of the person's five in a day, and two audit rows. The older ones are asked first: refused, nothing was
+ * exported. If then the new ones are refused, the older ones are recorded already, so the file has them and the
+ * page says what isn't in it.
+ */
+export async function exportLeads(request: unknown): Promise<ExportResult> {
+  const asked = Both.safeParse(request);
+  const { fresh = null, older = [] } = asked.success ? asked.data : {};
+  const olderPart =
+    older.length > 0
+      ? await part(
+          "export_legacy_leads",
+          OlderExportAnswer,
+          run("export_legacy_leads", OlderExport, { ids: older }, "w", "older"),
+        )
+      : null;
+  if (olderPart && !olderPart.ok) return olderPart;
+  // With nothing asked for, this is what refuses it, after the checks.
+  const freshPart =
+    fresh !== null || !olderPart
+      ? await part("export_leads", ExportAnswer, run("export_leads", Export, fresh))
+      : null;
+  if (freshPart && !freshPart.ok && !olderPart) return freshPart;
+  const cars = olderPart ? (await requestCars(olderPart.staff)).map : null;
+  return exportFile(
+    freshPart?.ok ? freshPart.data : null,
+    olderPart?.data ?? null,
+    rowMaker(cars?.state === "ok" ? cars.sides : [], false).placeOf,
+    freshPart && !freshPart.ok ? inboxCopy.export.newMissing(freshPart.reason) : null,
+    new Date(),
+  );
 }
 
 export async function setLeadStatus(leadId: string, status: string): Promise<SaveResult> {

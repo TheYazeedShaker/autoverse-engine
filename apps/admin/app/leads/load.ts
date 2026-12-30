@@ -7,7 +7,7 @@ import { chosenMarket } from "../../lib/shell/context";
 import { openAreas } from "../../lib/shell/open-areas";
 import { requestClients } from "../clients/request";
 import { NEW_READ_SIZE, readNewLeads, type LeadListRow } from "./inbox/inbox-read";
-import type { ExportRequest } from "./inbox/types";
+import type { ExportRequest, NewLeadsRequest } from "./inbox/types";
 import { OLDER_READ_SIZE, readOlderLeads, type OlderLead } from "./older-read";
 import { daysToRead, PAGE_SIZE, type LeadsQuery } from "./query";
 import {
@@ -83,34 +83,45 @@ export interface LeadsData {
   total: number;
   /** Whether the person may reveal and export. */
   mayWork: boolean;
-  /** What an export would hold; null: not for this person, or it can't follow a brand or a car. */
-  download: {
-    request: ExportRequest;
-    people: number;
-    leads: number;
-    /** The list shows older requests, which the export doesn't cover. */
-    older: boolean;
-  } | null;
+  /** What an export would hold, for a person who may export; "narrowed": it can't follow a brand or a car. */
+  download: Download | "narrowed" | null;
   now: number;
+}
+
+/** The most of each kind one file holds: both functions' own limit. */
+export const EXPORT_MAX = 500;
+
+export interface Download {
+  request: ExportRequest;
+  leads: number;
+  older: number;
+  /** At most: two older requests can be one person's, and their numbers aren't here to tell. */
+  people: number;
+  tooMany: boolean;
+  /** The list has older requests that can't be exported now. */
+  olderLeftOut: boolean;
 }
 
 export async function loadLeads(
   staff: StaffMember,
   query: LeadsQuery,
+  /** Older requests can be worked, and so exported. */
+  olderOpen = false,
 ): Promise<{ kind: "refused" | "failed" } | { kind: "ok"; data: LeadsData }> {
   const [supabase, log] = [await serverClient(), await requestLogger()];
   // The market is known at once; where the cars are isn't needed to ask for the leads.
   const market = await chosenMarket(staff.userId);
   const now = new Date();
   const days = daysToRead(query, now);
-  const { type, status, from, to } = query;
-  const request: ExportRequest = { market, type, status, from, to };
+  const { type, status } = query;
+  // The days the list reads, so the file holds no lead that it doesn't show.
+  const asked: NewLeadsRequest = { market, type, status, ...days };
   const [{ map, linked }, fresh, older, file, clients] = await Promise.all([
     requestCars(staff),
     allNew(supabase, market, days, log),
     allOlder(supabase, days, log),
     // The export has its own filters, so what it would hold is asked for with exactly those.
-    readNewLeads(supabase, request, { limit: 1 }, log),
+    readNewLeads(supabase, asked, { limit: 1 }, log),
     openAreas(staff).then((open) => (open.has("clients") ? requestClients() : null)),
   ]);
   if (fresh.state === "refused" || older.state === "refused") return { kind: "refused" };
@@ -147,16 +158,42 @@ export async function loadLeads(
       }),
       total: found.length,
       mayWork,
-      download:
-        mayWork && !query.brand && !query.car
-          ? {
-              request,
-              people: file.data.people,
-              leads: file.data.total,
-              older: found.some((r) => r.older),
-            }
-          : null,
+      download: mayWork
+        ? downloadOf({
+            found,
+            fresh: { ...file.data, asked },
+            narrowed: Boolean(query.brand || query.car),
+            olderOpen,
+          })
+        : null,
       now: now.getTime(),
     },
+  };
+}
+
+/** The list as an export: the new leads by their filters, the older ones by their numbers. */
+export function downloadOf({
+  found,
+  fresh,
+  narrowed,
+  olderOpen,
+}: {
+  found: readonly LeadRow[];
+  fresh: { asked: NewLeadsRequest; total: number; people: number };
+  /** By brand or car, which the new leads' export can't follow. */
+  narrowed: boolean;
+  olderOpen: boolean;
+}): Download | "narrowed" {
+  if (narrowed && found.some((r) => !r.older)) return "narrowed";
+  const theirs = found.flatMap((r) => (r.olderId ? [Number(r.olderId)] : []));
+  const older = olderOpen ? theirs : [];
+  const [total, people] = narrowed ? [0, 0] : [fresh.total, fresh.people];
+  return {
+    request: { fresh: total > 0 ? fresh.asked : null, older },
+    leads: total + older.length,
+    older: older.length,
+    people: people + older.length,
+    tooMany: total > EXPORT_MAX || older.length > EXPORT_MAX,
+    olderLeftOut: !olderOpen && theirs.length > 0,
   };
 }

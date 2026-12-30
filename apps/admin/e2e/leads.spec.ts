@@ -310,11 +310,11 @@ test("the export says how many people first, and the file holds them", async ({ 
   await signInFully(page, OPS);
   await page.goto("/leads?type=quote");
   const quotes = NEW.filter((l) => l.type === "quote").length;
-  await page.getByRole("button", { name: "Export new leads" }).click();
+  await page.getByRole("button", { name: "Export leads" }).click();
   await expect(page.getByText(`details of ${quotes} people, in ${quotes} leads`)).toBeVisible();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: `Export ${quotes} people` }).click(),
+    page.getByRole("button", { name: `Export ${quotes} leads` }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/^leads-.*[.]csv$/);
   const chunks: Buffer[] = [];
@@ -324,8 +324,8 @@ test("the export says how many people first, and the file holds them", async ({ 
   await expect(page.getByText(`Exported ${quotes} people.`, { exact: false })).toBeVisible();
   // It can't follow a brand, so it isn't offered for one.
   await page.goto("/leads?brand=fixture-brand");
-  await expect(page.getByText(/The export can't follow a brand or a car/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Export new leads" })).toHaveCount(0);
+  await expect(page.getByText(/the export can't follow a brand or a car/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Export leads" })).toHaveCount(0);
 });
 
 test("sales reveals a phone or email on a lead, and can do nothing else to it", async ({
