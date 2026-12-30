@@ -518,6 +518,83 @@ export interface DatabaseFunctions {
     Args: { p_org_id: string; p_countries: string[]; p_expected: string[]; p_trace_id?: string };
     Returns: { countries: string[]; changed: boolean };
   };
+  // A client, its brands and its people (20261231380000_clients_edit.sql). Each change takes what the screen showed;
+  // PT409 if somebody else changed it first.
+  admin_add_client: {
+    Args: { p_fields: ClientFields; p_trace_id?: string };
+    Returns: { id: string; updated_at: string };
+  };
+  /** p_changes: only the fields the person changed. */
+  admin_update_client: {
+    Args: {
+      p_org_id: string;
+      p_changes: ClientFields;
+      p_expected_updated_at: string;
+      p_trace_id?: string;
+    };
+    Returns: { id: string; updated_at: string; changed: boolean };
+  };
+  admin_archive_client: {
+    Args: {
+      p_org_id: string;
+      p_typed_name: string;
+      p_expected_updated_at: string;
+      p_trace_id?: string;
+    };
+    Returns: { id: string; status: ClientStanding; updated_at: string };
+  };
+  admin_bring_back_client: {
+    Args: { p_org_id: string; p_expected_updated_at: string; p_trace_id?: string };
+    Returns: { id: string; status: ClientStanding; updated_at: string };
+  };
+  admin_add_client_brand: {
+    Args: { p_org_id: string; p_brand_id: string; p_market: string | null; p_trace_id?: string };
+    Returns: { brand_id: string; market: string | null };
+  };
+  admin_change_client_brand_market: {
+    Args: {
+      p_org_id: string;
+      p_brand_id: string;
+      p_market: string | null;
+      p_expected_market: string | null;
+      p_trace_id?: string;
+    };
+    Returns: { brand_id: string; market: string | null; changed: boolean };
+  };
+  admin_take_off_client_brand: {
+    Args: {
+      p_org_id: string;
+      p_brand_id: string;
+      p_expected_market: string | null;
+      p_trace_id?: string;
+    };
+    Returns: { brand_id: string; taken_off: true };
+  };
+  /** p_expected_updated_at: null when the brand had no contact yet. */
+  admin_set_brand_contact: {
+    Args: {
+      p_org_id: string;
+      p_brand_id: string;
+      p_changes: BrandContactFields;
+      p_expected_updated_at: string | null;
+      p_trace_id?: string;
+    };
+    Returns: { brand_id: string; updated_at: string | null; changed: boolean };
+  };
+  admin_set_client_person_role: {
+    Args: {
+      p_org_id: string;
+      p_user_id: string;
+      p_role: ClientRole;
+      p_expected_role: ClientRole;
+      p_trace_id?: string;
+    };
+    Returns: { user_id: string; role: ClientRole; changed: boolean };
+  };
+  admin_remove_client_person: {
+    Args: { p_org_id: string; p_user_id: string; p_expected_role: ClientRole; p_trace_id?: string };
+    Returns: { user_id: string; removed: true };
+  };
   // The bell's notifications (20261231320000_role_notifications.sql): a mark is the signed-in person's alone.
   admin_mark_notifications_read: {
     Args: { p_keys: string[]; p_trace_id?: string };
@@ -699,6 +776,37 @@ export const NOTIFICATION_WRITE_RPCS = [
   "admin_mark_notifications_read",
 ] as const satisfies readonly (keyof DatabaseFunctions)[];
 
+export type ClientStanding = "active" | "trial" | "paused" | "ended";
+/** What a client's person may do in the AI Studio. */
+export type ClientRole = "owner" | "creator" | "viewer";
+/** A field that is there is saved; null empties it. */
+export interface ClientFields {
+  name?: string;
+  name_ar?: string | null;
+  country?: string | null;
+  currency?: "USD" | "EGP";
+  billing_email?: string | null;
+  notes?: string | null;
+}
+export interface BrandContactFields {
+  contact_name?: string | null;
+  contact_email?: string | null;
+  notes?: string | null;
+}
+/** A client, its brands and its people (area clients). An invitation is services/client-people's. */
+export const CLIENT_WRITE_RPCS = [
+  "admin_add_client",
+  "admin_update_client",
+  "admin_archive_client",
+  "admin_bring_back_client",
+  "admin_add_client_brand",
+  "admin_change_client_brand_market",
+  "admin_take_off_client_brand",
+  "admin_set_brand_contact",
+  "admin_set_client_person_role",
+  "admin_remove_client_person",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+
 /** Typed costs and exchange rates (area finance). */
 export const COST_WRITE_RPCS = [
   "admin_save_cost",
@@ -813,5 +921,23 @@ export interface StaffAdminFunctions {
   staff_admin_change_role: {
     Args: { p_user_id: string; p_role: string; p_trace_id?: string };
     Returns: Json;
+  };
+}
+
+// -------------------------------------------------------------------------------------------------
+// services/client-people's RPCs (supabase/migrations/20261231380000_clients_edit.sql). Apart from
+// DatabaseFunctions for the same reason: each goes with an email, which admin-mutate can't send.
+// -------------------------------------------------------------------------------------------------
+export interface ClientPeopleFunctions {
+  /** no_account: nothing was saved. arrived: they have an account that works, so a sign-in link will do. */
+  client_people_invite: {
+    Args: { p_org_id: string; p_email: string; p_role: ClientRole; p_trace_id?: string };
+    Returns:
+      | { result: "no_account" }
+      | { result: "invited"; user_id: string; role: ClientRole; arrived: boolean };
+  };
+  client_people_resend: {
+    Args: { p_org_id: string; p_user_id: string; p_trace_id?: string };
+    Returns: { user_id: string; email: string; arrived: boolean };
   };
 }
