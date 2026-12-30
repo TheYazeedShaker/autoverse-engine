@@ -13,6 +13,7 @@ import { z } from "zod";
 import type {
   AlertKind,
   ClientRole,
+  CarSettingsSections,
   DatabaseFunctions,
   LeadContactField,
   LeadStatus,
@@ -228,6 +229,30 @@ const costNote = z
   .trim()
   .max(2000, "note must be at most 2000 characters")
   .nullable();
+const CAR_SETTINGS_BYTES = 24_000;
+const configuratorKey = (name: string) =>
+  z.string({ error: `${name} is required` }).regex(/^[A-Za-z0-9_-]{1,64}$/, `${name} is not an id`);
+const fingerprint = (name: string) =>
+  z
+    .string({ error: `${name} is required` })
+    .regex(/^[A-Za-z0-9:_-]{8,128}$/, `${name} must be the live file's fingerprint`);
+const settingsObject = z.record(z.string(), z.json()).nullable();
+const settingsList = z.array(z.json()).nullable();
+/** The seven edited sections, every one of them: a missing key never removes one by accident. */
+const carSettings = (name: string): z.ZodType<CarSettingsSections> =>
+  z
+    .strictObject({
+      ui: settingsObject,
+      defaults: settingsObject,
+      lightings: settingsList,
+      defaults_lighting: z.string().nullable(),
+      dayNight: settingsObject,
+      interactionBase: settingsObject,
+      interactions: settingsList,
+    })
+    .refine((s) => new TextEncoder().encode(JSON.stringify(s)).length <= CAR_SETTINGS_BYTES, {
+      error: `${name} is too large`,
+    });
 const timeSeen = z.iso.datetime({
   offset: true,
   error: "expected_updated_at must be the time the read gave",
@@ -576,6 +601,55 @@ export const ACTIONS = {
       p_trace_id: traceId,
     }),
     logIds: (input) => ({ organisation_id: input.organisation_id, brand_id: input.brand_id }),
+  }),
+  // A car's Setup and Interactions, kept before they are sent to the configurator server. A setting is never logged.
+  save_car_settings: defineAction({
+    rpc: "admin_save_car_settings",
+    access: "w",
+    input: z.strictObject({
+      brand_key: configuratorKey("brand_key"),
+      model_key: configuratorKey("model_key"),
+      expected_version: z
+        .number({ error: "expected_version must be a number" })
+        .int("expected_version must be a whole number")
+        .min(0, "expected_version must be 0 or more"),
+      based_on: fingerprint("based_on"),
+      sections: carSettings("sections"),
+      live_sections: carSettings("live_sections").nullable(),
+    }),
+    area: () => "catalogue",
+    args: (input, traceId) => ({
+      p_brand_key: input.brand_key,
+      p_model_key: input.model_key,
+      p_expected_version: input.expected_version,
+      p_based_on: input.based_on,
+      p_sections: input.sections,
+      p_live_sections: input.live_sections,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ expected_version: String(input.expected_version) }),
+  }),
+  mark_car_settings_live: defineAction({
+    rpc: "admin_mark_car_settings_live",
+    access: "w",
+    input: z.strictObject({
+      brand_key: configuratorKey("brand_key"),
+      model_key: configuratorKey("model_key"),
+      version: z
+        .number({ error: "version must be a number" })
+        .int("version must be a whole number")
+        .min(1, "version must be 1 or more"),
+      fingerprint: fingerprint("fingerprint"),
+    }),
+    area: () => "catalogue",
+    args: (input, traceId) => ({
+      p_brand_key: input.brand_key,
+      p_model_key: input.model_key,
+      p_version: input.version,
+      p_fingerprint: input.fingerprint,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ version: String(input.version) }),
   }),
   add_car_market: defineAction({
     rpc: "admin_add_car_market",

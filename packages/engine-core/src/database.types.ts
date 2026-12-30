@@ -347,6 +347,31 @@ export interface DatabaseFunctions {
     Args: { p_results: StaffLinkCheck[]; p_trace_id?: string };
     Returns: { kept: number };
   };
+  // A car's Setup and Interactions, version by version (20261231370000_car_settings_versions.sql), area catalogue.
+  // `p_expected_version`: the newest the person saw, 0 for none; PT409 if there is a newer one.
+  // `p_live_sections`: what the live file says, needed when no version went live as `p_based_on`.
+  admin_save_car_settings: {
+    Args: {
+      p_brand_key: string;
+      p_model_key: string;
+      p_expected_version: number;
+      p_based_on: string;
+      p_sections: CarSettingsSections;
+      p_live_sections: CarSettingsSections | null;
+      p_trace_id?: string;
+    };
+    Returns: { version: number; created_at: string; found_version: number | null };
+  };
+  admin_mark_car_settings_live: {
+    Args: {
+      p_brand_key: string;
+      p_model_key: string;
+      p_version: number;
+      p_fingerprint: string;
+      p_trace_id?: string;
+    };
+    Returns: { version: number; live_at: string };
+  };
   // A car's and a brand's markets (20261231220000_car_markets_writes.sql), area catalogue. A null
   // configurator: sold there without one. `expected`: what the person was looking at; PT409 if it changed.
   admin_add_car_market: {
@@ -828,6 +853,24 @@ export interface StaffLinkCheck {
   url: string;
   ok: boolean;
 }
+/** The sections of a car's settings the admin edits, whole; null for one its file doesn't have. */
+export interface CarSettingsSections {
+  ui: { [key: string]: Json } | null;
+  defaults: { [key: string]: Json } | null;
+  lightings: Json[] | null;
+  defaults_lighting: string | null;
+  dayNight: { [key: string]: Json } | null;
+  interactionBase: { [key: string]: Json } | null;
+  interactions: Json[] | null;
+}
+/** The versions of a car's settings (area catalogue). */
+export const CAR_SETTINGS_WRITE_RPCS = [
+  "admin_save_car_settings",
+  "admin_mark_car_settings_live",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+/** The most a document's text is, in bytes. */
+export const CAR_SETTINGS_MAX_BYTES = 24_000;
+
 /** The writes of the links we hand out. */
 export const STAFF_LINK_WRITE_RPCS = [
   "admin_save_staff_link",

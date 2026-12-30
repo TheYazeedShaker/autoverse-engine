@@ -96,6 +96,11 @@ export const FLAGS = {
   adminClientsEdit: "admin_clients_edit",
   /** The Finance page, view only (A22). Off, the shell with its one line, and no amount is read. */
   adminFinance: "admin_finance",
+  /**
+   * Changing typed costs and exchange rates on the Finance page (A22, editing step 2). Off, they can't be changed
+   * there, no rate is read, and every action is refused.
+   */
+  adminFinanceEdit: "admin_finance_edit",
 } as const;
 
 export const ADMIN_DISTINCT_ID = "admin-portal";

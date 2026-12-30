@@ -49,7 +49,13 @@ import { adminPriceBook } from "./price-book.mjs";
 import { newLeadsFake } from "./new-leads.mjs";
 import { notificationsFake } from "./notifications.mjs";
 import { answerBrochures, OPEN_LIST } from "./brochures.mjs";
-import { answerFinance, FINANCE_READS } from "./finance.mjs";
+import {
+  answerFinance,
+  FINANCE_READS,
+  FINANCE_WRITES,
+  resetFinance,
+  writeFinance,
+} from "./finance.mjs";
 import { answerNgen } from "./ngen.mjs";
 import { answerQuery } from "./page-visits.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
@@ -115,6 +121,7 @@ export function createFakeStack() {
     systemOn: false, // admin_system (A7b), off as on the live project
     systemEditOn: false, // admin_system_edit: its forms, off as it ships
     system: "normal", // what its own four reads answer: normal, empty, down, missing, slow or many
+    financeEditOn: false, // admin_finance_edit, off as on the live project
     financeOn: false, // admin_finance (A22), off by default as on the live project
     viewReads: "normal", // the reads of 20261231210000_view_reads.sql: normal, empty, down or missing
     finance: "normal", // what its reads answer: normal, empty, down, missing, slow, or no-exceptions
@@ -210,6 +217,8 @@ export function createFakeStack() {
     state.staffLinks = "normal";
     staffLinks?.reset();
     state.system = "normal";
+    state.financeEditOn = false;
+    resetFinance();
     state.financeOn = false;
     state.finance = "normal";
     state.pageVisitsOn = false;
@@ -529,6 +538,7 @@ export function createFakeStack() {
           admin_system_edit: state.systemEditOn && b.distinct_id === "admin-portal",
           admin_brochures_v2: state.brochuresV2 && b.distinct_id === "admin-portal",
           admin_brochures: state.brochuresOn && b.distinct_id === "admin-portal",
+          admin_finance_edit: state.financeEditOn && b.distinct_id === "admin-portal",
           admin_finance: state.financeOn && b.distinct_id === "admin-portal",
           admin_our_pages: state.ourPagesOn && b.distinct_id === "admin-portal",
           admin_page_visits: state.pageVisitsOn && b.distinct_id === "admin-portal",
@@ -640,6 +650,9 @@ export function createFakeStack() {
       }
       if (p === "/__control/finance") {
         if ("enabled" in b) state.financeOn = Boolean(b.enabled);
+        if ("edit" in b) state.financeEditOn = Boolean(b.edit);
+        // Somebody else's change, for the tests.
+        if (b.other) writeFinance(b.other.name, b.other.args, true);
         if ("mode" in b) state.finance = b.mode;
         return send(res, 200, { financeOn: state.financeOn, mode: state.finance });
       }
@@ -1217,6 +1230,16 @@ export function createFakeStack() {
       if (state.cars === "slow") await new Promise((done) => setTimeout(done, 1500));
       const args = await body(req);
       const answer = answerCatalogue(state.cars, catalogueRead, args, allowed ? role : null);
+      return send(res, answer.status, answer.body);
+    }
+    // Typed costs and exchange rates, through admin-mutate.
+    const financeWrite = FINANCE_WRITES.find((n) => p === `/rest/v1/rpc/${n}`);
+    if (financeWrite && m === "POST") {
+      const role = claims && staffRole(claims);
+      const allowed =
+        grants[roleOf(claims)].canExecute(`public.${financeWrite}`) &&
+        mayAccess(matrix, role, "finance", "w");
+      const answer = writeFinance(financeWrite, await body(req), Boolean(allowed));
       return send(res, answer.status, answer.body);
     }
     // The Finance page's reads (A22): the finance area's roles, which are the money roles.
