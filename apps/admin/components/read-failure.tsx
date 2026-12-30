@@ -3,14 +3,6 @@ import type { ReadFailure } from "../lib/commercial/read";
 
 const PANEL = "admin-card border-admin-line text-dense rounded-lg border px-4 py-4";
 
-export function Loading({ children }: { children: string }) {
-  return (
-    <p role="status" className={`${PANEL} text-admin-ink-muted`}>
-      {children}
-    </p>
-  );
-}
-
 /** Why a page has nothing to show, with a way on. Each kind has its own words. */
 export function Failure({
   kind,

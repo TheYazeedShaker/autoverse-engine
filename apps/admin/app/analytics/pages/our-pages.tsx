@@ -1,5 +1,5 @@
 import { KpiCard } from "@autoverse/ui";
-import Link from "next/link";
+import Link from "../../../components/link";
 import type { ReactNode } from "react";
 import { NameLink } from "../../../components/name-link";
 import { Lines, niceTop } from "../lines";

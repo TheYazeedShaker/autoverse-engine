@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { AREAS } from "./areas";
-import { isPublicPath, PUBLIC_PATHS, safeNext, STAFF_ROUTES, withNext } from "./routes";
+import { isPublicPath, PUBLIC_PATHS, routeAt, safeNext, STAFF_ROUTES, withNext } from "./routes";
 
 const APP = fileURLToPath(new URL("../app/", import.meta.url));
 
@@ -14,7 +14,12 @@ function appRoutes(dir = APP): [string, string][] {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) found.push(...appRoutes(full));
     else if (entry.name === "page.tsx" || entry.name === "route.ts") {
-      const rel = path.relative(APP, dir).split(path.sep).join("/");
+      // A folder in brackets groups pages under one layout and is no part of their address.
+      const rel = path
+        .relative(APP, dir)
+        .split(path.sep)
+        .filter((part) => !/^[(].*[)]$/.test(part))
+        .join("/");
       found.push([rel ? `/${rel}` : "/", full]);
     }
   }
@@ -85,13 +90,73 @@ describe("the fifteen areas", () => {
     "$area's page renders the shell for its own area, or leads to the page it is inside",
     (entry) => {
       const [key] = Object.entries(STAFF_ROUTES).find(([, r]) => r.area === entry.area) ?? [];
-      const file = path.join(APP, entry.path === "/" ? "" : entry.path.slice(1), "page.tsx");
-      const source = readFileSync(file, "utf8");
+      const file = appRoutes().find(([r, f]) => r === entry.path && f.endsWith("page.tsx"))?.[1];
+      const source = readFileSync(file ?? "", "utf8");
+      // The bell is the shell's, and its alerts are as new as the page that brings them.
+      // Each way a page is drawn brings them, not only the one while it is switched off.
+      if (!entry.inside)
+        expect(source.match(/<AlertBell staff={staff} \/>/g)).toHaveLength(
+          source.match(/return \(?\s*</g)?.length ?? 0,
+        );
+      // The shell is the layout's, which every page in (admin) has; one outside it has no shell.
+      expect(file?.includes(`${path.sep}(admin)${path.sep}`)).toBe(!entry.inside);
       expect(source).toContain(`requireStaff(STAFF_ROUTES.${key})`);
       // One inside another page sends people there, after its own guard.
       expect(source).toContain(entry.inside ? "redirect(" : `area="${entry.area}"`);
     },
   );
+});
+
+describe("the shell's layout", () => {
+  const source = readFileSync(path.join(APP, "(admin)", "layout.tsx"), "utf8");
+
+  it("runs the guard of the page that was asked for before it draws anything", () => {
+    expect(source.indexOf("await requireStaff(routeAt(")).toBeGreaterThan(0);
+    expect(source.indexOf("await requireStaff(")).toBeLessThan(source.indexOf("<AdminShell"));
+  });
+
+  it("is no page's guard: a path that isn't listed is only ever let into the frame", () => {
+    for (const route of Object.values(STAFF_ROUTES)) expect(routeAt(route.path)).toEqual(route);
+    for (const path of [null, "", "/system/", "/nope", "//system"])
+      expect(routeAt(path)).toEqual({ path: "/", area: null, access: "r" });
+  });
+
+  it("has a page-shaped loading state for every page in it", () => {
+    const pages = appRoutes().filter(([, f]) => f.includes("(admin)") && f.endsWith("page.tsx"));
+    expect(pages.length).toBeGreaterThan(10);
+    for (const [route, file] of pages) {
+      const area = AREAS.find((a) => a.path === route)?.area;
+      const loading = readFileSync(path.join(path.dirname(file), "loading.tsx"), "utf8");
+      expect(loading, route).toContain(`<AreaLoading area="${area}" />`);
+    }
+  });
+});
+
+describe("every link inside the shell", () => {
+  /** Shown before anybody is signed in, or without the shell. */
+  const OUTSIDE = [
+    "app/welcome/page.tsx",
+    "components/email-link-form.tsx",
+    "components/link.tsx",
+    "components/set-password-form.tsx",
+    "components/sign-in-form.tsx",
+    "components/status-screen.tsx",
+  ];
+  const ROOT = path.join(APP, "..");
+  const sources = ["app", "components", "lib"].flatMap((dir) =>
+    readdirSync(path.join(ROOT, dir), { recursive: true, encoding: "utf8" })
+      .filter((f) => f.endsWith(".tsx") && !f.includes(".test."))
+      .map((f) => [`${dir}/${f.split(path.sep).join("/")}`] as const),
+  );
+
+  it.each(sources)("%s shows that it was pressed: no link or form of Next's on its own", (file) => {
+    const source = readFileSync(path.join(ROOT, file), "utf8");
+    if (!OUTSIDE.includes(file)) expect(source).not.toMatch(/from "next\/link"/);
+    if (source.includes('from "next/form"'))
+      expect(source.split("<FormGoing />").length).toBe(
+        source.split("<Form\n").length + source.split("<Form ").length - 1,
+      );
+  });
 });
 
 describe("every server action", () => {

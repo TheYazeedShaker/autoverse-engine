@@ -1,3 +1,4 @@
+import { AreaSkeleton } from "../../components/shell/area-skeleton";
 import { Button, KpiCard } from "@autoverse/ui";
 import { Suspense } from "react";
 import type { StaffMember } from "../../lib/auth/decide";
@@ -20,11 +21,7 @@ export function Brochures({ query, staff }: { query: BrochuresQuery; staff: Staf
   return (
     <Suspense
       key={`${query.state} ${query.brand}`}
-      fallback={
-        <p role="status" className={`${PANEL} text-admin-ink-muted`}>
-          {copy.loading}
-        </p>
-      }
+      fallback={<AreaSkeleton area="brochures" label={copy.loading} />}
     >
       <Loaded query={query} staff={staff} />
     </Suspense>

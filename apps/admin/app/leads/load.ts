@@ -3,6 +3,7 @@ import type { StaffMember } from "../../lib/auth/decide";
 import { requestLogger, serverClient } from "../../lib/auth/server";
 import { requestCars } from "../../lib/cars/car-map";
 import type { Logger } from "../../lib/log";
+import { chosenMarket } from "../../lib/shell/context";
 import { openAreas } from "../../lib/shell/open-areas";
 import { requestClients } from "../clients/request";
 import { NEW_READ_SIZE, readNewLeads, type LeadListRow } from "./inbox/inbox-read";
@@ -92,12 +93,14 @@ export async function loadLeads(
   query: LeadsQuery,
 ): Promise<{ kind: "refused" | "failed" } | { kind: "ok"; data: LeadsData }> {
   const [supabase, log] = [await serverClient(), await requestLogger()];
-  const { map, market, linked } = await requestCars(staff);
+  // The market is known at once; where the cars are isn't needed to ask for the leads.
+  const market = await chosenMarket(staff.userId);
   const now = new Date();
   const days = daysToRead(query, now);
   const { type, status, from, to } = query;
   const request: ExportRequest = { market, type, status, from, to };
-  const [fresh, older, file, clients] = await Promise.all([
+  const [{ map, linked }, fresh, older, file, clients] = await Promise.all([
+    requestCars(staff),
     allNew(supabase, market, days, log),
     allOlder(supabase, days, log),
     // The export has its own filters, so what it would hold is asked for with exactly those.

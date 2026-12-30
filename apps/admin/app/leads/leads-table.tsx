@@ -2,7 +2,7 @@
 
 import type { LeadType } from "@autoverse/types";
 import { DenseTable, type DenseColumn } from "@autoverse/ui";
-import Link from "next/link";
+import Link from "../../components/link";
 import type { ReactNode } from "react";
 import { NameLink } from "../../components/name-link";
 import { Badge } from "./badge";

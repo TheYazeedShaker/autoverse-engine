@@ -52,33 +52,39 @@ export interface ClientsData {
 
 export async function loadClients(staff: StaffMember): Promise<Read<ClientsData>> {
   const [supabase, log] = [await serverClient(), await requestLogger()];
-  const [read, { map, market, linked }, usage, editor, limits] = await Promise.all([
-    requestClients(),
-    requestCars(staff),
+  const list = Promise.all([requestClients(), requestCars(staff)]).then(
+    async ([read, { map, market, linked }]) => {
+      if (read.kind !== "ok") return read;
+      const all = read.data.map((row) => ({ row, brands: brandsOf(row.brand_ids, map, linked) }));
+      const shown = all.filter((c) => inMarket(c.brands, market));
+      const users = await Promise.all(
+        shown.map(async (c) => {
+          if (shown.length > USERS_FOR) return null;
+          const record = await readClient(supabase, c.row.org_id, log);
+          return record.kind === "ok" ? record.data.seats.used : null;
+        }),
+      );
+      const rows = shown.map((c, i) => ({ ...c, users: users[i] ?? null }));
+      return { kind: "ok", rows, everyone: read.data, map, market, linked } as const;
+    },
+  );
+  const [read, usage, editor, limits] = await Promise.all([
+    list,
     openAreas(staff).then((open): Promise<UsageRow[] | null> | null =>
       open.has("analytics") ? requestUsage() : null,
     ),
-    mayRead(supabase, staff, "clients", log, "catalogue", "w"),
+    mayRead(supabase, staff, "clients", log, "w"),
     requestLimits(),
   ]);
   if (read.kind !== "ok") return read;
-  const all = read.data.map((row) => ({ row, brands: brandsOf(row.brand_ids, map, linked) }));
-  const shown = all.filter((c) => inMarket(c.brands, market));
-  const clients = await Promise.all(
-    shown.map(async (c) => {
-      const record =
-        shown.length <= USERS_FOR ? await readClient(supabase, c.row.org_id, log) : null;
-      return {
-        ...c,
-        users: record?.kind === "ok" ? record.data.seats.used : null,
-        used: usedBy(c.row.brand_ids, map, market, usage),
-        over:
-          (limits.kind === "ok" &&
-            overWords(limits.data.filter((l) => l.org_id === c.row.org_id))) ||
-          null,
-      };
-    }),
-  );
+  const { rows, everyone, map, market, linked } = read;
+  const clients = rows.map((c) => ({
+    ...c,
+    used: usedBy(c.row.brand_ids, map, market, usage),
+    over:
+      (limits.kind === "ok" && overWords(limits.data.filter((l) => l.org_id === c.row.org_id))) ||
+      null,
+  }));
   return {
     kind: "ok",
     data: {
@@ -87,7 +93,7 @@ export async function loadClients(staff: StaffMember): Promise<Read<ClientsData>
       cars: map.state,
       clients,
       limitsFailed: limits.kind !== "ok" && limits.kind !== "missing",
-      left: all.length - shown.length,
+      left: everyone.length - rows.length,
       shared:
         usage && map.state === "ok"
           ? sharedUse(usage, scopeOf(map.sides, { ...EVERYTHING, market }))
@@ -95,7 +101,7 @@ export async function loadClients(staff: StaffMember): Promise<Read<ClientsData>
       unlinked:
         map.state === "ok"
           ? unlinkedBrands(
-              new Set(read.data.filter((r) => r.kind === "client").flatMap((r) => r.brand_ids)),
+              new Set(everyone.filter((r) => r.kind === "client").flatMap((r) => r.brand_ids)),
               map,
               { linked, market, usage },
             )

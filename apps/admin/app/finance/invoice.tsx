@@ -1,8 +1,10 @@
-import Link from "next/link";
+import Link from "../../components/link";
 import { Suspense } from "react";
 import { NameLink } from "../../components/name-link";
-import { Failure, Loading } from "../../components/read-failure";
+import { Failure } from "../../components/read-failure";
 import { Fact, Facts, Rows } from "../../components/record-parts";
+import { AreaSkeleton } from "../../components/shell/area-skeleton";
+import { RECORD } from "../../lib/shell/shapes";
 import type { StaffMember } from "../../lib/auth/decide";
 import { requestLogger, serverClient } from "../../lib/auth/server";
 import { count, dayWords } from "../../lib/commercial/words";
@@ -24,7 +26,10 @@ const copy = financeCopy.invoice;
 
 export function Invoice({ id, staff }: { id: string; staff: StaffMember }) {
   return (
-    <Suspense key={id} fallback={<Loading>{copy.loading}</Loading>}>
+    <Suspense
+      key={id}
+      fallback={<AreaSkeleton area="finance" label={copy.loading} parts={RECORD} />}
+    >
       <Loaded id={id} staff={staff} />
     </Suspense>
   );

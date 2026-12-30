@@ -1,9 +1,11 @@
+import { RECORD } from "../../lib/shell/shapes";
+import { AreaSkeleton } from "../../components/shell/area-skeleton";
 import { Tabs } from "@autoverse/ui";
-import Link from "next/link";
+import Link from "../../components/link";
 import { Suspense, type ReactNode } from "react";
 import { NameLink } from "../../components/name-link";
 import { Fact, Facts, Rows } from "../../components/record-parts";
-import { Failure, Loading } from "../../components/read-failure";
+import { Failure } from "../../components/read-failure";
 import type { StaffMember } from "../../lib/auth/decide";
 import { requestLogger, serverClient } from "../../lib/auth/server";
 import { requestCars } from "../../lib/cars/car-map";
@@ -31,7 +33,10 @@ const href = (id: string, tab: string) => `/clients?client=${id}&tab=${tab}`;
 
 export function Client({ id, tab, staff }: { id: string; tab: string; staff: StaffMember }) {
   return (
-    <Suspense key={`${id} ${tab}`} fallback={<Loading>{copy.loadingOne}</Loading>}>
+    <Suspense
+      key={`${id} ${tab}`}
+      fallback={<AreaSkeleton area="clients" label={copy.loadingOne} parts={RECORD} />}
+    >
       <Record id={id} tab={tab} staff={staff} />
     </Suspense>
   );

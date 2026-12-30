@@ -54,6 +54,15 @@
         "index ops.lead_activities_lead_idx",
         "rls ops.lead_activities"
       ]
+    },
+    {
+      "migration": "20261231320000_role_notifications.sql",
+      "objects": [
+        "table ops.notification_reads",
+        "constraint ops.notification_reads.notification_reads_pkey",
+        "constraint ops.notification_reads.notification_reads_user_id_fkey",
+        "rls ops.notification_reads"
+      ]
     }
   ]
 }

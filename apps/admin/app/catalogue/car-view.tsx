@@ -1,6 +1,6 @@
 import { pickTab, Tabs } from "@autoverse/ui";
-import Link from "next/link";
 import type { ReactNode } from "react";
+import Link from "../../components/link";
 import { Badge } from "../leads/badge";
 import { CarOverview } from "./car-overview";
 import { carsCopy as copy } from "./copy";

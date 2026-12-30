@@ -10,6 +10,7 @@ import type { Logger } from "../log";
 import { mayRead, rowsOf } from "../overview/read";
 import { ALL_MARKETS, MARKET_COOKIE, readChoice } from "../shell/market-choice";
 import { readMarkets } from "../shell/markets";
+import { askCars, askLinks } from "./answers";
 import { marketsOf, type CatalogueCar, type CarSide } from "./directory";
 
 // Which market each of the configurator's cars is sold in, and which catalogue car it is: what lets the
@@ -117,24 +118,10 @@ export async function readCarMap(
       "car_markets",
       Sides,
       log,
-      async () =>
-        await supabase
-          .rpc("admin_catalogue_links")
-          .retry(false)
-          .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
+      () => askLinks(supabase),
       "missing",
     ),
-    rowsOf<z.output<typeof Cars>, "missing">(
-      "cars",
-      Cars,
-      log,
-      async () =>
-        await supabase
-          .rpc("admin_catalogue_cars")
-          .retry(false)
-          .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
-      "missing",
-    ),
+    rowsOf<z.output<typeof Cars>, "missing">("cars", Cars, log, () => askCars(supabase), "missing"),
   ]);
   if (!sides || sides === "missing" || sides.length === 0) return { state: "failed" };
   // Without the list the markets still work; only the brands' links go.

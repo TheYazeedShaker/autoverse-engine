@@ -1,7 +1,7 @@
 "use client";
 
 import { DenseTable, type DenseColumn } from "@autoverse/ui";
-import Link from "next/link";
+import Link from "../../components/link";
 import { carsCopy } from "./copy";
 import { carsHref } from "./query";
 import { num } from "./words";

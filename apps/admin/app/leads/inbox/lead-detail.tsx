@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@autoverse/ui";
-import Link from "next/link";
+import Link from "../../../components/link";
 import { unstable_rethrow } from "next/navigation";
 import { useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { usePageReady } from "../../../components/use-page-ready";

@@ -312,7 +312,7 @@ export async function readUptime(
   log: Logger,
 ): Promise<Loaded<Uptime>> {
   return ifAllowed(
-    await mayRead(supabase, staff, "system", log, "analytics"),
+    await mayRead(supabase, staff, "system", log),
     async (): Promise<Loaded<Uptime>> => {
       const rows = await rowsFor(
         "uptime",
@@ -395,8 +395,7 @@ export async function readTraffic(
   log: Logger,
 ): Promise<Loaded<TrafficRow[]>> {
   // Unknown is hidden too: the picture checks' card already says the question failed.
-  if ((await mayRead(supabase, staff, "system", log, "analytics")) !== true)
-    return { state: "hidden" };
+  if ((await mayRead(supabase, staff, "system", log)) !== true) return { state: "hidden" };
   const rows = await rowsOf<TrafficRow[], "missing">(
     "traffic",
     Traffic,

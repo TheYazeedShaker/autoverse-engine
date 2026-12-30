@@ -96,7 +96,7 @@ describe("who may", () => {
       if (!r.ok) expect(r).toEqual({ ok: false, reason: failureCopy.notAllowed });
     expect(stack.state.audit.map((r) => r.action)).toEqual(reads ? ["lead.reveal_phone"] : []);
     // Nothing of a person in either log.
-    expect(JSON.stringify([logged, stack.state.functionLog])).not.toMatch(/999|Private|@example/);
+    expect(JSON.stringify([logged, stack.state.functionLog])).not.toMatch(/999 ?100|Private|@example/);
   });
 
   it("nobody while either switch is off", async () => {

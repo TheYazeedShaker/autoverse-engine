@@ -1,7 +1,7 @@
 "use client";
 
 import { DenseTable, type DenseColumn } from "@autoverse/ui";
-import Link from "next/link";
+import Link from "../../components/link";
 import { useState } from "react";
 import { BrandName, CarName } from "../../lib/live/car-link";
 import { dayWords, num } from "../../lib/live/words";

@@ -1,5 +1,5 @@
 import { KpiCard } from "@autoverse/ui";
-import Link from "next/link";
+import Link from "../../components/link";
 import { NameLink } from "../../components/name-link";
 import type { Directory } from "../../lib/cars/directory";
 import type { Loaded } from "../../lib/overview/read";

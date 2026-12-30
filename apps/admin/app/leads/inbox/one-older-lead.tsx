@@ -1,6 +1,8 @@
 import { Suspense } from "react";
+import { AreaSkeleton } from "../../../components/shell/area-skeleton";
 import type { StaffMember } from "../../../lib/auth/decide";
 import { requestLogger, serverClient } from "../../../lib/auth/server";
+import { RECORD } from "../../../lib/shell/shapes";
 import { requestCars } from "../../../lib/cars/car-map";
 import { OLDER_STATUSES } from "../lead-words";
 import { leadsHref, olderKey, type LeadsQuery } from "../query";
@@ -9,7 +11,7 @@ import { addOlderNote, revealOlderContact, setOlderStatus } from "./actions";
 import { detailCopy } from "./copy";
 import { readOlderLead } from "./inbox-read";
 import { LeadDetail } from "./lead-detail";
-import { Failure, PANEL, toEntry } from "./one-lead";
+import { Failure, toEntry } from "./one-lead";
 
 // One older request, behind admin_older_leads: a new lead's page with what an older one has. It is never
 // exported: it kept no record of consent (D22). Its car is named as the list names it.
@@ -24,11 +26,7 @@ export function OneOlderLead(props: Props) {
   return (
     <Suspense
       key={props.id}
-      fallback={
-        <p role="status" className={`${PANEL} text-admin-ink-muted`}>
-          {detailCopy.loading}
-        </p>
-      }
+      fallback={<AreaSkeleton area="leads" label={detailCopy.loading} parts={RECORD} />}
     >
       <Lead {...props} />
     </Suspense>
