@@ -20,7 +20,8 @@ import {
   totalsOf,
   type NgenClient,
 } from "./figures";
-import { isIn, placesOf } from "./places";
+import { ngenCopy } from "./copy";
+import { isIn, isShared, placesOf } from "./places";
 import { ngenHref, parseNgenQuery } from "./query";
 import { readNgen, type NgenAnswer } from "./read";
 import { viewOf } from "./view";
@@ -197,11 +198,11 @@ describe("how long tokens last", () => {
 });
 
 describe("where it belongs", () => {
-  const side = (n: number, brandKey: string, market: string, modelName: string) => ({
+  const side = (n: number, brandKey: string, market: string | string[], modelName: string) => ({
     id: `car-${n}`,
     brandKey,
     modelKey: modelName.toLowerCase(),
-    market,
+    markets: [market].flat(),
     brandName: "FXA",
     modelName,
     brand: { slug: "fxa", name: "FXA Cars" },
@@ -235,7 +236,62 @@ describe("where it belongs", () => {
     expect(of("a", "FXA Alpha")).toEqual(["QX", "QY"]);
     expect(of("a", null)).toEqual(["QX"]);
     expect(of("b", "Nobody's Car")).toEqual([]);
+    expect([
+      isShared(["QX", "QY"], "QX"),
+      isShared(["QX"], "QX"),
+      isShared(["QX", "QY"], null),
+    ]).toEqual([true, false, false]);
     expect([isIn([], "QX"), isIn(["QY"], "QX"), isIn(["QY"], null)]).toEqual([true, false, true]);
+  });
+
+  it("puts work of several markets in no single market's figures, and says how much", () => {
+    const both = side(5, "solo", ["QX", "QY"], "Both");
+    const map: CarMap = {
+      state: "ok",
+      opens: true,
+      cars: [],
+      sides: [side(2, "fxa", "QX", "Beta"), both],
+    };
+    const failure = { ...RAW.failed[0]!, action: "Key visual" };
+    const answer: NgenAnswer = {
+      ...RAW,
+      groups: [
+        G({ car: "FXA Beta", n: 3 }),
+        G({ car: "FXA Both", n: 7 }),
+        // Not a known car, so by its client: one works in QX, the other in both.
+        G({ car: null, n: 2 }),
+        G({ car: null, n: 4, org: "two" }),
+      ],
+      failed: [
+        { ...failure, org: "a" },
+        { ...failure, org: "two" },
+      ],
+      clients: [C({}), C({ id: "two", name: "Two" })],
+    };
+    const brands = new Map([
+      ["a", ["fxa"]],
+      ["two", ["fxa", "solo"]],
+    ]);
+    const at = (market: string | null) => {
+      const view = viewOf(answer, {
+        client: null,
+        places: placesOf(map, true, brands),
+        market,
+        chosenMarket: market,
+        carMap: "ok",
+        open: new Set(),
+        today: TODAY,
+      });
+      const apart = view.apart.reduce((n, r) => n + r.pictures, 0);
+      return [view.totals.pictures, apart, view.failed.length, view.failedApart];
+    };
+    expect(at(null)).toEqual([16, 0, 2, 0]);
+    expect(at("QX")).toEqual([5, 11, 1, 1]);
+    // The same eleven, in no total here either.
+    expect(at("QY")).toEqual([0, 11, 0, 1]);
+    expect(ngenCopy.market.apart(11, 1)).toBe(
+      "Not in these totals: 11 pictures and 1 that didn't finish, of cars or clients in several markets. N-Gen doesn't say which market a picture was for.",
+    );
   });
 
   it("keeps our own work apart, unless it is what was chosen", () => {

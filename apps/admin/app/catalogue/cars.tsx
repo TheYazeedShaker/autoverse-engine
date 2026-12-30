@@ -1,7 +1,7 @@
 import { Button, Tabs } from "@autoverse/ui";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { MakePictures } from "../../components/make-pictures";
+import { MissingPictures } from "../../components/missing-pictures";
 import type { StaffMember } from "../../lib/auth/decide";
 import { marketName } from "../../lib/shell/markets";
 import { Brand } from "./brand";
@@ -60,6 +60,7 @@ async function Everything({ query, staff }: { query: CarsQuery; staff: StaffMemb
     return (
       <>
         <Gaps catalogue={catalogue} />
+        <Missing catalogue={catalogue} />
         <Brand cars={mine} catalogue={catalogue} />
         <p className="text-admin-ink-muted text-dense">{copy.viewOnly}</p>
       </>
@@ -87,6 +88,7 @@ async function Everything({ query, staff }: { query: CarsQuery; staff: StaffMemb
       </div>
       <p className="text-admin-ink-muted text-dense">{copy.viewOnly}</p>
       <Gaps catalogue={catalogue} />
+      <Missing catalogue={catalogue} />
       {cars.length === 0 && market ? (
         <p className={PANEL}>{copy.noneInMarket(marketName(market))}</p>
       ) : query.view === "links" ? (
@@ -100,7 +102,6 @@ async function Everything({ query, staff }: { query: CarsQuery; staff: StaffMemb
       ) : (
         <>
           <Figures cars={cars} />
-          {catalogue.editor ? <MakePictures cars={picturesToMake(cars)} /> : null}
           <CarsBrowser
             cars={cars}
             links={brandLinks(cars, catalogue)}
@@ -155,9 +156,7 @@ function brandRows(cars: readonly CatalogueCar[]): BrandRow[] {
   return groupByBrand(cars, "name").map((g) => ({
     slug: g.slug,
     name: g.name,
-    markets: [...new Set(g.cars.flatMap((c) => c.sides.flatMap((s) => s.market ?? [])))].join(
-      " · ",
-    ),
+    markets: [...new Set(g.cars.flatMap((c) => c.sides.flatMap((s) => s.markets)))].join(" · "),
     cars: g.cars.length,
     used: g.used,
     noPrice: g.cars.filter((c) => c.needs.includes("price")).length,
@@ -177,10 +176,15 @@ async function OneCar({ id, query, staff }: { id: string; query: CarsQuery; staf
   return (
     <>
       <Gaps catalogue={catalogue} />
+      <Missing catalogue={catalogue} />
       <CarView record={record} car={car} catalogue={catalogue} tab={query.tab} side={query.side} />
     </>
   );
 }
+
+/** Has the pictures the page's cars lack made, when this person may. */
+const Missing = ({ catalogue: { editor, cars } }: { catalogue: Catalogue }) =>
+  editor ? <MissingPictures cars={picturesToMake(cars)} /> : null;
 
 /** What couldn't be loaded, one line for each; the page shows the rest. */
 function Gaps({ catalogue: { failed, unfiltered, market } }: { catalogue: Catalogue }) {

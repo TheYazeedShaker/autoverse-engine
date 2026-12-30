@@ -68,7 +68,7 @@ function only<T>(values: readonly T[]): T | null {
 
 export function rowMaker(sides: readonly CarSide[], linked: boolean) {
   const directory = directoryOf(sides, linked);
-  const { marketOf } = scopeOf(sides, EVERYTHING);
+  const { marketsOf } = scopeOf(sides, EVERYTHING);
 
   const fromOlder = (l: OlderLead): LeadRow => {
     const side = sides.find((s) => s.brandKey === l.brand_id && s.modelKey === l.model_id);
@@ -101,7 +101,8 @@ export function rowMaker(sides: readonly CarSide[], linked: boolean) {
       },
       trim: [l.trim_name, l.colour].filter(Boolean).join(" · ") || null,
       source: l.source_host,
-      market: marketOf(l.brand_id, l.model_id),
+      // A configurator that serves several markets doesn't say which one asked.
+      market: only(marketsOf(l.brand_id, l.model_id)),
     };
   };
 
@@ -111,7 +112,7 @@ export function rowMaker(sides: readonly CarSide[], linked: boolean) {
     );
     const theirs = sides.filter((s) => slug !== null && s.brand?.slug === slug);
     // A brand held once for each market can have a client in one of them only: the lead is its own market's.
-    const there = theirs.filter((s) => s.market === l.market_code);
+    const there = theirs.filter((s) => s.markets.includes(l.market_code));
     const model = l.model_name;
     const car = model
       ? only(theirs.filter((s) => same(s.modelName, model)).map((s) => s.id))

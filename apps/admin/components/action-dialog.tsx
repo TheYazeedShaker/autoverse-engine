@@ -1,13 +1,15 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
+import { Button } from "@autoverse/ui";
 import type { ReactNode } from "react";
+import { FormMessage } from "./form-message";
 
-// The Users page's dialog: Radix Dialog (the focus trap, Escape and the naming are Radix's), centred,
+// The dialog a change is made in: Radix Dialog (the focus trap, Escape and the naming are Radix's), centred,
 // on the panel colour. It appears at once, like the shell's drawer: no motion to reduce. While a
 // request is running it can't be closed, so its answer is never missed. Focus goes back to the button
 // that opened it.
-export function UsersDialog({
+export function ActionDialog({
   title,
   description,
   busy,
@@ -51,5 +53,52 @@ export function UsersDialog({
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+/**
+ * What the action answered, then the way out and the way on. Settled, there is only the way out: a
+ * second try could do it twice. Without `onConfirm` the button sends the form it is in.
+ */
+export function ActionFooter({
+  error,
+  busy,
+  settled,
+  label,
+  onClose,
+  onConfirm,
+}: {
+  error: string | null;
+  busy: boolean;
+  settled: boolean;
+  label: string;
+  onClose: () => void;
+  onConfirm?: () => void;
+}) {
+  return (
+    <>
+      <FormMessage message={error} />
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          className="min-h-11"
+          disabled={busy}
+          onClick={onClose}
+        >
+          {settled ? "Close" : "Cancel"}
+        </Button>
+        {settled ? null : (
+          <Button
+            type={onConfirm ? "button" : "submit"}
+            className="min-h-11"
+            loading={busy}
+            onClick={onConfirm}
+          >
+            {label}
+          </Button>
+        )}
+      </div>
+    </>
   );
 }

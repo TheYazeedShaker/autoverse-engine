@@ -38,7 +38,9 @@ export function withPictures(
     if (unprotected.length === 0) return car;
     return {
       ...car,
-      unprotected: unprotected.map((s) => s.market),
+      unprotected: unprotected.flatMap((s): readonly (string | null)[] =>
+        s.markets.length > 0 ? s.markets : [null],
+      ),
       needs: NEEDS.filter((n) => n === "unprotected" || car.needs.includes(n)),
     };
   });

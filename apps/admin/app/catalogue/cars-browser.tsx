@@ -255,7 +255,7 @@ export function CarsBrowser({
 }
 
 function summaryOf(g: BrandGroup): string {
-  const markets = [...new Set(g.cars.flatMap((c) => c.sides.map((s) => s.market)))].filter(Boolean);
+  const markets = [...new Set(g.cars.flatMap((c) => c.sides.flatMap((s) => s.markets)))];
   return [
     markets.join(", "),
     copy.car.cars(g.cars.length),
@@ -300,7 +300,12 @@ function CarCard({ car }: { car: CatalogueCar }) {
           />
         </div>
       ) : (
-        <CarPicture src={picture} label={c.side(car.name)} className="rounded-t-lg" />
+        <CarPicture
+          src={picture}
+          cars={car.sides}
+          label={c.side(car.name)}
+          className="rounded-t-lg"
+        />
       )}
       <div className="flex flex-1 flex-col gap-2 px-4 py-3">
         <div className="flex items-baseline justify-between gap-2">
@@ -327,7 +332,7 @@ function CarCard({ car }: { car: CatalogueCar }) {
         <span className="flex flex-wrap gap-1.5">
           <CarBadges car={car} />
           <PicturesMark car={car} />
-          {car.sides.map(({ key, market, health }) =>
+          {car.sides.map(({ key, markets, health }) =>
             health ? (
               <Badge
                 key={key}
@@ -335,7 +340,7 @@ function CarCard({ car }: { car: CatalogueCar }) {
                   health === "working" ? "success" : health === "failing" ? "warning" : "neutral"
                 }
               >
-                {c.health(health, car.sides.length > 1 ? market : null)}
+                {c.health(health, car.sides.length > 1 ? markets.join(", ") || null : null)}
               </Badge>
             ) : null,
           )}
@@ -366,7 +371,7 @@ function CarCard({ car }: { car: CatalogueCar }) {
             aria-label={copy.openOf(car.name, links.length > 1 ? s.marketName : null)}
             className={CARD_LINK}
           >
-            {links.length > 1 ? `${s.market ?? s.marketName} ↗` : `${c.configurator} ↗`}
+            {links.length > 1 ? `${s.markets.join(", ") || s.marketName} ↗` : `${c.configurator} ↗`}
           </a>
         ))}
       </div>
@@ -390,7 +395,7 @@ export function CarsTable({
 }) {
   const c = copy.car.columns;
   const most = Math.max(1, ...cars.map((x) => x.used ?? 0));
-  const pictured = cars.some((x) => x.picture);
+  const pictured = cars.some((x) => x.picture !== undefined);
   const columns: DenseColumn<CatalogueCar>[] = [
     {
       key: "car",
@@ -404,7 +409,7 @@ export function CarsTable({
           {pictured ? (
             // The name beside it says which car it is.
             <span aria-hidden="true" className="w-16 shrink-0">
-              <CarPicture src={r.picture ?? null} label="" className="rounded-md" />
+              <CarPicture src={r.picture ?? null} cars={r.sides} label="" className="rounded-md" />
             </span>
           ) : null}
           {r.name}

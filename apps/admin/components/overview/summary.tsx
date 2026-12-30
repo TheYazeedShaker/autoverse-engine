@@ -110,7 +110,9 @@ export function MostUsed({ top }: { top: Home["top"] }) {
               >
                 <span className="wrap-anywhere">
                   <span className="font-semibold">{c.name}</span>{" "}
-                  <span className="text-admin-ink-muted text-xs">{c.brand}</span>
+                  <span className="text-admin-ink-muted text-xs">
+                    {[c.brand, c.markets].filter(Boolean).join(" · ")}
+                  </span>
                 </span>
                 <Bar value={(c.used / most) * 100} />
                 <span className="min-w-12 text-end tabular-nums">{count(c.used)}</span>

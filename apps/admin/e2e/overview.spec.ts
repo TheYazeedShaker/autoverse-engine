@@ -241,7 +241,7 @@ test("alerts and changes follow the role: words withheld stay out of the respons
     /^\/catalogue\?car=/,
   );
   const html = await page.content();
-  for (const secret of ["812.40", "Fixture Old Hand", "read only · leads"])
+  for (const secret of ["812.40", "Fixture Old Hand", "Viewer · Leads"])
     expect(html).not.toContain(secret);
   await page.context().clearCookies();
   await signInFully(page, staffEmail("finance"));

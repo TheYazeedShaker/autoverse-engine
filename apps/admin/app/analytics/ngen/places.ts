@@ -48,7 +48,7 @@ export function placesOf(
     const car = {
       name: words,
       href: one && directory.carHref(one.brandKey, one.modelKey),
-      markets: one ? [...new Set(mine.flatMap((s) => s.market ?? []))] : [],
+      markets: one ? [...new Set(mine.flatMap((s) => s.markets))] : [],
     };
     cars.set(words, car);
     return car;
@@ -65,6 +65,10 @@ export function placesOf(
     },
   };
 }
+
+/** In the market and in others too: N-Gen doesn't say which of them the work was for. */
+export const isShared = (markets: readonly string[], market: string | null) =>
+  market !== null && markets.length > 1 && markets.includes(market);
 
 /** In the market, or nobody knows where it is: such a one is never left out. */
 export const isIn = (markets: readonly string[], market: string | null) =>

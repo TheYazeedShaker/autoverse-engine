@@ -20,7 +20,7 @@ const side = (brandKey: string, market: string, n: number, modelName: string): C
   id: `00000000-0000-4000-8000-00000000000${n}`,
   brandKey,
   modelKey: modelName.toLowerCase().replace(" ", "-"),
-  market,
+  markets: [market],
   brandName: FXA.name,
   modelName,
   brand: FXA,

@@ -231,6 +231,8 @@ export const carsCopy = {
     noOrigin: "Links aren't set up yet: the admin doesn't have the configurator's address.",
   },
   overview: {
+    together: (markets: string) =>
+      `The visits are for ${markets} together: one configurator serves them.`,
     usedMeta: "visits used it, 30 days",
     opens: "opens, 30 days",
     working: "of picture checks passed, 7 days",
@@ -354,6 +356,7 @@ export const carsCopy = {
   setup: {
     of: (market: string) => `${market} configurator`,
     which: "Which configurator",
+    sameAs: (markets: string) => `The same configurator as ${markets}.`,
     differs: (a: string, b: string) => `Different between ${a} and ${b}`,
     differ: (what: string, a: string, inA: string, b: string, inB: string) =>
       `${what}: ${inA} in ${a}, ${inB} in ${b}`,

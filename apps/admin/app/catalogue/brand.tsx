@@ -1,4 +1,5 @@
 import { KpiCard } from "@autoverse/ui";
+import { marketName } from "../../lib/shell/markets";
 import { currentAdmin } from "./configurator";
 import { carsCopy as copy } from "./copy";
 import { brandSides, groupByBrand, healthOf, type CatalogueCar } from "./groups";
@@ -6,7 +7,7 @@ import type { Catalogue } from "./load";
 import { goTo } from "./model";
 import { BrandCars, BrandNeeds, ProtectedCard } from "./pictures-parts";
 import { CurrentAdminLink, FigureRow, LineList, Trail } from "./view-parts";
-import { HealthCard } from "./figures";
+import { HealthCard, LeftOutLine } from "./figures";
 import { list, monogram, num } from "./words";
 
 // One brand: its figures, its cars, what they still need, and where to go next.
@@ -17,7 +18,9 @@ export function Brand({ cars, catalogue }: { cars: CatalogueCar[]; catalogue: Ca
   const [group] = groupByBrand(cars, hasUsage ? "used" : "name");
   if (!group) return null;
   const sides = brandSides(cars);
-  const markets = [...new Set(cars.flatMap((c) => c.sides.map((s) => s.marketName)))];
+  const markets = [...new Set(cars.flatMap((c) => c.sides.flatMap((s) => s.markets)))].map(
+    marketName,
+  );
   const clients = cars[0]?.clients
     ? [...new Set(cars.flatMap((c) => (c.clients ?? []).map((x) => x.name)))]
     : null;
@@ -75,6 +78,7 @@ export function Brand({ cars, catalogue }: { cars: CatalogueCar[]; catalogue: Ca
           />
         ) : null}
       </FigureRow>
+      <LeftOutLine cars={cars} />
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <div className="min-w-0 lg:flex-[3]">
           <BrandCars

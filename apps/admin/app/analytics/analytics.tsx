@@ -14,6 +14,7 @@ import {
   UptimeCard,
   Where,
 } from "./cards";
+import { leftOutWords } from "../../lib/cars/directory";
 import { analyticsCopy as copy } from "./copy";
 import { DailyChart } from "./daily-chart";
 import { changeOf, daysOf, testDrivesOf, totalsOf } from "./figures";
@@ -104,7 +105,7 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
   const [data, carDays, uptime, leads] = await Promise.all([
     readVisits(supabase, query, log),
     readCarDays(supabase, query, dayCalls(scope, sides), log),
-    readUptime(supabase, staff, scope.has, at, log),
+    readUptime(supabase, staff, (b, m) => scope.has(b, m) || scope.shared(b, m), at, log),
     readLeadCounts(supabase, query, log),
   ]);
   log("info", "analytics_read", {
@@ -148,6 +149,14 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
   }
 
   const now = ours(data.now);
+  // Named beside the totals, unless the page is about that car: then these are its figures.
+  const apart = (rows: typeof data.now) =>
+    scope.cars ? [] : rows.filter((r) => scope.shared(r.brand_id, r.model_id));
+  const beside = apart(data.now).filter((r) => r.opens > 0);
+  const left = beside.length > 0 && {
+    cars: beside.length,
+    visits: beside.reduce((n, r) => n + r.used, 0),
+  };
   const before = ours(data.before);
   const totals = totalsOf(now);
   const { comparable, historyStart } = data;
@@ -179,7 +188,7 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
     ? data.now.filter(
         (r) =>
           r.opens > 0 &&
-          scope.marketOf(r.brand_id, r.model_id) === null &&
+          scope.marketsOf(r.brand_id, r.model_id).length === 0 &&
           (!scope.brands || scope.brands.has(r.brand_id)),
       ).length
     : 0;
@@ -199,7 +208,8 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
       {noMarket > 0 ? (
         <p className="text-admin-ink-muted text-dense">{copy.noMarket(noMarket)}</p>
       ) : null}
-      {now.length === 0 ? (
+      {left ? <p className="text-admin-ink-muted text-dense">{leftOutWords(left)}</p> : null}
+      {now.length === 0 && beside.length === 0 ? (
         <p className="admin-card border-admin-line text-admin-ink-muted text-dense rounded-lg border px-4 py-4">
           {copy.nothing}
         </p>
@@ -231,8 +241,9 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
           </div>
           <GroupTable
             by="model"
-            now={now}
-            before={before}
+            now={[...now, ...beside]}
+            before={[...before, ...apart(data.before)]}
+            notCounted={scope.cars ? undefined : scope.shared}
             comparable={comparable}
             query={query}
             names={names}
