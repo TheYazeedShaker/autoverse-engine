@@ -676,6 +676,24 @@ export const ACTIONS = {
     }),
     logIds: (input) => ({ flag: input.flag }),
   }),
+  // Another country only, and a client's person only: the database checks both, and says how many sessions ended.
+  sign_out_ngen_person: defineAction({
+    rpc: "admin_sign_out_ngen_person",
+    access: "w",
+    input: z.strictObject({
+      at: z.iso.datetime({ offset: true, error: "at must be the time the read gave" }),
+      country: z
+        .string({ error: "country must be a two-letter code" })
+        .regex(/^[A-Z]{2}$/, "country must be a two-letter code"),
+    }),
+    area: () => "system",
+    args: (input, traceId) => ({
+      p_at: input.at,
+      p_country: input.country,
+      p_trace_id: traceId,
+    }),
+    logIds: () => ({}),
+  }),
   set_ngen_countries: defineAction({
     rpc: "admin_set_ngen_countries",
     access: "w",

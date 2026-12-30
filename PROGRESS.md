@@ -2,7 +2,11 @@
   - **Built:** the bell for sales, finance, operations, marketing and the owner: "For you" on top, the system's alerts under it for who reads System. Opening one, or "Mark all as read", marks it for that person alone.
   - **Fixed on the way:** a link in the bell loaded the whole page, because the panel closed before the link's own click.
   - **Visual note:** the bell's panel as it is, with two headings and a dot for each one not read: red for urgent, blue for the rest. Checked at 390, 768 and 1440 in light and dark, with axe.
-  - **Next:** switch it on after `admin-mutate` is deployed.
+  - **Next:** switch it on.
+- 2026-12-30: "Sign out" for N-Gen's sign-ins (A7b, G-db + `security-review`), branch `feat/ngen-sign-out-db`, one PR into `main`, database, types and `admin-mutate` only; **merging applies it to the live project**, so it waits for the owner's yes.
+  - **Built** (migration `20261231330000_ngen_sign_out.sql`, test 0073): the last answer that only the current admin could give. Owner, operations and tech end every session of a client's person who signed in from another country; never one of ours. It runs N-Gen's own function and changes nothing of N-Gen's.
+  - **Proof:** local Postgres 17 stand-in, both default-privilege modes: 0067 and 0073 pass, and 0073 catches sixteen planted faults. N-Gen's function was a stand-in there.
+  - **Next:** the owner runs `docs/runbooks/a7b-ngen-sign-out-precheck.sql`, merges, deploys `admin-mutate`; then the button on the System page.
 - 2026-12-30: the new Overview (A6, G-ui), branch `feat/overview-v2`, one PR into `main`. UI only, behind the new flag `admin_overview_v2` (default off; off, the first Overview is as it was): no migration, no function.
   - **Built:** what is working, the last 7 full days against the 7 before, what needs the person, this month against the last, our products, the biggest changes, by market, the clients' tokens and what is coming up. Each role has its own parts; an area somebody can't read is never asked for.
   - **Left out, no read has it:** when the last check ran, whether the brochures, N-Gen and the website are up, and last month's number of clients.
