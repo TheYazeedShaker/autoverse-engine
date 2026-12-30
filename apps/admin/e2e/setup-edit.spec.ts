@@ -120,7 +120,13 @@ test("interactions: a mark is dragged on the picture, moved with the keys, and t
 });
 
 const showPrice = async (page: Page) => {
-  await page.getByRole("checkbox", { name: "Price", exact: true }).click();
+  const box = page.getByRole("checkbox", { name: "Price", exact: true });
+  const was = await box.isChecked();
+  // Right after a load the page may not listen yet, and a click then changes nothing.
+  await expect(async () => {
+    if ((await box.isChecked()) === was) await box.click();
+    await expect(save(page)).toBeEnabled({ timeout: 1_000 });
+  }).toPass();
   await save(page).click();
 };
 
