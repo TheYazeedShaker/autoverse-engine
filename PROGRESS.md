@@ -1,3 +1,6 @@
+- 2026-12-30: step 0 of changing things in the new admin, the UI part (G-ui), branch `feat/admin-shared-actions`, one PR into `main`. Nothing changes to see or do; no migration, no function, no flag.
+  - **Moved:** Staff's dialog, question and hook are `components/{action-dialog,confirm-action,use-action}`, without Staff's words. The checks that Staff's and Leads' actions each had are one, `lib/page-action.ts`: the page's flag, the person, the request, then it is sent.
+  - **Left:** "somebody else saved this first" needs the database (its shape is in the PR). Leads has no dialog, so it uses only the action.
 - 2026-12-30: "Invoices in draft or late" and "Brochures to finish" on the Overview's list (A6, G-ui), branch `feat/overview-brochures-to-finish`, one PR into `main`. UI only: no migration, no function, no flag.
   - **Invoices** for owner and finance, while the Finance page is on: how many are in draft and how many late, never an amount, opening that page's new filter "Draft or late". Invoices have no market, so the line says it covers every market.
   - **Brochures** for owner and marketing, while the Brochures page is on: that page's "In progress" for the market in the top bar, new versions of live ones included, opening that filter.

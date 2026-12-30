@@ -2,24 +2,21 @@
 
 import { LEAD_TYPES } from "@autoverse/types";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import { callAdminMutate, type MutateResult } from "../../../lib/admin-mutate";
-import { requestLogger, requireConfig, serverClient } from "../../../lib/auth/server";
-import { evaluateStaff } from "../../../lib/auth/staff";
-import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../lib/flags";
+import { FLAGS } from "../../../lib/flags";
 import type { Logger } from "../../../lib/log";
-import { STAFF_ROUTES, withNext } from "../../../lib/routes";
+import { runPageAction, type PageAction } from "../../../lib/page-action";
+import { STAFF_ROUTES } from "../../../lib/routes";
 import { LEAD_STATUSES } from "../lead-words";
 import { failureCopy, NOTE_MAX_LENGTH } from "./copy";
 import { exportFile, ExportAnswer } from "./export-file";
 import type { ExportResult, Failed, RevealResult, SaveResult } from "./types";
 
-// Everything the inbox does to a lead: reveal, export, status, note. A server action is a POST anyone
-// can send, so each one checks everything itself, in this order: the page's flag (the kill path), the
-// full staff guard for changing the leads area, the request's shape. Then admin-mutate runs it with the
-// person's own access token. The database checks again and is what protects the leads: owner and
-// operations only, one audit entry for each reveal and export, and a cap on both.
+// Everything the inbox does to a lead: reveal, export, status, note. lib/page-action.ts checks the
+// page's flag, the person and the request; then admin-mutate runs it with the person's own access token.
+// The database checks again and is what protects the leads: owner and operations only, one audit entry
+// for each reveal and export, and a cap on both.
 //
 // Nothing here logs an input or an answer.
 
@@ -42,47 +39,32 @@ const Export = z.strictObject({
 const failed = (reason: string, unconfirmed = false): Failed =>
   unconfirmed ? { ok: false, reason, unconfirmed } : { ok: false, reason };
 
+const page = (action: string): PageAction => ({
+  flag: FLAGS.adminLeads,
+  area: "leads",
+  path: STAFF_ROUTES.leads.path,
+  words: failureCopy,
+  onRefused: (log, reason) => log("warn", "lead_action_refused", { action, reason }),
+});
+
 /** The checks, then the call. A Failed is the answer; anything else is the action's data. */
 async function run(
   action: string,
   schema: z.ZodType<Record<string, unknown>>,
   input: unknown,
 ): Promise<{ ok: true; data: unknown; log: Logger } | Failed> {
-  const log = await requestLogger();
-  const refuse = (reason: string, message: string) => {
-    log("warn", "lead_action_refused", { action, reason });
-    return failed(message);
-  };
-  if (!(await isFlagEnabled(FLAGS.adminLeads, ADMIN_DISTINCT_ID)))
-    return refuse("flag_off", failureCopy.pageOff);
-
-  const supabase = await serverClient();
-  const guard = await evaluateStaff(supabase, "leads", "w", log);
-  switch (guard.kind) {
-    case "allow":
-      break;
-    case "signed_out":
-      return redirect(withNext("/sign-in", STAFF_ROUTES.leads.path));
-    case "needs_totp":
-      return redirect(withNext("/sign-in/verify", STAFF_ROUTES.leads.path));
-    case "not_staff":
-    case "inactive":
-      return redirect(`/auth/end?reason=${guard.kind}`);
-    case "no_access":
-      return failed(failureCopy.notAllowed);
-    case "error":
-      return failed(failureCopy.guardFailed);
-  }
-
-  const request = schema.safeParse(input);
-  if (!request.success) return refuse("invalid", failureCopy.invalid);
-
-  // The token the guard has just verified, only to pass on: the database verifies it again.
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) return refuse("no_token", failureCopy.signInAgain);
-  const result = await callAdminMutate(requireConfig(), token, action, request.data, log);
-  return result.kind === "done" ? { ok: true, data: result.data, log } : explain(result);
+  const result = await runPageAction(
+    page(action),
+    schema,
+    input,
+    async ({ config, token, request, log }) => {
+      const answer = await callAdminMutate(config, token, action, request, log);
+      return answer.kind === "done" ? { ...answer, log } : answer;
+    },
+  );
+  return result.kind === "done"
+    ? { ok: true, data: result.data, log: result.log }
+    : explain(result);
 }
 
 function explain(result: Exclude<MutateResult, { kind: "done" }>): Failed {
