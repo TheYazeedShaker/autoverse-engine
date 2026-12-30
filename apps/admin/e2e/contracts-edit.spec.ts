@@ -45,7 +45,8 @@ test("a contract is changed only after what it does was shown; Cancel goes back 
   await expect(said(page, "Models online")).toContainText("2");
   await press(page, "Cancel");
   await expect(dialog(page).getByLabel("Plan")).toHaveValue("starter");
-  await expect(contract).toContainText("Growth");
+  // Behind an open dialog the page has no roles.
+  await expect(page.locator("main")).toContainText("Growth");
   await press(page, "Continue");
   await press(page, "Save");
   await expect(page.getByText("The contract was changed.")).toBeVisible();
@@ -136,7 +137,8 @@ test("charges: added, changed, removed; on an invoice only the last day; an amou
   await expect(lines).toContainText("$55");
   await button(page, "Last day of: One film").click();
   await expect(dialog(page)).toContainText("It is on an invoice already");
-  await expect(dialog(page).getByRole("textbox")).toHaveCount(0);
+  await expect(dialog(page).getByLabel("Last day")).toBeVisible();
+  await expect(dialog(page).locator("input, select")).toHaveCount(1);
   await press(page, "Cancel");
   await expect(button(page, "Remove: One film")).toHaveCount(0);
   await button(page, "Remove: Extra car").click();
@@ -215,6 +217,7 @@ test("somebody else saved first: refused, also on a second press", async ({ page
   await button(page, "Change the contract").click();
   await dialog(page).getByLabel("Plan").selectOption("starter");
   await press(page, "Continue");
+  await expect(dialog(page)).toContainText("Save these changes for Fixture Motors?");
   await control("clients", { touchContract: CLIENT_IDS.yearly });
   for (let i = 0; i < 2; i++) {
     await press(page, "Save");
@@ -232,7 +235,12 @@ test("who changes neither gets the page as it was, and nothing is asked", async 
   for (const tab of ["plan", "studio"]) {
     await open(page, CLIENT_IDS.yearly, tab);
     await expect(page.getByRole("heading", { level: 2, name: "Fixture Motors" })).toBeVisible();
-    await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
+    // A panel's help is a button too.
+    await expect(
+      page.getByRole("main").getByRole("button", {
+        name: /^(Add|Change|End|Last day|Remove|Take back)/,
+      }),
+    ).toHaveCount(0);
   }
   expect(await calls("/admin_contract_to_edit")).toBe(0);
 });
