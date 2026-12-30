@@ -67,6 +67,7 @@ import { answerQuery } from "./page-visits.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
 import { staffAdminFake } from "./staff-admin.mjs";
 import { clientEditFake } from "./client-edit.mjs";
+import { contractEditFake } from "./contract-edit.mjs";
 import { answerSystem, SYSTEM_READS, systemWritesFake } from "./system.mjs";
 import { answerViewRead, VIEW_READS } from "./view-reads.mjs";
 import { randomSecret, verifyTotp } from "./totp.mjs";
@@ -96,6 +97,7 @@ export function createFakeStack() {
   let staffLinks = null; // likewise
   let systemWrites = null; // likewise
   let clientEdit = null; // likewise
+  let contractEdit = null; // likewise
   let markets = null; // set below, with it
   let carSettings = null; // likewise
   let recycleBin = null; // set below, with it
@@ -127,6 +129,8 @@ export function createFakeStack() {
     linksOn: false, // admin_links, off as on the live project
     clientsEditOn: false, // admin_clients_edit: the Clients page's forms, off as it ships
     clientEdit: "normal", // what their functions answer: normal, missing or down
+    contractsEditOn: false, // admin_contracts_edit: the forms for a client's contract, off as it ships
+    contractEdit: "normal", // what their functions answer: normal, missing or down
     systemOn: false, // admin_system (A7b), off as on the live project
     systemEditOn: false, // admin_system_edit: its forms, off as it ships
     system: "normal", // what its own four reads answer: normal, empty, down, missing, slow or many
@@ -239,6 +243,8 @@ export function createFakeStack() {
     state.clientsEditOn = false;
     state.clientEdit = "normal";
     clientEdit?.reset();
+    state.contractsEditOn = false;
+    state.contractEdit = "normal";
     state.linksOn = false;
     state.staffLinks = "normal";
     staffLinks?.reset();
@@ -476,6 +482,13 @@ export function createFakeStack() {
     access: (claims, area, action) => mayAccess(matrix, staffRole(claims), area, action),
     canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
   });
+  contractEdit = contractEditFake({
+    state,
+    raw: (id) => clientEdit.raw(id),
+    access: (claims, area, action) => mayAccess(matrix, staffRole(claims), area, action),
+    owner: (claims) => staffRole(claims) === "superadmin",
+    canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
+  });
   markets = marketsFake({
     state,
     access: (claims, action) => mayAccess(matrix, staffRole(claims), "catalogue", action),
@@ -607,6 +620,7 @@ export function createFakeStack() {
           admin_cars: state.carsOn && b.distinct_id === "admin-portal",
           admin_distribution: state.distributionOn && b.distinct_id === "admin-portal",
           admin_protection: state.protectionOn && b.distinct_id === "admin-portal",
+          admin_contracts_edit: state.contractsEditOn && b.distinct_id === "admin-portal",
           admin_clients_edit: state.clientsEditOn && b.distinct_id === "admin-portal",
           admin_clients: state.clientsOn && b.distinct_id === "admin-portal",
           admin_ngen_analytics: state.ngenOn && b.distinct_id === "admin-portal",
@@ -751,6 +765,9 @@ export function createFakeStack() {
         if ("edit" in b) state.clientsEditOn = Boolean(b.edit);
         if ("editMode" in b) state.clientEdit = b.editMode;
         if (b.touch) clientEdit.touch();
+        if ("contracts" in b) state.contractsEditOn = Boolean(b.contracts);
+        if ("contractMode" in b) state.contractEdit = b.contractMode;
+        if (b.touchContract) contractEdit.touch(b.touchContract);
         if (b.fresh) clientEdit.reset();
         return send(res, 200, { clientsOn: state.clientsOn, mode: state.clients });
       }
@@ -1229,6 +1246,11 @@ export function createFakeStack() {
     // What the Clients page changes (A16), through admin-mutate and client-people, and what its forms read.
     if (p.startsWith("/rest/v1/rpc/") && m === "POST" && clientEdit.handles(p.slice(13))) {
       const answer = clientEdit.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
+    }
+    // A client's contract, charges, exceptions and top-ups (A15), through admin-mutate, and what its forms read.
+    if (p.startsWith("/rest/v1/rpc/") && m === "POST" && contractEdit.handles(p.slice(13))) {
+      const answer = contractEdit.rpc(p.slice(13), claims, await body(req));
       return send(res, answer.status, answer.body);
     }
     // The links we hand out, read directly and changed through admin-mutate.
