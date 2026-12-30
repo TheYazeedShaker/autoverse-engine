@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@autoverse/ui";
-import Link from "next/link";
+import Link from "../../../components/link";
 import { useState } from "react";
 import { ActionDialog, ActionFooter } from "../../../components/action-dialog";
 import { ConfirmAction } from "../../../components/confirm-action";

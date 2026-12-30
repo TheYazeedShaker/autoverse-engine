@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { AdminShell, ArrivesIn } from "../../components/shell/admin-shell";
-import { requireStaff } from "../../lib/auth/guard";
-import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
-import { TRACE_HEADER } from "../../lib/log";
-import { STAFF_ROUTES } from "../../lib/routes";
-import { OneLead } from "./inbox/one-lead";
-import { Leads } from "./leads";
-import { parseLeadId, parseLeadsQuery, type SearchParams } from "./query";
+import { AlertBell } from "../../../components/shell/alert-bell";
+import { ArrivesIn } from "../../../components/shell/arrives-in";
+import { requireStaff } from "../../../lib/auth/guard";
+import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../lib/flags";
+import { TRACE_HEADER } from "../../../lib/log";
+import { STAFF_ROUTES } from "../../../lib/routes";
+import { OneLead } from "../../leads/inbox/one-lead";
+import { Leads } from "../../leads/leads";
+import { parseLeadId, parseLeadsQuery, type SearchParams } from "../../leads/query";
 
 export const metadata: Metadata = { title: "Leads" };
 
@@ -20,23 +21,18 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const enabled = await isFlagEnabled(
     FLAGS.adminLeads,
     ADMIN_DISTINCT_ID,
-    undefined,
-    undefined,
     (await headers()).get(TRACE_HEADER) ?? undefined,
   );
   if (!enabled) {
     return (
-      <AdminShell staff={staff} area="leads">
+      <>
+        <AlertBell staff={staff} />
         <ArrivesIn area="leads" />
-      </AdminShell>
+      </>
     );
   }
   const params = await searchParams;
   const query = parseLeadsQuery(params);
   const lead = parseLeadId(params);
-  return (
-    <AdminShell staff={staff} area="leads">
-      {lead ? <OneLead id={lead} query={query} /> : <Leads staff={staff} query={query} />}
-    </AdminShell>
-  );
+  return <>{lead ? <OneLead id={lead} query={query} /> : <Leads staff={staff} query={query} />}</>;
 }

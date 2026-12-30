@@ -1,5 +1,5 @@
 import { Button } from "@autoverse/ui";
-import Link from "next/link";
+import Link from "../../components/link";
 import { useId, type ReactNode } from "react";
 import { Badge } from "../leads/badge";
 import { carsCopy as copy } from "./copy";

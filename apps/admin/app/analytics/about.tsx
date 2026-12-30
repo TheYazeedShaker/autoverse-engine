@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../../components/link";
 import { NameLink } from "../../components/name-link";
 import { marketName } from "../../lib/shell/markets";
 import { list } from "../catalogue/words";

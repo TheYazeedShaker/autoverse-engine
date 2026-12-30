@@ -1,6 +1,8 @@
+import { AreaSkeleton } from "../../components/shell/area-skeleton";
 import { Button, TextField } from "@autoverse/ui";
 import Form from "next/form";
-import Link from "next/link";
+import { FormGoing } from "../../components/form-going";
+import Link from "../../components/link";
 import { Fragment, Suspense, type ReactNode } from "react";
 import { NameLink } from "../../components/name-link";
 import type { StaffMember } from "../../lib/auth/decide";
@@ -44,6 +46,7 @@ export function AuditTrail({ query, staff }: { query: ChangesQuery; staff: Staff
         // must differ: React draws one of two siblings with the same key twice.
         key={`filters ${changesHref(query)}`}
       >
+        <FormGoing />
         <TextField
           className="max-sm:w-full"
           label={copy.from}
@@ -93,13 +96,7 @@ export function AuditTrail({ query, staff }: { query: ChangesQuery; staff: Staff
       ) : null}
       <Suspense
         key={`list ${changesHref(query, query.before ?? undefined)}`}
-        fallback={
-          <Panel>
-            <p role="status" className="text-admin-ink-muted px-4 py-4">
-              {copy.loading}
-            </p>
-          </Panel>
-        }
+        fallback={<AreaSkeleton area="changes" label={copy.loading} parts={["table"]} />}
       >
         <Rows query={query} staff={staff} />
       </Suspense>

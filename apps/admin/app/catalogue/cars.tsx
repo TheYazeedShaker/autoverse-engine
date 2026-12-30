@@ -1,5 +1,7 @@
+import { RECORD } from "../../lib/shell/shapes";
+import { AreaSkeleton } from "../../components/shell/area-skeleton";
 import { Button, Tabs } from "@autoverse/ui";
-import Link from "next/link";
+import Link from "../../components/link";
 import { Suspense, type ReactNode } from "react";
 import { MissingPictures } from "../../components/missing-pictures";
 import type { StaffMember } from "../../lib/auth/decide";
@@ -32,9 +34,11 @@ export function Cars({ query, staff }: { query: CarsQuery; staff: StaffMember })
     <Suspense
       key={query.car ?? `${query.view} ${query.brand} ${query.need} ${query.q}`}
       fallback={
-        <p role="status" className={`${PANEL} text-admin-ink-muted`}>
-          {one ? copy.loadingCar : copy.loading}
-        </p>
+        <AreaSkeleton
+          area="catalogue"
+          label={one ? copy.loadingCar : copy.loading}
+          parts={one ? RECORD : undefined}
+        />
       }
     >
       {query.car ? (

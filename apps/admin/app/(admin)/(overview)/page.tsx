@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { Overview } from "../components/overview/overview";
-import { AdminShell, ArrivesIn } from "../components/shell/admin-shell";
-import { requireStaff } from "../lib/auth/guard";
-import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../lib/flags";
-import { TRACE_HEADER } from "../lib/log";
-import { STAFF_ROUTES } from "../lib/routes";
+import { Overview } from "../../../components/overview/overview";
+import { AlertBell } from "../../../components/shell/alert-bell";
+import { ArrivesIn } from "../../../components/shell/arrives-in";
+import { requireStaff } from "../../../lib/auth/guard";
+import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../lib/flags";
+import { TRACE_HEADER } from "../../../lib/log";
+import { STAFF_ROUTES } from "../../../lib/routes";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -19,17 +20,16 @@ export default async function HomePage({
   const enabled = await isFlagEnabled(
     FLAGS.adminOverview,
     ADMIN_DISTINCT_ID,
-    undefined,
-    undefined,
     (await headers()).get(TRACE_HEADER) ?? undefined,
   );
   return (
-    <AdminShell staff={staff} area="overview">
+    <>
+      <AlertBell staff={staff} />
       {enabled ? (
         <Overview staff={staff} as={(await searchParams).as} />
       ) : (
         <ArrivesIn area="overview" />
       )}
-    </AdminShell>
+    </>
   );
 }

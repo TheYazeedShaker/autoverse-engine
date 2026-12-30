@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { AdminShell, ArrivesIn } from "../../components/shell/admin-shell";
-import { requireStaff } from "../../lib/auth/guard";
-import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
-import { TRACE_HEADER } from "../../lib/log";
-import { STAFF_ROUTES } from "../../lib/routes";
-import { Plans } from "./plans";
+import { AlertBell } from "../../../components/shell/alert-bell";
+import { ArrivesIn } from "../../../components/shell/arrives-in";
+import { requireStaff } from "../../../lib/auth/guard";
+import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../lib/flags";
+import { TRACE_HEADER } from "../../../lib/log";
+import { STAFF_ROUTES } from "../../../lib/routes";
+import { Plans } from "../../plans/plans";
 
 export const metadata: Metadata = { title: "Plans" };
 
@@ -15,13 +16,12 @@ export default async function PlansPage() {
   const enabled = await isFlagEnabled(
     FLAGS.adminPlans,
     ADMIN_DISTINCT_ID,
-    undefined,
-    undefined,
     (await headers()).get(TRACE_HEADER) ?? undefined,
   );
   return (
-    <AdminShell staff={staff} area="plans">
+    <>
+      <AlertBell staff={staff} />
       {enabled ? <Plans staff={staff} /> : <ArrivesIn area="plans" />}
-    </AdminShell>
+    </>
   );
 }

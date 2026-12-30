@@ -175,7 +175,8 @@ test("the kill path: admin_leads off, the page is its one line and no lead is re
   await showing(page, firstOf(TOTAL));
   await control("leads-flag", { enabled: false });
   const reads = async () =>
-    (await requestLog()).filter((r) => r.path.includes("/rpc/admin_")).length;
+    // The menu's own question (admin_role_matrix) is every page's.
+    (await requestLog()).filter((r) => /\/rpc\/admin_(?!role_matrix$)/.test(r.path)).length;
   const before = await reads();
   for (const path of ["/leads", "/leads?tab=older", `/leads?lead=${LEAD.id}`]) {
     await page.goto(path);

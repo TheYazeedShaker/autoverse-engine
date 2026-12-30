@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../link";
 import { count } from "../../lib/commercial/words";
 
 /** One line for each thing to do: how many, what, and the first of them. The whole line is the link. */

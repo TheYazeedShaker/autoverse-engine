@@ -17,7 +17,7 @@ export const ngenIsOpen = cache(async (staff: StaffMember): Promise<boolean> => 
   const trace = (await headers()).get(TRACE_HEADER) ?? undefined;
   const [open, on] = await Promise.all([
     openAreas(staff),
-    isFlagEnabled(FLAGS.adminNgenAnalytics, ADMIN_DISTINCT_ID, undefined, undefined, trace),
+    isFlagEnabled(FLAGS.adminNgenAnalytics, ADMIN_DISTINCT_ID, trace),
   ]);
   return on && open.has("analytics");
 });

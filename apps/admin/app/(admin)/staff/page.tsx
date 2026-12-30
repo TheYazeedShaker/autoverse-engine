@@ -1,14 +1,16 @@
+import { AreaSkeleton } from "../../../components/shell/area-skeleton";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AdminShell, ArrivesIn } from "../../components/shell/admin-shell";
-import { requireStaff } from "../../lib/auth/guard";
-import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
-import { STAFF_ROUTES } from "../../lib/routes";
-import { usersCopy } from "./copy";
-import { requestLogger, serverClient } from "../../lib/auth/server";
-import { RoleAccess } from "./role-access";
-import { readRoleMatrix } from "./role-access-data";
-import { Users, UsersMessage } from "./users";
+import { AlertBell } from "../../../components/shell/alert-bell";
+import { ArrivesIn } from "../../../components/shell/arrives-in";
+import { requireStaff } from "../../../lib/auth/guard";
+import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../lib/flags";
+import { STAFF_ROUTES } from "../../../lib/routes";
+import { usersCopy } from "../../staff/copy";
+import { requestLogger, serverClient } from "../../../lib/auth/server";
+import { RoleAccess } from "../../staff/role-access";
+import { readRoleMatrix } from "../../staff/role-access-data";
+import { Users } from "../../staff/users";
 
 export const metadata: Metadata = { title: "Staff" };
 
@@ -21,10 +23,13 @@ export default async function StaffPage() {
   // Read once: the invite says what a role can do, and the table shows them all.
   const matrix = enabled ? readRoleMatrix(await serverClient(), await requestLogger()) : null;
   return (
-    <AdminShell staff={staff} area="staff">
+    <>
+      <AlertBell staff={staff} />
       {matrix ? (
         <>
-          <Suspense fallback={<UsersMessage>{usersCopy.loading}</UsersMessage>}>
+          <Suspense
+            fallback={<AreaSkeleton area="staff" label={usersCopy.loading} parts={["table"]} />}
+          >
             <Users staff={staff} matrix={matrix} />
           </Suspense>
           <Suspense>
@@ -34,6 +39,6 @@ export default async function StaffPage() {
       ) : (
         <ArrivesIn area="staff" />
       )}
-    </AdminShell>
+    </>
   );
 }

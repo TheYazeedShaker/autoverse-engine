@@ -156,6 +156,10 @@ export const shellCopy = {
   closeMenu: "Close the menu",
   collapse: "Collapse",
   expand: "Expand",
+  /** Another page is on its way; its name. */
+  loading: (page: string) => `Loading ${page}…`,
+  /** This page is being read again. */
+  busy: "Loading…",
   navIncomplete: "Some areas couldn't be loaded. Reload the page to try again.",
   market: "Market",
   allMarkets: "All markets",

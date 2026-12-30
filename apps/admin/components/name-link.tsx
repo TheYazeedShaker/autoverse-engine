@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./link";
 
 /**
  * A brand's or a car's name: a link to its Catalogue page when the person can open it, else its words.

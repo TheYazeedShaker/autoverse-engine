@@ -1,5 +1,7 @@
+import { RECORD } from "../../../lib/shell/shapes";
+import { AreaSkeleton } from "../../../components/shell/area-skeleton";
 import { Button } from "@autoverse/ui";
-import Link from "next/link";
+import Link from "../../../components/link";
 import { Suspense } from "react";
 import { requestLogger, serverClient } from "../../../lib/auth/server";
 import { leadsCopy } from "../copy";
@@ -22,11 +24,7 @@ export function OneLead(props: { id: string; query: LeadsQuery }) {
   return (
     <Suspense
       key={props.id}
-      fallback={
-        <p role="status" className={`${PANEL} text-admin-ink-muted`}>
-          {detailCopy.loading}
-        </p>
-      }
+      fallback={<AreaSkeleton area="leads" label={detailCopy.loading} parts={RECORD} />}
     >
       <Lead {...props} />
     </Suspense>

@@ -31,9 +31,7 @@ export const openAreas = cache(async (staff: StaffMember): Promise<ReadonlySet<S
     areas.map(async (area) => {
       if (area === "system") return true;
       const flag = PAGES[area];
-      return flag
-        ? await isFlagEnabled(flag, ADMIN_DISTINCT_ID, undefined, undefined, trace)
-        : false;
+      return flag ? await isFlagEnabled(flag, ADMIN_DISTINCT_ID, trace) : false;
     }),
   );
   return new Set(areas.filter((_, i) => open[i]));

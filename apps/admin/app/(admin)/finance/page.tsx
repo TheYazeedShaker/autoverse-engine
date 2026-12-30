@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { AdminShell, ArrivesIn } from "../../components/shell/admin-shell";
-import { requireStaff } from "../../lib/auth/guard";
-import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
-import { TRACE_HEADER } from "../../lib/log";
-import { STAFF_ROUTES } from "../../lib/routes";
-import { Finance } from "./finance";
-import { Invoice } from "./invoice";
-import { parseFinanceQuery, type SearchParams } from "./query";
+import { AlertBell } from "../../../components/shell/alert-bell";
+import { ArrivesIn } from "../../../components/shell/arrives-in";
+import { requireStaff } from "../../../lib/auth/guard";
+import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../lib/flags";
+import { TRACE_HEADER } from "../../../lib/log";
+import { STAFF_ROUTES } from "../../../lib/routes";
+import { Finance } from "../../finance/finance";
+import { Invoice } from "../../finance/invoice";
+import { parseFinanceQuery, type SearchParams } from "../../finance/query";
 
 export const metadata: Metadata = { title: "Finance" };
 
@@ -21,13 +22,12 @@ export default async function FinancePage({
   const enabled = await isFlagEnabled(
     FLAGS.adminFinance,
     ADMIN_DISTINCT_ID,
-    undefined,
-    undefined,
     (await headers()).get(TRACE_HEADER) ?? undefined,
   );
   const query = parseFinanceQuery(await searchParams);
   return (
-    <AdminShell staff={staff} area="finance">
+    <>
+      <AlertBell staff={staff} />
       {enabled && query.invoice ? (
         <Invoice id={query.invoice} staff={staff} />
       ) : enabled ? (
@@ -35,6 +35,6 @@ export default async function FinancePage({
       ) : (
         <ArrivesIn area="finance" />
       )}
-    </AdminShell>
+    </>
   );
 }

@@ -28,3 +28,5 @@ export function traceIdFrom(headers: Pick<Headers, "get">): string {
 
 /** The header the proxy sets so pages and route handlers log under the same trace id. */
 export const TRACE_HEADER = "x-admin-trace-id";
+/** The path that was asked for, on the request the page renders from. The proxy always sets it. */
+export const PATH_HEADER = "x-admin-path";

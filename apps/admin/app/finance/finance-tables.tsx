@@ -1,7 +1,7 @@
 "use client";
 
 import { DenseTable, type DenseColumn } from "@autoverse/ui";
-import Link from "next/link";
+import Link from "../../components/link";
 import { useState, useSyncExternalStore } from "react";
 import { NameLink } from "../../components/name-link";
 import { Badge } from "../leads/badge";
