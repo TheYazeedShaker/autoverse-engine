@@ -55,6 +55,7 @@ stay saved, and the answer lists each item as `done`, `failed` or `skipped`.
 | `save_cost`                   | `admin_save_cost`                   | finance                                 | `id` or `null` for a new one, `month` (`2026-12-01`), `category`, `amount`, `currency`, `organisation_id`, `note`, `recurring`, `expected_updated_at` |
 | `remove_cost`                 | `admin_remove_cost`                 | finance                                 | `id`, `expected_updated_at` as the read gave it                                                                                                       |
 | `set_fx_rate`                 | `admin_set_fx_rate`                 | finance                                 | `month`, `usd_to_egp`, `note`, `expected_usd_to_egp` or `null` for none yet                                                                           |
+| `mark_notifications_read`     | `admin_mark_notifications_read`     | overview (read)                         | `keys` (1–50); the mark is the person's own                                                                                                           |
 | `add_car_market`              | `admin_add_car_market`              | catalogue                               | `model_id`, `market` (`EG`), `configurator_id` or `null`                                                                                              |
 | `set_car_market_configurator` | `admin_set_car_market_configurator` | catalogue                               | `model_id`, `market`, `expected_configurator_id`, `configurator_id`: `null` for none                                                                  |
 | `remove_car_market`           | `admin_remove_car_market`           | catalogue                               | `model_id`, `market`, `expected_configurator_id` or `null`                                                                                            |
@@ -62,6 +63,11 @@ stay saved, and the answer lists each item as `done`, `failed` or `skipped`.
 | `remove_brand_market`         | `admin_remove_brand_market`         | catalogue                               | `brand_id`, `market`, `expected_updated_at` as the read gave it                                                                                       |
 
 `expected_…` is what the person was looking at. When it isn't so any more the answer is 409, "somebody else changed this first", and nothing is changed.
+| `save_staff_link` | `admin_save_staff_link` | brochures | `id` (or `null`: new), `group`, `name`, `purpose`, `audience`, `languages`, `url`, `access`, `offline`, `roles`, `counted_as`, `after`, `expected_updated_at`: each required |
+| `hide_staff_link` | `admin_hide_staff_link` | brochures | `id`, `hidden`, `expected_updated_at` |
+| `staff_links_checked` | `admin_staff_links_checked` | overview (read) | `results`: 1 to 100 of `id`, `url`, `ok` |
+
+A link for some roles is seen by those and the owner. For anybody else, `save_staff_link` and `hide_staff_link` answer 404 as for a link that isn't there, and only the owner may choose roles without their own (400).
 
 The answers to `reveal_lead_contact` and `export_leads` hold full contact details. They go to the
 caller only: nothing of an answer is ever logged. The database caps both for each person (30 reveals an

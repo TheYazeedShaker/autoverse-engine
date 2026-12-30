@@ -32,7 +32,9 @@ export type AlertKind =
   | "trial_soon"
   | "trial_ended"
   | "invoice_overdue"
-  | "invoice_past_due";
+  | "invoice_past_due"
+  | "lead_waiting"
+  | "tokens_out";
 /** One address, as admin_ops_alert_settings gives it. Its kinds as stored: null for every kind. */
 export type AlertRecipientState = { on: boolean; kinds: string[] | null };
 /** An older request's statuses (ops.leads), in D12's words. */
@@ -315,6 +317,36 @@ export interface DatabaseFunctions {
     Args: { p_entity: string };
     Returns: RecycleBinRow[];
   };
+  // The links we hand out (20261231290000_staff_links.sql): area brochures, but for the checks (overview).
+  // `p_expected_updated_at`: what the person was looking at, null for a new one; PT409 if it changed.
+  // `p_after`: "first", another link's id, or null to leave it where it is (a new one goes last).
+  admin_save_staff_link: {
+    Args: {
+      p_id: string | null;
+      p_group: StaffLinkGroup;
+      p_name: string;
+      p_purpose: string;
+      p_audience: string;
+      p_languages: string[];
+      p_url: string;
+      p_access: StaffLinkAccess;
+      p_offline: boolean;
+      p_roles: string[] | null;
+      p_counted_as: string | null;
+      p_after: string | null;
+      p_expected_updated_at: string | null;
+      p_trace_id?: string;
+    };
+    Returns: { id: string; updated_at: string };
+  };
+  admin_hide_staff_link: {
+    Args: { p_id: string; p_hidden: boolean; p_expected_updated_at: string; p_trace_id?: string };
+    Returns: { id: string; updated_at: string };
+  };
+  admin_staff_links_checked: {
+    Args: { p_results: StaffLinkCheck[]; p_trace_id?: string };
+    Returns: { kept: number };
+  };
   // A car's and a brand's markets (20261231220000_car_markets_writes.sql), area catalogue. A null
   // configurator: sold there without one. `expected`: what the person was looking at; PT409 if it changed.
   admin_add_car_market: {
@@ -449,6 +481,11 @@ export interface DatabaseFunctions {
     /** p_expected: the countries on the screen. An empty p_countries takes the rule away. */
     Args: { p_org_id: string; p_countries: string[]; p_expected: string[]; p_trace_id?: string };
     Returns: { countries: string[]; changed: boolean };
+  };
+  // The bell's notifications (20261231320000_role_notifications.sql): a mark is the signed-in person's alone.
+  admin_mark_notifications_read: {
+    Args: { p_keys: string[]; p_trace_id?: string };
+    Returns: { marked: number };
   };
   // Typed costs and exchange rates (20261231280000_costs.sql). A month is its first day. PT409 if somebody else
   // changed it, or the daily run reads the figure.
@@ -589,6 +626,11 @@ export const DAILY_WORK_WRITE_RPCS = [
   "admin_mark_alerts_read",
 ] as const satisfies readonly (keyof DatabaseFunctions)[];
 
+/** A person's own read marks. Every staff role has them. */
+export const NOTIFICATION_WRITE_RPCS = [
+  "admin_mark_notifications_read",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+
 /** Typed costs and exchange rates (area finance). */
 export const COST_WRITE_RPCS = [
   "admin_save_cost",
@@ -625,6 +667,24 @@ export const MARKET_WRITE_RPCS = [
   "admin_add_brand_market",
   "admin_remove_brand_market",
 ] as const satisfies readonly (keyof DatabaseFunctions)[];
+
+export type StaffLinkGroup = "send" | "demos" | "products" | "team";
+export type StaffLinkAccess = "open" | "password" | "sign_in";
+/** One link's check. `url`: the address that was asked; a result for another one isn't kept. */
+export interface StaffLinkCheck {
+  id: string;
+  url: string;
+  ok: boolean;
+}
+/** The writes of the links we hand out. */
+export const STAFF_LINK_WRITE_RPCS = [
+  "admin_save_staff_link",
+  "admin_hide_staff_link",
+  "admin_staff_links_checked",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+/** The most results one call keeps, and the longest words. */
+export const LINK_CHECKS_MAX = 100;
+export const LINK_LENGTHS = { name: 80, purpose: 200, audience: 80, url: 500 } as const;
 
 /** The A10 catalogue writes; each checks app_auth.require_staff('catalogue', 'w'). */
 export const CATALOGUE_WRITE_RPCS = [

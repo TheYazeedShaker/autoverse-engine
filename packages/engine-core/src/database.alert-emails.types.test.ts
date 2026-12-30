@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import sql from "../../../supabase/migrations/20261231260000_alert_emails.sql?raw";
+import kindsSql from "../../../supabase/migrations/20261231320000_role_notifications.sql?raw";
 import { ALERT_KINDS } from "./database.alert-emails.types";
 import { ALERT_EMAIL_WRITE_RPCS, type DatabaseFunctions } from "./database.types";
 
@@ -16,9 +17,9 @@ const PARAMS = {
     "p_trace_id",
   ],
 } as const satisfies { [K in keyof All]: readonly (keyof All[K]["Args"])[] };
-const body = (name: string) => {
-  const start = sql.indexOf(`create or replace function ${name}(`);
-  return sql.slice(start, sql.indexOf("$fn$;", start));
+const body = (name: string, from = sql) => {
+  const start = from.indexOf(`create or replace function ${name}(`);
+  return from.slice(start, from.indexOf("$fn$;", start));
 };
 
 describe("the alert emails' functions", () => {
@@ -48,7 +49,7 @@ describe("the alert emails' functions", () => {
   });
 
   it("know the kinds the types name, in their order", () => {
-    const kinds = [...body("app_auth.alert_kinds").matchAll(/'(\w+)'/g)].map((m) => m[1]);
+    const kinds = [...body("app_auth.alert_kinds", kindsSql).matchAll(/'(\w+)'/g)].map((m) => m[1]);
     expect(kinds).toEqual([...ALERT_KINDS]);
   });
 });

@@ -1,14 +1,21 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { LEAD_NOTE_MAX_LENGTH as DB_NOTE_MAX } from "../../packages/engine-core/src/database.types.ts";
+import {
+  LEAD_NOTE_MAX_LENGTH as DB_NOTE_MAX,
+  LINK_CHECKS_MAX as DB_LINK_CHECKS,
+  LINK_LENGTHS as DB_LINK_LENGTHS,
+} from "../../packages/engine-core/src/database.types.ts";
 import {
   ACTIONS,
   ALERTS_MARK_MAX,
   ACTION_NAMES,
   LEAD_NOTE_MAX_LENGTH,
+  LINK_CHECKS_MAX,
+  LINK_LENGTHS,
   PROBLEMS_CHANGE_MAX,
   ALERT_KINDS,
+  NOTIFICATIONS_MARK_MAX,
   prepare,
   SOFT_DELETE_AREA,
   type ActionName,
@@ -192,6 +199,17 @@ describe("costs and exchange rates", () => {
     ])
       expect(issues("set_fx_rate", { ...rate, ...wrong })).toHaveLength(1);
     expect(issues("remove_cost", { id: 7 })).toHaveLength(1);
+  });
+});
+
+describe("the bell's notifications", () => {
+  it("are marked by their keys, 1 to 50 of them, and only how many is logged", () => {
+    expect(ok("mark_notifications_read", { keys: ["lead_new:older-7"] }).logIds).toEqual({
+      notifications: "1",
+    });
+    const many = Array.from({ length: NOTIFICATIONS_MARK_MAX + 1 }, (_, i) => `x:${i}`);
+    for (const keys of [[], many, ["no key"], "all"])
+      expect(issues("mark_notifications_read", { keys })).toHaveLength(1);
   });
 });
 
@@ -386,6 +404,62 @@ describe("the lead actions", () => {
   });
 });
 
+describe("the links we hand out", () => {
+  const link = {
+    id: null,
+    group: "send",
+    name: " A link ",
+    purpose: "What for",
+    audience: "Any client",
+    languages: ["en"],
+    url: "https://studio.example/a",
+    access: "open",
+    offline: false,
+    roles: null,
+    counted_as: "pitch intro",
+    after: "first",
+    expected_updated_at: null,
+  };
+  const path = (more: object) => issues("save_staff_link", { ...link, ...more })[0]?.path;
+
+  it("a save names every field, and its words and address are never logged", () => {
+    const call = ok("save_staff_link", { ...link, id: ID, expected_updated_at: SEEN });
+    expect(call.args(TRACE)).toMatchObject({ p_name: "A link", p_expected_updated_at: SEEN });
+    expect(call.logIds).toEqual({ id: ID });
+    expect(ok("save_staff_link", link).logIds).toEqual({});
+    for (const key of Object.keys(link))
+      expect(path({ [key]: undefined }), key).toBe(`input.${key}`);
+  });
+
+  it("an address is a website's, over https, as the database has it", () => {
+    for (const url of [
+      "http://a.example",
+      "javascript:alert(1)",
+      "https://localhost/x",
+      "https://127.0.0.1/",
+      "https://[::1]/",
+      "https://user:pass@a.example",
+      "https://a.example:8443/",
+      "https://a.example/a b",
+      "https://a.example\\@b.example",
+    ])
+      expect(path({ url }), url).toBe("input.url");
+  });
+
+  it("a check says which address was asked", () => {
+    const results = [{ id: ID, url: "https://a.example", ok: true }];
+    expect(ok("staff_links_checked", { results }).logIds).toEqual({ links: "1" });
+    expect(issues("staff_links_checked", { results: [] })[0]?.path).toBe("input.results");
+    expect(issues("staff_links_checked", { results: [{ id: ID, ok: true }] })[0]?.path).toBe(
+      "input.results.0.url",
+    );
+  });
+
+  it("has the database's limits", () => {
+    expect([LINK_LENGTHS, LINK_CHECKS_MAX]).toEqual([DB_LINK_LENGTHS, DB_LINK_CHECKS]);
+  });
+});
+
 // The contract with the database: each RPC exists in the migrations with exactly the parameters the
 // registry sends (DatabaseFunctions is hand-written, so this ties it to the SQL), is granted to
 // authenticated, and checks the area the registry logs.
@@ -418,6 +492,23 @@ describe("contract with the migrations", () => {
     export_leads: { market: null, type: null, status: null, from: null, to: null },
     set_lead_status: { id: ID, status: "won" },
     add_lead_note: { id: ID, note: "n" },
+    save_staff_link: {
+      id: null,
+      group: "team",
+      name: "A",
+      purpose: "B",
+      audience: "C",
+      languages: [],
+      url: "https://a.example",
+      access: "open",
+      offline: false,
+      roles: ["sales"],
+      counted_as: null,
+      after: null,
+      expected_updated_at: null,
+    },
+    hide_staff_link: { id: ID, hidden: true, expected_updated_at: SEEN },
+    staff_links_checked: { results: [{ id: ID, url: "https://a.example", ok: true }] },
     reveal_legacy_lead_contact: { id: 7, field: "phone" },
     set_legacy_lead_status: { id: 7, status: "closed", expected_status: "new" },
     add_legacy_lead_note: { id: 7, note: "n" },
@@ -449,6 +540,7 @@ describe("contract with the migrations", () => {
     },
     remove_cost: { id: 7, expected_updated_at: SEEN },
     set_fx_rate: { month: "2026-12-01", usd_to_egp: 50.5, note: null, expected_usd_to_egp: null },
+    mark_notifications_read: { keys: ["lead_new:older-7"] },
     add_car_market: { model_id: ID, market: "QX", configurator_id: null },
     set_car_market_configurator: {
       model_id: ID,
@@ -507,6 +599,7 @@ describe("contract with the migrations", () => {
       ["save_cost", "finance", "w"],
       ["remove_cost", "finance", "w"],
       ["set_fx_rate", "finance", "w"],
+      ["mark_notifications_read", "overview", "r"],
     ] as const) {
       const body = sql.split(`function public.${ACTIONS[action].rpc}(`)[1]?.split("$fn$;")[0];
       expect(body, action).toContain(`app_auth.require_staff('${area}', '${needs}')`);
@@ -517,6 +610,16 @@ describe("contract with the migrations", () => {
       const body = sql.split(`function public.${ACTIONS[action].rpc}(`)[1]?.split("$fn$;")[0];
       expect(body, action).toContain("app_auth.require_staff('catalogue', 'w')");
       expect(ok(action, sample[action])).toMatchObject({ area: "catalogue", access: "w" });
+    }
+    for (const [action, area, needs] of [
+      ["save_staff_link", "brochures", "w"],
+      ["hide_staff_link", "brochures", "w"],
+      ["staff_links_checked", "overview", "r"],
+    ] as const) {
+      const body = sql.split(`function public.${ACTIONS[action].rpc}(`)[1]?.split("$fn$;")[0];
+      expect(body, action).toContain(`app_auth.require_staff('${area}', '${needs}')`);
+      expect(body, action).toContain("app_auth.take_staff_write()");
+      expect(ok(action, sample[action])).toMatchObject({ area, access: "w" });
     }
     expect(SOFT_DELETE_AREA).toEqual({ brand: "clients", model: "catalogue" });
     expect(sql).toMatch(
@@ -544,8 +647,10 @@ describe("contract with the migrations", () => {
       "admin_add_legacy_lead_note",
       "admin_bring_back_problems",
       "admin_export_leads",
+      "admin_hide_staff_link",
       "admin_mark_alerts_read",
       "admin_mark_ngen_sign_in_fine",
+      "admin_mark_notifications_read",
       "admin_pause_alert_emails",
       "admin_put_away_problems",
       "admin_recycle_bin",
@@ -558,6 +663,7 @@ describe("contract with the migrations", () => {
       "admin_reveal_legacy_lead_contact",
       "admin_save_alert_recipient",
       "admin_save_cost",
+      "admin_save_staff_link",
       "admin_set_alert_kind",
       "admin_set_brand_link_market",
       "admin_set_car_market_configurator",
@@ -567,6 +673,7 @@ describe("contract with the migrations", () => {
       "admin_set_ngen_countries",
       "admin_soft_delete",
       "admin_solve_problem",
+      "admin_staff_links_checked",
     ]);
   });
 });
