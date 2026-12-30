@@ -87,6 +87,8 @@ const LEGACY_LEAD_STATUSES = [
 ] as const satisfies readonly LegacyLeadStatus[];
 /** What admin_mark_alerts_read takes at once. */
 export const ALERTS_MARK_MAX = 50;
+/** What admin_mark_notifications_read takes at once: what the bell is given. */
+export const NOTIFICATIONS_MARK_MAX = 50;
 /** What admin_put_away_problems and admin_bring_back_problems take at once. */
 export const PROBLEMS_CHANGE_MAX = 200;
 /** The older requests, the alerts and unusual activity have numbers for ids. */
@@ -123,6 +125,8 @@ export const ALERT_KINDS = [
   "trial_ended",
   "invoice_overdue",
   "invoice_past_due",
+  "lead_waiting",
+  "tokens_out",
 ] as const satisfies readonly AlertKind[];
 const alertKind = (name: string) => z.enum(ALERT_KINDS, { error: `${name} must be an alert kind` });
 const yesNo = (name: string) => z.boolean({ error: `${name} must be true or false` });
@@ -586,6 +590,23 @@ export const ACTIONS = {
       p_trace_id: traceId,
     }),
     logIds: (input) => ({ organisation_id: input.organisation_id }),
+  }),
+  // A person's own read marks in the bell. The database marks only what that person is given.
+  mark_notifications_read: defineAction({
+    rpc: "admin_mark_notifications_read",
+    access: "w",
+    input: z.strictObject({
+      keys: z
+        .array(
+          z.string().regex(/^[a-z_]+:[A-Za-z0-9:._-]{1,200}$/, "keys must be notification keys"),
+          { error: "keys must be a list of notification keys" },
+        )
+        .min(1, `keys must hold 1 to ${NOTIFICATIONS_MARK_MAX} keys`)
+        .max(NOTIFICATIONS_MARK_MAX, `keys must hold 1 to ${NOTIFICATIONS_MARK_MAX} keys`),
+    }),
+    area: () => "overview",
+    args: (input, traceId) => ({ p_keys: input.keys, p_trace_id: traceId }),
+    logIds: (input) => ({ notifications: String(input.keys.length) }),
   }),
   // Typed costs and exchange rates. Every key is required, null for none. No amount or note is ever logged.
   save_cost: defineAction({

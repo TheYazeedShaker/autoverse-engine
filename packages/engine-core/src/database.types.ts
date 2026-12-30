@@ -32,7 +32,9 @@ export type AlertKind =
   | "trial_soon"
   | "trial_ended"
   | "invoice_overdue"
-  | "invoice_past_due";
+  | "invoice_past_due"
+  | "lead_waiting"
+  | "tokens_out";
 /** One address, as admin_ops_alert_settings gives it. Its kinds as stored: null for every kind. */
 export type AlertRecipientState = { on: boolean; kinds: string[] | null };
 /** An older request's statuses (ops.leads), in D12's words. */
@@ -450,6 +452,11 @@ export interface DatabaseFunctions {
     Args: { p_org_id: string; p_countries: string[]; p_expected: string[]; p_trace_id?: string };
     Returns: { countries: string[]; changed: boolean };
   };
+  // The bell's notifications (20261231320000_role_notifications.sql): a mark is the signed-in person's alone.
+  admin_mark_notifications_read: {
+    Args: { p_keys: string[]; p_trace_id?: string };
+    Returns: { marked: number };
+  };
   // Typed costs and exchange rates (20261231280000_costs.sql). A month is its first day. PT409 if somebody else
   // changed it, or the daily run reads the figure.
   admin_save_cost: {
@@ -587,6 +594,11 @@ export const DAILY_WORK_WRITE_RPCS = [
   "admin_set_legacy_lead_status",
   "admin_add_legacy_lead_note",
   "admin_mark_alerts_read",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+
+/** A person's own read marks. Every staff role has them. */
+export const NOTIFICATION_WRITE_RPCS = [
+  "admin_mark_notifications_read",
 ] as const satisfies readonly (keyof DatabaseFunctions)[];
 
 /** Typed costs and exchange rates (area finance). */
