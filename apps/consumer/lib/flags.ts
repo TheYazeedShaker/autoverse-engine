@@ -29,6 +29,8 @@ export const FLAGS = {
   /** Every lead CTA and the LeadModal (slice 7). Keyed like the page. Off: no working lead CTA
    *  (the TopBar keeps its disabled button, as before the slice). */
   showroomLeadCapture: "showroom_lead_capture",
+  /** The footer (the showroom plan, step 2a). Keyed like the page. Off: the page ends at the range. */
+  showroomFooter: "showroom_footer",
 } as const;
 
 export const FLAG_TIMEOUT_MS = 1500;
