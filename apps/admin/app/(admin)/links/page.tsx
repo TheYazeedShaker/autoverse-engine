@@ -9,7 +9,7 @@ import type { StaffMember } from "../../../lib/auth/decide";
 import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../lib/flags";
 import { TRACE_HEADER } from "../../../lib/log";
 import { STAFF_ROUTES } from "../../../lib/routes";
-import { checkLinks, hideLink, saveLink } from "../../links/actions";
+import { checkLinks, checkLinksDaily, hideLink, saveLink } from "../../links/actions";
 import { linksCopy as copy } from "../../links/copy";
 import { LinksPage } from "../../links/links-page";
 import { loadLinks, loadOwn, loadVisits } from "../../links/load";
@@ -56,6 +56,7 @@ async function Loaded({ staff }: { staff: StaffMember }) {
       own={own}
       visits={visits}
       check={checkLinks}
+      checkDaily={checkLinksDaily}
       changes={read.canChange ? { save: saveLink, hide: hideLink } : undefined}
     />
   );
