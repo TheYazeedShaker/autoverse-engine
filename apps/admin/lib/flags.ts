@@ -52,6 +52,11 @@ export const FLAGS = {
   adminCars: "admin_cars",
   /** The cars' small pictures (A12). Off, every car is drawn, none is served and none can be made. */
   adminCarPictures: "admin_car_pictures",
+  /**
+   * Changing a car's and a brand's markets (A12, the first editing in the Catalogue). Off, the panel isn't
+   * there, nothing of it is read, and every change is refused.
+   */
+  adminCarMarkets: "admin_car_markets",
   /** The Clients page (A16, view only). Off, the shell with its one line, and no client is read. */
   adminClients: "admin_clients",
   /** Where it's shown, view only (A17). Off, the shell with its one line, and nothing is read. */

@@ -1,5 +1,6 @@
 import { pickTab, Tabs } from "@autoverse/ui";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { Badge } from "../leads/badge";
 import { CarOverview } from "./car-overview";
 import { carsCopy as copy } from "./copy";
@@ -38,9 +39,11 @@ export interface CarViewProps {
   catalogue: Catalogue;
   tab: CarTab;
   side: string | null;
+  /** Its markets, to change (markets/on-page.tsx). */
+  markets: ReactNode;
 }
 
-export function CarView({ record, car, catalogue, tab, side }: CarViewProps) {
+export function CarView({ record, car, catalogue, tab, side, markets }: CarViewProps) {
   return (
     <>
       <Trail
@@ -70,7 +73,7 @@ export function CarView({ record, car, catalogue, tab, side }: CarViewProps) {
         link={Link}
       />
       {tab === "overview" ? (
-        <CarOverview record={record} car={car} catalogue={catalogue} />
+        <CarOverview record={record} car={car} catalogue={catalogue} markets={markets} />
       ) : tab === "setup" ? (
         <Setup record={record} car={car} catalogue={catalogue} side={side} />
       ) : tab === "interactions" ? (

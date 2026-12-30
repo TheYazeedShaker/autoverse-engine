@@ -13,6 +13,7 @@ import { carsCopy as copy } from "./copy";
 import { Figures } from "./figures";
 import { groupByBrand, picturesToMake, type CatalogueCar } from "./groups";
 import { LinksTable } from "./links-table";
+import { BrandMarketsOnPage, CarMarketsOnPage } from "./markets/on-page";
 import { loadCar, loadCatalogue, type Catalogue } from "./load";
 import { goTo } from "./model";
 import { carsHref, NEEDS, VIEWS, type CarsQuery, type Need } from "./query";
@@ -61,7 +62,15 @@ async function Everything({ query, staff }: { query: CarsQuery; staff: StaffMemb
       <>
         <Gaps catalogue={catalogue} />
         <Missing catalogue={catalogue} />
-        <Brand cars={mine} catalogue={catalogue} />
+        <Brand
+          cars={mine}
+          catalogue={catalogue}
+          editMarkets={
+            mine[0] ? (
+              <BrandMarketsOnPage staff={staff} carId={mine[0].id} brand={mine[0].brandName} />
+            ) : null
+          }
+        />
         <p className="text-admin-ink-muted text-dense">{copy.viewOnly}</p>
       </>
     );
@@ -177,7 +186,14 @@ async function OneCar({ id, query, staff }: { id: string; query: CarsQuery; staf
     <>
       <Gaps catalogue={catalogue} />
       <Missing catalogue={catalogue} />
-      <CarView record={record} car={car} catalogue={catalogue} tab={query.tab} side={query.side} />
+      <CarView
+        record={record}
+        car={car}
+        catalogue={catalogue}
+        tab={query.tab}
+        side={query.side}
+        markets={query.tab === "overview" ? <CarMarketsOnPage staff={staff} car={record} /> : null}
+      />
     </>
   );
 }

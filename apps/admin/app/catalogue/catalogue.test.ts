@@ -268,17 +268,17 @@ describe("the market in the top bar", () => {
         market,
       );
     expect(of("Vela 3", OPEN_LIST.brochures, null)).toEqual([
-      { marketName: "QY", state: "work", newVersion: false, sure: true },
-      { marketName: "QX", state: "published", newVersion: false, sure: true },
+      { market: "QY", marketName: "QY", state: "work", newVersion: false, sure: true },
+      { market: "QX", marketName: "QX", state: "published", newVersion: false, sure: true },
     ]);
     expect(of("Vela 3", OPEN_LIST.brochures, "QY").map((b) => b.marketName)).toEqual(["QY"]);
     // The site draws it from its own files, and a new version is started.
     expect(of("K 9", OPEN_LIST.brochures, "QX")).toEqual([
-      { marketName: "QX", state: "published", newVersion: true, sure: true },
+      { market: "QX", marketName: "QX", state: "published", newVersion: true, sure: true },
     ]);
     for (const open of ["not_connected", null] as const)
       expect(of("Orin Hybrid", open, null)).toEqual([
-        { marketName: null, state: "none", newVersion: false, sure: false },
+        { market: null, marketName: null, state: "none", newVersion: false, sure: false },
       ]);
     expect(brochuresOf(undefined, rows, [], links, null)).toEqual([]);
   });
