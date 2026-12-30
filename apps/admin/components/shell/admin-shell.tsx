@@ -1,7 +1,7 @@
 import { HelpTip } from "@autoverse/ui";
 import { cookies } from "next/headers";
 import { Suspense, type ReactNode } from "react";
-import { areaEntry } from "../../lib/areas";
+import { areaEntry, shellEntry, type MenuPage } from "../../lib/areas";
 import type { StaffMember } from "../../lib/auth/decide";
 import { ROLE_LABELS, type StaffArea } from "../../lib/auth/roles";
 import { shellCopy } from "../../lib/copy";
@@ -9,7 +9,7 @@ import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
 import { pagePlaces } from "../../lib/shell/search";
 import { initials } from "../../lib/shell/initials";
 import { ALL_MARKETS, MARKET_COOKIE, readChoice } from "../../lib/shell/market-choice";
-import { shellAreas, shellMarkets } from "../../lib/shell/context";
+import { shellAreas, shellMarkets, shellPages } from "../../lib/shell/context";
 import {
   deploymentEnvironment,
   readSidebarCollapsed,
@@ -39,21 +39,22 @@ import { ThemeToggle } from "./theme-toggle";
 
 export interface ShellProps {
   staff: StaffMember;
-  area: StaffArea;
+  area: StaffArea | MenuPage;
   children: ReactNode;
 }
 
 const SIDEBAR_ID = "admin-sidebar";
 
 export async function AdminShell({ staff, area, children }: ShellProps) {
-  const entry = areaEntry(area);
+  const entry = shellEntry(area);
   const store = await cookies();
-  const [nav, markets, more] = await Promise.all([
+  const [nav, menuPages, markets, more] = await Promise.all([
     shellAreas(staff),
+    shellPages(),
     entry.companyWide ? Promise.resolve(null) : shellMarkets(),
     isFlagEnabled(FLAGS.adminTopBar, ADMIN_DISTINCT_ID),
   ]);
-  const pages = more ? pagePlaces(nav.areas, shellCopy.search.page) : null;
+  const pages = more ? pagePlaces(nav.areas, menuPages, shellCopy.search.page) : null;
   const market = readChoice(store.get(MARKET_COOKIE)?.value, staff.userId, markets);
   const collapsed = readSidebarCollapsed(store.get(SIDEBAR_COOKIE)?.value);
   const environment = deploymentEnvironment();
@@ -61,7 +62,9 @@ export async function AdminShell({ staff, area, children }: ShellProps) {
     shellCopy.environment[environment],
     shellCopy.environmentShort[environment],
   ];
-  const navList = <SidebarNav areas={nav.areas} current={area} narrowable={false} />;
+  const navList = (
+    <SidebarNav areas={nav.areas} pages={menuPages} current={area} narrowable={false} />
+  );
 
   return (
     <div
@@ -95,7 +98,7 @@ export async function AdminShell({ staff, area, children }: ShellProps) {
             <span className="text-on-admin-muted text-xs">{shellCopy.productLine}</span>
           </span>
         </div>
-        <SidebarNav areas={nav.areas} current={area} narrowable />
+        <SidebarNav areas={nav.areas} pages={menuPages} current={area} narrowable />
         <CollapseButton collapsed={collapsed} controls={SIDEBAR_ID} />
       </aside>
 

@@ -38,6 +38,21 @@ const STEPS: Record<StaffArea, Omit<AreaEntry, "area" | "label">> = {
   access: { path: "/access", arrivesIn: "A7b", companyWide: true },
 };
 
+/**
+ * A page in the menu that isn't an area of its own: the Links page. Whoever reads `needs` may open it, which
+ * for the Overview is every role. It is about the whole company.
+ */
+export const MENU_PAGES = [
+  { id: "links", label: "Links", path: "/links", needs: "overview", after: "overview" },
+] as const satisfies readonly {
+  id: string;
+  label: string;
+  path: string;
+  needs: StaffArea;
+  after: StaffArea;
+}[];
+export type MenuPage = (typeof MENU_PAGES)[number]["id"];
+
 /** In the table's order (app_auth.staff_areas.sort), which is the sidebar's order. */
 export const AREAS: readonly AreaEntry[] = STAFF_AREAS.map((area) => ({
   area,
@@ -45,8 +60,26 @@ export const AREAS: readonly AreaEntry[] = STAFF_AREAS.map((area) => ({
   ...STEPS[area],
 }));
 
+/** What the shell needs of the page it shows: an area's, or a page of the menu. */
+export function shellEntry(at: StaffArea | MenuPage): Pick<AreaEntry, "label" | "companyWide"> {
+  const page = MENU_PAGES.find((p) => p.id === at);
+  return page ? { label: page.label, companyWide: true } : areaEntry(at as StaffArea);
+}
+
 export function areaEntry(area: StaffArea): AreaEntry {
   const entry = AREAS.find((a) => a.area === area);
   if (!entry) throw new Error(`unknown area: ${area}`);
   return entry;
 }
+
+/** The menu for one person: their areas in order, each with the pages that follow it. */
+export const menuEntries = (
+  areas: readonly StaffArea[],
+  pages: readonly MenuPage[],
+): { id: StaffArea | MenuPage; label: string; path: string }[] =>
+  AREAS.filter((a) => !a.inside && areas.includes(a.area)).flatMap((a) => [
+    { id: a.area, label: a.label, path: a.path },
+    ...MENU_PAGES.filter(
+      (p) => p.after === a.area && pages.includes(p.id) && areas.includes(p.needs),
+    ),
+  ]);

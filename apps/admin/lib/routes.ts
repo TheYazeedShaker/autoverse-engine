@@ -21,6 +21,8 @@ export const STAFF_ROUTES = {
   /** One car's small picture, and making it: the second needs the right to change the Catalogue. */
   cataloguePicture: { path: "/catalogue/picture", area: "catalogue", access: "r" },
   cataloguePictureMake: { path: "/catalogue/picture/make", area: "catalogue", access: "w" },
+  /** The links we hand out: for everybody who may open the admin. */
+  links: { path: "/links", area: null, access: "r" },
   brochures: { path: "/brochures", area: "brochures", access: "r" },
   distribution: { path: "/distribution", area: "distribution", access: "r" },
   protection: { path: "/protection", area: "protection", access: "r" },

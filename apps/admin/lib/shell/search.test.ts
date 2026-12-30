@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { findPlaces, pagePlaces, RESULTS, type Place } from "./search";
 
 const place = (label: string): Place => ({ key: label, label, note: "Car", href: `/${label}` });
-const pages = pagePlaces(["overview", "catalogue", "protection", "changes"], "Page");
+const pages = pagePlaces(["overview", "catalogue", "protection", "changes"], [], "Page");
 const cars = ["FXA", "FXA Alpha 05", "FXA Alpha 06", "FXB Été-7", "FXB Alphabet"].map(place);
 const found = (typed: string) => findPlaces(pages, cars, typed).map((p) => p.label);
 

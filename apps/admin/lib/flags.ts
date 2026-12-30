@@ -74,6 +74,8 @@ export const FLAGS = {
   adminTopBar: "admin_top_bar",
   /** The System page, view only (A7b). Off, the shell with its one line, and nothing is read. */
   adminSystem: "admin_system",
+  /** The Links page and its place in the menu. Off, neither is there and no link is read. */
+  adminLinks: "admin_links",
   /** The Finance page, view only (A22). Off, the shell with its one line, and no amount is read. */
   adminFinance: "admin_finance",
 } as const;

@@ -1,7 +1,9 @@
 import { cookies } from "next/headers";
 import { cache } from "react";
+import type { MenuPage } from "../areas";
 import type { StaffMember } from "../auth/decide";
 import { requestLogger, serverClient } from "../auth/server";
+import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../flags";
 import { ALL_MARKETS, MARKET_COOKIE, readChoice } from "./market-choice";
 import { readMarkets } from "./markets";
 import { readableAreas } from "./nav";
@@ -16,6 +18,11 @@ export const shellAreas = cache(async (staff: StaffMember) =>
 
 export const shellMarkets = cache(async () =>
   readMarkets(await serverClient(), await requestLogger()),
+);
+
+/** The menu's pages that aren't areas (lib/areas.ts), when their flag is on. */
+export const shellPages = cache(async (): Promise<MenuPage[]> =>
+  (await isFlagEnabled(FLAGS.adminLinks, ADMIN_DISTINCT_ID)) ? ["links"] : [],
 );
 
 /** The market chosen in the top bar; null for "All markets". */

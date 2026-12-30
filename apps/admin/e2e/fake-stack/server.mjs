@@ -38,6 +38,7 @@ import { FIXTURE_BRAND_MARKETS, fixtureAccounts, SECTION_READS } from "./fixture
 import { ANALYTICS_READS, CAR_READS, LATE_READS } from "./analytics.mjs";
 import { answerLive } from "./live-facts.mjs";
 import { answerCatalogue, CARS_ELSEWHERE, CATALOGUE_READS, CLIENT_OF_CARS } from "./catalogue.mjs";
+import { linksFake } from "./links.mjs";
 import { marketsFake } from "./markets.mjs";
 import { answerPictures, isPictureCall } from "./car-pictures.mjs";
 import { adminClient, adminClients } from "./clients.mjs";
@@ -77,6 +78,7 @@ export function createFakeStack() {
     key_ops: ["verify"],
   };
 
+  let staffLinks = null; // likewise
   let markets = null; // set below, with it
   let newLeads = null; // set below, once the grants' helpers exist
   const state = {
@@ -94,6 +96,8 @@ export function createFakeStack() {
     brochuresOn: false, // admin_brochures, off as on the live project
     brochures: "normal", // what admin_brochures answers: normal, empty, down, missing or slow
     topBarOn: false, // admin_top_bar: the search and the bell, off as on the live project
+    staffLinks: "normal", // what its functions answer: normal, missing or down
+    linksOn: false, // admin_links, off as on the live project
     systemOn: false, // admin_system (A7b), off as on the live project
     system: "normal", // what its own four reads answer: normal, empty, down, missing, slow or many
     financeOn: false, // admin_finance (A22), off by default as on the live project
@@ -173,6 +177,9 @@ export function createFakeStack() {
     state.brochures = "normal";
     state.topBarOn = false;
     state.systemOn = false;
+    state.linksOn = false;
+    state.staffLinks = "normal";
+    staffLinks?.reset();
     state.system = "normal";
     state.financeOn = false;
     state.finance = "normal";
@@ -373,6 +380,12 @@ export function createFakeStack() {
     canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
   });
 
+  staffLinks = linksFake({
+    state,
+    access: (claims, area, action) => mayAccess(matrix, staffRole(claims), area, action),
+    canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
+    roleOf: staffRole,
+  });
   markets = marketsFake({
     state,
     access: (claims, action) => mayAccess(matrix, staffRole(claims), "catalogue", action),
@@ -462,6 +475,7 @@ export function createFakeStack() {
         featureFlags: {
           admin_portal: state.flagOn && b.distinct_id === "admin-portal",
           admin_top_bar: state.topBarOn && b.distinct_id === "admin-portal",
+          admin_links: state.linksOn && b.distinct_id === "admin-portal",
           admin_system: state.systemOn && b.distinct_id === "admin-portal",
           admin_brochures: state.brochuresOn && b.distinct_id === "admin-portal",
           admin_finance: state.financeOn && b.distinct_id === "admin-portal",
@@ -509,6 +523,12 @@ export function createFakeStack() {
         if ("mode" in b) state.markets = b.mode;
         if (b.change) markets.change(b.change.model, b.change.market, b.change.configurator);
         return send(res, 200, { carMarketsOn: state.carMarketsOn, mode: state.markets });
+      }
+      if (p === "/__control/links") {
+        if ("enabled" in b) state.linksOn = Boolean(b.enabled);
+        if ("mode" in b) state.staffLinks = b.mode;
+        if (b.touch) staffLinks.touch(b.touch);
+        return send(res, 200, { linksOn: state.linksOn, links: staffLinks.list() });
       }
       if (p === "/__control/car-pictures") {
         if ("enabled" in b) state.carPicturesOn = Boolean(b.enabled);
@@ -1021,6 +1041,11 @@ export function createFakeStack() {
       const role = staffRole(claims);
       const allowed = role && mayAccess(matrix, role, b.p_area, b.p_access);
       return send(res, 200, allowed ? role : null);
+    }
+    // The links we hand out, read directly and changed through admin-mutate.
+    if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && staffLinks.handles(p.slice(13))) {
+      const answer = staffLinks.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
     }
     // A car's and a brand's markets (A12), read directly and changed through admin-mutate.
     if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && markets.handles(p.slice(13))) {
