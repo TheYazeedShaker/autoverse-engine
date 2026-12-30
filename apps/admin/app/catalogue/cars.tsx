@@ -108,6 +108,7 @@ async function Everything({ query, staff }: { query: CarsQuery; staff: StaffMemb
             hasUsage={cars.every((c) => c.used !== null)}
             need={query.need}
             q={query.q}
+            later={catalogue.pictures}
           />
         </>
       )}
@@ -123,6 +124,8 @@ function answerable(cars: readonly CatalogueCar[]): Need[] {
     arabic: true,
     client: cars.some((c) => c.clients !== null),
     broken: cars.some((c) => c.sides.some((s) => s.health !== null)),
+    // The browser part adds this one, when it is known.
+    unprotected: false,
   };
   return NEEDS.filter((n) => known[n]);
 }

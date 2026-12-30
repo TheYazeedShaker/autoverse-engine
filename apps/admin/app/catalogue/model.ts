@@ -74,6 +74,8 @@ export function buildCatalogue(from: Sources): CatalogueCar[] {
       client: clients?.length === 0,
       arabic: car.name_ar === car.name_en,
       broken: sides.some((s) => s.health === "failing"),
+      // Known only after the page: pictures.ts adds it.
+      unprotected: false,
     };
     return [
       {
@@ -181,12 +183,6 @@ export function goTo(
   });
   if (open.has("distribution"))
     links.push({ label: c.where, note: c.whereNote, href: `/distribution?brand=${first.brand}` });
-  if (open.has("protection"))
-    links.push({
-      label: c.protection,
-      note: c.protectionNote,
-      href: `/protection?view=cars&brand=${first.brand}`,
-    });
   if (open.has("changes"))
     links.push({ label: c.changes, note: c.changesNote, href: "/changes?area=catalogue" });
   return links;

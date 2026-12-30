@@ -62,6 +62,7 @@ export function websiteCode(car: Named, origin: string): string {
 export const currentAdmin = {
   cars: (origin: string, brandKey?: string) =>
     `${origin}/admin${brandKey ? `?brand=${encodeURIComponent(brandKey)}` : ""}`,
+  protection: (origin: string) => `${origin}/admin/protection`,
   clients: (origin: string) => `${origin}/admin/clients`,
   client: (origin: string, brandKey: string) =>
     `${origin}/admin/clients/${encodeURIComponent(brandKey)}`,

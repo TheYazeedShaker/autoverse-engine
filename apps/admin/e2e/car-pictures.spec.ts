@@ -134,7 +134,8 @@ test("on the Catalogue: made with one button, then on the cards, the rows and th
 
   // Who may only read it sees them, and has no button.
   await page.context().clearCookies();
-  await signInFully(page, staffEmail("read_only"), VELA);
+  await signInFully(page, staffEmail("read_only"));
+  await page.goto(VELA);
   await expect(pictures(page)).toHaveCount(1);
   await expect(page.getByRole("button", { name: /picture/ })).toHaveCount(0);
 

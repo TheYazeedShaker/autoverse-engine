@@ -17,7 +17,9 @@ import { NativeSelect } from "../leads/inbox/native-select";
 import { carsCopy as copy } from "./copy";
 import { groupByBrand, marketCodes, type BrandGroup, type CatalogueCar, type Sort } from "./groups";
 import { NEEDS, carsHref, type Need } from "./query";
-import { CarBadges, NotOfficial } from "./view-parts";
+import { useLater, type PicturesPromise } from "./use-later";
+import { withPictures } from "./pictures";
+import { CarBadges, NotOfficial, PicturesMark } from "./view-parts";
 import { monogram, num } from "./words";
 
 // The Cars tab: what still needs work, the search, the order, and the brands as sections that open and
@@ -37,17 +39,33 @@ export interface CarsBrowserProps {
   hasUsage: boolean;
   need: Need | null;
   q: string;
+  /** Whether the pictures are protected, when it is known; null when this person isn't shown it. */
+  later: PicturesPromise;
 }
 
-export function CarsBrowser({ cars, links, needs, hasUsage, ...first }: CarsBrowserProps) {
-  const [need, setNeed] = useState<Need | null>(first.need);
+export function CarsBrowser({
+  cars: plain,
+  links,
+  needs,
+  hasUsage,
+  later,
+  ...first
+}: CarsBrowserProps) {
+  const pictures = useLater(later);
+  const cars = useMemo(() => withPictures(plain, pictures), [plain, pictures]);
+  const asking = later !== null && pictures === null;
+  const unknown = pictures && pictures.kind !== "ok" ? pictures.kind : null;
+  const [picked, setNeed] = useState<Need | null>(first.need);
+  // Nobody can filter by what isn't known, so then every car is shown, and a line says why.
+  const need = picked === "unprotected" && (!later || unknown) ? null : picked;
+  const waiting = need === "unprotected" && asking;
   const [q, setQ] = useState(first.q);
   const [sort, setSort] = useState<Sort>(hasUsage ? "used" : "name");
   const [view, setView] = useState("cards");
   const [open, setOpen] = useState<ReadonlySet<string>>(
     () =>
       new Set(
-        groupByBrand(cars, hasUsage ? "used" : "name")
+        groupByBrand(plain, hasUsage ? "used" : "name")
           .slice(0, OPEN_AT_FIRST)
           .map((g) => g.slug),
       ),
@@ -104,24 +122,34 @@ export function CarsBrowser({ cars, links, needs, hasUsage, ...first }: CarsBrow
           <span className="text-admin-ink-muted">{copy.needs.pick}</span>
         </div>
         <div className="flex flex-wrap gap-2">
-          {NEEDS.filter((n) => needs.includes(n)).map((n) => (
-            <button
-              key={n}
-              type="button"
-              aria-pressed={need === n}
-              onClick={() => {
-                setNeed(need === n ? null : n);
-                setClosed(new Set());
-              }}
-              className="border-admin-line-strong aria-pressed:bg-admin-ink aria-pressed:text-admin-panel hover:not-aria-pressed:bg-admin-well focus-visible:outline-admin-focus flex min-h-11 items-center gap-2 rounded-full border px-4 focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
-              <b className="font-bold tabular-nums">
-                {num(cars.filter((c) => c.needs.includes(n)).length)}
-              </b>
-              {copy.needs.labels[n]}
-            </button>
-          ))}
+          {NEEDS.filter((n) => needs.includes(n) || (n === "unprotected" && later && !unknown)).map(
+            (n) => (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={need === n}
+                onClick={() => {
+                  setNeed(need === n ? null : n);
+                  setClosed(new Set());
+                }}
+                className="border-admin-line-strong aria-pressed:bg-admin-ink aria-pressed:text-admin-panel hover:not-aria-pressed:bg-admin-well focus-visible:outline-admin-focus flex min-h-11 items-center gap-2 rounded-full border px-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                <b className="font-bold tabular-nums">
+                  {n === "unprotected" && asking
+                    ? "…"
+                    : num(cars.filter((c) => c.needs.includes(n)).length)}
+                </b>
+                {copy.needs.labels[n]}
+              </button>
+            ),
+          )}
         </div>
+        {unknown ? (
+          <p role="status" className="text-admin-ink-muted">
+            {copy.pictures.why[unknown]}
+            {picked === "unprotected" ? ` ${copy.pictures.everyCar}` : ""}
+          </p>
+        ) : null}
       </section>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -170,11 +198,11 @@ export function CarsBrowser({ cars, links, needs, hasUsage, ...first }: CarsBrow
       </div>
 
       <p role="status" className="text-admin-ink-muted text-dense">
-        {b.result(shown.length, cars.length)}
-        {need ? ` · ${copy.needs.labels[need].toLowerCase()}` : ""}
+        {waiting ? copy.pictures.askingAll : b.result(shown.length, cars.length)}
+        {need && !waiting ? ` · ${copy.needs.labels[need].toLowerCase()}` : ""}
       </p>
 
-      {groups.length === 0 ? (
+      {waiting ? null : groups.length === 0 ? (
         <p className="admin-card border-admin-line text-dense rounded-lg border px-4 py-4">
           {b.none}
         </p>
@@ -298,6 +326,7 @@ function CarCard({ car }: { car: CatalogueCar }) {
         </div>
         <span className="flex flex-wrap gap-1.5">
           <CarBadges car={car} />
+          <PicturesMark car={car} />
           {car.sides.map(({ key, market, health }) =>
             health ? (
               <Badge
@@ -414,7 +443,16 @@ export function CarsTable({
         ]
       : []),
     { key: "price", header: c.price, kind: "number", cell: (r) => <Prices car={r} /> },
-    { key: "state", header: c.state, cell: (r) => <CarBadges car={r} /> },
+    {
+      key: "state",
+      header: c.state,
+      cell: (r) => (
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          <CarBadges car={r} />
+          <PicturesMark car={r} />
+        </span>
+      ),
+    },
   ];
   return (
     <DenseTable

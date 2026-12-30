@@ -3,8 +3,8 @@ import { readCars, readLinks, type CarLink, type ListedCar } from "../../app/cat
 import type { Logger } from "../log";
 import { marketName } from "../shell/markets";
 
-// A car in one market, as today's configurator has it: what Where it's shown and Protection list. A car
-// sold in two markets is two of these, each with its own website figures and its own pictures.
+// A car in one market, as today's configurator has it: what Where it's shown lists. A car
+// sold in two markets is two of these, each with its own website figures.
 
 export interface CarSide {
   /** Today's brand and car ids: how the figures and the live answers name it. */

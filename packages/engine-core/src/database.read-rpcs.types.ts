@@ -77,6 +77,7 @@ export const READ_RPC_AREA = {
   admin_finance_direct_costs: "finance",
   admin_finance_revenue_by_product: "finance",
   admin_finance_costs: "finance",
+  admin_finance_exceptions: "finance",
   admin_finance_fx_rates: "finance",
   admin_invoices: "finance",
   admin_invoice: "finance",

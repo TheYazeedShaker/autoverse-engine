@@ -51,7 +51,7 @@ export const FLAGS = {
   adminClients: "admin_clients",
   /** Where it's shown, view only (A17). Off, the shell with its one line, and nothing is read. */
   adminDistribution: "admin_distribution",
-  /** Protection, view only (A19). Off, the shell with its one line, and nothing is read. */
+  /** Whether pictures are protected, in the Catalogue (A19, view only). Off, it says nothing of it and nothing is read. */
   adminProtection: "admin_protection",
   /** The Brochures page, view only (A26). Off, the shell with its one line, and no brochure is read. */
   adminBrochures: "admin_brochures",

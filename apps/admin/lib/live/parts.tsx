@@ -9,7 +9,7 @@ import { TRACE_HEADER, type Logger } from "../log";
 import { mayRead } from "../overview/read";
 import { shellAreas } from "../shell/context";
 
-// What the two pages share around their figures.
+// What Where it's shown puts around its figures.
 
 export const PANEL = "admin-card border-admin-line text-dense rounded-lg border px-4 py-4";
 
@@ -22,7 +22,6 @@ export interface Doors {
 
 export async function readDoors(
   staff: StaffMember,
-  area: "distribution" | "protection",
   path: string,
   supabase: SupabaseClient,
   log: Logger,
@@ -31,7 +30,7 @@ export async function readDoors(
   const [{ areas }, carsOn, editor] = await Promise.all([
     shellAreas(staff),
     isFlagEnabled(FLAGS.adminCars, ADMIN_DISTINCT_ID, undefined, undefined, trace),
-    mayRead(supabase, staff, area, log, area, "w"),
+    mayRead(supabase, staff, "distribution", log, "distribution", "w"),
   ]);
   const origin = configuratorOrigin();
   return {
