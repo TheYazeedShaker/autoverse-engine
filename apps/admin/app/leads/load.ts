@@ -87,7 +87,13 @@ export interface LeadsData {
   /** Whether the person may reveal and export. */
   mayWork: boolean;
   /** What an export would hold; null: not for this person, or it can't follow a brand or a car. */
-  download: { request: ExportRequest; people: number; leads: number } | null;
+  download: {
+    request: ExportRequest;
+    people: number;
+    leads: number;
+    /** The list shows older requests, which the export doesn't cover. */
+    older: boolean;
+  } | null;
   now: number;
 }
 
@@ -152,7 +158,12 @@ export async function loadLeads(
       mayWork,
       download:
         download && mayWork && counts && !query.brand && !query.car
-          ? { request, people: counts.people, leads: counts.total }
+          ? {
+              request,
+              people: counts.people,
+              leads: counts.total,
+              older: found.some((r) => r.older),
+            }
           : null,
       now: now.getTime(),
     },

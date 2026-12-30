@@ -99,6 +99,7 @@ async function requests(): Promise<Record<string, SystemRequest>> {
     away: { action: "put_away_problems", input: { ids: [2] } },
     back: { action: "bring_back_problems", input: { ids: [2] } },
     fine: { action: "mark_ngen_sign_in_fine", input: { at, flag, country } },
+    signOut: { action: "sign_out_ngen_person", input: { at, country: country! } },
     countries: {
       action: "set_ngen_countries",
       input: { organisation_id: nGen.clients[1]!.id, countries: ["QA"], expected: [] },
@@ -122,7 +123,7 @@ describe("who may change what", () => {
     }
     // A refusal never left the admin.
     const sent = new Set(stack.state.functionLog.map((l) => JSON.stringify(l).match(TRACE)?.[0]));
-    expect(sent.size).toBe(role === "superadmin" ? 9 : ["ops", "tech"].includes(role) ? 4 : 0);
+    expect(sent.size).toBe(role === "superadmin" ? 10 : ["ops", "tech"].includes(role) ? 5 : 0);
   });
 
   it("nobody while the page or its forms are off, or signed out", async () => {
@@ -175,7 +176,7 @@ describe("a change", () => {
     for (const bad of [
       null,
       { action: "drop_table", input: {} },
-      { action: "sign_out", input: {} },
+      { action: "sign_out_ngen_person", input: { at: "today", country: "FR" } },
       { ...save, input: { ...save!.input, address: "not an address" } },
       { ...save, input: { ...save!.input, kinds: [] } },
       { ...save, input: { ...save!.input, note: "x" } },

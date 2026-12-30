@@ -1,7 +1,7 @@
 import { Button, TextField } from "@autoverse/ui";
 import Form from "next/form";
 import Link from "../../components/link";
-import { FormGoing } from "../../components/form-going";
+import { FilterGo } from "../../components/filter-go";
 import { RefreshButton } from "../../components/overview/refresh-button";
 import { analyticsCopy as copy } from "./copy";
 import { Opener } from "./parts";
@@ -61,7 +61,6 @@ export function PeriodPicker({
         <details
           className="group max-sm:open:w-full sm:w-full"
           open={query.key === "custom" || undefined}
-          key={`dates ${analyticsHref(query, query, tab)}`}
         >
           <summary className="text-admin-ink-muted hover:text-admin-ink focus-visible:outline-admin-focus text-dense inline-flex min-h-11 cursor-pointer items-center rounded-sm font-semibold focus-visible:outline-2">
             <Opener>{copy.custom}</Opener>
@@ -71,7 +70,6 @@ export function PeriodPicker({
             aria-label={copy.custom}
             className="admin-card border-admin-line mt-2 flex flex-wrap items-end gap-3 rounded-lg border px-4 py-4"
           >
-            <FormGoing />
             <TextField
               className="max-sm:w-full"
               label={copy.from}
@@ -95,9 +93,11 @@ export function PeriodPicker({
               <input type="hidden" name="market" value={query.market} />
             ) : null}
             {pages ? <input type="hidden" name="pages" value={pages} /> : null}
-            <Button type="submit" className="h-12">
-              {copy.show}
-            </Button>
+            <FilterGo values={{ from: query.from, to: query.to }}>
+              <Button type="submit" className="h-12">
+                {copy.show}
+              </Button>
+            </FilterGo>
           </Form>
         </details>
       </div>
