@@ -38,6 +38,7 @@ import { FIXTURE_BRAND_MARKETS, fixtureAccounts, SECTION_READS } from "./fixture
 import { ANALYTICS_READS, CAR_READS, LATE_READS } from "./analytics.mjs";
 import { answerLive } from "./live-facts.mjs";
 import { answerCatalogue, CARS_ELSEWHERE, CATALOGUE_READS, CLIENT_OF_CARS } from "./catalogue.mjs";
+import { marketsFake } from "./markets.mjs";
 import { answerPictures, isPictureCall } from "./car-pictures.mjs";
 import { adminClient, adminClients } from "./clients.mjs";
 import { adminPlans } from "./plans.mjs";
@@ -76,6 +77,7 @@ export function createFakeStack() {
     key_ops: ["verify"],
   };
 
+  let markets = null; // set below, with it
   let newLeads = null; // set below, once the grants' helpers exist
   const state = {
     url: "",
@@ -91,12 +93,15 @@ export function createFakeStack() {
     live: "normal", // today's configurator server: normal, empty, down, slow, starting, or not-enforced
     brochuresOn: false, // admin_brochures, off as on the live project
     brochures: "normal", // what admin_brochures answers: normal, empty, down, missing or slow
+    topBarOn: false, // admin_top_bar: the search and the bell, off as on the live project
     systemOn: false, // admin_system (A7b), off as on the live project
     system: "normal", // what its own four reads answer: normal, empty, down, missing, slow or many
     financeOn: false, // admin_finance (A22), off by default as on the live project
     finance: "normal", // what its reads answer: normal, empty, down, missing, slow, or no-exceptions
     pageVisitsOn: false, // admin_page_visits, its second tab's own flag, off as on the live project
     pageVisits: "normal", // what PostHog's query API answers: normal, empty or down
+    carMarketsOn: false, // admin_car_markets (A12, editing), off by default as on the live project
+    markets: "normal", // what its functions answer: normal, missing or down
     carPicturesOn: false, // admin_car_pictures (A12), off by default as on the live project
     carFrames: "normal", // the configurator server's one-frame address: normal, busy, down or broken
     pictures: new Map(), // the private bucket
@@ -152,6 +157,9 @@ export function createFakeStack() {
     state.analytics = "normal";
     state.carsOn = false;
     state.carPicturesOn = false;
+    state.carMarketsOn = false;
+    state.markets = "normal";
+    markets?.reset();
     state.carFrames = "normal";
     state.pictures.clear();
     state.cars = "normal";
@@ -162,6 +170,7 @@ export function createFakeStack() {
     state.carReads = "missing";
     state.brochuresOn = false;
     state.brochures = "normal";
+    state.topBarOn = false;
     state.systemOn = false;
     state.system = "normal";
     state.financeOn = false;
@@ -362,6 +371,11 @@ export function createFakeStack() {
     canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
   });
 
+  markets = marketsFake({
+    state,
+    access: (claims, action) => mayAccess(matrix, staffRole(claims), "catalogue", action),
+    canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
+  });
   newLeads = newLeadsFake({
     state,
     access: (claims, action) => mayAccess(matrix, staffRole(claims), "leads", action),
@@ -445,10 +459,12 @@ export function createFakeStack() {
       return send(res, 200, {
         featureFlags: {
           admin_portal: state.flagOn && b.distinct_id === "admin-portal",
+          admin_top_bar: state.topBarOn && b.distinct_id === "admin-portal",
           admin_system: state.systemOn && b.distinct_id === "admin-portal",
           admin_brochures: state.brochuresOn && b.distinct_id === "admin-portal",
           admin_finance: state.financeOn && b.distinct_id === "admin-portal",
           admin_page_visits: state.pageVisitsOn && b.distinct_id === "admin-portal",
+          admin_car_markets: state.carMarketsOn && b.distinct_id === "admin-portal",
           admin_car_pictures: state.carPicturesOn && b.distinct_id === "admin-portal",
           admin_cars: state.carsOn && b.distinct_id === "admin-portal",
           admin_distribution: state.distributionOn && b.distinct_id === "admin-portal",
@@ -485,6 +501,12 @@ export function createFakeStack() {
       if (p === "/__control/reset") return (reset(), send(res, 200, { ok: true }));
       if (p === "/__control/flag")
         return ((state.flagOn = Boolean(b.enabled)), send(res, 200, { flag: state.flagOn }));
+      if (p === "/__control/car-markets") {
+        if ("enabled" in b) state.carMarketsOn = Boolean(b.enabled);
+        if ("mode" in b) state.markets = b.mode;
+        if (b.change) markets.change(b.change.model, b.change.market, b.change.configurator);
+        return send(res, 200, { carMarketsOn: state.carMarketsOn, mode: state.markets });
+      }
       if (p === "/__control/car-pictures") {
         if ("enabled" in b) state.carPicturesOn = Boolean(b.enabled);
         if ("frames" in b) state.carFrames = b.frames;
@@ -512,6 +534,10 @@ export function createFakeStack() {
         if ("late" in b) state.lateReads = b.late;
         if ("cars" in b) state.carReads = b.cars;
         return send(res, 200, { analyticsOn: state.analyticsOn, mode: state.analytics });
+      }
+      if (p === "/__control/top-bar") {
+        if ("enabled" in b) state.topBarOn = Boolean(b.enabled);
+        return send(res, 200, { topBarOn: state.topBarOn });
       }
       if (p === "/__control/system") {
         if ("enabled" in b) state.systemOn = Boolean(b.enabled);
@@ -991,6 +1017,11 @@ export function createFakeStack() {
       const role = staffRole(claims);
       const allowed = role && mayAccess(matrix, role, b.p_area, b.p_access);
       return send(res, 200, allowed ? role : null);
+    }
+    // A car's and a brand's markets (A12), read directly and changed through admin-mutate.
+    if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && markets.handles(p.slice(13))) {
+      const answer = markets.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
     }
     // The new leads (A9), read directly and through admin-mutate.
     if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && newLeads.handles(p.slice(13))) {

@@ -3,6 +3,7 @@ import type { CarMap } from "../../lib/cars/car-map";
 import { directoryOf, EVERYTHING, scopeOf, type CarSide } from "../../lib/cars/directory";
 import { marketName } from "../../lib/shell/markets";
 import { nameOf } from "../analytics/words";
+import { whereHref } from "../distribution/query";
 import { clientsCopy as copy } from "./copy";
 
 // A client's brands against the Catalogue. A client holds the configurator's brand ids; the Catalogue
@@ -137,6 +138,8 @@ export function goTo(brands: readonly ClientBrand[], open: ReadonlySet<StaffArea
     for (const b of brands)
       for (const value of b.slug ? [b.slug] : b.keys)
         add(c.leads, b.name, `/leads?brand=${encodeURIComponent(value)}`);
+  if (open.has("distribution"))
+    for (const b of brands) if (b.slug) add(c.websites, b.name, whereHref({ brand: b.slug }));
   if (open.has("changes")) add(c.changes, c.changesNote, "/changes?area=clients");
   return links;
 }

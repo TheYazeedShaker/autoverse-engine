@@ -6,6 +6,7 @@ import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
 import { TRACE_HEADER } from "../../lib/log";
 import { STAFF_ROUTES } from "../../lib/routes";
 import { Finance } from "./finance";
+import { Invoice } from "./invoice";
 import { parseFinanceQuery, type SearchParams } from "./query";
 
 export const metadata: Metadata = { title: "Finance" };
@@ -24,10 +25,13 @@ export default async function FinancePage({
     undefined,
     (await headers()).get(TRACE_HEADER) ?? undefined,
   );
+  const query = parseFinanceQuery(await searchParams);
   return (
     <AdminShell staff={staff} area="finance">
-      {enabled ? (
-        <Finance query={parseFinanceQuery(await searchParams)} staff={staff} />
+      {enabled && query.invoice ? (
+        <Invoice id={query.invoice} staff={staff} />
+      ) : enabled ? (
+        <Finance query={query} staff={staff} />
       ) : (
         <ArrivesIn area="finance" />
       )}
