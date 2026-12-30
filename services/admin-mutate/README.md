@@ -39,6 +39,10 @@ stay saved, and the answer lists each item as `done`, `failed` or `skipped`.
 | `export_leads`                | `admin_export_leads`                | leads                                   | `market`, `type`, `status`, `from`, `to`: each required, `null` for none             |
 | `set_lead_status`             | `admin_set_lead_status`             | leads                                   | `id`, `status`                                                                       |
 | `add_lead_note`               | `admin_add_lead_note`               | leads                                   | `id`, `note` (1–2000)                                                                |
+| `reveal_legacy_lead_contact`  | `admin_reveal_legacy_lead_contact`  | leads (read)                            | `id` (number), `field` (`phone` or `email`)                                          |
+| `set_legacy_lead_status`      | `admin_set_legacy_lead_status`      | leads                                   | `id`, `status`, `expected_status` (`new`, `contacted`, `scheduled`, `closed`)        |
+| `add_legacy_lead_note`        | `admin_add_legacy_lead_note`        | leads                                   | `id`, `note` (1–2000)                                                                |
+| `mark_alerts_read`            | `admin_mark_alerts_read`            | system                                  | `ids` (1–50 numbers); the mark is everybody's                                        |
 | `add_car_market`              | `admin_add_car_market`              | catalogue                               | `model_id`, `market` (`EG`), `configurator_id` or `null`                             |
 | `set_car_market_configurator` | `admin_set_car_market_configurator` | catalogue                               | `model_id`, `market`, `expected_configurator_id`, `configurator_id`: `null` for none |
 | `remove_car_market`           | `admin_remove_car_market`           | catalogue                               | `model_id`, `market`, `expected_configurator_id` or `null`                           |

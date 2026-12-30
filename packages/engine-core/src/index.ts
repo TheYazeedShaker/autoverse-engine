@@ -30,6 +30,7 @@ export type {
   LeadFilterArgs,
   LeadRow,
   LeadStatus,
+  LegacyLeadStatus,
   LeadType,
   ModelRow,
   PublishState,
@@ -43,11 +44,20 @@ export type {
 
 export {
   CATALOGUE_WRITE_RPCS,
+  DAILY_WORK_WRITE_RPCS,
   LEAD_EXPORT_MAX,
   LEAD_NOTE_MAX_LENGTH,
   LEAD_WRITE_RPCS,
   MARKET_WRITE_RPCS,
 } from "./database.types";
+
+export {
+  ALERTS_MARK_MAX,
+  LEGACY_LEAD_STATUSES,
+  type DailyWorkReadFunctions,
+  type LegacyLead,
+  type LegacyLeadTimelineRow,
+} from "./database.daily-work.types";
 
 export {
   BRAND_MARKET_KEEPERS,

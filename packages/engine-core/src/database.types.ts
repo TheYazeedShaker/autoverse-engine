@@ -16,6 +16,8 @@ export type LeadType = "test_drive" | "quote" | "contact" | "whatsapp" | "reserv
 /** D12's lead statuses, in the enum's order (migration 20261216180000 added scheduled and closed). */
 export type LeadStatus =
   "new" | "contacted" | "scheduled" | "qualified" | "won" | "lost" | "closed";
+/** An older request's statuses (ops.leads), in D12's words. */
+export type LegacyLeadStatus = "new" | "contacted" | "scheduled" | "closed";
 export type ActivityKind = "status_change" | "contact_attempt" | "note" | "score_update";
 export type EfficiencyIconKind = "pump" | "battery" | "range";
 /** D26's sale status on a model (migration 20261216220000). */
@@ -343,6 +345,29 @@ export interface DatabaseFunctions {
     };
     Returns: Json;
   };
+  // The older requests and the alerts (20261231240000_daily_work.sql). p_expected_status: the status on the screen;
+  // PT409 if somebody else changed it. An alert's read mark is everybody's.
+  admin_reveal_legacy_lead_contact: {
+    Args: { p_id: number; p_field: "phone" | "email"; p_trace_id?: string };
+    Returns: { field: "phone" | "email"; value: string };
+  };
+  admin_set_legacy_lead_status: {
+    Args: {
+      p_id: number;
+      p_status: LegacyLeadStatus;
+      p_expected_status: LegacyLeadStatus;
+      p_trace_id?: string;
+    };
+    Returns: { id: number; status: LegacyLeadStatus; changed: boolean };
+  };
+  admin_add_legacy_lead_note: {
+    Args: { p_id: number; p_note: string; p_trace_id?: string };
+    Returns: { id: string; at: string };
+  };
+  admin_mark_alerts_read: {
+    Args: { p_ids: number[]; p_trace_id?: string };
+    Returns: { marked: number };
+  };
   // The catalogue writes (A10, migration 20261216220000_catalogue_expand.sql), area catalogue.
   // Not registered in services/admin-mutate yet: each joins it with its page (A12, A13).
   admin_set_model_sale_status: {
@@ -439,6 +464,14 @@ export const LEAD_WRITE_RPCS = [
 /** The most leads one export holds, and a note's most characters. */
 export const LEAD_EXPORT_MAX = 500;
 export const LEAD_NOTE_MAX_LENGTH = 2000;
+
+/** Step 2's first writes: the older requests (area leads) and the alerts (area system). */
+export const DAILY_WORK_WRITE_RPCS = [
+  "admin_reveal_legacy_lead_contact",
+  "admin_set_legacy_lead_status",
+  "admin_add_legacy_lead_note",
+  "admin_mark_alerts_read",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
 
 /** The writes of a car's and a brand's markets; each checks app_auth.require_staff('catalogue', 'w'). */
 export const MARKET_WRITE_RPCS = [

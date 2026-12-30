@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { LEAD_NOTE_MAX_LENGTH as DB_NOTE_MAX } from "../../packages/engine-core/src/database.types.ts";
 import {
   ACTIONS,
+  ALERTS_MARK_MAX,
   ACTION_NAMES,
   LEAD_NOTE_MAX_LENGTH,
   prepare,
@@ -98,6 +99,43 @@ describe("a car's and a brand's markets", () => {
     });
     expect(call.args(TRACE)).toMatchObject({ p_expected_updated_at: SEEN });
     expect(call.logIds).toEqual({ brand_id: ORG });
+  });
+});
+
+describe("the older requests and the alerts", () => {
+  it("a status names the one on the screen, in the leads' words", () => {
+    const input = { id: 7, status: "scheduled", expected_status: "new" };
+    const call = ok("set_legacy_lead_status", input);
+    expect(call.args(TRACE)).toEqual({
+      p_id: 7,
+      p_status: "scheduled",
+      p_expected_status: "new",
+      p_trace_id: TRACE,
+    });
+    expect(call.logIds).toEqual({ id: "7", lead_status: "scheduled" });
+    expect(issues("set_legacy_lead_status", { id: 7, status: "scheduled" })).toHaveLength(1);
+    expect(issues("set_legacy_lead_status", { ...input, status: "booked" })[0]?.path).toBe(
+      "input.status",
+    );
+  });
+
+  it("a reveal and a note take one request, and a note's words are never logged", () => {
+    for (const id of ["7", 0, 1.5, null])
+      expect(issues("reveal_legacy_lead_contact", { id, field: "phone" })[0]?.path).toBe(
+        "input.id",
+      );
+    expect(issues("reveal_legacy_lead_contact", { id: 7, field: "name" })).toHaveLength(1);
+    const note = ok("add_legacy_lead_note", { id: 7, note: "  Rang twice " });
+    expect(note.args(TRACE)).toMatchObject({ p_note: "Rang twice" });
+    expect(note.logIds).toEqual({ id: "7" });
+    expect(issues("add_legacy_lead_note", { id: 7, note: " " })).toHaveLength(1);
+  });
+
+  it("alerts are named, 1 to 50 of them, and only how many is logged", () => {
+    expect(ok("mark_alerts_read", { ids: [3, 4] }).logIds).toEqual({ alerts: "2" });
+    for (const ids of [[], Array.from({ length: ALERTS_MARK_MAX + 1 }, (_, i) => i + 1), "all"])
+      expect(issues("mark_alerts_read", { ids })).toHaveLength(1);
+    expect(issues("mark_alerts_read", {})).toHaveLength(1);
   });
 });
 
@@ -247,6 +285,10 @@ describe("contract with the migrations", () => {
     export_leads: { market: null, type: null, status: null, from: null, to: null },
     set_lead_status: { id: ID, status: "won" },
     add_lead_note: { id: ID, note: "n" },
+    reveal_legacy_lead_contact: { id: 7, field: "phone" },
+    set_legacy_lead_status: { id: 7, status: "closed", expected_status: "new" },
+    add_legacy_lead_note: { id: 7, note: "n" },
+    mark_alerts_read: { ids: [7] },
     add_car_market: { model_id: ID, market: "QX", configurator_id: null },
     set_car_market_configurator: {
       model_id: ID,
@@ -283,6 +325,17 @@ describe("contract with the migrations", () => {
       expect(body, rpc).toContain("app_auth.require_staff('leads', 'w')");
       expect(ok(rpc, sample[rpc])).toMatchObject({ area: "leads", access: "w" });
     }
+    for (const [action, area, needs] of [
+      ["reveal_legacy_lead_contact", "leads", "r"],
+      ["set_legacy_lead_status", "leads", "w"],
+      ["add_legacy_lead_note", "leads", "w"],
+      ["mark_alerts_read", "system", "w"],
+    ] as const) {
+      const body = sql.split(`function public.${ACTIONS[action].rpc}(`)[1]?.split("$fn$;")[0];
+      expect(body, action).toContain(`app_auth.require_staff('${area}', '${needs}')`);
+      expect(body, action).toContain("app_auth.take_staff_write()");
+      expect(ok(action, sample[action])).toMatchObject({ area, access: "w" });
+    }
     for (const action of MARKET_ACTIONS) {
       const body = sql.split(`function public.${ACTIONS[action].rpc}(`)[1]?.split("$fn$;")[0];
       expect(body, action).toContain("app_auth.require_staff('catalogue', 'w')");
@@ -303,15 +356,19 @@ describe("contract with the migrations", () => {
       "admin_add_brand_market",
       "admin_add_car_market",
       "admin_add_lead_note",
+      "admin_add_legacy_lead_note",
       "admin_export_leads",
+      "admin_mark_alerts_read",
       "admin_recycle_bin",
       "admin_remove_brand_market",
       "admin_remove_car_market",
       "admin_restore",
       "admin_reveal_lead_contact",
+      "admin_reveal_legacy_lead_contact",
       "admin_set_brand_link_market",
       "admin_set_car_market_configurator",
       "admin_set_lead_status",
+      "admin_set_legacy_lead_status",
       "admin_soft_delete",
     ]);
   });

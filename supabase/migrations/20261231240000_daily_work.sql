@@ -21,13 +21,13 @@
 -- leads' reveals: at most 30 an hour and 100 in 24 hours for each person over both lists.
 --
 -- "SOMEBODY ELSE CHANGED THIS FIRST". ops.leads has no time of last change, so a status is changed from the one
--- on the screen (p_seen, required). If it is another by now, nothing is written: PT409.
+-- on the screen (p_expected_status, required). If it is another by now, nothing is written: PT409.
 --
 -- AN ALERT HAS ONE READ MARK, FOR EVERYBODY (ops.alerts.read_at), and is deleted 90 days after it. So who
 -- marked it is recorded, and a person can mark only the alerts public.admin_ops_alerts shows them.
 --
 -- THE CONFIGURATOR SERVER keeps writing both tables as before: no column, trigger, policy or grant of theirs
--- changes. Safe to run twice (supabase/tests/0063). To take it back: drop the five functions, then the table.
+-- changes. Safe to run twice (supabase/tests/0064). To take it back: drop the five functions, then the table.
 
 -- =================================================================================================
 -- 0. Settings for this file.
@@ -158,8 +158,8 @@ comment on function public.admin_reveal_legacy_lead_contact(bigint, text, text) 
 -- =================================================================================================
 -- 4. The two changes, each with its row of ops.lead_activities.
 -- =================================================================================================
--- p_seen: the status on the screen. Somebody else having set the same one already is not a conflict.
-create or replace function public.admin_set_legacy_lead_status(p_id bigint, p_status text, p_seen text, p_trace_id text default null)
+-- p_expected_status: the status on the screen. Somebody else having set the same one already is not a conflict.
+create or replace function public.admin_set_legacy_lead_status(p_id bigint, p_status text, p_expected_status text, p_trace_id text default null)
 returns jsonb
 language plpgsql volatile security definer set search_path = '' as $fn$
 declare
@@ -176,8 +176,8 @@ begin
   if p_status is null or p_status <> all (v_words) then
     raise exception 'status must be new, contacted, scheduled or closed' using errcode = '22023';
   end if;
-  if p_seen is null or p_seen <> all (v_words) then
-    raise exception 'seen must be the status on the screen' using errcode = '22023';
+  if p_expected_status is null or p_expected_status <> all (v_words) then
+    raise exception 'expected_status must be the status on the screen' using errcode = '22023';
   end if;
   select case l.status when 'booked' then 'scheduled' else l.status end into v_old
     from ops.leads l where l.id = p_id for update;
@@ -185,7 +185,7 @@ begin
     raise exception 'no such request' using errcode = 'PT404';
   end if;
   if v_old <> p_status then
-    if v_old <> p_seen then
+    if v_old <> p_expected_status then
       raise exception 'somebody else changed this first: look at it again' using errcode = 'PT409';
     end if;
     update ops.leads l set status = case p_status when 'scheduled' then 'booked' else p_status end where l.id = p_id;

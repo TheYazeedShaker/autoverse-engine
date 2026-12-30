@@ -15,6 +15,7 @@ import type {
   LeadContactField,
   LeadStatus,
   LeadType,
+  LegacyLeadStatus,
   SoftDeleteEntity,
 } from "../../packages/engine-core/src/database.types.ts";
 import type { StaffAccess, StaffArea } from "../shared/auth.ts";
@@ -76,6 +77,26 @@ const country = z
 const configurator = (name: string) =>
   z.guid({ error: `${name} must be a UUID or null` }).nullable();
 
+const LEGACY_LEAD_STATUSES = [
+  "new",
+  "contacted",
+  "scheduled",
+  "closed",
+] as const satisfies readonly LegacyLeadStatus[];
+/** What admin_mark_alerts_read takes at once. */
+export const ALERTS_MARK_MAX = 50;
+/** The older requests and the alerts have numbers for ids. */
+const rowId = (name: string) =>
+  z
+    .number({ error: `${name} must be a row's number` })
+    .int(`${name} must be a row's number`)
+    .positive(`${name} must be a row's number`);
+const legacyLeadId = rowId("id");
+const legacyStatus = (name: string) =>
+  z.enum(LEGACY_LEAD_STATUSES, {
+    error: `${name} must be new, contacted, scheduled or closed`,
+  });
+
 const LEAD_TYPES = [
   "test_drive",
   "quote",
@@ -97,6 +118,11 @@ const CONTACT_FIELDS = ["phone", "email"] as const satisfies readonly LeadContac
 
 /** The database's own limit (registry.test.ts compares them). */
 export const LEAD_NOTE_MAX_LENGTH = 2000;
+const leadNote = z
+  .string({ error: "note is required" })
+  .trim()
+  .min(1, `note must be 1 to ${LEAD_NOTE_MAX_LENGTH} characters`)
+  .max(LEAD_NOTE_MAX_LENGTH, `note must be 1 to ${LEAD_NOTE_MAX_LENGTH} characters`);
 
 const leadId = z.guid({ error: "id must be a UUID" });
 const leadStatus = z.enum(LEAD_STATUSES, { error: "status is not a lead status" });
@@ -296,17 +322,61 @@ export const ACTIONS = {
   add_lead_note: defineAction({
     rpc: "admin_add_lead_note",
     access: "w",
-    input: z.strictObject({
-      id: leadId,
-      note: z
-        .string({ error: "note is required" })
-        .trim()
-        .min(1, `note must be 1 to ${LEAD_NOTE_MAX_LENGTH} characters`)
-        .max(LEAD_NOTE_MAX_LENGTH, `note must be 1 to ${LEAD_NOTE_MAX_LENGTH} characters`),
-    }),
+    input: z.strictObject({ id: leadId, note: leadNote }),
     area: () => "leads",
     args: (input, traceId) => ({ p_id: input.id, p_note: input.note, p_trace_id: traceId }),
     logIds: (input) => ({ id: input.id }),
+  }),
+  // The older requests. The database lets whoever reads leads reveal; it is still counted as a write.
+  reveal_legacy_lead_contact: defineAction({
+    rpc: "admin_reveal_legacy_lead_contact",
+    access: "w",
+    input: z.strictObject({
+      id: legacyLeadId,
+      field: z.enum(CONTACT_FIELDS, { error: "field must be phone or email" }),
+    }),
+    area: () => "leads",
+    args: (input, traceId) => ({ p_id: input.id, p_field: input.field, p_trace_id: traceId }),
+    logIds: (input) => ({ id: String(input.id), field: input.field }),
+  }),
+  set_legacy_lead_status: defineAction({
+    rpc: "admin_set_legacy_lead_status",
+    access: "w",
+    input: z.strictObject({
+      id: legacyLeadId,
+      status: legacyStatus("status"),
+      expected_status: legacyStatus("expected_status"),
+    }),
+    area: () => "leads",
+    args: (input, traceId) => ({
+      p_id: input.id,
+      p_status: input.status,
+      p_expected_status: input.expected_status,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ id: String(input.id), lead_status: input.status }),
+  }),
+  add_legacy_lead_note: defineAction({
+    rpc: "admin_add_legacy_lead_note",
+    access: "w",
+    input: z.strictObject({ id: legacyLeadId, note: leadNote }),
+    area: () => "leads",
+    args: (input, traceId) => ({ p_id: input.id, p_note: input.note, p_trace_id: traceId }),
+    logIds: (input) => ({ id: String(input.id) }),
+  }),
+  mark_alerts_read: defineAction({
+    rpc: "admin_mark_alerts_read",
+    access: "w",
+    // The ones on the screen, never "all": one that arrived meanwhile stays unread.
+    input: z.strictObject({
+      ids: z
+        .array(rowId("ids"), { error: "ids must be a list of alert ids" })
+        .min(1, `ids must hold 1 to ${ALERTS_MARK_MAX} alert ids`)
+        .max(ALERTS_MARK_MAX, `ids must hold 1 to ${ALERTS_MARK_MAX} alert ids`),
+    }),
+    area: () => "system",
+    args: (input, traceId) => ({ p_ids: input.ids, p_trace_id: traceId }),
+    logIds: (input) => ({ alerts: String(input.ids.length) }),
   }),
 };
 
