@@ -129,6 +129,13 @@ export type {
   SystemReadFunctions,
   UptimeDailyRow,
 } from "./database.system-reads.types";
+export { LINK_CHECKS_MAX, LINK_LENGTHS } from "./database.types";
+export type { StaffLinkAccess, StaffLinkCheck, StaffLinkGroup } from "./database.types";
+export type {
+  StaffLinkReadFunctions,
+  StaffLinkRow,
+  StaffLinks,
+} from "./database.staff-links.types";
 export { INTERIORS_MAX_DAYS } from "./database.view-reads.types";
 export type {
   AwsBudget,

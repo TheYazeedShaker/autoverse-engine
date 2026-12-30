@@ -16,6 +16,8 @@ import type {
   LeadStatus,
   LeadType,
   SoftDeleteEntity,
+  StaffLinkAccess,
+  StaffLinkGroup,
 } from "../../packages/engine-core/src/database.types.ts";
 import type { StaffAccess, StaffArea } from "../shared/auth.ts";
 
@@ -102,7 +104,112 @@ const leadId = z.guid({ error: "id must be a UUID" });
 const leadStatus = z.enum(LEAD_STATUSES, { error: "status is not a lead status" });
 const day = (name: string) => z.iso.date({ error: `${name} must be a date (YYYY-MM-DD)` });
 
+/** The database's own limits (registry.test.ts compares them). */
+export const LINK_CHECKS_MAX = 100;
+export const LINK_LENGTHS = { name: 80, purpose: 200, audience: 80, url: 500 } as const;
+const LINK_GROUPS = [
+  "send",
+  "demos",
+  "products",
+  "team",
+] as const satisfies readonly StaffLinkGroup[];
+const LINK_ACCESS = ["open", "password", "sign_in"] as const satisfies readonly StaffLinkAccess[];
+const linkId = z.guid({ error: "id must be a UUID" });
+const linkSeen = z.iso.datetime({
+  offset: true,
+  error: "expected_updated_at must be the time the read gave",
+});
+const linkWords = (name: keyof typeof LINK_LENGTHS) => {
+  const says = `${name} must be 1 to ${LINK_LENGTHS[name]} characters`;
+  return z.string({ error: says }).trim().min(1, says).max(LINK_LENGTHS[name], says);
+};
+/** As the database: https, a website's name, and no port, user or number for a host. */
+const linkUrl = linkWords("url").regex(
+  /^https:\/\/([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}([/?#]\S*)?$/i,
+  "url must start with https:// and a website's name",
+);
+
 export const ACTIONS = {
+  // The links we hand out. An address or a word of one is never logged: it can be for some roles only.
+  save_staff_link: defineAction({
+    rpc: "admin_save_staff_link",
+    access: "w",
+    // Every field is required, null where it says so, so a missing key never clears one by accident.
+    input: z.strictObject({
+      id: linkId.nullable(),
+      group: z.enum(LINK_GROUPS, { error: "group is not a group of links" }),
+      name: linkWords("name"),
+      purpose: linkWords("purpose"),
+      audience: linkWords("audience"),
+      languages: z
+        .array(z.string().regex(/^[a-z]{2}$/, "languages must be two-letter codes"))
+        .max(20, "languages must be at most 20"),
+      url: linkUrl,
+      access: z.enum(LINK_ACCESS, { error: "access must be open, password or sign_in" }),
+      offline: z.boolean({ error: "offline must be true or false" }),
+      roles: z
+        .array(z.string().regex(/^[a-z_]{2,20}$/, "roles must be staff roles"))
+        .min(1, "roles must be 1 to 10, or null for everybody")
+        .max(10, "roles must be 1 to 10, or null for everybody")
+        .nullable(),
+      counted_as: z
+        .string()
+        .max(40)
+        .regex(/^[a-z]+( [a-z]+)?$/, "counted_as must be a group of pages")
+        .nullable(),
+      after: z.union([z.literal("first"), linkId]).nullable(),
+      expected_updated_at: linkSeen.nullable(),
+    }),
+    area: () => "brochures",
+    args: (input, traceId) => ({
+      p_id: input.id,
+      p_group: input.group,
+      p_name: input.name,
+      p_purpose: input.purpose,
+      p_audience: input.audience,
+      p_languages: input.languages,
+      p_url: input.url,
+      p_access: input.access,
+      p_offline: input.offline,
+      p_roles: input.roles,
+      p_counted_as: input.counted_as,
+      p_after: input.after,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: (input): Record<string, string> => (input.id ? { id: input.id } : {}),
+  }),
+  hide_staff_link: defineAction({
+    rpc: "admin_hide_staff_link",
+    access: "w",
+    input: z.strictObject({
+      id: linkId,
+      hidden: z.boolean({ error: "hidden must be true or false" }),
+      expected_updated_at: linkSeen,
+    }),
+    area: () => "brochures",
+    args: (input, traceId) => ({
+      p_id: input.id,
+      p_hidden: input.hidden,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ id: input.id }),
+  }),
+  // For every reader: anybody may ask whether the links work before sending one.
+  staff_links_checked: defineAction({
+    rpc: "admin_staff_links_checked",
+    access: "w",
+    input: z.strictObject({
+      results: z
+        .array(z.strictObject({ id: linkId, url: linkUrl, ok: z.boolean() }))
+        .min(1, `results must be 1 to ${LINK_CHECKS_MAX}`)
+        .max(LINK_CHECKS_MAX, `results must be 1 to ${LINK_CHECKS_MAX}`),
+    }),
+    area: () => "overview",
+    args: (input, traceId) => ({ p_results: input.results, p_trace_id: traceId }),
+    logIds: (input) => ({ links: String(input.results.length) }),
+  }),
   soft_delete: defineAction({
     rpc: "admin_soft_delete",
     access: "w",
