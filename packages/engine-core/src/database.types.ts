@@ -294,6 +294,55 @@ export interface DatabaseFunctions {
     Args: { p_entity: string };
     Returns: RecycleBinRow[];
   };
+  // A car's and a brand's markets (20261231220000_car_markets_writes.sql), area catalogue. A null
+  // configurator: sold there without one. `expected`: what the person was looking at; PT409 if it changed.
+  admin_add_car_market: {
+    Args: {
+      p_model_id: string;
+      p_market_code: string;
+      p_configurator_id: string | null;
+      p_trace_id?: string;
+    };
+    Returns: Json;
+  };
+  admin_set_car_market_configurator: {
+    Args: {
+      p_model_id: string;
+      p_market_code: string;
+      p_expected_configurator_id: string | null;
+      p_configurator_id: string | null;
+      p_trace_id?: string;
+    };
+    Returns: Json;
+  };
+  admin_remove_car_market: {
+    Args: {
+      p_model_id: string;
+      p_market_code: string;
+      p_expected_configurator_id: string | null;
+      p_trace_id?: string;
+    };
+    Returns: Json;
+  };
+  admin_add_brand_market: {
+    Args: {
+      p_brand_id: string;
+      p_market_code: string;
+      p_currency: string;
+      p_locale: string;
+      p_trace_id?: string;
+    };
+    Returns: Json;
+  };
+  admin_remove_brand_market: {
+    Args: {
+      p_brand_id: string;
+      p_market_code: string;
+      p_expected_updated_at: string;
+      p_trace_id?: string;
+    };
+    Returns: Json;
+  };
   // The catalogue writes (A10, migration 20261216220000_catalogue_expand.sql), area catalogue.
   // Not registered in services/admin-mutate yet: each joins it with its page (A12, A13).
   admin_set_model_sale_status: {
@@ -390,6 +439,15 @@ export const LEAD_WRITE_RPCS = [
 /** The most leads one export holds, and a note's most characters. */
 export const LEAD_EXPORT_MAX = 500;
 export const LEAD_NOTE_MAX_LENGTH = 2000;
+
+/** The writes of a car's and a brand's markets; each checks app_auth.require_staff('catalogue', 'w'). */
+export const MARKET_WRITE_RPCS = [
+  "admin_add_car_market",
+  "admin_set_car_market_configurator",
+  "admin_remove_car_market",
+  "admin_add_brand_market",
+  "admin_remove_brand_market",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
 
 /** The A10 catalogue writes; each checks app_auth.require_staff('catalogue', 'w'). */
 export const CATALOGUE_WRITE_RPCS = [

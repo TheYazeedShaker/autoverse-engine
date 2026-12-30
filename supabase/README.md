@@ -136,6 +136,11 @@ the first RPCs are in `20261215120000_staff_write_pattern.sql`; copy `public.adm
    allow-list of columns with no dynamic SQL, and return the changed row
    (`returning pg_catalog.to_jsonb(x.*)`). A closed list (`case p_entity when ...`) when one RPC
    serves several tables.
+   - **Somebody else saved this first.** A change to something a person was looking at takes what they
+     saw (`p_expected_…`: the old value, or the row's `updated_at`), compares it once the row is
+     locked, and raises `PT409` when it isn't so any more. Copy `public.admin_remove_car_market`
+     (a value) or `public.admin_remove_brand_market` (`updated_at`, sent back exactly as the read
+     gave it).
 4. **The table is audited**: `app_auth.audit_row()` is attached, and `app_auth.audited_tables`
    has its row (area, key columns, the columns recorded by value; never names, emails, phones,
    secrets or free text).
