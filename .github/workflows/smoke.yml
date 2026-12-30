@@ -5,6 +5,8 @@ name: Smoke (post-deploy)
 # no brand fails closed: the production vercel.app address has no brand domain yet, so "/" must be
 # the brand-neutral 404 (spec §2), not a showroom.
 # (GitHub runs deployment_status workflows from the default branch's copy of this file.)
+# Vercel names the environment "Production – autoverse-engine-consumer" since the repo has two projects;
+# the admin's deploys are not this check's.
 on: deployment_status
 
 permissions:
@@ -14,7 +16,8 @@ jobs:
   smoke:
     if: >-
       github.event.deployment_status.state == 'success' &&
-      github.event.deployment.environment == 'Production'
+      startsWith(github.event.deployment.environment, 'Production') &&
+      endsWith(github.event.deployment.environment, 'autoverse-engine-consumer')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
