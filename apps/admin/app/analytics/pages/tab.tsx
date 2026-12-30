@@ -65,7 +65,6 @@ export function OurPagesTab({
       <PeriodPicker query={query} tab="visits" pages={chosen} />
       <p className="text-dense font-semibold">{rangeWords(query)}</p>
       <Suspense
-        key={pagesHref(query, query, chosen)}
         fallback={
           <AreaSkeleton area="analytics" label={copy.loading} parts={["figures", "panels"]} />
         }

@@ -1,7 +1,7 @@
 import { AreaSkeleton } from "../../components/shell/area-skeleton";
 import { Button, TextField } from "@autoverse/ui";
 import Form from "next/form";
-import { FormGoing } from "../../components/form-going";
+import { FilterGo } from "../../components/filter-go";
 import Link from "../../components/link";
 import { Fragment, Suspense, type ReactNode } from "react";
 import { NameLink } from "../../components/name-link";
@@ -42,11 +42,7 @@ export function AuditTrail({ query, staff }: { query: ChangesQuery; staff: Staff
         action="/changes"
         aria-label={copy.filters}
         className={`${PANEL} flex flex-wrap items-end gap-3 px-4 py-4`}
-        // A new set of filters is a new form, so its fields start from the address. Its key and the list's
-        // must differ: React draws one of two siblings with the same key twice.
-        key={`filters ${changesHref(query)}`}
       >
-        <FormGoing />
         <TextField
           className="max-sm:w-full"
           label={copy.from}
@@ -82,9 +78,11 @@ export function AuditTrail({ query, staff }: { query: ChangesQuery; staff: Staff
             ))}
           </select>
         </div>
-        <Button type="submit" className="h-12">
-          {copy.show}
-        </Button>
+        <FilterGo values={{ from: query.from, to: query.to, area: query.area ?? "" }}>
+          <Button type="submit" className="h-12">
+            {copy.show}
+          </Button>
+        </FilterGo>
         <Button asChild variant="ghost" className="h-12">
           <Link href="/changes">{copy.clear}</Link>
         </Button>

@@ -1,6 +1,6 @@
 import { Button } from "@autoverse/ui";
 import Form from "next/form";
-import { FormGoing } from "../form-going";
+import { FilterGo } from "../filter-go";
 import { NativeSelect } from "../../app/leads/inbox/native-select";
 import { PLATFORM_ROLES, ROLE_LABELS, type StaffArea } from "../../lib/auth/roles";
 import { overviewCopy } from "../../lib/overview/copy";
@@ -60,7 +60,6 @@ export function YourList({
 export function SeeAs({ role }: { role: Role }) {
   return (
     <Form action="/" className="flex flex-wrap items-end gap-2 max-sm:flex-1" title={copy.as.note}>
-      <FormGoing />
       <NativeSelect
         label={copy.as.label}
         showLabel
@@ -68,9 +67,11 @@ export function SeeAs({ role }: { role: Role }) {
         defaultValue={role}
         options={PLATFORM_ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
       />
-      <Button type="submit" size="sm" variant="secondary" className="min-h-11">
-        {copy.as.show}
-      </Button>
+      <FilterGo values={{ as: role }}>
+        <Button type="submit" size="sm" variant="secondary" className="min-h-11">
+          {copy.as.show}
+        </Button>
+      </FilterGo>
     </Form>
   );
 }
