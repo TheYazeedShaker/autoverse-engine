@@ -71,6 +71,10 @@ export const editCopy = {
     fineTitle: "Is this sign-in fine?",
     fineConsequence:
       "It leaves the list. N-Gen doesn't ask about this person and place again for 30 days.",
+    signOut: "Sign out",
+    signOutTitle: "Sign this person out?",
+    signOutConsequence:
+      "It ends every session they have in N-Gen, on every device. They can sign in again: to stop that, take them out of their company in the current admin.",
     countries: "Change",
     countriesName: (client: string) => `Change the countries of ${client}`,
     countriesTitle: (client: string) => `Where ${client} signs in from`,
@@ -82,14 +86,12 @@ export const editCopy = {
     drop: (country: string) => `Remove ${country}`,
     most: "That is as many as it holds.",
     save: "Save",
-    done: { fine: "Marked as fine.", countries: "Saved." },
+    done: { fine: "Marked as fine.", signedOut: "Signed out.", countries: "Saved." },
   },
   /** What is still done in today's admin when the forms are on. */
   elsewhere: {
     emails: "Send a test email ↗",
-    nGen: "Sign somebody out ↗",
     settings: "Send a test email, or check the configurators now",
-    access: "Sign somebody out of N-Gen",
   },
 } as const;
 

@@ -521,7 +521,9 @@ function BringBack({ row, onDone }: { row: ProblemLine; onDone: () => void }) {
 
 export function Questions({ rows }: { rows: QuestionLine[] }) {
   const copy = editCopy.nGen;
-  const dialog = useDialog<QuestionLine>();
+  const dialog = useDialog<{ act: "fine" | "signOut"; q: QuestionLine }>();
+  const asked = dialog.open?.what;
+  const out = asked?.act === "signOut";
   return (
     <>
       <Notice>{dialog.notice}</Notice>
@@ -535,22 +537,42 @@ export function Questions({ rows }: { rows: QuestionLine[] }) {
               <span className="font-semibold wrap-anywhere">{q.label}</span>
               <span className="text-admin-ink-muted text-xs">{q.note}</span>
             </span>
-            <Small name={`${copy.fine}: ${q.label}`} onClick={(o) => dialog.begin(q, o)}>
-              {copy.fine}
-            </Small>
+            <span className="flex flex-wrap gap-2">
+              <Small
+                name={`${copy.fine}: ${q.label}`}
+                onClick={(o) => dialog.begin({ act: "fine", q }, o)}
+              >
+                {copy.fine}
+              </Small>
+              {q.signOut ? (
+                <Small
+                  name={`${copy.signOut}: ${q.label}`}
+                  onClick={(o) => dialog.begin({ act: "signOut", q }, o)}
+                >
+                  {copy.signOut}
+                </Small>
+              ) : null}
+            </span>
           </li>
         ))}
       </ul>
-      {dialog.open ? (
+      {dialog.open && asked ? (
         <ConfirmAction
-          title={copy.fineTitle}
-          consequence={`${dialog.open.what.label}. ${copy.fineConsequence}`}
-          label={copy.fine}
+          title={out ? copy.signOutTitle : copy.fineTitle}
+          consequence={`${asked.q.label}. ${out ? copy.signOutConsequence : copy.fineConsequence}`}
+          label={out ? copy.signOut : copy.fine}
           unconfirmed={unconfirmed}
           opener={dialog.open.opener}
-          action={change({ action: "mark_ngen_sign_in_fine", input: dialog.open.what.ask })}
+          action={change(
+            out
+              ? {
+                  action: "sign_out_ngen_person",
+                  input: { at: asked.q.ask.at, country: asked.q.ask.country! },
+                }
+              : { action: "mark_ngen_sign_in_fine", input: asked.q.ask },
+          )}
           onClose={dialog.close}
-          onDone={() => dialog.done(copy.done.fine)}
+          onDone={() => dialog.done(out ? copy.done.signedOut : copy.done.fine)}
         />
       ) : null}
     </>
