@@ -100,6 +100,8 @@ const FIRST = [
 
 export function linksFake({ state, access, canExecute, roleOf }) {
   let links, stamp;
+  /** When each link was last checked: a little while ago, so opening the page checks nothing by itself. */
+  const recently = () => new Date(Date.now() - 60 * 60 * 1000).toISOString();
   // With microseconds, as PostgREST writes a time: a page that parses it would send back another one.
   const now = () => `2026-12-30T01:02:03.${String(100001 + stamp++)}+00:00`;
   function reset() {
@@ -120,8 +122,8 @@ export function linksFake({ state, access, canExecute, roleOf }) {
         roles: null,
         counted_as: null,
         updated_at: now(),
-        check_ok: ok ?? null,
-        checked_at: ok === undefined ? null : AT,
+        check_ok: ok ?? true,
+        checked_at: recently(),
         ...rest,
       };
     });
@@ -220,6 +222,14 @@ export function linksFake({ state, access, canExecute, roleOf }) {
   return {
     reset,
     list: () => links,
+    /** "old": the last check was days ago. "never": there was none. */
+    checked(when) {
+      for (const l of links)
+        Object.assign(
+          l,
+          when === "never" ? { check_ok: null, checked_at: null } : { checked_at: AT },
+        );
+    },
     /** As if a colleague had just saved it. */
     touch: (name) => void (links.find((l) => l.name === name).updated_at = now()),
     handles: (name) => Object.hasOwn(rpcs, name),

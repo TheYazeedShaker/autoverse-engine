@@ -672,6 +672,7 @@ export function createFakeStack() {
         if ("enabled" in b) state.linksOn = Boolean(b.enabled);
         if ("mode" in b) state.staffLinks = b.mode;
         if (b.touch) staffLinks.touch(b.touch);
+        if (b.checked) staffLinks.checked(b.checked);
         return send(res, 200, { linksOn: state.linksOn, links: staffLinks.list() });
       }
       if (p === "/__control/car-pictures") {
