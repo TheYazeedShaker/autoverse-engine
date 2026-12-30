@@ -8,8 +8,8 @@ import { savePicture } from "../../../../lib/car-pictures/store";
 import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../../lib/flags";
 import { STAFF_ROUTES } from "../../../../lib/routes";
 
-// Makes one car's picture, because somebody who may change the Catalogue pressed a button. One car a
-// request. The log says how it went and how long it took, never which car.
+// Makes one car's picture, because somebody who may change the Catalogue has a page open that lists it
+// without one (lib/car-pictures/queue.ts). One car a request. The log says how it went and how long it took, never which car.
 
 /** The configurator server has 20 seconds; making and saving take a few more. */
 export const maxDuration = 60;

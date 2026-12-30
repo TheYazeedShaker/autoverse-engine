@@ -1,11 +1,10 @@
 import { Button, CarImageFrame, CopyButton } from "@autoverse/ui";
 import { CarPicture } from "../../components/car-picture";
-import { MakePictures } from "../../components/make-pictures";
 import { marketName } from "../../lib/shell/markets";
 import type { Brochure } from "./brochures";
 import { currentAdmin } from "./configurator";
 import { carsCopy as copy } from "./copy";
-import { brandSides, picturesToMake, type CatalogueCar } from "./groups";
+import { brandSides, type CatalogueCar } from "./groups";
 import type { Catalogue } from "./load";
 import { goTo } from "./model";
 import { CarNeeds, Protection } from "./pictures-parts";
@@ -105,7 +104,6 @@ function Hero({ record, car, catalogue: { origin, editor } }: Props) {
   const several = car.sides.length > 1;
   const brands = brandSides([car]);
   const picture = car.picture;
-  const missing = picturesToMake([car]);
   return (
     <section
       aria-labelledby="car-name"
@@ -124,6 +122,7 @@ function Hero({ record, car, catalogue: { origin, editor } }: Props) {
       ) : (
         <CarPicture
           src={picture}
+          cars={car.sides}
           label={copy.car.side(car.name)}
           className="lg:aspect-auto lg:w-auto lg:flex-1"
         />
@@ -183,12 +182,6 @@ function Hero({ record, car, catalogue: { origin, editor } }: Props) {
             ) : null,
           )}
         </div>
-        {editor && picture !== undefined ? (
-          <MakePictures
-            cars={missing.length > 0 ? missing : picturesToMake([car], true)}
-            again={missing.length === 0}
-          />
-        ) : null}
       </div>
     </section>
   );

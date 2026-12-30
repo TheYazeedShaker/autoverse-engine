@@ -54,11 +54,11 @@ export const total = (values: readonly (number | null)[]) =>
 export const marketCodes = (car: CatalogueCar) =>
   car.sides.flatMap((s) => (s.market ? [s.market] : [])).join(" · ");
 
-/** The sides that have no picture yet, or every side to make them again. */
-export const picturesToMake = (cars: readonly CatalogueCar[], again = false) =>
+/** The sides that have no picture yet. */
+export const picturesToMake = (cars: readonly CatalogueCar[]) =>
   cars
     .flatMap((c) => c.sides)
-    .filter((s) => (again ? s.picture : s.picture === null))
+    .filter((s) => s.picture === null)
     .map(({ brandKey, modelKey }) => ({ brandKey, modelKey }));
 
 /** The configurators that were checked, and how many of them work; null when that isn't known. */

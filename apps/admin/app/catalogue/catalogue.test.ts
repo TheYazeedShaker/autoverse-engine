@@ -155,7 +155,6 @@ describe("the market in the top bar", () => {
     // The main side has none, so the other's stands for the car.
     expect(car.picture).toBe("/catalogue/picture?brand=lumora-qy&model=car-2&v=v1");
     expect(picturesToMake([car])).toEqual([{ brandKey: "lumora", modelKey: "car-2" }]);
-    expect(picturesToMake([car], true)).toEqual([{ brandKey: "lumora-qy", modelKey: "car-2" }]);
     expect(one({ pictures, market: "QX" }).picture).toBeNull();
     // In no configurator: nothing to make, and the frame the others have.
     expect([
