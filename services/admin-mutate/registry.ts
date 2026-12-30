@@ -11,13 +11,16 @@
 // what the RPC checks (the contract test reads app_auth.soft_delete_area and require_staff calls).
 import { z } from "zod";
 import type {
+  AlertKind,
   DatabaseFunctions,
   LeadContactField,
   LeadStatus,
   LeadType,
+  LegacyLeadStatus,
   SoftDeleteEntity,
   StaffLinkAccess,
   StaffLinkGroup,
+  TypedCostCategory,
 } from "../../packages/engine-core/src/database.types.ts";
 import type { StaffAccess, StaffArea } from "../shared/auth.ts";
 
@@ -78,6 +81,73 @@ const country = z
 const configurator = (name: string) =>
   z.guid({ error: `${name} must be a UUID or null` }).nullable();
 
+const LEGACY_LEAD_STATUSES = [
+  "new",
+  "contacted",
+  "scheduled",
+  "closed",
+] as const satisfies readonly LegacyLeadStatus[];
+/** What admin_mark_alerts_read takes at once. */
+export const ALERTS_MARK_MAX = 50;
+/** What admin_put_away_problems and admin_bring_back_problems take at once. */
+export const PROBLEMS_CHANGE_MAX = 200;
+/** The older requests, the alerts and unusual activity have numbers for ids. */
+const rowId = (name: string) =>
+  z
+    .number({ error: `${name} must be a row's number` })
+    .int(`${name} must be a row's number`)
+    .positive(`${name} must be a row's number`);
+/** The rows on the screen, never "all": one that arrived meanwhile is left alone. */
+const rowIds = (max: number) =>
+  z.strictObject({
+    ids: z
+      .array(rowId("ids"), { error: "ids must be a list of ids" })
+      .min(1, `ids must hold 1 to ${max} ids`)
+      .max(max, `ids must hold 1 to ${max} ids`),
+  });
+const legacyLeadId = rowId("id");
+const legacyStatus = (name: string) =>
+  z.enum(LEGACY_LEAD_STATUSES, {
+    error: `${name} must be new, contacted, scheduled or closed`,
+  });
+
+/** app_auth.alert_kinds() (registry.test.ts compares them). */
+export const ALERT_KINDS = [
+  "pictures_down",
+  "pictures_up",
+  "protected_frames_down",
+  "unusual",
+  "budget_80",
+  "budget_100",
+  "contract_soon",
+  "contract_ended",
+  "trial_soon",
+  "trial_ended",
+  "invoice_overdue",
+  "invoice_past_due",
+] as const satisfies readonly AlertKind[];
+const alertKind = (name: string) => z.enum(ALERT_KINDS, { error: `${name} must be an alert kind` });
+const yesNo = (name: string) => z.boolean({ error: `${name} must be true or false` });
+const alertAddress = z
+  .string({ error: "address is required" })
+  .trim()
+  .toLowerCase()
+  .min(6, "address must be an email address")
+  .max(320, "address must be an email address")
+  .regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, "address must be an email address");
+/** An address as the screen showed it. Its kinds as stored, which may hold one this doesn't know. */
+const recipientSeen = z.strictObject(
+  { on: yesNo("expected.on"), kinds: z.array(z.string().max(60)).max(50).nullable() },
+  { error: "expected must be what the screen showed" },
+);
+
+const countryList = (name: string) =>
+  z
+    .array(z.string().regex(/^[A-Z]{2}$/, `${name} must be two-letter codes`), {
+      error: `${name} must be a list of two-letter codes`,
+    })
+    .max(30, `${name} must hold at most 30 countries`);
+
 const LEAD_TYPES = [
   "test_drive",
   "quote",
@@ -99,6 +169,11 @@ const CONTACT_FIELDS = ["phone", "email"] as const satisfies readonly LeadContac
 
 /** The database's own limit (registry.test.ts compares them). */
 export const LEAD_NOTE_MAX_LENGTH = 2000;
+const leadNote = z
+  .string({ error: "note is required" })
+  .trim()
+  .min(1, `note must be 1 to ${LEAD_NOTE_MAX_LENGTH} characters`)
+  .max(LEAD_NOTE_MAX_LENGTH, `note must be 1 to ${LEAD_NOTE_MAX_LENGTH} characters`);
 
 const leadId = z.guid({ error: "id must be a UUID" });
 const leadStatus = z.enum(LEAD_STATUSES, { error: "status is not a lead status" });
@@ -115,10 +190,6 @@ const LINK_GROUPS = [
 ] as const satisfies readonly StaffLinkGroup[];
 const LINK_ACCESS = ["open", "password", "sign_in"] as const satisfies readonly StaffLinkAccess[];
 const linkId = z.guid({ error: "id must be a UUID" });
-const linkSeen = z.iso.datetime({
-  offset: true,
-  error: "expected_updated_at must be the time the read gave",
-});
 const linkWords = (name: keyof typeof LINK_LENGTHS) => {
   const says = `${name} must be 1 to ${LINK_LENGTHS[name]} characters`;
   return z.string({ error: says }).trim().min(1, says).max(LINK_LENGTHS[name], says);
@@ -128,6 +199,32 @@ const linkUrl = linkWords("url").regex(
   /^https:\/\/([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}([/?#]\S*)?$/i,
   "url must start with https:// and a website's name",
 );
+const TYPED_COST_CATEGORIES = [
+  "railway",
+  "supabase",
+  "vercel",
+  "domains",
+  "production",
+  "salaries",
+  "other",
+] as const satisfies readonly TypedCostCategory[];
+const monthStart = day("month").endsWith("-01", "month must be the first day of a month");
+const decimals = (name: string, places: number, max: number) =>
+  z
+    .number({ error: `${name} must be a number` })
+    .max(max, `${name} must be at most ${max}`)
+    .refine((n) => Number(n.toFixed(places)) === n, {
+      error: `${name} must have at most ${places} decimals`,
+    });
+const costNote = z
+  .string({ error: "note must be a string or null" })
+  .trim()
+  .max(2000, "note must be at most 2000 characters")
+  .nullable();
+const timeSeen = z.iso.datetime({
+  offset: true,
+  error: "expected_updated_at must be the time the read gave",
+});
 
 export const ACTIONS = {
   // The links we hand out. An address or a word of one is never logged: it can be for some roles only.
@@ -158,7 +255,7 @@ export const ACTIONS = {
         .regex(/^[a-z]+( [a-z]+)?$/, "counted_as must be a group of pages")
         .nullable(),
       after: z.union([z.literal("first"), linkId]).nullable(),
-      expected_updated_at: linkSeen.nullable(),
+      expected_updated_at: timeSeen.nullable(),
     }),
     area: () => "brochures",
     args: (input, traceId) => ({
@@ -185,7 +282,7 @@ export const ACTIONS = {
     input: z.strictObject({
       id: linkId,
       hidden: z.boolean({ error: "hidden must be true or false" }),
-      expected_updated_at: linkSeen,
+      expected_updated_at: timeSeen,
     }),
     area: () => "brochures",
     args: (input, traceId) => ({
@@ -403,17 +500,257 @@ export const ACTIONS = {
   add_lead_note: defineAction({
     rpc: "admin_add_lead_note",
     access: "w",
-    input: z.strictObject({
-      id: leadId,
-      note: z
-        .string({ error: "note is required" })
-        .trim()
-        .min(1, `note must be 1 to ${LEAD_NOTE_MAX_LENGTH} characters`)
-        .max(LEAD_NOTE_MAX_LENGTH, `note must be 1 to ${LEAD_NOTE_MAX_LENGTH} characters`),
-    }),
+    input: z.strictObject({ id: leadId, note: leadNote }),
     area: () => "leads",
     args: (input, traceId) => ({ p_id: input.id, p_note: input.note, p_trace_id: traceId }),
     logIds: (input) => ({ id: input.id }),
+  }),
+  // The older requests. The database lets whoever reads leads reveal; it is still counted as a write.
+  reveal_legacy_lead_contact: defineAction({
+    rpc: "admin_reveal_legacy_lead_contact",
+    access: "w",
+    input: z.strictObject({
+      id: legacyLeadId,
+      field: z.enum(CONTACT_FIELDS, { error: "field must be phone or email" }),
+    }),
+    area: () => "leads",
+    args: (input, traceId) => ({ p_id: input.id, p_field: input.field, p_trace_id: traceId }),
+    logIds: (input) => ({ id: String(input.id), field: input.field }),
+  }),
+  set_legacy_lead_status: defineAction({
+    rpc: "admin_set_legacy_lead_status",
+    access: "w",
+    input: z.strictObject({
+      id: legacyLeadId,
+      status: legacyStatus("status"),
+      expected_status: legacyStatus("expected_status"),
+    }),
+    area: () => "leads",
+    args: (input, traceId) => ({
+      p_id: input.id,
+      p_status: input.status,
+      p_expected_status: input.expected_status,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ id: String(input.id), lead_status: input.status }),
+  }),
+  add_legacy_lead_note: defineAction({
+    rpc: "admin_add_legacy_lead_note",
+    access: "w",
+    input: z.strictObject({ id: legacyLeadId, note: leadNote }),
+    area: () => "leads",
+    args: (input, traceId) => ({ p_id: input.id, p_note: input.note, p_trace_id: traceId }),
+    logIds: (input) => ({ id: String(input.id) }),
+  }),
+  mark_alerts_read: defineAction({
+    rpc: "admin_mark_alerts_read",
+    access: "w",
+    input: rowIds(ALERTS_MARK_MAX),
+    area: () => "system",
+    args: (input, traceId) => ({ p_ids: input.ids, p_trace_id: traceId }),
+    logIds: (input) => ({ alerts: String(input.ids.length) }),
+  }),
+  // Unusual activity: whoever may change the Overview, which is the owner.
+  solve_problem: defineAction({
+    rpc: "admin_solve_problem",
+    access: "w",
+    input: z.strictObject({ id: rowId("id") }),
+    area: () => "overview",
+    args: (input, traceId) => ({ p_id: input.id, p_trace_id: traceId }),
+    logIds: (input) => ({ id: String(input.id) }),
+  }),
+  put_away_problems: defineAction({
+    rpc: "admin_put_away_problems",
+    access: "w",
+    input: rowIds(PROBLEMS_CHANGE_MAX),
+    area: () => "overview",
+    args: (input, traceId) => ({ p_ids: input.ids, p_trace_id: traceId }),
+    logIds: (input) => ({ problems: String(input.ids.length) }),
+  }),
+  bring_back_problems: defineAction({
+    rpc: "admin_bring_back_problems",
+    access: "w",
+    input: rowIds(PROBLEMS_CHANGE_MAX),
+    area: () => "overview",
+    args: (input, traceId) => ({ p_ids: input.ids, p_trace_id: traceId }),
+    logIds: (input) => ({ problems: String(input.ids.length) }),
+  }),
+  // Alert emails. An address is never logged. Each says what the screen showed.
+  save_alert_recipient: defineAction({
+    rpc: "admin_save_alert_recipient",
+    access: "w",
+    input: z.strictObject({
+      address: alertAddress,
+      on: yesNo("on"),
+      kinds: z
+        .array(alertKind("kinds"), {
+          error: "kinds must be a list of alert kinds, or null for all",
+        })
+        .min(1, "kinds must hold at least one, or be null for all")
+        .max(ALERT_KINDS.length, "kinds must hold each kind once")
+        .nullable(),
+      expected: recipientSeen.nullable(),
+    }),
+    area: () => "system",
+    args: (input, traceId) => ({
+      p_address: input.address,
+      p_on: input.on,
+      p_kinds: input.kinds,
+      p_expected: input.expected,
+      p_trace_id: traceId,
+    }),
+    logIds: () => ({}),
+  }),
+  remove_alert_recipient: defineAction({
+    rpc: "admin_remove_alert_recipient",
+    access: "w",
+    input: z.strictObject({ address: alertAddress, expected: recipientSeen }),
+    area: () => "system",
+    args: (input, traceId) => ({
+      p_address: input.address,
+      p_expected: input.expected,
+      p_trace_id: traceId,
+    }),
+    logIds: () => ({}),
+  }),
+  set_alert_kind: defineAction({
+    rpc: "admin_set_alert_kind",
+    access: "w",
+    input: z.strictObject({
+      kind: alertKind("kind"),
+      on: yesNo("on"),
+      expected_on: yesNo("expected_on"),
+    }),
+    area: () => "system",
+    args: (input, traceId) => ({
+      p_kind: input.kind,
+      p_on: input.on,
+      p_expected_on: input.expected_on,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ kind: input.kind, on: String(input.on) }),
+  }),
+  pause_alert_emails: defineAction({
+    rpc: "admin_pause_alert_emails",
+    access: "w",
+    input: z.strictObject({
+      paused: yesNo("paused"),
+      until: day("until").nullable(),
+      expected_paused: yesNo("expected_paused"),
+      expected_until: day("expected_until").nullable(),
+    }),
+    area: () => "system",
+    args: (input, traceId) => ({
+      p_paused: input.paused,
+      p_until: input.until,
+      p_expected_paused: input.expected_paused,
+      p_expected_until: input.expected_until,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ paused: String(input.paused) }),
+  }),
+  // N-Gen's sign-ins. No address is sent or logged: a question is named by its time, reason and country.
+  mark_ngen_sign_in_fine: defineAction({
+    rpc: "admin_mark_ngen_sign_in_fine",
+    access: "w",
+    input: z.strictObject({
+      at: z.iso.datetime({ offset: true, error: "at must be the time the read gave" }),
+      flag: z.enum(["country", "many_refused", "no_access"], {
+        error: "flag must be country, many_refused or no_access",
+      }),
+      country: z
+        .string({ error: "country must be a two-letter code or null" })
+        .regex(/^[A-Z]{2}$/, "country must be a two-letter code or null")
+        .nullable(),
+    }),
+    area: () => "system",
+    args: (input, traceId) => ({
+      p_at: input.at,
+      p_flag: input.flag,
+      p_country: input.country,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ flag: input.flag }),
+  }),
+  set_ngen_countries: defineAction({
+    rpc: "admin_set_ngen_countries",
+    access: "w",
+    input: z.strictObject({
+      organisation_id: z.guid({ error: "organisation_id must be a UUID" }),
+      countries: countryList("countries"),
+      expected: countryList("expected"),
+    }),
+    area: () => "system",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_countries: input.countries,
+      p_expected: input.expected,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ organisation_id: input.organisation_id }),
+  }),
+  // Typed costs and exchange rates. Every key is required, null for none. No amount or note is ever logged.
+  save_cost: defineAction({
+    rpc: "admin_save_cost",
+    access: "w",
+    input: z.strictObject({
+      id: rowId("id").nullable(),
+      month: monthStart,
+      category: z.enum(TYPED_COST_CATEGORIES, { error: "category must be one a person types" }),
+      amount: decimals("amount", 2, 999_999_999_999.99).min(0, "amount must be 0 or more"),
+      currency: z.enum(["USD", "EGP"], { error: "currency must be USD or EGP" }),
+      organisation_id: z.guid({ error: "organisation_id must be a UUID or null" }).nullable(),
+      note: costNote,
+      recurring: yesNo("recurring"),
+      expected_updated_at: timeSeen.nullable(),
+    }),
+    area: () => "finance",
+    args: (input, traceId) => ({
+      p_id: input.id,
+      p_month: input.month,
+      p_category: input.category,
+      p_amount: input.amount,
+      p_currency: input.currency,
+      p_org_id: input.organisation_id,
+      p_note: input.note,
+      p_recurring: input.recurring,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ id: String(input.id ?? "new"), month: input.month }),
+  }),
+  remove_cost: defineAction({
+    rpc: "admin_remove_cost",
+    access: "w",
+    input: z.strictObject({ id: rowId("id"), expected_updated_at: timeSeen }),
+    area: () => "finance",
+    args: (input, traceId) => ({
+      p_id: input.id,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ id: String(input.id) }),
+  }),
+  set_fx_rate: defineAction({
+    rpc: "admin_set_fx_rate",
+    access: "w",
+    input: z.strictObject({
+      month: monthStart,
+      usd_to_egp: decimals("usd_to_egp", 6, 10_000).positive("usd_to_egp must be more than 0"),
+      note: costNote,
+      expected_usd_to_egp: z
+        .number({ error: "expected_usd_to_egp must be the rate on the screen, or null" })
+        .nullable(),
+    }),
+    area: () => "finance",
+    args: (input, traceId) => ({
+      p_month: input.month,
+      p_usd_to_egp: input.usd_to_egp,
+      p_note: input.note,
+      p_expected_usd_to_egp: input.expected_usd_to_egp,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ month: input.month }),
   }),
 };
 
