@@ -231,10 +231,7 @@ async function Loaded({ staff, tab, edit }: { staff: StaffMember; tab: SystemTab
             editing ? editCopy.elsewhere.settings : copy.elsewhere.settings,
             current("/admin/settings"),
           ],
-          [
-            editing ? editCopy.elsewhere.access : copy.elsewhere.access,
-            current("/admin/studio-access"),
-          ],
+          [copy.elsewhere.access, editing ? null : current("/admin/studio-access")],
           // That page gives out a protected car's key, so it is for who reads Protection there.
           [
             copy.elsewhere.frames,
@@ -435,11 +432,7 @@ function NGen({
             .filter(Boolean)
             .join(" ")}
         </p>
-        {change ? (
-          <CurrentAdminLink href={change}>
-            {editing ? editCopy.elsewhere.nGen : c.answer}
-          </CurrentAdminLink>
-        ) : null}
+        {change && !editing ? <CurrentAdminLink href={change}>{c.answer}</CurrentAdminLink> : null}
       </div>
       <SignInsTable rows={signInRows(answer, clients, now)} />
       {answer.names ? (

@@ -1,7 +1,7 @@
 import { AreaSkeleton } from "../../../components/shell/area-skeleton";
 import { Button } from "@autoverse/ui";
 import Form from "next/form";
-import { FormGoing } from "../../../components/form-going";
+import { FilterGo } from "../../../components/filter-go";
 import Link from "../../../components/link";
 import { Suspense } from "react";
 import type { StaffMember } from "../../../lib/auth/decide";
@@ -22,10 +22,7 @@ const MUTED = "text-admin-ink-muted text-dense";
 
 export function Ngen({ staff, query }: { staff: StaffMember; query: NgenQuery }) {
   return (
-    <Suspense
-      key={ngenHref(query)}
-      fallback={<AreaSkeleton area="analytics" label={copy.loading} />}
-    >
+    <Suspense fallback={<AreaSkeleton area="analytics" label={copy.loading} />}>
       <Loaded staff={staff} query={query} />
     </Suspense>
   );
@@ -59,7 +56,6 @@ function Filters({ view, query }: { view: NgenView; query: NgenQuery }) {
   const named = view.answer.names;
   return (
     <Form action="/analytics" className="flex flex-wrap items-end gap-2">
-      <FormGoing />
       <input type="hidden" name="tab" value="ngen" />
       <NativeSelect
         label={copy.period}
@@ -85,9 +81,11 @@ function Filters({ view, query }: { view: NgenView; query: NgenQuery }) {
           ]}
         />
       ) : null}
-      <Button type="submit" size="sm" variant="secondary" className="min-h-11">
-        {copy.show}
-      </Button>
+      <FilterGo values={{ days: String(query.days), client: view.chosen?.id ?? "" }}>
+        <Button type="submit" size="sm" variant="secondary" className="min-h-11">
+          {copy.show}
+        </Button>
+      </FilterGo>
     </Form>
   );
 }

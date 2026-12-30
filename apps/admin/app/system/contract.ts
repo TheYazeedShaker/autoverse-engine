@@ -43,6 +43,7 @@ export const SystemRequest = z.discriminatedUnion("action", [
       country: country.nullable(),
     }),
   ),
+  ask("sign_out_ngen_person", z.strictObject({ at: z.iso.datetime({ offset: true }), country })),
   ask(
     "set_ngen_countries",
     z.strictObject({

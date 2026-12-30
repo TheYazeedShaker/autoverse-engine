@@ -37,7 +37,6 @@ test("the owner reads the trail, filters it and pages through it", async ({ page
   await expect(rows(page).first()).toContainText("150 · ");
 
   await page.getByLabel("Area", { exact: true }).selectOption({ label: "Staff" });
-  await page.getByRole("button", { name: "Show" }).click();
   await expect(page).toHaveURL(/area=staff/);
   await expect(rows(page)).toHaveCount(1);
   await expect(page.getByRole("form")).toHaveCount(1);

@@ -14,10 +14,13 @@ const copy = inboxCopy.export;
 export function ExportButton({
   people,
   leads,
+  none,
   onExport,
 }: {
   people: number;
   leads: number;
+  /** Why the button is grey, when there is nobody to export. */
+  none: string;
   onExport: () => Promise<ExportResult>;
 }) {
   const [asking, setAsking] = useState(false);
@@ -90,7 +93,7 @@ export function ExportButton({
         role="status"
         className={`text-xs ${message?.ok === false ? "text-admin-error" : "text-admin-ink-muted"}`}
       >
-        {message?.text}
+        {message?.text ?? (people === 0 ? none : null)}
       </p>
     </div>
   );
