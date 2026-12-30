@@ -31,7 +31,6 @@ const figure = (page: Page, label: string) =>
   page.getByRole("main").locator("dl").filter({ hasText: label });
 const pick = async (page: Page, filter: string, option: string) => {
   await page.getByRole("combobox", { name: filter, exact: true }).selectOption(option);
-  await page.getByRole("button", { name: "Show", exact: true }).click();
 };
 async function market(page: Page, code: string) {
   await page.getByRole("button", { name: /^Market: / }).click();

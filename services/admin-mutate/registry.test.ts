@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  LEAD_EXPORT_MAX as DB_EXPORT_MAX,
   LEAD_NOTE_MAX_LENGTH as DB_NOTE_MAX,
   LINK_CHECKS_MAX as DB_LINK_CHECKS,
   LINK_LENGTHS as DB_LINK_LENGTHS,
@@ -10,6 +11,7 @@ import {
   ACTIONS,
   ALERTS_MARK_MAX,
   ACTION_NAMES,
+  LEAD_EXPORT_MAX,
   LEAD_NOTE_MAX_LENGTH,
   LINK_CHECKS_MAX,
   LINK_LENGTHS,
@@ -292,6 +294,9 @@ describe("the older requests and the alerts", () => {
 
   it("alerts are named, 1 to 50 of them, and only how many is logged", () => {
     expect(ok("mark_alerts_read", { ids: [3, 4] }).logIds).toEqual({ alerts: "2" });
+    const many = Array.from({ length: LEAD_EXPORT_MAX + 1 }, (_, i) => i + 1);
+    expect(issues("export_legacy_leads", { ids: many })).toHaveLength(1);
+    expect(ok("export_legacy_leads", { ids: [7, 8] }).logIds).toEqual({ leads: "2" });
     for (const ids of [[], Array.from({ length: ALERTS_MARK_MAX + 1 }, (_, i) => i + 1), "all"])
       expect(issues("mark_alerts_read", { ids })).toHaveLength(1);
     expect(issues("mark_alerts_read", {})).toHaveLength(1);
@@ -406,7 +411,7 @@ describe("the lead actions", () => {
     const call = ok("add_lead_note", { id: ID, note: "  Call back \n" });
     expect(call.args(TRACE)).toEqual({ p_id: ID, p_note: "Call back", p_trace_id: TRACE });
     expect(call.logIds).toEqual({ id: ID });
-    expect(LEAD_NOTE_MAX_LENGTH).toBe(DB_NOTE_MAX);
+    expect([LEAD_NOTE_MAX_LENGTH, LEAD_EXPORT_MAX]).toEqual([DB_NOTE_MAX, DB_EXPORT_MAX]);
     expect(issues("add_lead_note", { id: ID, note: " " })[0]?.path).toBe("input.note");
     expect(issues("add_lead_note", { id: ID, note: "x".repeat(2001) })[0]?.path).toBe("input.note");
   });
@@ -520,6 +525,7 @@ describe("contract with the migrations", () => {
     reveal_legacy_lead_contact: { id: 7, field: "phone" },
     set_legacy_lead_status: { id: 7, status: "closed", expected_status: "new" },
     add_legacy_lead_note: { id: 7, note: "n" },
+    export_legacy_leads: { ids: [7] },
     mark_alerts_read: { ids: [7] },
     solve_problem: { id: 7 },
     put_away_problems: { ids: [7] },
@@ -595,6 +601,7 @@ describe("contract with the migrations", () => {
       ["reveal_legacy_lead_contact", "leads", "r"],
       ["set_legacy_lead_status", "leads", "w"],
       ["add_legacy_lead_note", "leads", "w"],
+      ["export_legacy_leads", "leads", "w"],
       ["mark_alerts_read", "system", "w"],
       ["solve_problem", "overview", "w"],
       ["put_away_problems", "overview", "w"],
@@ -657,6 +664,7 @@ describe("contract with the migrations", () => {
       "admin_add_legacy_lead_note",
       "admin_bring_back_problems",
       "admin_export_leads",
+      "admin_export_legacy_leads",
       "admin_hide_staff_link",
       "admin_mark_alerts_read",
       "admin_mark_ngen_sign_in_fine",

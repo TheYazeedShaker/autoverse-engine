@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import sql from "../../../supabase/migrations/20261231240000_daily_work.sql?raw";
+import work from "../../../supabase/migrations/20261231240000_daily_work.sql?raw";
+import exported from "../../../supabase/migrations/20261231340000_older_leads_export.sql?raw";
 import {
   ALERTS_MARK_MAX,
   LEGACY_LEAD_STATUSES,
@@ -9,10 +10,12 @@ import {
 } from "./database.daily-work.types";
 import {
   DAILY_WORK_WRITE_RPCS,
+  LEAD_EXPORT_MAX,
   LEAD_NOTE_MAX_LENGTH,
   type DatabaseFunctions,
 } from "./database.types";
 
+const sql = work + exported;
 type All = DailyWorkReadFunctions & Pick<DatabaseFunctions, (typeof DAILY_WORK_WRITE_RPCS)[number]>;
 // `satisfies` keeps this list and the Args in step; the tests fail when the SQL differs.
 const PARAMS = {
@@ -21,6 +24,7 @@ const PARAMS = {
   admin_set_legacy_lead_status: ["p_id", "p_status", "p_expected_status", "p_trace_id"],
   admin_add_legacy_lead_note: ["p_id", "p_note", "p_trace_id"],
   admin_mark_alerts_read: ["p_ids", "p_trace_id"],
+  admin_export_legacy_leads: ["p_ids", "p_trace_id"],
 } as const satisfies { [K in keyof All]: readonly (keyof All[K]["Args"])[] };
 
 const FIELDS: Record<keyof LegacyLead | keyof LegacyLeadTimelineRow, true> = {
@@ -57,6 +61,12 @@ const body = (name: string) => {
 };
 
 describe("the older requests' and the alerts' functions", () => {
+  it("export at most what the new leads' does", () => {
+    expect(body("admin_export_legacy_leads")).toContain(
+      `v_max constant integer := ${LEAD_EXPORT_MAX};`,
+    );
+  });
+
   it("are the migration's, with their parameters in order", () => {
     const created = [...sql.matchAll(/create or replace function public\.(\w+)\(([^)]*)\)/g)].map(
       ([, name, params]) => [name, (params ?? "").split(",").map((p) => p.trim().split(/\s+/)[0])],

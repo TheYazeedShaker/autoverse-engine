@@ -32,17 +32,19 @@ What is wrong now, how the configurators and their server did, who gets alert em
 
 A flag of its own, off by default. It needs `admin_system` on too, and `admin-mutate` deployed with its actions; if it isn't, a change says "This isn't switched on yet" and nothing happens. Off again, the page is view only and every change is refused. The current admin goes on working beside it: both write the same rows.
 
-| Change                                                                  | Who                     | `admin-mutate` action                                           |
-| ----------------------------------------------------------------------- | ----------------------- | --------------------------------------------------------------- |
-| Who gets alert emails: add, on or off, about what, remove               | the owner               | `save_alert_recipient`, `remove_alert_recipient`                |
-| Whether a kind of alert sends an email at all                           | owner, operations, tech | `set_alert_kind`                                                |
-| Pause all alert emails, until a day or without an end, and turn them on | owner, operations, tech | `pause_alert_emails`                                            |
-| Unusual activity: solved, put away, bring back                          | the owner               | `solve_problem`, `put_away_problems`, `bring_back_problems`     |
-| N-Gen: "It's fine"                                                      | owner, operations, tech | `mark_ngen_sign_in_fine`                                        |
-| N-Gen: the countries a client signs in from                             | owner, operations       | `set_ngen_countries` (tech may too, but isn't told the clients) |
+| Change                                                                      | Who                     | `admin-mutate` action                                           |
+| --------------------------------------------------------------------------- | ----------------------- | --------------------------------------------------------------- |
+| Who gets alert emails: add, on or off, about what, remove                   | the owner               | `save_alert_recipient`, `remove_alert_recipient`                |
+| Whether a kind of alert sends an email at all                               | owner, operations, tech | `set_alert_kind`                                                |
+| Pause all alert emails, until a day or without an end, and turn them on     | owner, operations, tech | `pause_alert_emails`                                            |
+| Unusual activity: solved, put away, bring back                              | the owner               | `solve_problem`, `put_away_problems`, `bring_back_problems`     |
+| N-Gen: "It's fine"                                                          | owner, operations, tech | `mark_ngen_sign_in_fine`                                        |
+| N-Gen: "Sign out", for a client's person who signed in from another country | owner, operations, tech | `sign_out_ngen_person`                                          |
+| N-Gen: the countries a client signs in from                                 | owner, operations       | `set_ngen_countries` (tech may too, but isn't told the clients) |
 
 - The server action checks the flag, the person and the request (`app/system/actions.ts`); `admin-mutate` and the database check again and record who did it. An address is never logged or in the history.
 - Each change says what was on the screen. If somebody else changed it first, nothing is written and the form says so.
+- **"Sign out"** ends every N-Gen session of that person; they can sign in again unless they are taken out of their company. A question somebody has answered already signs nobody out.
 - **A pause** counts its last day in UTC, as the configurator server does.
 - **An address that is also in the server's own settings** gets every email again when it is removed from the list: switch it off instead. The question before removing says so.
 - `system_action_refused` (warn): a change was refused before it left the admin; `reason` is `flag_off`, `invalid` or `no_token`.
@@ -52,7 +54,6 @@ A flag of its own, off by default. It needs `admin_system` on too, and `admin-mu
 | In the current admin               | Why                                                                                      |
 | ---------------------------------- | ---------------------------------------------------------------------------------------- |
 | The test email and "Check now"     | The current admin's server does both, not the database                                   |
-| "Sign out" of N-Gen                | Its database part waits for the owner; until then the link opens the current admin       |
 | Protected pictures and their check | Part of the Catalogue                                                                    |
 | The Frames test                    | It gives out a protected car's key, so it is only a link, for roles that read Protection |
 

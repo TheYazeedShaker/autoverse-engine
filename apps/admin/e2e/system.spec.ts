@@ -316,6 +316,18 @@ test.describe("with its forms", () => {
     await expect(table).toHaveCount(0);
   });
 
+  test("N-Gen: a client's person is signed out, after what that does", async ({ page }) => {
+    await signInFully(page, staffEmail("tech"));
+    await page.goto(N_GEN);
+    const check = region(page, "N-Gen: sign-ins to check");
+    await check.getByRole("button", { name: /^Sign out: .*France/ }).click();
+    await expect(question(page)).toContainText("ends every session they have in N-Gen");
+    await expect(question(page)).toContainText("They can sign in again");
+    await question(page).getByRole("button", { name: "Sign out" }).click();
+    await expect(check.getByRole("listitem")).toHaveCount(1);
+    await expect(page.getByText("Signed out.", { exact: true })).toBeVisible();
+  });
+
   test("N-Gen: a sign-in is fine, and a client's countries", async ({ page }) => {
     await signInFully(page, staffEmail("ops"));
     await page.goto(N_GEN);
@@ -325,6 +337,10 @@ test.describe("with its forms", () => {
     await expect(question(page)).toContainText("again for 30 days");
     await question(page).getByRole("button", { name: "It's fine" }).click();
     await expect(check.getByRole("listitem")).toHaveCount(1);
+
+    // One with no account has nobody to sign out.
+    await expect(check.getByRole("button", { name: /^Sign out/ })).toHaveCount(0);
+    await expect(main(page).getByRole("link", { name: /current admin/ })).toHaveCount(2);
 
     await page.getByRole("button", { name: "Change the countries of Fixture Motors" }).click();
     await dialog(page).getByRole("button", { name: "Remove Egypt" }).click();

@@ -75,7 +75,6 @@ test("the journey: the figures, a period, one brand and back, other dates, a ref
   // Other dates; past 93 days the hours say why they aren't there.
   await page.getByText("Other dates").click();
   await page.getByLabel("From").fill("2026-01-01");
-  await page.getByRole("button", { name: "Show", exact: true }).click();
   await expect(page).toHaveURL(/from=2026-01-01/);
   await loaded(page);
   await expect(page.getByText("Choose 93 days or fewer to see the hours.")).toBeVisible();

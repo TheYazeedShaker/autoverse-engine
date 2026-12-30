@@ -83,15 +83,12 @@ test("one brand and one market of the brochures and the showroom", async ({ page
   const [brand, market] = ["Brand", "Market"].map((name) =>
     page.getByRole("main").getByRole("combobox", { name, exact: true }),
   );
-  const show = page.getByRole("form", { name: "Brand and market" }).getByRole("button");
   await brand!.selectOption("FXA QX");
-  await show.click();
   await expect(page).toHaveURL(/brand=fxa&market=all/);
   await expect(figures).toContainText("210");
   await expect(region(page, "Brochures").getByRole("link", { name: /BETA/i })).toHaveCount(0);
   await expect(page.getByText("Some visits here don't say their brand")).toBeVisible();
   await market!.selectOption("QX");
-  await show.click();
   await expect(page).toHaveURL(/brand=fxa&market=QX/);
   await expect(figures).toContainText("210");
   // Another period and another group keep them; the showroom's one brand is there to be seen.

@@ -48,6 +48,8 @@ export interface QuestionLine {
   key: string;
   label: string;
   note: string;
+  /** A client's person who signed in from another country: the only one who can be signed out from here. */
+  signOut: boolean;
   /** What names it when it is answered: nothing that says who. */
   ask: {
     at: string;

@@ -173,6 +173,8 @@ const CONTACT_FIELDS = ["phone", "email"] as const satisfies readonly LeadContac
 
 /** The database's own limit (registry.test.ts compares them). */
 export const LEAD_NOTE_MAX_LENGTH = 2000;
+/** The most older requests one export holds: the database's own limit. */
+export const LEAD_EXPORT_MAX = 500;
 const leadNote = z
   .string({ error: "note is required" })
   .trim()
@@ -545,6 +547,15 @@ export const ACTIONS = {
     area: () => "leads",
     args: (input, traceId) => ({ p_id: input.id, p_note: input.note, p_trace_id: traceId }),
     logIds: (input) => ({ id: String(input.id) }),
+  }),
+  // By the ids on the screen: the page's filters follow the Catalogue, which the database's row doesn't have.
+  export_legacy_leads: defineAction({
+    rpc: "admin_export_legacy_leads",
+    access: "w",
+    input: rowIds(LEAD_EXPORT_MAX),
+    area: () => "leads",
+    args: (input, traceId) => ({ p_ids: input.ids, p_trace_id: traceId }),
+    logIds: (input) => ({ leads: String(input.ids.length) }),
   }),
   mark_alerts_read: defineAction({
     rpc: "admin_mark_alerts_read",

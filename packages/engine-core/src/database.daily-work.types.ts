@@ -27,7 +27,7 @@ export interface LegacyLeadTimelineRow {
   actor_name: string | null;
 }
 
-/** One older request (ops.leads). It kept no record of consent, so it is never moved or exported (D22). */
+/** One older request (ops.leads). It kept no record of consent, so it is never moved (D22), and its export says so. */
 export interface LegacyLead {
   id: number;
   created_at: string;

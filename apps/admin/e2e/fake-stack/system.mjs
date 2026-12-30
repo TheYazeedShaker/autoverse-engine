@@ -233,6 +233,16 @@ export function systemWritesFake({ state, access, canExecute }) {
         return { status: 200, body: { answered: 1 } };
       },
     ],
+    admin_sign_out_ngen_person: [
+      "system",
+      (a) => {
+        const { questions } = ANSWERS.admin_ngen_sign_ins({}, {});
+        const q = questions.find((x) => x.flag === "country" && x.country === a.p_country);
+        if (!q) return raise(404, "PT404", "no such sign-in");
+        kept.fine.add(`country ${a.p_country}`);
+        return { status: 200, body: { answered: q.times, sessions: 2 } };
+      },
+    ],
     admin_set_ngen_countries: [
       "system",
       (a) => {

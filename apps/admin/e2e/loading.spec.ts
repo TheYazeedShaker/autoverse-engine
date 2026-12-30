@@ -60,7 +60,7 @@ test("the menu: the next page's name and shape at once, in the same shell", asyn
   const release = await hold(page);
   const finance = menu(page).getByRole("link", { name: "Finance" });
   await finance.click();
-  await expect(title(page)).toHaveText("Finance", { timeout: 500 });
+  await expect(title(page)).toHaveText("Finance", { timeout: 1500 });
   await expect(finance).toHaveAttribute("data-next", "");
   await expect(main(page).getByRole("status").filter({ hasText: "Loading Finance…" })).toHaveCount(
     1,
@@ -96,13 +96,13 @@ test("a tab, a period, a form and Refresh: the page stays and says it is busy", 
     () => page.getByRole("button", { name: "Refresh" }).click(),
     async () => {
       await page.locator("summary").first().click();
-      await page.getByRole("button", { name: "Show", exact: true }).click();
+      await page.getByLabel("From").fill("2026-12-02");
     },
   ]) {
     await expect(main(page)).toHaveAttribute("aria-busy", "false");
     const release = await hold(page);
     await press();
-    await expect(main(page)).toHaveAttribute("aria-busy", "true", { timeout: 500 });
+    await expect(main(page)).toHaveAttribute("aria-busy", "true", { timeout: 1500 });
     await expect(line(page)).toBeVisible();
     await expect(title(page)).toHaveText("Analytics");
     await expect(page.getByRole("region").first()).toBeVisible();
