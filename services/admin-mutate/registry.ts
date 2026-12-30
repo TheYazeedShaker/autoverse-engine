@@ -18,6 +18,7 @@ import type {
   LeadType,
   LegacyLeadStatus,
   SoftDeleteEntity,
+  TypedCostCategory,
 } from "../../packages/engine-core/src/database.types.ts";
 import type { StaffAccess, StaffArea } from "../shared/auth.ts";
 
@@ -175,6 +176,33 @@ const leadNote = z
 const leadId = z.guid({ error: "id must be a UUID" });
 const leadStatus = z.enum(LEAD_STATUSES, { error: "status is not a lead status" });
 const day = (name: string) => z.iso.date({ error: `${name} must be a date (YYYY-MM-DD)` });
+
+const TYPED_COST_CATEGORIES = [
+  "railway",
+  "supabase",
+  "vercel",
+  "domains",
+  "production",
+  "salaries",
+  "other",
+] as const satisfies readonly TypedCostCategory[];
+const monthStart = day("month").endsWith("-01", "month must be the first day of a month");
+const decimals = (name: string, places: number, max: number) =>
+  z
+    .number({ error: `${name} must be a number` })
+    .max(max, `${name} must be at most ${max}`)
+    .refine((n) => Number(n.toFixed(places)) === n, {
+      error: `${name} must have at most ${places} decimals`,
+    });
+const costNote = z
+  .string({ error: "note must be a string or null" })
+  .trim()
+  .max(2000, "note must be at most 2000 characters")
+  .nullable();
+const timeSeen = z.iso.datetime({
+  offset: true,
+  error: "expected_updated_at must be the time the read gave",
+});
 
 export const ACTIONS = {
   soft_delete: defineAction({
@@ -558,6 +586,69 @@ export const ACTIONS = {
       p_trace_id: traceId,
     }),
     logIds: (input) => ({ organisation_id: input.organisation_id }),
+  }),
+  // Typed costs and exchange rates. Every key is required, null for none. No amount or note is ever logged.
+  save_cost: defineAction({
+    rpc: "admin_save_cost",
+    access: "w",
+    input: z.strictObject({
+      id: rowId("id").nullable(),
+      month: monthStart,
+      category: z.enum(TYPED_COST_CATEGORIES, { error: "category must be one a person types" }),
+      amount: decimals("amount", 2, 999_999_999_999.99).min(0, "amount must be 0 or more"),
+      currency: z.enum(["USD", "EGP"], { error: "currency must be USD or EGP" }),
+      organisation_id: z.guid({ error: "organisation_id must be a UUID or null" }).nullable(),
+      note: costNote,
+      recurring: yesNo("recurring"),
+      expected_updated_at: timeSeen.nullable(),
+    }),
+    area: () => "finance",
+    args: (input, traceId) => ({
+      p_id: input.id,
+      p_month: input.month,
+      p_category: input.category,
+      p_amount: input.amount,
+      p_currency: input.currency,
+      p_org_id: input.organisation_id,
+      p_note: input.note,
+      p_recurring: input.recurring,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ id: String(input.id ?? "new"), month: input.month }),
+  }),
+  remove_cost: defineAction({
+    rpc: "admin_remove_cost",
+    access: "w",
+    input: z.strictObject({ id: rowId("id"), expected_updated_at: timeSeen }),
+    area: () => "finance",
+    args: (input, traceId) => ({
+      p_id: input.id,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ id: String(input.id) }),
+  }),
+  set_fx_rate: defineAction({
+    rpc: "admin_set_fx_rate",
+    access: "w",
+    input: z.strictObject({
+      month: monthStart,
+      usd_to_egp: decimals("usd_to_egp", 6, 10_000).positive("usd_to_egp must be more than 0"),
+      note: costNote,
+      expected_usd_to_egp: z
+        .number({ error: "expected_usd_to_egp must be the rate on the screen, or null" })
+        .nullable(),
+    }),
+    area: () => "finance",
+    args: (input, traceId) => ({
+      p_month: input.month,
+      p_usd_to_egp: input.usd_to_egp,
+      p_note: input.note,
+      p_expected_usd_to_egp: input.expected_usd_to_egp,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ month: input.month }),
   }),
 };
 

@@ -32,6 +32,7 @@ export type {
   LeadStatus,
   LegacyLeadStatus,
   AlertKind,
+  TypedCostCategory,
   AlertRecipientState,
   LeadType,
   ModelRow,
@@ -50,6 +51,7 @@ export {
   UNUSUAL_ACTIVITY_WRITE_RPCS,
   ALERT_EMAIL_WRITE_RPCS,
   NGEN_SIGN_IN_WRITE_RPCS,
+  COST_WRITE_RPCS,
   LEAD_EXPORT_MAX,
   LEAD_NOTE_MAX_LENGTH,
   LEAD_WRITE_RPCS,
@@ -71,6 +73,8 @@ export {
 } from "./database.unusual-activity.types";
 
 export { ALERT_KINDS } from "./database.alert-emails.types";
+
+export { COST_NOTE_MAX_LENGTH, FX_RATE_MAX, TYPED_COST_CATEGORIES } from "./database.costs.types";
 
 export {
   BRAND_MARKET_KEEPERS,

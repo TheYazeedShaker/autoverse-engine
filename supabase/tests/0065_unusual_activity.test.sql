@@ -141,7 +141,7 @@ begin
     if test_helpers.is_not(test_helpers.call('superadmin', 'public.' || s), '22023') then raise exception 'FAIL: % isn''t refused as a bad argument', s; end if;
     if test_helpers.is_not(test_helpers.call('ops', 'public.' || s), '42501') then raise exception 'CRITICAL: a refused caller''s arguments were looked at first: %', s; end if;
   end loop;
-  if test_helpers.is_not(test_helpers.call('superadmin', 'public.admin_solve_problem(1)'), 'PT404') then raise exception 'FAIL: a missing one'; end if;
+  if test_helpers.is_not(test_helpers.call('superadmin', 'public.admin_solve_problem(999999)'), 'PT404') then raise exception 'FAIL: a missing one'; end if;
   raise notice 'PASS: bad arguments and a missing row refused, access first';
 end $$;
 

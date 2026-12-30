@@ -16,6 +16,9 @@ export type LeadType = "test_drive" | "quote" | "contact" | "whatsapp" | "reserv
 /** D12's lead statuses, in the enum's order (migration 20261216180000 added scheduled and closed). */
 export type LeadStatus =
   "new" | "contacted" | "scheduled" | "qualified" | "won" | "lost" | "closed";
+/** The costs a person types. The other three categories are read by the daily run. */
+export type TypedCostCategory =
+  "railway" | "supabase" | "vercel" | "domains" | "production" | "salaries" | "other";
 /** What somebody can be emailed about: the configurator server's own kinds. */
 export type AlertKind =
   | "pictures_down"
@@ -447,6 +450,40 @@ export interface DatabaseFunctions {
     Args: { p_org_id: string; p_countries: string[]; p_expected: string[]; p_trace_id?: string };
     Returns: { countries: string[]; changed: boolean };
   };
+  // Typed costs and exchange rates (20261231280000_costs.sql). A month is its first day. PT409 if somebody else
+  // changed it, or the daily run reads the figure.
+  admin_save_cost: {
+    Args: {
+      /** Null for a new cost, and then p_expected_updated_at is null too. */
+      p_id: number | null;
+      p_month: string;
+      p_category: TypedCostCategory;
+      p_amount: number;
+      p_currency: "USD" | "EGP";
+      p_org_id: string | null;
+      p_note: string | null;
+      p_recurring: boolean;
+      p_expected_updated_at: string | null;
+      p_trace_id?: string;
+    };
+    Returns: { id: number; updated_at: string; changed: boolean };
+  };
+  admin_remove_cost: {
+    Args: { p_id: number; p_expected_updated_at: string; p_trace_id?: string };
+    Returns: { id: number; removed: true };
+  };
+  admin_set_fx_rate: {
+    Args: {
+      p_month: string;
+      p_usd_to_egp: number;
+      /** Replaces the note. */
+      p_note: string | null;
+      /** The rate on the screen, or null for a month with none. */
+      p_expected_usd_to_egp: number | null;
+      p_trace_id?: string;
+    };
+    Returns: { month: string; usd_to_egp: number; changed: boolean };
+  };
   // The catalogue writes (A10, migration 20261216220000_catalogue_expand.sql), area catalogue.
   // Not registered in services/admin-mutate yet: each joins it with its page (A12, A13).
   admin_set_model_sale_status: {
@@ -550,6 +587,13 @@ export const DAILY_WORK_WRITE_RPCS = [
   "admin_set_legacy_lead_status",
   "admin_add_legacy_lead_note",
   "admin_mark_alerts_read",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+
+/** Typed costs and exchange rates (area finance). */
+export const COST_WRITE_RPCS = [
+  "admin_save_cost",
+  "admin_remove_cost",
+  "admin_set_fx_rate",
 ] as const satisfies readonly (keyof DatabaseFunctions)[];
 
 /** N-Gen's sign-ins: an answer, and a client's expected countries (area system). */

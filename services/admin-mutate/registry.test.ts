@@ -144,6 +144,57 @@ describe("N-Gen's sign-ins", () => {
   });
 });
 
+describe("costs and exchange rates", () => {
+  const cost = {
+    id: 7,
+    month: "2026-12-01",
+    category: "salaries",
+    amount: 1234.56,
+    currency: "EGP",
+    organisation_id: null,
+    note: " Rent ",
+    recurring: true,
+    expected_updated_at: SEEN,
+  };
+  it("a cost needs every key, a whole month and at most two decimals", () => {
+    const call = ok("save_cost", cost);
+    expect(call.args(TRACE)).toMatchObject({ p_amount: 1234.56, p_note: "Rent" });
+    expect(call.logIds).toEqual({ id: "7", month: "2026-12-01" });
+    for (const key of Object.keys(cost))
+      expect(issues("save_cost", { ...cost, [key]: undefined }).length, key).toBeGreaterThan(0);
+    for (const wrong of [
+      { month: "2026-12-02" },
+      { amount: 1.005 },
+      { amount: -1 },
+      { amount: "5" },
+      { amount: Number.NaN },
+      { category: "aws" },
+      { currency: "EUR" },
+    ])
+      expect(issues("save_cost", { ...cost, ...wrong }).length).toBeGreaterThan(0);
+    for (const amount of [0, 0.1, 1.1, 19.99, 999_999_999_999.99])
+      expect(ok("save_cost", { ...cost, amount }).args(TRACE)).toMatchObject({ p_amount: amount });
+  });
+
+  it("a rate needs the one on the screen, and never logs a figure", () => {
+    const rate = {
+      month: "2026-12-01",
+      usd_to_egp: 50.123456,
+      note: null,
+      expected_usd_to_egp: 50,
+    };
+    expect(ok("set_fx_rate", rate).logIds).toEqual({ month: "2026-12-01" });
+    for (const wrong of [
+      { usd_to_egp: 0 },
+      { usd_to_egp: 10_001 },
+      { usd_to_egp: 1.0000001 },
+      { expected_usd_to_egp: undefined },
+    ])
+      expect(issues("set_fx_rate", { ...rate, ...wrong })).toHaveLength(1);
+    expect(issues("remove_cost", { id: 7 })).toHaveLength(1);
+  });
+});
+
 describe("a car's and a brand's markets", () => {
   it("needs every key, so a missing one never takes a configurator off", () => {
     expect(issues("add_car_market", { model_id: ID, market: "QX" })[0]?.path).toBe(
@@ -385,6 +436,19 @@ describe("contract with the migrations", () => {
     },
     mark_ngen_sign_in_fine: { at: SEEN, flag: "country", country: "QX" },
     set_ngen_countries: { organisation_id: ORG, countries: ["QX"], expected: [] },
+    save_cost: {
+      id: null,
+      month: "2026-12-01",
+      category: "other",
+      amount: 12.34,
+      currency: "USD",
+      organisation_id: null,
+      note: null,
+      recurring: false,
+      expected_updated_at: null,
+    },
+    remove_cost: { id: 7, expected_updated_at: SEEN },
+    set_fx_rate: { month: "2026-12-01", usd_to_egp: 50.5, note: null, expected_usd_to_egp: null },
     add_car_market: { model_id: ID, market: "QX", configurator_id: null },
     set_car_market_configurator: {
       model_id: ID,
@@ -435,6 +499,9 @@ describe("contract with the migrations", () => {
       ["pause_alert_emails", "system", "w"],
       ["mark_ngen_sign_in_fine", "system", "w"],
       ["set_ngen_countries", "system", "w"],
+      ["save_cost", "finance", "w"],
+      ["remove_cost", "finance", "w"],
+      ["set_fx_rate", "finance", "w"],
     ] as const) {
       const body = sql.split(`function public.${ACTIONS[action].rpc}(`)[1]?.split("$fn$;")[0];
       expect(body, action).toContain(`app_auth.require_staff('${area}', '${needs}')`);
@@ -480,13 +547,16 @@ describe("contract with the migrations", () => {
       "admin_remove_alert_recipient",
       "admin_remove_brand_market",
       "admin_remove_car_market",
+      "admin_remove_cost",
       "admin_restore",
       "admin_reveal_lead_contact",
       "admin_reveal_legacy_lead_contact",
       "admin_save_alert_recipient",
+      "admin_save_cost",
       "admin_set_alert_kind",
       "admin_set_brand_link_market",
       "admin_set_car_market_configurator",
+      "admin_set_fx_rate",
       "admin_set_lead_status",
       "admin_set_legacy_lead_status",
       "admin_set_ngen_countries",
