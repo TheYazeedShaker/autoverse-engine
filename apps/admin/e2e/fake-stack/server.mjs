@@ -53,7 +53,7 @@ import { answerNgen } from "./ngen.mjs";
 import { answerQuery } from "./page-visits.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
 import { staffAdminFake } from "./staff-admin.mjs";
-import { answerSystem, SYSTEM_READS } from "./system.mjs";
+import { answerSystem, SYSTEM_READS, systemWritesFake } from "./system.mjs";
 import { answerViewRead, VIEW_READS } from "./view-reads.mjs";
 import { randomSecret, verifyTotp } from "./totp.mjs";
 
@@ -80,6 +80,7 @@ export function createFakeStack() {
   };
 
   let staffLinks = null; // likewise
+  let systemWrites = null; // likewise
   let markets = null; // set below, with it
   let newLeads = null; // set below, once the grants' helpers exist
 
@@ -103,6 +104,7 @@ export function createFakeStack() {
     staffLinks: "normal", // what its functions answer: normal, missing or down
     linksOn: false, // admin_links, off as on the live project
     systemOn: false, // admin_system (A7b), off as on the live project
+    systemEditOn: false, // admin_system_edit: its forms, off as it ships
     system: "normal", // what its own four reads answer: normal, empty, down, missing, slow or many
     financeOn: false, // admin_finance (A22), off by default as on the live project
     viewReads: "normal", // the reads of 20261231210000_view_reads.sql: normal, empty, down or missing
@@ -186,6 +188,8 @@ export function createFakeStack() {
     state.brochures = "normal";
     state.topBarOn = false;
     state.systemOn = false;
+    state.systemEditOn = false;
+    systemWrites?.reset();
     state.linksOn = false;
     state.staffLinks = "normal";
     staffLinks?.reset();
@@ -398,6 +402,11 @@ export function createFakeStack() {
     canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
     roleOf: staffRole,
   });
+  systemWrites = systemWritesFake({
+    state,
+    access: (claims, area, action) => mayAccess(matrix, staffRole(claims), area, action),
+    canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
+  });
   markets = marketsFake({
     state,
     access: (claims, action) => mayAccess(matrix, staffRole(claims), "catalogue", action),
@@ -494,6 +503,7 @@ export function createFakeStack() {
           admin_top_bar: state.topBarOn && b.distinct_id === "admin-portal",
           admin_links: state.linksOn && b.distinct_id === "admin-portal",
           admin_system: state.systemOn && b.distinct_id === "admin-portal",
+          admin_system_edit: state.systemEditOn && b.distinct_id === "admin-portal",
           admin_brochures_v2: state.brochuresV2 && b.distinct_id === "admin-portal",
           admin_brochures: state.brochuresOn && b.distinct_id === "admin-portal",
           admin_finance: state.financeOn && b.distinct_id === "admin-portal",
@@ -583,6 +593,8 @@ export function createFakeStack() {
       }
       if (p === "/__control/system") {
         if ("enabled" in b) state.systemOn = Boolean(b.enabled);
+        if ("edit" in b) state.systemEditOn = Boolean(b.edit);
+        if (b.touch) systemWrites.touch();
         if ("mode" in b) state.system = b.mode;
         return send(res, 200, { systemOn: state.systemOn, mode: state.system });
       }
@@ -1072,6 +1084,11 @@ export function createFakeStack() {
       const allowed = role && mayAccess(matrix, role, b.p_area, b.p_access);
       return send(res, 200, allowed ? role : null);
     }
+    // What the System page changes (A7b), through admin-mutate.
+    if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && systemWrites.handles(p.slice(13))) {
+      const answer = systemWrites.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
+    }
     // The links we hand out, read directly and changed through admin-mutate.
     if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && staffLinks.handles(p.slice(13))) {
       const answer = staffLinks.rpc(p.slice(13), claims, await body(req));
@@ -1119,7 +1136,13 @@ export function createFakeStack() {
       const allowed = grants[roleOf(claims)].canExecute(`public.${systemRead}`) && reads("system");
       if (state.system === "slow") await new Promise((done) => setTimeout(done, 1500));
       const may = allowed ? { emails: reads("staff"), names: reads("clients") } : null;
-      const answer = answerSystem(state.system, systemRead, await body(req), may);
+      const answer = answerSystem(
+        state.system,
+        systemRead,
+        await body(req),
+        may,
+        systemWrites.changed,
+      );
       return send(res, answer.status, answer.body);
     }
     // What the pages show from 20261231210000_view_reads.sql.

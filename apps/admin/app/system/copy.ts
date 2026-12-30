@@ -6,6 +6,8 @@ export const systemCopy = {
   loading: "Checking what is working…",
   viewOnly: "View only. Settings are still changed in the current admin.",
   refresh: "Refresh",
+  /** The head of a table's column of buttons. */
+  change: "Change",
   tabs: {
     label: "Parts of System",
     configurators: "Configurators",
@@ -118,6 +120,8 @@ export const systemCopy = {
       trial_ended: "A trial ends",
       invoice_overdue: "An invoice is late",
       invoice_past_due: "A contract goes past due",
+      lead_waiting: "A lead waits more than a day for a call",
+      tokens_out: "A client has no tokens left",
     } as Record<string, string>,
   },
   nGen: {

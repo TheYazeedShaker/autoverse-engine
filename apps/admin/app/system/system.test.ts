@@ -28,6 +28,7 @@ const open = (
   brand_id: string | null,
   model_id: string | null,
 ): OpenRow => ({
+  id: 1,
   at: "2026-12-29T08:00:00Z",
   kind,
   brand_id,
