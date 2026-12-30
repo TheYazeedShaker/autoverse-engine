@@ -35,7 +35,7 @@ test("what needs doing leads to its list, and the figures are the whole company'
   await expect(todo.first()).toContainText("Invoices past their due day");
   await expect(todo.first()).toContainText("Longest: Late Cars, 56 days late");
 
-  await expect(figure(page, /^Revenue a month/)).toContainText(/\$951\s*EGP 578/);
+  await expect(figure(page, /^Revenue a month/)).toContainText(/\$951\s*EGP\s578/);
   await expect(figure(page, /^Clients owe/)).toContainText("$378 + EGP 1,155 of it is late");
   await expect(figure(page, /^Hosting and AI/)).toContainText("$129");
   await expect(region(page, "N-Gen tokens")).toContainText("8,600");
@@ -136,7 +136,8 @@ test("loading, a part that is missing, a failure and nothing yet", async ({ page
 });
 
 test.describe("on a phone", () => {
-  test.use({ viewport: { width: 390, height: 844 } });
+  const [width, height] = [390, 844] as const;
+  test.use({ viewport: { width, height } });
   test("five invoices a page, and the other lists are closed until asked for", async ({ page }) => {
     await signInFully(page, FINANCE, "/finance");
     await expect(region(page, "Invoices").getByRole("listitem")).toHaveCount(5);
