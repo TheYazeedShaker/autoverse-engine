@@ -77,6 +77,10 @@
   - **Built** (migration `20261231290000_staff_links.sql`, test 0069): the list with its groups, order, languages and who may see each; adding, changing, hiding; what a check found. Everybody who may open the admin reads (area overview); owner, operations and marketing change (area brochures). An address is https with a website's name.
   - **Proof:** local Postgres 17 stand-in, both default-privilege modes: 0069 passes and catches sixteen planted faults.
   - **Next:** the owner runs `docs/runbooks/staff-links-precheck.sql`, merges, deploys `admin-mutate`, and runs the one-time file with the real links (kept outside the repository); then the page.
+- 2026-12-30: "Our pages", Analytics' second tab for every page of ours (A19b, G-ui), branch `feat/our-pages-tab`, one PR into `main`. UI only: no migration, no function, no timer. Behind the new flag `admin_our_pages` (default off; off, the second tab is as before).
+  - **Built** (`apps/admin/app/analytics/pages/`): the website, profile, pitch, pricing, brochures and showroom, all first: visits, visitors, time, days, where they come from, countries, languages, devices, sections reached, buttons and dead clicks; latest visits without names, only for people who read leads. A group nothing counts says "Not counted yet", never 0.
+  - **To know:** the queries were never run against PostHog, only against the test stand-in.
+  - **Next:** somebody with PostHog access runs the eight queries and compares; then the owner switches the flag on.
 - 2026-12-29: A12, the catalogue's sources and sides (G-ui), branch `feat/catalogue-sources`, one PR into `main`. UI only: no migration, no function. Behind `admin_cars`.
   - **Built:** "Not official" beside every price that isn't, with its source and day on the car's page, and "Price not official" to filter by; each market's own Setup and Interactions with what differs; colour and interior counts; in the showroom or not; one car's brochures (`admin_brochures`); one link to Analytics by the catalogue's own ids.
   - **Next:** the unofficial prices are loaded once this is deployed; protection moves into the Catalogue.

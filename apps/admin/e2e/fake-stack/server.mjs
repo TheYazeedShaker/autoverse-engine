@@ -98,6 +98,7 @@ export function createFakeStack() {
     system: "normal", // what its own four reads answer: normal, empty, down, missing, slow or many
     financeOn: false, // admin_finance (A22), off by default as on the live project
     finance: "normal", // what its reads answer: normal, empty, down, missing, slow, or no-exceptions
+    ourPagesOn: false, // admin_our_pages: that tab as all our own pages
     pageVisitsOn: false, // admin_page_visits, its second tab's own flag, off as on the live project
     pageVisits: "normal", // what PostHog's query API answers: normal, empty or down
     carMarketsOn: false, // admin_car_markets (A12, editing), off by default as on the live project
@@ -176,6 +177,7 @@ export function createFakeStack() {
     state.financeOn = false;
     state.finance = "normal";
     state.pageVisitsOn = false;
+    state.ourPagesOn = false;
     state.pageVisits = "normal";
     state.sections = "normal";
     state.plansOn = false;
@@ -463,6 +465,7 @@ export function createFakeStack() {
           admin_system: state.systemOn && b.distinct_id === "admin-portal",
           admin_brochures: state.brochuresOn && b.distinct_id === "admin-portal",
           admin_finance: state.financeOn && b.distinct_id === "admin-portal",
+          admin_our_pages: state.ourPagesOn && b.distinct_id === "admin-portal",
           admin_page_visits: state.pageVisitsOn && b.distinct_id === "admin-portal",
           admin_car_markets: state.carMarketsOn && b.distinct_id === "admin-portal",
           admin_car_pictures: state.carPicturesOn && b.distinct_id === "admin-portal",
@@ -556,6 +559,7 @@ export function createFakeStack() {
       }
       if (p === "/__control/page-visits") {
         if ("enabled" in b) state.pageVisitsOn = Boolean(b.enabled);
+        if ("ours" in b) state.ourPagesOn = Boolean(b.ours);
         if ("mode" in b) state.pageVisits = b.mode;
         return send(res, 200, { pageVisitsOn: state.pageVisitsOn, mode: state.pageVisits });
       }
