@@ -52,13 +52,15 @@ test("the Leads page counts its export from the list's own read when the filters
   page,
 }) => {
   await signInFully(page, staffEmail("ops"), "/clients");
-  // No dates chosen: the list reads its last days, an export everything, so each is asked for.
-  expect((await asked(page, "/leads")).admin_leads).toBe(2);
+  // The export covers the list's own days, so without a type or a status one read answers both.
+  expect((await asked(page, "/leads")).admin_leads).toBe(1);
   await expect(page.getByRole("button", { name: /^Export/ })).toBeVisible();
   const day = (back: number) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
   const counts = await asked(page, `/leads?from=${day(6)}&to=${day(0)}`);
   expect(counts.admin_leads).toBe(1);
   await expect(page.getByRole("button", { name: /^Export/ })).toBeVisible();
+  // The list reads every status and filters them itself; the export asks for its own.
+  expect((await asked(page, "/leads?status=new")).admin_leads).toBe(2);
 });
 
 test("a car's page reads its brochures once, and a page that needs one part asks for one", async ({
