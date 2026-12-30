@@ -8,7 +8,11 @@ at the top. It is made of two reads:
   its own page, where all four can reveal a phone or email, and the owner and operations can change a
   status and add a note, through `admin-mutate`. Those two can also export the new leads. If the database doesn't have the
   functions, the page says new leads aren't shown yet and lists the older ones.
-- **Older leads** (`ops.leads`, D22 = B): read-only, masked, never exported, no page of their own.
+- **Older leads** (`ops.leads`, D22 = B): they stay where they are, masked, and are never exported. Behind
+  `admin_older_leads` each opens its own page, through the functions of `20261231240000_daily_work.sql`:
+  all four roles can reveal a phone or email, counted with the new leads' reveals; the owner and operations
+  can change its status and add a note, and read what else the visitor wrote. If somebody else changed the
+  status first, nothing is saved and the page says so. Off, they are rows to read.
 
 **How much is read.** The last 400 days, or the dates chosen, up to 500 new and 600 older leads, on the
 server; one page of 50 goes to the browser. Past that the page says only the newest are listed and
@@ -24,6 +28,11 @@ car, so it isn't offered for one. The two old tabs' addresses still work.
 `admin_leads` in PostHog, evaluated on the server for the fixed distinct id `admin-portal`, like
 `admin_portal`. Off, missing or unreachable: the page is the shell and "Leads arrives in A9.", and no
 lead is read. Switching it off takes effect on the next page load.
+
+`admin_older_leads` is the older requests' own switch, on top of it. **On the day it goes on, the status menu
+on Leads in the current admin has to stop** (`POST /api/admin/leads/status`), or two people could undo each
+other. It needs the migration live and `admin-mutate` deployed first. Off again: the status menu there comes
+back, and nothing saved is lost, because both write the same row.
 
 ## Who sees what
 

@@ -13,6 +13,13 @@ export const LEAD_STATUSES = [
   "lost",
   "closed",
 ] as const;
+/** The ones an older request can have. */
+export const OLDER_STATUSES = [
+  "new",
+  "contacted",
+  "scheduled",
+  "closed",
+] as const satisfies readonly LeadStatus[];
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
 export type BadgeTone = "info" | "success" | "warning" | "neutral";

@@ -11,9 +11,13 @@ export const leadsCopy = {
   hidden: {
     worker:
       "Phone and email stay hidden until you open a new lead and press Reveal. Each time is recorded.",
+    every:
+      "Phone and email stay hidden until you open a lead and press Reveal. Each time is recorded.",
     reader:
       "Phone and email stay hidden here. If your role can reveal them, the button is on a new lead's own page. Each time is recorded.",
   },
+  olderOpenNote:
+    "Older leads came from the older configurator form, which kept no record of consent, so they can't be exported.",
   olderNote:
     "Older leads came from the older configurator form, which kept no record of consent. They are read-only and can't be exported.",
   waitingLink: (n: number) => `See the ${n} waiting for a call`,

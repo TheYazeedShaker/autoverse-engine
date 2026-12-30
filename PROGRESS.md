@@ -9,6 +9,12 @@
   - **Built** (migration `20261231320000_role_notifications.sql`, test 0072): a new or waiting lead for sales, a late invoice for finance, a client's tokens running low or used up for operations, a brochure to check for marketing; the owner has them all (a late invoice as the system alert it is already). A person's own read marks. For the configurator server alone, the urgent ones of the last two days.
   - **Rules:** worked out when the bell is read: no timer, nothing copied. The role has to be named and to read the area. A lead's has the car, the kind and the city, never a name, phone or email. System alerts stay as they are.
   - **Next:** the owner runs `docs/runbooks/a6-role-notifications-precheck.sql`, merges, and deploys `admin-mutate`; then the bell, behind `admin_role_notifications`; then the two emails in the configurator server's existing check.
+- 2026-12-30: editing, step 2: the older requests' form (A9), branch `feat/older-requests-form`, one PR into `main`, behind the new flag `admin_older_leads`, off by default.
+  - **Built:** an older test-drive request opens from the Leads list like a new lead: reveal its phone or email, change its status, add a note, and read what else the visitor wrote. The database part is merged (#196).
+  - **Rules:** as the database's: four roles reveal, the owner and operations change. It is never exported. A status somebody else changed first isn't saved, and the page shows what is there.
+  - **Visual note:** the new lead's page as it is, with a panel for the visitor's answers; "Not recorded: the older form didn't ask" for consent. Checked at 390, 768 and 1440 in light and dark, with axe.
+  - **Also:** Leads brings the bell its alerts again; since #204 it did so only while the page was switched off.
+  - **Next:** on the day the flag goes on, the current admin's status menu on Leads stops, with its own setting there.
 - 2026-12-30: which admin changes a car's Setup and Interactions (A12, G-db), branch `feat/settings-switch-db`, one PR into `main`, database only; **merging applies it to the live project**, so it waits for the owner's yes.
   - **Built** (migration `20261231233000_settings_switch.sql`, test 0063): `ops.new_admin_cars`, empty. A row puts one car on the new admin. The configurator server may read it and nothing but the database's owner may change it; each switch is in the change log.
   - **Next:** the owner runs `docs/runbooks/a12-settings-switch-precheck.sql`, then merges; then the configurator server's side, off until its setting is on.

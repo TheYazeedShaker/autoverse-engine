@@ -93,7 +93,11 @@ describe("the fifteen areas", () => {
       const file = appRoutes().find(([r, f]) => r === entry.path && f.endsWith("page.tsx"))?.[1];
       const source = readFileSync(file ?? "", "utf8");
       // The bell is the shell's, and its alerts are as new as the page that brings them.
-      if (!entry.inside) expect(source).toContain("<AlertBell staff={staff} />");
+      // Each way a page is drawn brings them, not only the one while it is switched off.
+      if (!entry.inside)
+        expect(source.match(/<AlertBell staff={staff} \/>/g)).toHaveLength(
+          source.match(/return \(?\s*</g)?.length ?? 0,
+        );
       // The shell is the layout's, which every page in (admin) has; one outside it has no shell.
       expect(file?.includes(`${path.sep}(admin)${path.sep}`)).toBe(!entry.inside);
       expect(source).toContain(`requireStaff(STAFF_ROUTES.${key})`);

@@ -20,8 +20,7 @@ export const DETAIL: LeadDetailView = {
   trim: "Fixture Trim",
   preferredTime: "Saturday 10:00–12:00",
   reference: "FX-1001",
-  consentAt: ago(360),
-  consentVersion: "fixture-v1",
+  consent: { at: ago(360), version: "fixture-v1" },
   timeline: [
     { id: "t1", at: ago(360), text: "Lead created from the test-drive form", who: null },
     { id: "t2", at: ago(60), text: "Called, no answer.\nWill try again.", who: "Fixture ops" },

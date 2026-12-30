@@ -31,6 +31,11 @@ export const FLAGS = {
    */
   adminLeads: "admin_leads",
   /**
+   * Working the older test-drive requests on the Leads page (A9, editing step 2): opening one, showing its
+   * phone or email, its status and a note. Off, they are rows to read, and every action on one is refused.
+   */
+  adminOlderLeads: "admin_older_leads",
+  /**
    * The Users page (A7b): the staff list and its actions on /staff, and the role table on /access.
    * Off, both show the shell with their one line, and every action is refused. One switch for everyone.
    */
