@@ -1,7 +1,7 @@
 import type { Line as BrochureLine } from "../../app/brochures/line";
 import { brochuresHref } from "../../app/brochures/query";
 import { carsHref } from "../../app/catalogue/query";
-import { lastsUntil, manyFailed, runningOut } from "../../app/analytics/ngen/figures";
+import { lastsUntil, manyFailed, neverUsed, runningOut } from "../../app/analytics/ngen/figures";
 import { ngenHref } from "../../app/analytics/ngen/query";
 import type { NgenView } from "../../app/analytics/ngen/view";
 import { lastsWords } from "../../app/analytics/ngen/words";
@@ -39,7 +39,11 @@ export type Todo =
   | "price"
   | "arabic"
   | "brochures"
-  | "invoices";
+  | "invoices"
+  // The new Overview's own (roles.ts).
+  | "unofficial"
+  | "noBrochure"
+  | "unused";
 type Role = (typeof PLATFORM_ROLES)[number];
 
 /** Each role's list, the most urgent first. */
@@ -95,6 +99,9 @@ export const AREA_OF: Record<Todo, StaffArea> = {
   websites: "distribution",
   brochures: "brochures",
   invoices: "finance",
+  unofficial: "catalogue",
+  noBrochure: "brochures",
+  unused: "analytics",
 };
 
 /** Whose list is shown: anyone's for an owner who asks, and otherwise only the person's own. */
@@ -243,6 +250,30 @@ const MAKERS: Record<Todo, (facts: Facts) => Omit<TodoLine, "key" | "title">> = 
       href: financeHref("invoices", "todo"),
     };
   },
+  // Found online and not confirmed: every price the car has.
+  unofficial: ({ cars }) => {
+    const mine = (cars ?? []).filter(
+      (c) => c.prices.length > 0 && c.prices.every((p) => !p.official),
+    );
+    return { count: mine.length, detail: copy.detail.unofficial, href: carsHref({}) };
+  },
+  // The cars nobody has started are in the order of their use on that page.
+  noBrochure: ({ brochures }) => {
+    const mine = (brochures ?? []).filter((b) => b.state === "none" && !b.work);
+    return {
+      count: mine.length,
+      detail: named(mine.map((b) => `${b.brandName} ${b.name}`)),
+      href: brochuresHref({ state: "none" }),
+    };
+  },
+  unused: ({ ngen }) => {
+    const mine = (ngen?.clients ?? []).filter(neverUsed);
+    return {
+      count: mine.length,
+      detail: named(mine.flatMap((c) => c.name ?? [])) || null,
+      href: ngenHref({ client: mine.length === 1 ? mine[0]?.id : null }),
+    };
+  },
   websites: ({ newSites }) => ({
     count: newSites?.length ?? 0,
     detail: copy.detail.websites(named(newSites ?? [])),
@@ -286,8 +317,10 @@ const MAKERS: Record<Todo, (facts: Facts) => Omit<TodoLine, "key" | "title">> = 
 };
 
 /** The role's lines that count something, from what could be read. */
-export function linesFor(role: Role, facts: Facts): TodoLine[] {
-  return LISTS[role].flatMap((key) => {
+export const linesFor = (role: Role, facts: Facts) => linesOf(LISTS[role], facts);
+
+export function linesOf(keys: readonly Todo[], facts: Facts): TodoLine[] {
+  return keys.flatMap((key) => {
     const line = MAKERS[key](facts);
     return line.count > 0
       ? [{ key, title: copy.todo[key][line.count === 1 ? 0 : 1], ...line }]

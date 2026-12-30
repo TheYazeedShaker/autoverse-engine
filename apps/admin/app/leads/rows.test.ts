@@ -164,9 +164,26 @@ it("counts who waits, for how long, and the last seven days", () => {
     lastWeek: 1,
     lastWeekTestDrives: 0,
     lastMonth: 2,
+    thisMonth: 2,
+    monthBefore: 0,
     all: 2,
     since: "2026-12-20T10:00:00Z",
   });
   expect(newestFirst(rows)[0]!.id).toBe("l1");
   expect(figuresOf([], now)).toMatchObject({ waiting: 0, oldestDays: null, since: null });
+});
+
+it("counts a month in Cairo's days, and the one before it whole", () => {
+  const at = (when: string) => ({ ...make.fromNew(fresh({})), at: when });
+  const figures = figuresOf(
+    // 23:30 on 30 November UTC is already December there.
+    [
+      "2026-12-20T10:00:00Z",
+      "2026-11-30T23:30:00Z",
+      "2026-11-30T10:00:00Z",
+      "2026-10-31T10:00:00Z",
+    ].map(at),
+    Date.parse("2026-12-28T12:00:00Z"),
+  );
+  expect([figures.thisMonth, figures.monthBefore]).toEqual([2, 1]);
 });

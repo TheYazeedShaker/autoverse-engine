@@ -87,6 +87,9 @@ export function PeriodPicker({
           {query.brand ? <input type="hidden" name="brand" value={query.brand} /> : null}
           {query.car ? <input type="hidden" name="car" value={query.car} /> : null}
           {tab === "visits" ? <input type="hidden" name="tab" value={tab} /> : null}
+          {pages && query.market ? (
+            <input type="hidden" name="market" value={query.market} />
+          ) : null}
           {pages ? <input type="hidden" name="pages" value={pages} /> : null}
           <Button type="submit" className="h-12">
             {copy.show}

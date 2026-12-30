@@ -11,8 +11,10 @@ import { pagesCopy as copy } from "./copy";
 import { asWebRows, latestOf, ourPages, pageName } from "./figures";
 import type { Chosen } from "./model";
 import { OurPagesView } from "./our-pages";
-import { latestQuery, PAGE_QUERIES, readPageRows, type PageRows } from "./posthog";
+import { choicesOf, ownersOf, tagsOf, type BrochureId } from "./owners";
+import { latestQuery, PAGE_QUERIES, readPageRows, readPartRows, type PageRows } from "./posthog";
 import { chosenPages } from "./tab";
+import { directoryOf, type CarSide } from "../../../lib/cars/directory";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
@@ -24,9 +26,10 @@ const window = windowOf(WEEK);
 
 let stack: FakeStack;
 let rows: PageRows;
+let stackHost: string;
 beforeAll(async () => {
   stack = createFakeStack();
-  const host = await stack.listen(0);
+  const host = (stackHost = await stack.listen(0));
   rows = await readPageRows({ host, project: QUERY_PROJECT, key: QUERY_KEY }, window);
 });
 afterAll(() => stack.close());
@@ -53,6 +56,133 @@ describe("the queries", () => {
   it("gives back neither a visitor nor a visit's id with the latest visits", () => {
     const given = latestQuery(window).split("FROM (")[0];
     expect(given).not.toMatch(/session|person/);
+  });
+});
+
+describe("whose page it is", () => {
+  const side = (brandKey: string, slug: string, name: string, markets: string[]): CarSide => ({
+    id: `${brandKey}-car`,
+    brandKey,
+    modelKey: "one",
+    markets,
+    brandName: name,
+    modelName: "One",
+    brand: { slug, name },
+  });
+  // One brand, twice in the configurator: its plain id is the other market's.
+  const sides = [
+    side("fxa", "fxa", "Fixture A", ["QY"]),
+    side("fxa_qx", "fxa", "Fixture A", ["QX"]),
+    side("solo", "solo", "Solo", ["QX"]),
+  ];
+  const ids: BrochureId[] = [
+    { id: "odd-name", market: "QY", car: "solo-car", published: true },
+    { id: "fxa-qy", market: "QY", car: null, published: true },
+    { id: "fxa-qx", market: "QX", car: null, published: false },
+  ];
+  const ownerOf = ownersOf(sides, directoryOf(sides, true), ids);
+  const said = (tag: string) => {
+    const { brand, market } = ownerOf(tag);
+    return [brand?.value ?? null, market];
+  };
+
+  it("reads the brand and the market that were sent, and never guesses the rest", () => {
+    expect(said("fxa-qx  ")).toEqual(["fxa", "QX"]);
+    expect(said("fxa_qx  ")).toEqual(["fxa", "QX"]);
+    // Sold in one market only, and still not said by the page.
+    expect(said("solo  ")).toEqual(["solo", null]);
+    expect(said("fxa  ")).toEqual(["fxa", null]);
+    // The front page of a showroom, by its type; another type names nobody.
+    expect(said("  fxa_showcase")).toEqual(["fxa", null]);
+    expect(said("  brochure")).toEqual([null, null]);
+    // By the brochures' own ids, whatever they are called.
+    expect(said("odd-name  ")).toEqual(["solo", "QY"]);
+    // A brand the Catalogue doesn't have keeps its own name.
+    expect(ownerOf("new-brand-uae  ")).toEqual({
+      brand: { value: "new-brand", name: "NEW Brand" },
+      market: "AE",
+    });
+    expect(said("two-cars  ")).toEqual(["two-cars", null]);
+  });
+
+  it("takes a market that was sent before any other", () => {
+    expect(said("fxa-qx QY ")).toEqual(["fxa", "QY"]);
+    expect(said("solo UAE ")).toEqual(["solo", "AE"]);
+    expect(said("fxa-qx NOWHERE ")).toEqual(["fxa", "QX"]);
+  });
+
+  const tags = [
+    { tag: "fxa-qx  ", visits: 5 },
+    { tag: "fxa  ", visits: 3 },
+    { tag: "solo-qx  ", visits: 0 },
+    { tag: "  ", visits: 1 },
+  ];
+  const words = { brand: "No brand", market: "No market" };
+
+  it("offers what has visits or a published page, and what is chosen", () => {
+    const list = (brand: string | null, market: string | null, own = ids) => {
+      const { brands, markets } = choicesOf(tags, own, ownerOf, { brand, market }, words);
+      return [brands.map((b) => b.value), markets.map((m) => m.value)];
+    };
+    expect(list(null, null, [])).toEqual([
+      ["fxa", "none"],
+      ["QX", "none"],
+    ]);
+    expect(list(null, null)).toEqual([
+      ["fxa", "solo", "none"],
+      ["QX", "QY", "none"],
+    ]);
+    expect(list("gone", "QZ", [])[0]).toContain("gone");
+    expect(list("gone", "QZ", [])[1]).toContain("QZ");
+  });
+
+  it("chooses by brand and market together, and says what isn't in it", () => {
+    const chosen = (brand: string | null, market: string | null) =>
+      tagsOf(tags, ownerOf, { brand, market });
+    expect(chosen("fxa", null)).toEqual({
+      tags: ["fxa-qx  ", "fxa  "],
+      brandUnsaid: true,
+      marketUnsaid: false,
+    });
+    expect(chosen("fxa", "QX")).toMatchObject({ tags: ["fxa-qx  "], marketUnsaid: true });
+    expect(chosen(null, "none").tags).toEqual(["fxa  ", "  "]);
+    expect(chosen("solo", "QY").tags).toEqual([]);
+  });
+});
+
+describe("one brand, market or car", () => {
+  const part = { group: "brochures" as const, tags: ["fxa-qx  "], pages: null };
+  it("narrows each of its queries, and nothing but plain words gets in", () => {
+    for (const name of [
+      "our_pages_totals",
+      "our_pages_days",
+      "our_pages_audience",
+      "our_pages_sections",
+      "our_pages_buttons",
+    ] as const) {
+      const q = PAGE_QUERIES[name];
+      expect(q(window), name).not.toContain("tag IN");
+      const sql = q(window, { ...part, pages: ["/brands/fxa-qx/alpha-01"] });
+      expect(sql, name).toContain("AND grp = 'brochures'");
+      expect(sql, name).toContain("AND tag IN ('fxa-qx  ')");
+      expect(sql, name).toContain("AND page IN ('/brands/fxa-qx/alpha-01')");
+      for (const bad of [
+        { ...part, tags: ["x') OR 1=1 --"] },
+        { ...part, tags: [] },
+        { ...part, pages: ["/x' OR '1'='1"] },
+        { ...part, group: "x' OR" as "brochures" },
+      ])
+        expect(() => q(window, bad), name).toThrow();
+    }
+  });
+
+  it("has figures, days and lists of its own", async () => {
+    const config = { host: stackHost, project: QUERY_PROJECT, key: QUERY_KEY };
+    const mine = { ...rows, ...(await readPartRows(config, window, part)) };
+    const { figures, days, pages } = ourPages("brochures", mine, WEEK);
+    expect(figures.visits).toBe(210);
+    expect(pages).toHaveLength(1);
+    expect(days[0]?.now).toBe(21);
   });
 });
 
@@ -178,6 +308,17 @@ describe("the page", () => {
     expect(chosenPages("constructor", WEEK)).toBe("all");
     expect(chosenPages(undefined, { brand: "fxa", car: null })).toBe("brochures");
     expect(pagesHref(WEEK, { brand: "fxa" }, "pitch")).not.toContain("brand");
-    expect(pagesHref(WEEK, { brand: "fxa" }, "showroom")).toContain("brand=fxa");
+    expect(pagesHref(WEEK, { brand: "fxa", market: "QX" }, "showroom")).toMatch(
+      /brand=fxa.*&market=QX$/,
+    );
+    expect(pagesHref(WEEK, { market: "QX" }, "profile")).not.toContain("market");
+    const market = (value: string) => parseAnalyticsQuery({ market: value }, new Date()).market;
+    expect(["QX", "all", "none", "qx", "x' OR"].map(market)).toEqual([
+      "QX",
+      "all",
+      "none",
+      null,
+      null,
+    ]);
   });
 });
