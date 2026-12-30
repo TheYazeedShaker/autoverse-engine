@@ -117,6 +117,33 @@ describe("alert emails", () => {
   });
 });
 
+describe("N-Gen's sign-ins", () => {
+  it("names a question by the time the read gave, to the microsecond, its reason and country", () => {
+    const call = ok("mark_ngen_sign_in_fine", { at: SEEN, flag: "no_access", country: null });
+    expect(call.args(TRACE)).toMatchObject({ p_at: SEEN, p_flag: "no_access", p_country: null });
+    expect(call.logIds).toEqual({ flag: "no_access" });
+    for (const wrong of [
+      { at: "today" },
+      { flag: "odd" },
+      { country: "qx" },
+      { country: undefined },
+    ])
+      expect(
+        issues("mark_ngen_sign_in_fine", { at: SEEN, flag: "country", country: "QX", ...wrong }),
+      ).toHaveLength(1);
+  });
+
+  it("a client's countries need the ones on the screen, and may be none", () => {
+    const input = { organisation_id: ORG, countries: [], expected: ["QX"] };
+    expect(ok("set_ngen_countries", input).args(TRACE)).toMatchObject({ p_countries: [] });
+    expect(issues("set_ngen_countries", { ...input, expected: undefined })).toHaveLength(1);
+    expect(issues("set_ngen_countries", { ...input, countries: ["Qx"] })).toHaveLength(1);
+    expect(
+      issues("set_ngen_countries", { ...input, countries: Array(31).fill("QX") }),
+    ).toHaveLength(1);
+  });
+});
+
 describe("a car's and a brand's markets", () => {
   it("needs every key, so a missing one never takes a configurator off", () => {
     expect(issues("add_car_market", { model_id: ID, market: "QX" })[0]?.path).toBe(
@@ -356,6 +383,8 @@ describe("contract with the migrations", () => {
       expected_paused: false,
       expected_until: null,
     },
+    mark_ngen_sign_in_fine: { at: SEEN, flag: "country", country: "QX" },
+    set_ngen_countries: { organisation_id: ORG, countries: ["QX"], expected: [] },
     add_car_market: { model_id: ID, market: "QX", configurator_id: null },
     set_car_market_configurator: {
       model_id: ID,
@@ -404,6 +433,8 @@ describe("contract with the migrations", () => {
       ["remove_alert_recipient", "system", "w"],
       ["set_alert_kind", "system", "w"],
       ["pause_alert_emails", "system", "w"],
+      ["mark_ngen_sign_in_fine", "system", "w"],
+      ["set_ngen_countries", "system", "w"],
     ] as const) {
       const body = sql.split(`function public.${ACTIONS[action].rpc}(`)[1]?.split("$fn$;")[0];
       expect(body, action).toContain(`app_auth.require_staff('${area}', '${needs}')`);
@@ -442,6 +473,7 @@ describe("contract with the migrations", () => {
       "admin_bring_back_problems",
       "admin_export_leads",
       "admin_mark_alerts_read",
+      "admin_mark_ngen_sign_in_fine",
       "admin_pause_alert_emails",
       "admin_put_away_problems",
       "admin_recycle_bin",
@@ -457,6 +489,7 @@ describe("contract with the migrations", () => {
       "admin_set_car_market_configurator",
       "admin_set_lead_status",
       "admin_set_legacy_lead_status",
+      "admin_set_ngen_countries",
       "admin_soft_delete",
       "admin_solve_problem",
     ]);

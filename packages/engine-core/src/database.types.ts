@@ -430,6 +430,23 @@ export interface DatabaseFunctions {
     };
     Returns: { paused: boolean; until: string | null; changed: boolean };
   };
+  // N-Gen's sign-ins (20261231270000_ngen_sign_in_answers.sql). A question is named by what admin_ngen_sign_ins
+  // gives everybody: its newest time, its reason and its country.
+  admin_mark_ngen_sign_in_fine: {
+    Args: {
+      p_at: string;
+      p_flag: "country" | "many_refused" | "no_access";
+      p_country: string | null;
+      p_trace_id?: string;
+    };
+    /** How many sign-ins the answer covers. */
+    Returns: { answered: number };
+  };
+  admin_set_ngen_countries: {
+    /** p_expected: the countries on the screen. An empty p_countries takes the rule away. */
+    Args: { p_org_id: string; p_countries: string[]; p_expected: string[]; p_trace_id?: string };
+    Returns: { countries: string[]; changed: boolean };
+  };
   // The catalogue writes (A10, migration 20261216220000_catalogue_expand.sql), area catalogue.
   // Not registered in services/admin-mutate yet: each joins it with its page (A12, A13).
   admin_set_model_sale_status: {
@@ -533,6 +550,12 @@ export const DAILY_WORK_WRITE_RPCS = [
   "admin_set_legacy_lead_status",
   "admin_add_legacy_lead_note",
   "admin_mark_alerts_read",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+
+/** N-Gen's sign-ins: an answer, and a client's expected countries (area system). */
+export const NGEN_SIGN_IN_WRITE_RPCS = [
+  "admin_mark_ngen_sign_in_fine",
+  "admin_set_ngen_countries",
 ] as const satisfies readonly (keyof DatabaseFunctions)[];
 
 /** Alert emails: who, which kinds, and the pause (area system; an address needs the staff area too). */

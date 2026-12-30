@@ -29,32 +29,34 @@ stay saved, and the answer lists each item as `done`, `failed` or `skipped`.
 
 ## Actions
 
-| Action                        | RPC                                 | Area                                    | Input                                                                                   |
-| ----------------------------- | ----------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------- |
-| `soft_delete`                 | `admin_soft_delete`                 | brand: clients; model: catalogue        | `entity` (`brand` or `model`), `id` (UUID)                                              |
-| `restore`                     | `admin_restore`                     | brand: clients; model: catalogue        | `entity`, `id`                                                                          |
-| `set_brand_link_market`       | `admin_set_brand_link_market`       | clients                                 | `organisation_id` (UUID), `brand_id` (1–200), `market` or `null`                        |
-| `recycle_bin` (read)          | `admin_recycle_bin`                 | brand: clients; model: catalogue (read) | `entity`                                                                                |
-| `reveal_lead_contact`         | `admin_reveal_lead_contact`         | leads                                   | `id` (UUID), `field` (`phone` or `email`)                                               |
-| `export_leads`                | `admin_export_leads`                | leads                                   | `market`, `type`, `status`, `from`, `to`: each required, `null` for none                |
-| `set_lead_status`             | `admin_set_lead_status`             | leads                                   | `id`, `status`                                                                          |
-| `add_lead_note`               | `admin_add_lead_note`               | leads                                   | `id`, `note` (1–2000)                                                                   |
-| `reveal_legacy_lead_contact`  | `admin_reveal_legacy_lead_contact`  | leads (read)                            | `id` (number), `field` (`phone` or `email`)                                             |
-| `set_legacy_lead_status`      | `admin_set_legacy_lead_status`      | leads                                   | `id`, `status`, `expected_status` (`new`, `contacted`, `scheduled`, `closed`)           |
-| `add_legacy_lead_note`        | `admin_add_legacy_lead_note`        | leads                                   | `id`, `note` (1–2000)                                                                   |
-| `mark_alerts_read`            | `admin_mark_alerts_read`            | system                                  | `ids` (1–50 numbers); the mark is everybody's                                           |
-| `solve_problem`               | `admin_solve_problem`               | overview                                | `id` (number); it can't be taken back                                                   |
-| `put_away_problems`           | `admin_put_away_problems`           | overview                                | `ids` (1–200 numbers)                                                                   |
-| `bring_back_problems`         | `admin_bring_back_problems`         | overview                                | `ids` (1–200 numbers)                                                                   |
-| `save_alert_recipient`        | `admin_save_alert_recipient`        | system, and staff (read)                | `address`, `on`, `kinds` or `null` for all, `expected` (`on`, `kinds`) or `null` if new |
-| `remove_alert_recipient`      | `admin_remove_alert_recipient`      | system, and staff (read)                | `address`, `expected` (`on`, `kinds`)                                                   |
-| `set_alert_kind`              | `admin_set_alert_kind`              | system                                  | `kind`, `on`, `expected_on`                                                             |
-| `pause_alert_emails`          | `admin_pause_alert_emails`          | system                                  | `paused`, `until` or `null`, `expected_paused`, `expected_until`                        |
-| `add_car_market`              | `admin_add_car_market`              | catalogue                               | `model_id`, `market` (`EG`), `configurator_id` or `null`                                |
-| `set_car_market_configurator` | `admin_set_car_market_configurator` | catalogue                               | `model_id`, `market`, `expected_configurator_id`, `configurator_id`: `null` for none    |
-| `remove_car_market`           | `admin_remove_car_market`           | catalogue                               | `model_id`, `market`, `expected_configurator_id` or `null`                              |
-| `add_brand_market`            | `admin_add_brand_market`            | catalogue                               | `brand_id`, `market`, `currency` (`EGP`), `locale` (`ar-EG`)                            |
-| `remove_brand_market`         | `admin_remove_brand_market`         | catalogue                               | `brand_id`, `market`, `expected_updated_at` as the read gave it                         |
+| Action                        | RPC                                 | Area                                    | Input                                                                                          |
+| ----------------------------- | ----------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `soft_delete`                 | `admin_soft_delete`                 | brand: clients; model: catalogue        | `entity` (`brand` or `model`), `id` (UUID)                                                     |
+| `restore`                     | `admin_restore`                     | brand: clients; model: catalogue        | `entity`, `id`                                                                                 |
+| `set_brand_link_market`       | `admin_set_brand_link_market`       | clients                                 | `organisation_id` (UUID), `brand_id` (1–200), `market` or `null`                               |
+| `recycle_bin` (read)          | `admin_recycle_bin`                 | brand: clients; model: catalogue (read) | `entity`                                                                                       |
+| `reveal_lead_contact`         | `admin_reveal_lead_contact`         | leads                                   | `id` (UUID), `field` (`phone` or `email`)                                                      |
+| `export_leads`                | `admin_export_leads`                | leads                                   | `market`, `type`, `status`, `from`, `to`: each required, `null` for none                       |
+| `set_lead_status`             | `admin_set_lead_status`             | leads                                   | `id`, `status`                                                                                 |
+| `add_lead_note`               | `admin_add_lead_note`               | leads                                   | `id`, `note` (1–2000)                                                                          |
+| `reveal_legacy_lead_contact`  | `admin_reveal_legacy_lead_contact`  | leads (read)                            | `id` (number), `field` (`phone` or `email`)                                                    |
+| `set_legacy_lead_status`      | `admin_set_legacy_lead_status`      | leads                                   | `id`, `status`, `expected_status` (`new`, `contacted`, `scheduled`, `closed`)                  |
+| `add_legacy_lead_note`        | `admin_add_legacy_lead_note`        | leads                                   | `id`, `note` (1–2000)                                                                          |
+| `mark_alerts_read`            | `admin_mark_alerts_read`            | system                                  | `ids` (1–50 numbers); the mark is everybody's                                                  |
+| `solve_problem`               | `admin_solve_problem`               | overview                                | `id` (number); it can't be taken back                                                          |
+| `put_away_problems`           | `admin_put_away_problems`           | overview                                | `ids` (1–200 numbers)                                                                          |
+| `bring_back_problems`         | `admin_bring_back_problems`         | overview                                | `ids` (1–200 numbers)                                                                          |
+| `save_alert_recipient`        | `admin_save_alert_recipient`        | system, and staff (read)                | `address`, `on`, `kinds` or `null` for all, `expected` (`on`, `kinds`) or `null` if new        |
+| `remove_alert_recipient`      | `admin_remove_alert_recipient`      | system, and staff (read)                | `address`, `expected` (`on`, `kinds`)                                                          |
+| `set_alert_kind`              | `admin_set_alert_kind`              | system                                  | `kind`, `on`, `expected_on`                                                                    |
+| `pause_alert_emails`          | `admin_pause_alert_emails`          | system                                  | `paused`, `until` or `null`, `expected_paused`, `expected_until`                               |
+| `mark_ngen_sign_in_fine`      | `admin_mark_ngen_sign_in_fine`      | system                                  | `at` as the read gave it, `flag` (`country`, `many_refused`, `no_access`), `country` or `null` |
+| `set_ngen_countries`          | `admin_set_ngen_countries`          | system                                  | `organisation_id`, `countries` (0–30 codes), `expected` (the ones on the screen)               |
+| `add_car_market`              | `admin_add_car_market`              | catalogue                               | `model_id`, `market` (`EG`), `configurator_id` or `null`                                       |
+| `set_car_market_configurator` | `admin_set_car_market_configurator` | catalogue                               | `model_id`, `market`, `expected_configurator_id`, `configurator_id`: `null` for none           |
+| `remove_car_market`           | `admin_remove_car_market`           | catalogue                               | `model_id`, `market`, `expected_configurator_id` or `null`                                     |
+| `add_brand_market`            | `admin_add_brand_market`            | catalogue                               | `brand_id`, `market`, `currency` (`EGP`), `locale` (`ar-EG`)                                   |
+| `remove_brand_market`         | `admin_remove_brand_market`         | catalogue                               | `brand_id`, `market`, `expected_updated_at` as the read gave it                                |
 
 `expected_…` is what the person was looking at. When it isn't so any more the answer is 409, "somebody else changed this first", and nothing is changed.
 

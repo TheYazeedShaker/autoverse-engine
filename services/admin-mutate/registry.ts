@@ -138,6 +138,13 @@ const recipientSeen = z.strictObject(
   { error: "expected must be what the screen showed" },
 );
 
+const countryList = (name: string) =>
+  z
+    .array(z.string().regex(/^[A-Z]{2}$/, `${name} must be two-letter codes`), {
+      error: `${name} must be a list of two-letter codes`,
+    })
+    .max(30, `${name} must hold at most 30 countries`);
+
 const LEAD_TYPES = [
   "test_drive",
   "quote",
@@ -511,6 +518,46 @@ export const ACTIONS = {
       p_trace_id: traceId,
     }),
     logIds: (input) => ({ paused: String(input.paused) }),
+  }),
+  // N-Gen's sign-ins. No address is sent or logged: a question is named by its time, reason and country.
+  mark_ngen_sign_in_fine: defineAction({
+    rpc: "admin_mark_ngen_sign_in_fine",
+    access: "w",
+    input: z.strictObject({
+      at: z.iso.datetime({ offset: true, error: "at must be the time the read gave" }),
+      flag: z.enum(["country", "many_refused", "no_access"], {
+        error: "flag must be country, many_refused or no_access",
+      }),
+      country: z
+        .string({ error: "country must be a two-letter code or null" })
+        .regex(/^[A-Z]{2}$/, "country must be a two-letter code or null")
+        .nullable(),
+    }),
+    area: () => "system",
+    args: (input, traceId) => ({
+      p_at: input.at,
+      p_flag: input.flag,
+      p_country: input.country,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ flag: input.flag }),
+  }),
+  set_ngen_countries: defineAction({
+    rpc: "admin_set_ngen_countries",
+    access: "w",
+    input: z.strictObject({
+      organisation_id: z.guid({ error: "organisation_id must be a UUID" }),
+      countries: countryList("countries"),
+      expected: countryList("expected"),
+    }),
+    area: () => "system",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_countries: input.countries,
+      p_expected: input.expected,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ organisation_id: input.organisation_id }),
   }),
 };
 
