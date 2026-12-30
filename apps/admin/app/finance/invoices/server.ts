@@ -59,7 +59,7 @@ export async function sendClaimed(
   source: LiveConfig,
   sendId: string,
   log: Logger,
-): Promise<Sending> {
+): Promise<{ outcome: Sending; recorded: boolean }> {
   const answer = await post(source, "invoice-send", { send_id: sendId }, SEND_MS);
   const said = answer && (answer.ok ? answer.body.outcome : answer.body.error);
   const outcome: Sending =
@@ -70,11 +70,14 @@ export async function sendClaimed(
           ? "no_email"
           : "not_started"
         : "unknown";
-  log(outcome === "sent" ? "info" : "error", "invoice_send", {
+  // It says so when the database didn't take the outcome: then the invoice still asks a person.
+  const recorded = answer?.body.recorded !== false;
+  log(outcome === "sent" && recorded ? "info" : "error", "invoice_send", {
     outcome,
+    recorded,
     code: typeof said === "string" && /^[a-z_]{1,40}$/.test(said) ? said : "no_answer",
   });
-  return outcome;
+  return { outcome, recorded };
 }
 
 const Ran = z.object({

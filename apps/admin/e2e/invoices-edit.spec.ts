@@ -184,16 +184,23 @@ test("somebody else first, and not deployed yet, each say so", async ({ page }) 
   await main(page).getByRole("button", { name: "Record a payment" }).click();
   await control("finance", {
     other: {
-      name: "admin_void_invoice",
+      name: "admin_record_payment",
       args: {
-        p_id: "47000000-0000-4000-8000-000000000007",
-        p_typed_number: "NM-2026-0007",
-        p_reason: "x",
+        p_invoice_id: "47000000-0000-4000-8000-000000000007",
+        p_amount: 1,
+        p_paid_on: "2026-12-30",
+        p_method: "cash",
+        p_reference: null,
+        p_note: null,
         p_expected_updated_at: "2026-12-01T10:00:00.123456+00:00",
       },
     },
   });
   const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Record it" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Somebody else changed this first");
+  // The page behind it has the new one by now: pressing again still doesn't record it over that.
+  await expect(page.locator("main")).toContainText("$776");
   await dialog.getByRole("button", { name: "Record it" }).click();
   await expect(dialog.getByRole("alert")).toContainText("Somebody else changed this first");
   await dialog.getByRole("button", { name: "Cancel" }).click();

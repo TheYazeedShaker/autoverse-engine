@@ -157,6 +157,10 @@ export const invoicesFailure = {
   noEmail: "Email isn't set up on the server. Nothing was sent, and it is still a draft.",
   notStarted: "The server couldn't start. Nothing was sent, and it is still a draft.",
   notSent: "The email couldn't be sent. It is a draft again.",
+  sentNotRecorded:
+    "The email was sent, but that couldn't be saved. Don't send it again: when the invoice asks, choose “It arrived”.",
+  notSentNotRecorded:
+    "The email wasn't sent, but that couldn't be saved. In two minutes, open the invoice and choose “Make it a draft again”.",
   sendUnknown:
     "We couldn't confirm that the email left. Don't send it again: close this, and the invoice says what to do.",
 } as const;

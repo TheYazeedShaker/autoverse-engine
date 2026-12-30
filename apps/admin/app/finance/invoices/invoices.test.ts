@@ -112,7 +112,7 @@ describe("the sums", () => {
   });
   it("read a number strictly", () => {
     expect(["-1,234.50", " 2.5 ", "0"].map((t) => readSigned(t, 2))).toEqual([-1234.5, 2.5, 0]);
-    for (const bad of ["", "1.005", "1e3", "--1", "abc", "1."])
+    for (const bad of ["", "1.005", "1e3", "--1", "abc", "1.", "99,50", "1,5", "12,34,567"])
       expect(readSigned(bad, 2)).toBe(null);
     expect(percent(0.14)).toBe("14");
     expect(percent(0.055)).toBe("5.5");
@@ -234,11 +234,14 @@ describe("the configurator server's answers", () => {
       [404, {}, "unknown"],
     ] as const) {
       const ask = answers(status, body);
-      expect(await sendClaimed(source, ID, log), JSON.stringify(body)).toBe(want);
+      expect(await sendClaimed(source, ID, log), JSON.stringify(body)).toEqual({
+        outcome: want,
+        recorded: !("recorded" in body),
+      });
       expect(ask).toHaveBeenCalledTimes(1);
     }
     vi.stubGlobal("fetch", () => Promise.reject(new Error("lost")));
-    expect(await sendClaimed(source, ID, log)).toBe("unknown");
+    expect((await sendClaimed(source, ID, log)).outcome).toBe("unknown");
     expect(JSON.stringify(log.mock.calls)).not.toContain(ID);
   });
   it("the money work says what it did, or that it may still run", async () => {

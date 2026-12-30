@@ -1,3 +1,4 @@
+import { withoutGroups } from "../../../lib/typed-number";
 import type { LineKind, PaymentMethod } from "../read";
 
 // What both the browser and the server know of an invoice that can be changed, and its sums. No validator here:
@@ -30,7 +31,7 @@ export const METHODS = [
 
 /** "-1,234.50" as a number with at most so many decimals; null for anything else. */
 export function readSigned(text: string, places: number): number | null {
-  const plain = text.trim().replaceAll(",", "");
+  const plain = withoutGroups(text);
   return new RegExp(`^-?\\d{1,12}(\\.\\d{1,${places}})?$`).test(plain) ? Number(plain) : null;
 }
 

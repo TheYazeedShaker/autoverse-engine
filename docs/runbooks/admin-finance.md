@@ -38,7 +38,7 @@ Behind `admin_invoices_edit` (distinct id `admin-portal`), on top of `admin_fina
 4. Make a draft for a test client whose billing email is your own, send it, and void it. Void keeps its number.
 
 - **Numbers** come from the same counter as the current admin's and the nightly run's. A draft that was made keeps its number for good, also when it is void.
-- **Sending** needs the number typed, and says the address. The invoice stops being a draft before the email leaves. If the email surely didn't go, it is a draft again. If nobody can confirm it, the invoice asks a person: "It arrived", or "Make it a draft again". Look in the email service first: a second email is a second bill to the client.
+- **Sending** needs the number typed, and says the address. The invoice stops being a draft before the email leaves. If the email surely didn't go, it is a draft again. If nobody can confirm it, the invoice asks a person: "It arrived", or "Make it a draft again". Look in the email service first: a second email is a second bill to the client. The same question comes when the server couldn't save how it went; the answer to whoever pressed Send says which of the two to choose.
 - **Voiding** needs a reason, and the number typed once it was sent. The client's link then shows it as void with that reason. One with a payment on it can't be voided: void the payment first.
 - **What a contract or a top-up put on an invoice** is billed again by the next automatic draft when the invoice is void or the line is taken off. An automatic draft voided on its own billing day comes back within the hour.
 - **A payment** is in the invoice's currency and never more than is owed.

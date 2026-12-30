@@ -19,6 +19,9 @@ import type { InvoiceActions } from "./view";
 // What can be done to one invoice: change and send a draft, record a payment, void it, and say whether an email that
 // nobody could confirm arrived. Sending, and voiding one that was sent, need its number typed.
 
+// Each dialog keeps the invoice as it was when it opened: after "somebody else changed this first" the page has the new
+// one, and a second press must be refused as well, not go through on what was typed for the old one.
+
 interface DialogProps {
   opener: HTMLElement;
   onClose: () => void;
@@ -101,7 +104,12 @@ const Field = ({
 
 const long = (text: string, max: number) => (text.trim().length > max ? copy.form.long(max) : null);
 
-function Send({ of, to, ...dialog }: DialogProps & { of: InvoiceActions; to: string }) {
+function Send({
+  of: now,
+  to: sendTo,
+  ...dialog
+}: DialogProps & { of: InvoiceActions; to: string }) {
+  const [{ of, to }] = useState({ of: now, to: sendTo });
   const [typed, setTyped] = useState("");
   const wrong = typed.trim() !== of.number;
   return (
@@ -134,7 +142,8 @@ function Send({ of, to, ...dialog }: DialogProps & { of: InvoiceActions; to: str
   );
 }
 
-function Void({ of, ...dialog }: DialogProps & { of: InvoiceActions }) {
+function Void({ of: now, ...dialog }: DialogProps & { of: InvoiceActions }) {
+  const [of] = useState(now);
   const [why, setWhy] = useState("");
   const [typed, setTyped] = useState("");
   const noWhy = why.trim() ? long(why, MAX.reason) : copy.void.reasonNeeded;
@@ -185,7 +194,8 @@ function Void({ of, ...dialog }: DialogProps & { of: InvoiceActions }) {
   );
 }
 
-function Pay({ of, ...dialog }: DialogProps & { of: InvoiceActions }) {
+function Pay({ of: now, ...dialog }: DialogProps & { of: InvoiceActions }) {
+  const [of] = useState(now);
   const c = copy.payment;
   const [amount, setAmount] = useState(String(of.owed));
   const [on, setOn] = useState(of.today);
@@ -375,7 +385,7 @@ export function VoidPayment({
   day: string;
   updatedAt: string;
 }) {
-  const { open, begin, close } = useDialog<true>();
+  const { open, begin, close } = useDialog<{ seen: string }>();
   const [why, setWhy] = useState("");
   const c = copy.payment;
   const noWhy = why.trim() ? long(why, MAX.reason) : copy.void.reasonNeeded;
@@ -386,7 +396,7 @@ export function VoidPayment({
         variant="secondary"
         className="min-h-11"
         aria-label={c.voidOf(amount, day)}
-        onClick={(e) => begin(true, e.currentTarget)}
+        onClick={(e) => begin({ seen: updatedAt }, e.currentTarget)}
       >
         {c.void}
       </Button>
@@ -399,7 +409,7 @@ export function VoidPayment({
           wrong={noWhy !== null}
           action={ask({
             action: "void_payment",
-            input: { id, reason: why.trim(), expected_updated_at: updatedAt },
+            input: { id, reason: why.trim(), expected_updated_at: open.what.seen },
           })}
           opener={open.opener}
           onClose={close}

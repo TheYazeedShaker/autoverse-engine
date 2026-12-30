@@ -101,12 +101,16 @@ export async function sendInvoice(input: unknown): Promise<ActionResult> {
         .object({ send_id: z.guid() })
         .safeParse(answer.kind === "done" ? answer.data : null);
       if (!claim.success) return unknown;
-      const outcome = await sendClaimed(source, claim.data.send_id, log);
+      const { outcome, recorded } = await sendClaimed(source, claim.data.send_id, log);
       switch (outcome) {
         case "sent":
-          return { kind: "done" };
+          return recorded
+            ? { kind: "done" }
+            : { kind: "unconfirmed", message: words.sentNotRecorded };
         case "failed":
-          return { kind: "refused", message: words.notSent };
+          return recorded
+            ? { kind: "refused", message: words.notSent }
+            : { kind: "unconfirmed", message: words.notSentNotRecorded };
         case "unknown":
           return unknown;
         case "no_email":
