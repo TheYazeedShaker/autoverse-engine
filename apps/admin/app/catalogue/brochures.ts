@@ -1,5 +1,6 @@
 import type { OpenBrochure } from "../../lib/brochures/open-list";
 import type { BrochureRow } from "../../lib/brochures/read";
+import { marketsOf } from "../../lib/cars/directory";
 import { linesOf } from "../brochures/model";
 import { carsHref } from "./query";
 import type { CarLink, ListedCar } from "./read";
@@ -34,7 +35,7 @@ export function brochuresOf(
       id: l.model_id,
       brandKey: l.brand_key,
       modelKey: l.model_key,
-      market: l.market_code,
+      markets: marketsOf(l),
       brandName: l.brand_name,
       modelName: l.model_name,
       brand,

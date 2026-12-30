@@ -1,15 +1,15 @@
 "use client";
 
-import { Button, TextField } from "@autoverse/ui";
+import { TextField } from "@autoverse/ui";
 import { useState, type FormEvent } from "react";
-import { FormMessage } from "../../components/form-message";
+import { ActionDialog, ActionFooter } from "../../components/action-dialog";
+import { useAction } from "../../components/use-action";
 import { isPlatformRole } from "../../lib/auth/roles";
+import { runStaffAction } from "./actions";
 import type { RoleAreas } from "./contract";
-import { inviteCopy as copy, usersCopy } from "./copy";
-import { UsersDialog } from "./dialog";
+import { failureCopy, inviteCopy as copy } from "./copy";
 import { looksLikeEmail, validName } from "./invite-rules";
 import { RoleField } from "./role-field";
-import { useStaffAction } from "./use-staff-action";
 
 type Errors = { name?: string; email?: string; role?: string };
 
@@ -28,7 +28,10 @@ export function InviteUser({
 }) {
   const [errors, setErrors] = useState<Errors>({});
   const [role, setRole] = useState("");
-  const { busy, error, settled, run } = useStaffAction(() => onDone(copy.sent));
+  const { busy, error, settled, run } = useAction({
+    onDone: () => onDone(copy.sent),
+    unconfirmed: failureCopy.unconfirmed,
+  });
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -48,11 +51,11 @@ export function InviteUser({
       if (field instanceof HTMLElement) field.focus();
       return;
     }
-    run({ action: "invite", input: { email, role, display_name: name } });
+    run(() => runStaffAction({ action: "invite", input: { email, role, display_name: name } }));
   }
 
   return (
-    <UsersDialog
+    <ActionDialog
       title={copy.title}
       description={copy.description}
       busy={busy}
@@ -82,24 +85,14 @@ export function InviteUser({
           onChange={setRole}
           error={errors.role}
         />
-        <FormMessage message={error} />
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            className="min-h-11"
-            disabled={busy}
-            onClick={onClose}
-          >
-            {settled ? usersCopy.close : usersCopy.cancel}
-          </Button>
-          {settled ? null : (
-            <Button type="submit" className="min-h-11" loading={busy}>
-              {copy.submit}
-            </Button>
-          )}
-        </div>
+        <ActionFooter
+          error={error}
+          busy={busy}
+          settled={settled}
+          label={copy.submit}
+          onClose={onClose}
+        />
       </form>
-    </UsersDialog>
+    </ActionDialog>
   );
 }

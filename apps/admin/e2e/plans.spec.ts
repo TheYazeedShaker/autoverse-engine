@@ -23,7 +23,7 @@ test("the plans: prices, contracts and what each includes, and nothing to press"
   const card = (name: string) =>
     page.getByRole("listitem").filter({ has: page.getByRole("heading", { name }) });
   await expect(card("Growth")).toContainText("$1,777.10 a month or $17,771 a year");
-  await expect(card("Growth")).toContainText("3 contracts on it");
+  await expect(card("Growth")).toContainText("4 contracts on it");
   await expect(card("Starter")).toContainText("1 contract on it");
   await expect(card("Enterprise")).toContainText("No list price");
   const table = region(page, "What each plan includes").getByRole("table");
@@ -34,6 +34,45 @@ test("the plans: prices, contracts and what each includes, and nothing to press"
   const before = await reads();
   await page.waitForTimeout(1500);
   expect(await reads()).toBe(before);
+});
+
+test("each plan names its clients, and the prices who has an exception, each a link", async ({
+  page,
+}) => {
+  await control("clients", { enabled: true });
+  await signInFully(page, FINANCE, "/plans");
+  const card = (name: string) =>
+    page.getByRole("listitem").filter({ has: page.getByRole("heading", { name }) });
+  await expect(card("Growth")).toContainText("Clients: Fixture Motors, Open Trial Cars (On trial)");
+  await expect(card("Starter")).toContainText("Late Cars (Late paying)");
+  await expect(card("Enterprise")).toContainText("No client is on it now.");
+  await page.getByRole("link", { name: "See who has one" }).click();
+  await expect(page).toHaveURL(/\/prices$/);
+  const table = region(page, "Clients with an exception");
+  await expect(table.getByRole("row")).toHaveCount(3);
+  await expect(table.getByRole("row").nth(1)).toContainText("$10,777 a year");
+  await expect(table.getByRole("row").nth(1)).toContainText("The plan says $17,771 a year");
+  await expect(table).toContainText("No end date");
+  await expect(region(page, "Trials")).toContainText("Used for: Every client on trial.");
+  await expect(region(page, "Trials").getByRole("link", { name: "Week Trial Cars" })).toBeVisible();
+  await table.getByRole("link", { name: "Fixture Motors" }).first().click();
+  await expect(page).toHaveURL(/\/clients\?client=[0-9a-f-]+&tab=plan$/);
+  await expect(page.getByRole("heading", { name: "Fixture Motors" })).toBeVisible();
+
+  // With the clients' read down, both pages keep their own figures and say what is missing.
+  await control("clients", { mode: "down" });
+  await page.goto("/plans");
+  await expect(page.getByText("Which clients are on each plan couldn't be loaded.")).toBeVisible();
+  await expect(card("Growth")).toContainText("$1,777.10 a month");
+  await page.goto("/prices");
+  await expect(page.getByText("The clients' exceptions couldn't be loaded.")).toBeVisible();
+  await expect(region(page, "Studio credits")).toContainText("$0.12");
+});
+
+test("with the Clients page off, the clients are named but nothing is a link", async ({ page }) => {
+  await signInFully(page, FINANCE, "/plans");
+  await expect(page.getByText("Fixture Motors")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Fixture Motors" })).toHaveCount(0);
 });
 
 test("a role without money sees the plans with every price hidden, and no price book", async ({
@@ -117,10 +156,13 @@ for (const [width, height] of [
         page,
       }) => {
         await page.emulateMedia({ reducedMotion: "reduce", colorScheme });
+        await control("clients", { enabled: true });
         await signInFully(page, FINANCE, "/plans");
         for (const name of ["plans", "prices"]) {
           await page.goto(`/${name}`);
           await expect(page.getByText("use the current admin")).toBeVisible();
+          if (name === "prices")
+            await expect(region(page, "Clients with an exception")).toBeVisible();
           // On a phone each plan's list is folded: open one, as a person would.
           const folded = page.getByRole("main").locator("summary").first();
           if (width === 390 && name === "plans") await folded.click();

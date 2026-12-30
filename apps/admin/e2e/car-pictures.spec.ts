@@ -107,37 +107,40 @@ const pictures = (page: Page) =>
   page.locator('main [data-car-picture="picture"] img').filter({ visible: true });
 const VELA = "/catalogue?car=ca400000-0000-4000-8000-000000000002";
 
-test("on the Catalogue: made with one button, then on the cards, the rows and the car's page", async ({
+const askedFor = async () =>
+  (await requestLog()).filter((r) => r.path.includes("car-frame")).length;
+
+test("on the Catalogue: the missing ones make themselves for who may, then everybody sees them", async ({
   page,
 }) => {
   await control("cars", { enabled: true, mode: "normal" });
-  await signInFully(page, staffEmail("artist"), "/catalogue");
+  // Who may only read it sees the drawn cars, and nothing is made.
+  await signInFully(page, staffEmail("read_only"), "/catalogue");
   await expect(page.locator('main [data-car-picture="drawn"]').first()).toBeVisible();
-  await expect(pictures(page)).toHaveCount(0);
-  // Nothing is asked of the configurator until the button is pressed. Vela 3 is sold in two markets.
-  expect((await requestLog()).some((r) => r.path.includes("car-frame"))).toBe(false);
-  await page.getByRole("button", { name: "Make 4 missing pictures" }).click();
-  await expect(page.getByText("4 pictures made.")).toBeVisible();
-  await expect(page.getByRole("button", { name: /missing picture/ })).toHaveCount(0);
+  await page.waitForLoadState("networkidle");
+  expect(await askedFor()).toBe(0);
+
+  // Four: Vela 3 is sold in two markets, and one car is in no configurator.
+  await page.context().clearCookies();
+  await signInFully(page, staffEmail("artist"), "/catalogue");
   await expect(pictures(page)).toHaveCount(3);
+  await expect.poll(askedFor).toBe(4);
+  await expect(page.getByRole("button", { name: /picture/i })).toHaveCount(0);
 
   await page.getByText("Table", { exact: true }).click();
   await expect(pictures(page)).toHaveCount(3);
   await page.goto("/catalogue?brand=lumora");
   await expect(pictures(page)).toHaveCount(2);
-
   await page.goto(VELA);
-  const first = await pictures(page).getAttribute("src");
-  await page.getByRole("button", { name: "Make the pictures again" }).click();
-  await expect(page.getByText("2 pictures made.")).toBeVisible();
-  await expect(pictures(page)).not.toHaveAttribute("src", first ?? "");
+  await expect(pictures(page)).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /picture/i })).toHaveCount(0);
+  await page.waitForLoadState("networkidle");
+  expect(await askedFor()).toBe(4);
 
-  // Who may only read it sees them, and has no button.
   await page.context().clearCookies();
   await signInFully(page, staffEmail("read_only"));
   await page.goto(VELA);
   await expect(pictures(page)).toHaveCount(1);
-  await expect(page.getByRole("button", { name: /picture/ })).toHaveCount(0);
 
   // The kill path: the drawn cars as they were, and nothing asked of the bucket.
   await control("car-pictures", { enabled: false });
@@ -146,6 +149,25 @@ test("on the Catalogue: made with one button, then on the cards, the rows and th
   await expect(page.locator("main [data-car-frame]").first()).toBeVisible();
   await expect(page.locator("main [data-car-picture]")).toHaveCount(0);
   expect((await requestLog()).slice(before).some((r) => r.path.includes("/storage/"))).toBe(false);
+});
+
+test("a car that can't be made isn't asked for again, and a busy configurator stops the rest", async ({
+  page,
+}) => {
+  await control("cars", { enabled: true, mode: "normal" });
+  await control("car-pictures", { frames: "busy" });
+  await signInFully(page, staffEmail("ops"), "/catalogue");
+  await expect.poll(askedFor).toBe(1);
+  await page.waitForLoadState("networkidle");
+  expect(await askedFor()).toBe(1);
+
+  await control("car-pictures", { frames: "down" });
+  await page.reload();
+  await expect.poll(askedFor).toBe(5);
+  await page.reload();
+  await expect(page.locator('main [data-car-picture="drawn"]').first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(await askedFor()).toBe(5);
 });
 
 for (const [width, height] of [
@@ -159,13 +181,15 @@ for (const [width, height] of [
       test("the pictures fill their frames and fit, and axe finds nothing", async ({ page }) => {
         await control("cars", { enabled: true, mode: "normal" });
         await page.emulateMedia({ reducedMotion: "reduce", colorScheme });
-        await signInFully(page, staffEmail("ops"), "/catalogue");
+        await signInFully(page, staffEmail("ops"));
         // One car stays drawn, so both kinds stand side by side.
         for (const car of [
           { brand: "lumora", model: "car-2" },
           { brand: "kestrane", model: "car-1" },
         ])
           expect((await make(page, car)).result).toBe("made");
+        await page.context().clearCookies();
+        await signInFully(page, staffEmail("read_only"));
         for (const [part, address] of [
           ["cards", "/catalogue"],
           ["rows", "/catalogue?brand=lumora"],

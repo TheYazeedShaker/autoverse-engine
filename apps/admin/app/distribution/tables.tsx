@@ -60,7 +60,12 @@ export function WebsitesTable({
       ),
     },
     { key: "cars", header: copy.columns.cars, kind: "number", cell: (r) => num(r.cars) },
-    { key: "opens", header: copy.columns.opens, kind: "number", cell: (r) => num(r.opens) },
+    {
+      key: "opens",
+      header: copy.columns.opens,
+      kind: "number",
+      cell: (r) => (r.opens === null ? "—" : num(r.opens)),
+    },
     { key: "state", header: copy.columns.state, cell: (r) => <State state={r.state} /> },
   ];
   return (

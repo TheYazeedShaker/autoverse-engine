@@ -1,15 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { readCars, readLinks, type CarLink, type ListedCar } from "../../app/catalogue/read";
+import { list } from "../../app/catalogue/words";
+import { marketsOf } from "../cars/directory";
 import type { Logger } from "../log";
 import { marketName } from "../shell/markets";
 
-// A car in one market, as today's configurator has it: what Where it's shown lists. A car
-// sold in two markets is two of these, each with its own website figures.
+// A car's configurator: what Where it's shown lists. A car with one for each market is two of these, each
+// with its own website figures; one configurator that serves two markets is one, with both.
 
 export interface CarSide {
   /** Today's brand and car ids: how the figures and the live answers name it. */
   key: string;
-  market: string | null;
+  markets: readonly string[];
   marketName: string | null;
   carId: string;
   car: string;
@@ -27,11 +29,11 @@ export function buildSides(
 ): CarSide[] {
   return cars.flatMap((car) =>
     links
-      .filter((l) => l.model_id === car.id && (market === null || l.market_code === market))
+      .filter((l) => l.model_id === car.id && (market === null || marketsOf(l).includes(market)))
       .map((l) => ({
         key: sideKey(l.brand_key, l.model_key),
-        market: l.market_code,
-        marketName: l.market_code && marketName(l.market_code),
+        markets: marketsOf(l),
+        marketName: list(marketsOf(l).map(marketName)) || null,
         carId: car.id,
         car: car.name_en,
         brand: car.brand_slug,
@@ -60,6 +62,6 @@ export async function readSides(
   return {
     kind: "ok",
     everywhere,
-    sides: market ? everywhere.filter((s) => s.market === market) : everywhere,
+    sides: market ? everywhere.filter((s) => s.markets.includes(market)) : everywhere,
   };
 }

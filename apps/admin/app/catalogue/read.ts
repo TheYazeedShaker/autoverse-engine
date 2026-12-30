@@ -174,6 +174,7 @@ const CarLinks = z.array(
   z.object({
     model_id: text,
     market_code: maybe,
+    markets: z.array(text).optional(),
     /** The ids today's configurator, its analytics and its health checks know the car by. */
     brand_key: text,
     model_key: text,
@@ -201,6 +202,7 @@ const CarSides = z.object({
         z.object({
           brand_key: text,
           market_code: maybe,
+          markets: z.array(text).optional(),
           is_main: z.boolean(),
           frames_url: maybe,
           /** Only when one car was asked for; null when this side has none. */

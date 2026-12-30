@@ -114,7 +114,7 @@ describe("a change in words", () => {
     expect(
       changeLine(row({ entity_type: "app_auth.role_area_access", entity_id: "read_only:leads" }))
         .where,
-    ).toBe("read only · leads");
+    ).toBe("Viewer · Leads");
     expect(changeLine(row({ entity_type: "public.configurator_configs" })).what).toBe(
       "Changed configurator settings",
     );

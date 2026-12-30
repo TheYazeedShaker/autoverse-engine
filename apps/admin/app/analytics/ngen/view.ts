@@ -9,7 +9,7 @@ import {
   type Row,
   type Totals,
 } from "./figures";
-import { isIn, type Places } from "./places";
+import { isIn, isShared, type Places } from "./places";
 import type { NgenAnswer } from "./read";
 
 // N-Gen's figures for what was chosen: every client or one, in the market of the top bar. Our own work is
@@ -32,6 +32,9 @@ export interface NgenView {
   carMap: CarMap["state"];
   /** Pictures whose market nobody knows, counted in every market. */
   unplaced: number;
+  /** Work of several markets with one of them chosen: in none of the figures above, and said. */
+  apart: Row[];
+  failedApart: number;
   open: ReadonlySet<StaffArea>;
   /** Cairo's, as the figures' days. */
   today: string;
@@ -58,11 +61,14 @@ export function viewOf(
   const ours = new Set(answer.clients.filter((c) => c.internal).map((c) => c.id));
   const mine = (org: string) => (chosen ? org === chosen.id : !ours.has(org));
   const theirs = rowsFrom(answer).filter((r) => mine(r.client));
-  const rows = theirs.filter((r) => isIn(places.marketsOfRow(r), market));
-  const failed = failuresFrom(answer).filter(
+  const here = theirs.filter((r) => isIn(places.marketsOfRow(r), market));
+  const apart = here.filter((r) => isShared(places.marketsOfRow(r), market));
+  const rows = here.filter((r) => !isShared(places.marketsOfRow(r), market));
+  const failures = failuresFrom(answer).filter(
     (f) => mine(f.client) && isIn(places.marketsOf(f.client), market),
   );
-  const busy = new Set(rows.map((r) => r.client));
+  const failed = failures.filter((f) => !isShared(places.marketsOf(f.client), market));
+  const busy = new Set(here.map((r) => r.client));
   return {
     answer,
     chosen,
@@ -83,6 +89,8 @@ export function viewOf(
     unplaced: market
       ? rows.reduce((n, r) => n + (places.marketsOfRow(r).length === 0 ? r.pictures : 0), 0)
       : 0,
+    apart,
+    failedApart: failures.length - failed.length,
     open,
     today,
   };

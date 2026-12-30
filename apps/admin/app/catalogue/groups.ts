@@ -1,3 +1,4 @@
+import type { LeftOut } from "../../lib/cars/directory";
 import type { Need } from "./query";
 import type { ListedCar } from "./read";
 import type { ShownPrice } from "./words";
@@ -6,11 +7,15 @@ import type { ShownPrice } from "./words";
 
 export type HealthState = "working" | "failing" | "unchecked";
 
-/** A car in one market, as today's configurator has it. */
+/** One configurator of a car, with every market it serves. */
 export interface Side {
   key: string;
-  market: string | null;
+  /** Empty when nobody has said. */
+  markets: readonly string[];
+  /** Their names in words. */
   marketName: string;
+  /** One market is chosen and it serves others too: its visits are in no total. */
+  shared: boolean;
   brandKey: string;
   modelKey: string;
   /** Where its small picture is; null without one, undefined while pictures are off or can't be listed. */
@@ -51,14 +56,28 @@ export interface CatalogueCar extends Pick<
 export const total = (values: readonly (number | null)[]) =>
   values.some((v) => v === null) ? null : values.reduce<number>((n, v) => n + (v ?? 0), 0);
 
-export const marketCodes = (car: CatalogueCar) =>
-  car.sides.flatMap((s) => (s.market ? [s.market] : [])).join(" · ");
+/** The visits that count in the market shown; null when they aren't known, or no market can have them. */
+export function countedUse(cars: readonly Pick<CatalogueCar, "sides">[]): number | null {
+  const sides = cars.flatMap((c) => c.sides);
+  const counted = sides.filter((s) => !s.shared);
+  return sides.length > 0 && counted.length === 0 ? null : total(counted.map((s) => s.used));
+}
 
-/** The sides that have no picture yet, or every side to make them again. */
-export const picturesToMake = (cars: readonly CatalogueCar[], again = false) =>
+/** The others: how many cars, and their visits. */
+export function leftOut(cars: readonly Pick<CatalogueCar, "sides">[]): LeftOut | null {
+  const mine = cars.filter((c) => c.sides.some((s) => s.shared && s.used));
+  const visits = total(mine.flatMap((c) => c.sides.flatMap((s) => (s.shared ? [s.used] : []))));
+  return mine.length > 0 && visits ? { cars: mine.length, visits } : null;
+}
+
+export const marketCodes = (car: CatalogueCar) =>
+  [...new Set(car.sides.flatMap((s) => s.markets))].join(" · ");
+
+/** The sides that have no picture yet. */
+export const picturesToMake = (cars: readonly CatalogueCar[]) =>
   cars
     .flatMap((c) => c.sides)
-    .filter((s) => (again ? s.picture : s.picture === null))
+    .filter((s) => s.picture === null)
     .map(({ brandKey, modelKey }) => ({ brandKey, modelKey }));
 
 /** The configurators that were checked, and how many of them work; null when that isn't known. */
@@ -88,7 +107,7 @@ export function groupByBrand(cars: readonly CatalogueCar[], sort: Sort): BrandGr
   const work = (list: readonly CatalogueCar[]) => list.reduce((n, c) => n + c.needs.length, 0);
   const all = [...groups.values()].map((g) => ({
     ...g,
-    used: total(g.cars.map((c) => c.used)),
+    used: countedUse(g.cars),
     cars: [...g.cars].sort(
       (a, b) =>
         (sort === "used" ? (b.used ?? 0) - (a.used ?? 0) : 0) ||
@@ -108,6 +127,6 @@ export function groupByBrand(cars: readonly CatalogueCar[], sort: Sort): BrandGr
 export function brandSides(cars: readonly CatalogueCar[]): Side[] {
   const sides = new Map<string, Side>();
   for (const s of cars.flatMap((c) => c.sides))
-    if (!sides.get(s.brandKey)?.market) sides.set(s.brandKey, s);
+    if (!sides.get(s.brandKey)?.markets.length) sides.set(s.brandKey, s);
   return [...sides.values()];
 }

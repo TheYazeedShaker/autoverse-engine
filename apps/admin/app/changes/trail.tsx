@@ -1,10 +1,16 @@
 import { Button, TextField } from "@autoverse/ui";
 import Form from "next/form";
 import Link from "next/link";
-import { Suspense, type ReactNode } from "react";
+import { Fragment, Suspense, type ReactNode } from "react";
+import { NameLink } from "../../components/name-link";
+import type { StaffMember } from "../../lib/auth/decide";
+import { requestCars } from "../../lib/cars/car-map";
+import { openAreas } from "../../lib/shell/open-areas";
+import { requestClients } from "../clients/request";
 import { AREA_LABELS } from "../../lib/auth/roles";
 import { requestLogger, serverClient } from "../../lib/auth/server";
 import { changeLine } from "../../lib/overview/words";
+import { subjectsOf, type Names } from "./subject";
 import { changesCopy as copy } from "./copy";
 import { details } from "./details";
 import { changesHref, RECORDED_AREAS, TIME_ZONE, type ChangesQuery } from "./query";
@@ -25,7 +31,7 @@ const when = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
 });
 
-export function AuditTrail({ query }: { query: ChangesQuery }) {
+export function AuditTrail({ query, staff }: { query: ChangesQuery; staff: StaffMember }) {
   const said = { dates: copy.badDates, range: copy.badRange, area: copy.badArea };
   return (
     <>
@@ -95,7 +101,7 @@ export function AuditTrail({ query }: { query: ChangesQuery }) {
           </Panel>
         }
       >
-        <Rows query={query} />
+        <Rows query={query} staff={staff} />
       </Suspense>
     </>
   );
@@ -112,8 +118,23 @@ function Panel({ children }: { children: ReactNode }) {
   );
 }
 
-async function Rows({ query }: { query: ChangesQuery }) {
-  const trail = await readTrail(await serverClient(), query, await requestLogger());
+/** The names and pages of what was changed. Without them the trail still stands, in the log's words. */
+async function readNames(staff: StaffMember): Promise<Names> {
+  const [open, { map, linked }] = await Promise.all([openAreas(staff), requestCars(staff)]);
+  const clients = open.has("clients") ? await requestClients() : null;
+  return {
+    map,
+    linked,
+    staff: open.has("staff"),
+    clients: clients?.kind === "ok" ? new Map(clients.data.map((c) => [c.org_id, c.name])) : null,
+  };
+}
+
+async function Rows({ query, staff }: { query: ChangesQuery; staff: StaffMember }) {
+  const [trail, names] = await Promise.all([
+    readTrail(await serverClient(), query, await requestLogger()),
+    readNames(staff),
+  ]);
   if (trail.state !== "ok") {
     return (
       <Panel>
@@ -140,7 +161,9 @@ async function Rows({ query }: { query: ChangesQuery }) {
         ) : (
           <ol className="divide-admin-line flex flex-col divide-y px-4">
             {trail.rows.map((row) => {
-              const { who, what, where } = changeLine(row);
+              const line = changeLine(row);
+              const { who, what } = line;
+              const subjects = subjectsOf(row, line, names);
               const did = details(row);
               return (
                 <li key={row.id} className="flex gap-x-3 gap-y-1 py-2 max-md:flex-col">
@@ -153,7 +176,13 @@ async function Rows({ query }: { query: ChangesQuery }) {
                     )}
                   </span>
                   <span className="min-w-0 wrap-anywhere">
-                    {where ? `${what} — ${where} ` : `${what} `}
+                    {subjects.length > 0 ? `${what} — ` : `${what} `}
+                    {subjects.map((s, i) => (
+                      <Fragment key={`${i} ${s.name}`}>
+                        {i > 0 ? "· " : null}
+                        <NameLink inLine name={s.name} href={s.href} />{" "}
+                      </Fragment>
+                    ))}
                     <span className="text-admin-ink-muted">{`· ${who}`}</span>
                     {did.length > 0 ? (
                       <span className="text-admin-ink-muted block text-xs">{did.join(" · ")}</span>

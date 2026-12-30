@@ -183,6 +183,7 @@ export const ANALYTICS_READS = {
         brand_key: c.brand_key,
         model_key: c.model_key,
         market_code: c.market_code,
+        markets: c.markets,
         car_id: c.model_id,
         car_name: c.model_name,
         brand_slug: c.brand_key,
