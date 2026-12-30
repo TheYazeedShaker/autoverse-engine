@@ -6,6 +6,10 @@ import { NameLink } from "../../components/name-link";
 import { CurrentAdminLink } from "../catalogue/view-parts";
 import { Badge } from "../leads/badge";
 import { clientsCopy as copy } from "./copy";
+import { Notice, useDialog } from "../catalogue/markets/parts";
+import { GiveBrand } from "./edit-brands";
+import { editCopy } from "./edit-copy";
+import { Small as Act } from "./edit-parts";
 import type { Standing } from "./words";
 
 // The two lists, as the approved design draws them: the clients, and the brands nobody is linked to.
@@ -137,22 +141,49 @@ const UNLINKED: DenseColumn<UnlinkedItem>[] = [
   { key: "used", header: c.used, kind: "number", cell: (r) => r.used },
 ];
 
-export function UnlinkedTable({ brands }: { brands: readonly UnlinkedItem[] }) {
+export function UnlinkedTable({
+  brands,
+  give,
+}: {
+  brands: readonly UnlinkedItem[];
+  /** The clients one can be given to; null where clients aren't changed. */
+  give: { id: string; name: string }[] | null;
+}) {
+  // Kept here, not in the row: a brand that was given away leaves the list.
+  const dialog = useDialog<UnlinkedItem>();
   return (
-    <DenseTable
-      title={copy.unlinked.title}
-      rows={brands}
-      columns={UNLINKED}
-      rowKey={(r) => r.key}
-      empty={copy.unlinked.none}
-      rowActions={
-        brands.some((b) => b.link)
-          ? (r) =>
-              r.link ? (
-                <CurrentAdminLink href={r.link}>{copy.unlinked.link}</CurrentAdminLink>
-              ) : null
-          : undefined
-      }
-    />
+    <>
+      <Notice>{dialog.notice}</Notice>
+      <DenseTable
+        title={copy.unlinked.title}
+        rows={brands}
+        columns={UNLINKED}
+        rowKey={(r) => r.key}
+        empty={copy.unlinked.none}
+        rowActions={
+          give && give.length > 0
+            ? (r) => (
+                <Act name={editCopy.brand.giveName(r.name)} onClick={(o) => dialog.begin(r, o)}>
+                  {editCopy.brand.give}
+                </Act>
+              )
+            : brands.some((b) => b.link)
+              ? (r) =>
+                  r.link ? (
+                    <CurrentAdminLink href={r.link}>{copy.unlinked.link}</CurrentAdminLink>
+                  ) : null
+              : undefined
+        }
+      />
+      {give && dialog.open ? (
+        <GiveBrand
+          brand={{ id: dialog.open.what.key, name: dialog.open.what.name }}
+          clients={give}
+          opener={dialog.open.opener}
+          onClose={dialog.close}
+          onDone={() => dialog.done(editCopy.brand.done.added)}
+        />
+      ) : null}
+    </>
   );
 }

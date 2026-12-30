@@ -68,6 +68,13 @@ export function stateOf(l: Stated): State {
   return l.check ? "works" : "unchecked";
 }
 
+/** How long a check holds before opening the page asks again, by itself. */
+export const DAILY_MS = 24 * 60 * 60 * 1000;
+
+/** Whether the last check is older than this, or there never was one. One that is taken down isn't asked. */
+export const isDue = (offline: boolean, checkedAt: string | null, olderThan: number, now: number) =>
+  !offline && !(now - Date.parse(checkedAt ?? "") < olderThan);
+
 /** Why it shouldn't be used now; null: nothing against it. */
 export function heldBy(l: Stated): "offline" | "failing" | "hidden" | null {
   const state = stateOf(l);

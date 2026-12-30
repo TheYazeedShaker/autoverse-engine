@@ -40,6 +40,9 @@ import { answerLive } from "./live-facts.mjs";
 import { answerCatalogue, CARS_ELSEWHERE, CATALOGUE_READS, CLIENT_OF_CARS } from "./catalogue.mjs";
 import { linksFake } from "./links.mjs";
 import { marketsFake } from "./markets.mjs";
+import { carSettingsFake } from "./car-settings.mjs";
+import { recycleBinFake } from "./recycle-bin.mjs";
+import { staffNamesFake } from "./staff-names.mjs";
 import { answerPictures, isPictureCall } from "./car-pictures.mjs";
 import { adminClient, adminClients } from "./clients.mjs";
 import { adminPlans } from "./plans.mjs";
@@ -49,17 +52,22 @@ import { adminPriceBook } from "./price-book.mjs";
 import { newLeadsFake } from "./new-leads.mjs";
 import { notificationsFake } from "./notifications.mjs";
 import { answerBrochures, OPEN_LIST } from "./brochures.mjs";
+import { LIVE_SECRET } from "./live-facts.mjs";
 import {
   answerFinance,
+  answerMoneyServer,
   FINANCE_READS,
   FINANCE_WRITES,
   resetFinance,
+  setMoneyServer,
   writeFinance,
 } from "./finance.mjs";
 import { answerNgen } from "./ngen.mjs";
 import { answerQuery } from "./page-visits.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
 import { staffAdminFake } from "./staff-admin.mjs";
+import { clientEditFake } from "./client-edit.mjs";
+import { contractEditFake } from "./contract-edit.mjs";
 import { answerSystem, SYSTEM_READS, systemWritesFake } from "./system.mjs";
 import { answerViewRead, VIEW_READS } from "./view-reads.mjs";
 import { randomSecret, verifyTotp } from "./totp.mjs";
@@ -88,7 +96,12 @@ export function createFakeStack() {
 
   let staffLinks = null; // likewise
   let systemWrites = null; // likewise
+  let clientEdit = null; // likewise
+  let contractEdit = null; // likewise
   let markets = null; // set below, with it
+  let carSettings = null; // likewise
+  let recycleBin = null; // set below, with it
+  let staffNames = null; // likewise
   let newLeads = null; // set below, once the grants' helpers exist
 
   let olderLeads = null; // set below, once the grants' helpers exist
@@ -114,10 +127,15 @@ export function createFakeStack() {
     topBarOn: false, // admin_top_bar: the search and the bell, off as on the live project
     staffLinks: "normal", // what its functions answer: normal, missing or down
     linksOn: false, // admin_links, off as on the live project
+    clientsEditOn: false, // admin_clients_edit: the Clients page's forms, off as it ships
+    clientEdit: "normal", // what their functions answer: normal, missing or down
+    contractsEditOn: false, // admin_contracts_edit: the forms for a client's contract, off as it ships
+    contractEdit: "normal", // what their functions answer: normal, missing or down
     systemOn: false, // admin_system (A7b), off as on the live project
     systemEditOn: false, // admin_system_edit: its forms, off as it ships
     system: "normal", // what its own four reads answer: normal, empty, down, missing, slow or many
     financeEditOn: false, // admin_finance_edit, off as on the live project
+    invoicesEditOn: false, // admin_invoices_edit, off as on the live project
     financeOn: false, // admin_finance (A22), off by default as on the live project
     viewReads: "normal", // the reads of 20261231210000_view_reads.sql: normal, empty, down or missing
     finance: "normal", // what its reads answer: normal, empty, down, missing, slow, or no-exceptions
@@ -125,7 +143,14 @@ export function createFakeStack() {
     pageVisitsOn: false, // admin_page_visits, its second tab's own flag, off as on the live project
     pageVisits: "normal", // what PostHog's query API answers: normal, empty or down
     carMarketsOn: false, // admin_car_markets (A12, editing), off by default as on the live project
+    setupEditOn: false, // admin_setup_edit (A12), off by default as on the live project
+    carSettings: "on", // how the configurator server answers for a car's settings (car-settings.mjs, server)
+    profileOn: false, // admin_profile (A7b), off by default as on the live project
+    staffNames: "normal", // what its functions answer: normal, missing or down
+    suggestedName: null, // the current admin's name for somebody without one
     markets: "normal", // what its functions answer: normal, missing or down
+    recycleBinOn: false, // admin_recycle_bin (D8), off as on the live project
+    recycleBin: "normal", // what its functions answer: normal or down
     carPicturesOn: false, // admin_car_pictures (A12), off by default as on the live project
     carFrames: "normal", // the configurator server's one-frame address: normal, busy, down or broken
     pictures: new Map(), // the private bucket
@@ -186,7 +211,16 @@ export function createFakeStack() {
     state.carPicturesOn = false;
     state.carMarketsOn = false;
     state.markets = "normal";
+    state.profileOn = false;
+    state.staffNames = "normal";
+    state.suggestedName = null;
     markets?.reset();
+    state.setupEditOn = false;
+    state.carSettings = "on";
+    carSettings?.reset();
+    state.recycleBinOn = false;
+    state.recycleBin = "normal";
+    recycleBin?.reset();
     state.carFrames = "normal";
     state.pictures.clear();
     state.cars = "normal";
@@ -206,11 +240,17 @@ export function createFakeStack() {
     state.systemOn = false;
     state.systemEditOn = false;
     systemWrites?.reset();
+    state.clientsEditOn = false;
+    state.clientEdit = "normal";
+    clientEdit?.reset();
+    state.contractsEditOn = false;
+    state.contractEdit = "normal";
     state.linksOn = false;
     state.staffLinks = "normal";
     staffLinks?.reset();
     state.system = "normal";
     state.financeEditOn = false;
+    state.invoicesEditOn = false;
     resetFinance();
     state.financeOn = false;
     state.finance = "normal";
@@ -425,9 +465,38 @@ export function createFakeStack() {
     access: (claims, area, action) => mayAccess(matrix, staffRole(claims), area, action),
     canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
   });
+  carSettings = carSettingsFake({
+    state,
+    access: (claims, action, area = "catalogue") =>
+      mayAccess(matrix, staffRole(claims), area, action),
+    canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
+    nameOf: (id) => state.accounts.get(id)?.displayName ?? "Fixture Person",
+  });
+  clientEdit = clientEditFake({
+    state,
+    access: (claims, area, action) => mayAccess(matrix, staffRole(claims), area, action),
+    canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
+  });
+  staffNames = staffNamesFake({
+    state,
+    access: (claims, area, action) => mayAccess(matrix, staffRole(claims), area, action),
+    canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
+  });
+  contractEdit = contractEditFake({
+    state,
+    raw: (id) => clientEdit.raw(id),
+    access: (claims, area, action) => mayAccess(matrix, staffRole(claims), area, action),
+    owner: (claims) => staffRole(claims) === "superadmin",
+    canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
+  });
   markets = marketsFake({
     state,
     access: (claims, action) => mayAccess(matrix, staffRole(claims), "catalogue", action),
+    canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
+  });
+  recycleBin = recycleBinFake({
+    state,
+    access: (claims, area, action) => mayAccess(matrix, staffRole(claims), area, action),
     canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
   });
   newLeads = newLeadsFake({
@@ -513,6 +582,18 @@ export function createFakeStack() {
       return send(res, answer.status, answer.body);
     }
 
+    // ---- The configurator server: a car's live settings, read and saved
+    if (carSettings.isServerCall(p) && m === "POST") {
+      const answer = carSettings.server(p, req.headers.authorization, await body(req));
+      return answer ? send(res, answer.status, answer.body) : res.destroy();
+    }
+    if ((p === "/api/internal/invoice-send" || p === "/api/internal/money-run") && m === "POST") {
+      if (req.headers.authorization !== `Bearer ${LIVE_SECRET}`)
+        return send(res, 401, { error: "unauthorised" });
+      const answer = answerMoneyServer(p, await body(req));
+      return answer ? send(res, answer.status, answer.body) : res.destroy();
+    }
+
     // ---- PostHog (posthog-node: POST /flags/?v=2)
     if (p === "/flags/" && m === "POST") {
       const b = await body(req);
@@ -527,14 +608,20 @@ export function createFakeStack() {
           admin_brochures_v2: state.brochuresV2 && b.distinct_id === "admin-portal",
           admin_brochures: state.brochuresOn && b.distinct_id === "admin-portal",
           admin_finance_edit: state.financeEditOn && b.distinct_id === "admin-portal",
+          admin_invoices_edit: state.invoicesEditOn && b.distinct_id === "admin-portal",
           admin_finance: state.financeOn && b.distinct_id === "admin-portal",
           admin_our_pages: state.ourPagesOn && b.distinct_id === "admin-portal",
           admin_page_visits: state.pageVisitsOn && b.distinct_id === "admin-portal",
+          admin_setup_edit: state.setupEditOn && b.distinct_id === "admin-portal",
+          admin_recycle_bin: state.recycleBinOn && b.distinct_id === "admin-portal",
+          admin_profile: state.profileOn && b.distinct_id === "admin-portal",
           admin_car_markets: state.carMarketsOn && b.distinct_id === "admin-portal",
           admin_car_pictures: state.carPicturesOn && b.distinct_id === "admin-portal",
           admin_cars: state.carsOn && b.distinct_id === "admin-portal",
           admin_distribution: state.distributionOn && b.distinct_id === "admin-portal",
           admin_protection: state.protectionOn && b.distinct_id === "admin-portal",
+          admin_contracts_edit: state.contractsEditOn && b.distinct_id === "admin-portal",
+          admin_clients_edit: state.clientsEditOn && b.distinct_id === "admin-portal",
           admin_clients: state.clientsOn && b.distinct_id === "admin-portal",
           admin_ngen_analytics: state.ngenOn && b.distinct_id === "admin-portal",
           admin_analytics: state.analyticsOn && b.distinct_id === "admin-portal",
@@ -569,6 +656,26 @@ export function createFakeStack() {
       if (p === "/__control/reset") return (reset(), send(res, 200, { ok: true }));
       if (p === "/__control/flag")
         return ((state.flagOn = Boolean(b.enabled)), send(res, 200, { flag: state.flagOn }));
+      if (p === "/__control/setup-edit") {
+        if ("enabled" in b) state.setupEditOn = Boolean(b.enabled);
+        if ("mode" in b) state.carSettings = b.mode;
+        if (b.change) carSettings.change(b.change.car, b.change.ui);
+        return send(res, 200, {
+          setupEditOn: state.setupEditOn,
+          live: b.car ? carSettings.live(b.car) : null,
+        });
+      }
+      if (p === "/__control/recycle-bin") {
+        if ("enabled" in b) state.recycleBinOn = Boolean(b.enabled);
+        if ("mode" in b) state.recycleBin = b.mode;
+        return send(res, 200, { recycleBinOn: state.recycleBinOn, mode: state.recycleBin });
+      }
+      if (p === "/__control/own-profile") {
+        if ("enabled" in b) state.profileOn = Boolean(b.enabled);
+        if ("mode" in b) state.staffNames = b.mode;
+        if ("suggested" in b) state.suggestedName = b.suggested;
+        return send(res, 200, { profileOn: state.profileOn });
+      }
       if (p === "/__control/car-markets") {
         if ("enabled" in b) state.carMarketsOn = Boolean(b.enabled);
         if ("mode" in b) state.markets = b.mode;
@@ -579,6 +686,7 @@ export function createFakeStack() {
         if ("enabled" in b) state.linksOn = Boolean(b.enabled);
         if ("mode" in b) state.staffLinks = b.mode;
         if (b.touch) staffLinks.touch(b.touch);
+        if (b.checked) staffLinks.checked(b.checked);
         return send(res, 200, { linksOn: state.linksOn, links: staffLinks.list() });
       }
       if (p === "/__control/car-pictures") {
@@ -638,6 +746,8 @@ export function createFakeStack() {
       if (p === "/__control/finance") {
         if ("enabled" in b) state.financeOn = Boolean(b.enabled);
         if ("edit" in b) state.financeEditOn = Boolean(b.edit);
+        if ("invoices" in b) state.invoicesEditOn = Boolean(b.invoices);
+        if (b.server) setMoneyServer(b.server);
         // Somebody else's change, for the tests.
         if (b.other) writeFinance(b.other.name, b.other.args, true);
         if ("mode" in b) state.finance = b.mode;
@@ -652,6 +762,13 @@ export function createFakeStack() {
       if (p === "/__control/clients") {
         if ("enabled" in b) state.clientsOn = Boolean(b.enabled);
         if ("mode" in b) state.clients = b.mode;
+        if ("edit" in b) state.clientsEditOn = Boolean(b.edit);
+        if ("editMode" in b) state.clientEdit = b.editMode;
+        if (b.touch) clientEdit.touch();
+        if ("contracts" in b) state.contractsEditOn = Boolean(b.contracts);
+        if ("contractMode" in b) state.contractEdit = b.contractMode;
+        if (b.touchContract) contractEdit.touch(b.touchContract);
+        if (b.fresh) clientEdit.reset();
         return send(res, 200, { clientsOn: state.clientsOn, mode: state.clients });
       }
       if (p === "/__control/overview") {
@@ -908,10 +1025,15 @@ export function createFakeStack() {
     }
 
     // ---- staff-admin (A7a): the function itself, and the Auth admin calls only it makes
-    if (p === "/functions/v1/staff-admin" || p === "/functions/v1/admin-mutate") {
+    const functions = {
+      "staff-admin": staffAdmin,
+      "admin-mutate": newLeads,
+      "client-people": clientEdit,
+    };
+    if (p.startsWith("/functions/v1/") && Object.hasOwn(functions, p.slice(14))) {
       const chunks = [];
       for await (const c of req) chunks.push(c);
-      const answer = await (p.endsWith("staff-admin") ? staffAdmin : newLeads).serve(
+      const answer = await functions[p.slice(14)].serve(
         new Request(url, {
           method: m,
           headers: Object.entries(req.headers).filter(([, v]) => typeof v === "string"),
@@ -1121,9 +1243,34 @@ export function createFakeStack() {
       const answer = systemWrites.rpc(p.slice(13), claims, await body(req));
       return send(res, answer.status, answer.body);
     }
+    // What the Clients page changes (A16), through admin-mutate and client-people, and what its forms read.
+    if (p.startsWith("/rest/v1/rpc/") && m === "POST" && clientEdit.handles(p.slice(13))) {
+      const answer = clientEdit.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
+    }
+    // A client's contract, charges, exceptions and top-ups (A15), through admin-mutate, and what its forms read.
+    if (p.startsWith("/rest/v1/rpc/") && m === "POST" && contractEdit.handles(p.slice(13))) {
+      const answer = contractEdit.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
+    }
     // The links we hand out, read directly and changed through admin-mutate.
     if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && staffLinks.handles(p.slice(13))) {
       const answer = staffLinks.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
+    }
+    // The versions of a car's settings (A12), read directly and written through admin-mutate.
+    if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && carSettings.handles(p.slice(13))) {
+      const answer = carSettings.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
+    }
+    // Deleting and restoring a car or a brand, through admin-mutate, and what is in the bin.
+    if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && recycleBin.handles(p.slice(13))) {
+      const answer = recycleBin.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
+    }
+    // A staff member's own name (A7b), read directly and set through admin-mutate.
+    if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && staffNames.handles(p.slice(13))) {
+      const answer = staffNames.rpc(p.slice(13), claims, await body(req));
       return send(res, answer.status, answer.body);
     }
     // A car's and a brand's markets (A12), read directly and changed through admin-mutate.
@@ -1202,7 +1349,11 @@ export function createFakeStack() {
         mayAccess(matrix, role, "catalogue", "r");
       if (state.cars === "slow") await new Promise((done) => setTimeout(done, 1500));
       const args = await body(req);
-      const answer = answerCatalogue(state.cars, catalogueRead, args, allowed ? role : null);
+      const answer = recycleBin.without(
+        catalogueRead,
+        args,
+        answerCatalogue(state.cars, catalogueRead, args, allowed ? role : null),
+      );
       return send(res, answer.status, answer.body);
     }
     // Typed costs and exchange rates, through admin-mutate.
@@ -1221,7 +1372,7 @@ export function createFakeStack() {
       const role = claims && staffRole(claims);
       const allowed =
         grants[roleOf(claims)].canExecute(`public.${financeRead}`) &&
-        mayAccess(matrix, role, "finance", "r");
+        mayAccess(matrix, role, "finance", financeRead === "admin_invoice_form" ? "w" : "r");
       if (state.finance === "slow") await new Promise((done) => setTimeout(done, 1500));
       const answer = answerFinance(state.finance, financeRead, await body(req), Boolean(allowed));
       return send(res, answer.status, answer.body);
@@ -1242,8 +1393,11 @@ export function createFakeStack() {
     }
     // The Clients page's reads (A15's functions): the area first, then the answer for that role.
     const commercial = {
-      admin_clients: ["clients", (role) => (state.clients === "empty" ? [] : adminClients(role))],
-      admin_client: ["clients", (role, args) => adminClient(role, args.p_org_id)],
+      admin_clients: [
+        "clients",
+        (role) => (state.clients === "empty" ? [] : adminClients(role, clientEdit.now())),
+      ],
+      admin_client: ["clients", (role, args) => adminClient(role, args.p_org_id, clientEdit.now())],
       admin_plans: ["plans", (role) => adminPlans(role)],
     }[/^\/rest\/v1\/rpc\/(admin_\w+)$/.exec(p)?.[1] ?? ""];
     if (m === "POST" && commercial) {

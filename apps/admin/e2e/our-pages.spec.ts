@@ -8,6 +8,21 @@ import { control, proof, requestLog, signInFully, staffEmail } from "./helpers";
 const VIEWER = staffEmail("read_only");
 const region = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 const asked = async () => (await requestLog()).filter((r) => r.path.includes("/query/")).length;
+/** The count once the page has asked everything: a part of it can show while others are still being asked. */
+const settled = async () => {
+  let last = -1;
+  await expect
+    .poll(
+      async () => {
+        const [was, now] = [last, await asked()];
+        last = now;
+        return now > 0 && now === was;
+      },
+      { intervals: [500] },
+    )
+    .toBe(true);
+  return last;
+};
 const at = (from: string, to: string, pages = "all") =>
   `/analytics?tab=visits&from=${from}&to=${to}&pages=${pages}`;
 
@@ -28,7 +43,7 @@ test("the journey: all, then one group, with one set of queries", async ({ page 
   const table = region(page, "Which pages bring them");
   await expect(table.getByRole("row", { name: /^Website/ })).toContainText("Not counted yet");
   await expect(table.getByRole("row", { name: /^Pricing/ })).toContainText("15 Dec, 18:03");
-  const before = await asked();
+  const before = await settled();
   await table.getByRole("link", { name: "Company profile" }).click();
   await expect(page).toHaveURL(/pages=profile$/);
   await expect(page.getByText("Up 24% vs the previous 7 days").first()).toBeVisible();
@@ -46,13 +61,13 @@ test("latest visits: for who reads leads, and not asked for anybody else", async
   await page.goto(at("2026-12-19", "2026-12-26", "profile"));
   await expect(region(page, "Countries")).toBeVisible();
   await expect(page.getByText("Latest visits")).toHaveCount(0);
-  const before = await asked();
+  const before = await settled();
   await page.context().clearCookies();
   await signInFully(page, staffEmail("sales"));
   await page.goto(at("2026-12-19", "2026-12-26", "profile"));
   await expect(region(page, "Latest visits").getByRole("row")).toHaveCount(3);
   await expect(region(page, "Latest visits")).toContainText("To the end");
-  expect(await asked()).toBe(before + 1);
+  expect(await settled()).toBe(before + 1);
 });
 
 test("a car's link opens its brochures, and what can't be split says so", async ({ page }) => {

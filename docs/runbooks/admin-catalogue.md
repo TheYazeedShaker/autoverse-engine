@@ -70,6 +70,32 @@ Part of these pages (owner, 2026-12-29), for a role that reads the protection ar
 - **Visitors see no change.** Every change is in Changes, with who made it.
 - `market_action_refused` (warn) has the `reason`: `flag_off`, `invalid` or `no_token`. Each change sent is an `admin_mutate_call` line, as for Leads.
 
+## Changing Setup and Interactions
+
+The two tabs of a car, as forms, behind `admin_setup_edit`, one car at a time. A car is changed here only once it has a row in `ops.new_admin_cars`; until then its button reads "Edit in today's admin". Off, missing or unreachable: both tabs are as they were, nothing of it is asked and every change is refused.
+
+**Before switching it on,** in this order:
+
+1. `20261231370000_car_settings_versions.sql` is live, after `a12-car-settings-versions-precheck.sql`; then `admin-mutate` is deployed.
+2. The configurator server has `POST /api/internal/car-settings` and `/save` (its `docs/new-admin.md`), with `NEW_ADMIN_SETTINGS_SWITCH` and `NEW_ADMIN_SETTINGS_SAVE` on.
+3. The flag, then one car's row.
+
+- **Who:** owner, operations, artist and tech. Everybody else who reads the Catalogue sees the live settings and no button.
+- **What is live is the configurator server's file.** The form opens it, and the server alone writes it. The database keeps the versions.
+- **A save** reads the file again, puts the changed values into it, keeps the result as a version, sends only the sections that differ, and marks the version live. If the file changed since the page was opened, nothing is saved.
+- **"Saved but not live yet"**: the version is kept and the server didn't take it. "Try again" sends that version. Nothing is sent twice by itself.
+- **No answer:** the file is read once more. If it says what was sent, it is live; otherwise the page says nobody knows.
+- **"Put back"** makes an earlier version live again, as a new one. What was live before the first save here is version 1.
+- **"Its film is missing"**: the server says which folders have a film, and the configurator leaves out a button without one. When the server can't tell, nothing is said.
+- **Not here:** the trims' own number of pictures, the ambient light's type, and adding or removing an interaction. Today's admin has the first two.
+
+| Event                          | Level               | Meaning                                                                                                                  |
+| ------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `car_settings_read`            | info / warn         | the live file was asked for: `result` is `ok`, `off`, `no_car` or `failed`, with a `reason`. Never which car             |
+| `car_settings_sent`            | info / warn / error | a version was sent: `live`, `lost` (error: look at the car), or the server's own code (`changed`, `plan`, `not_saved` …) |
+| `car_settings_refused`         | warn                | `flag_off`, `invalid` or `no_token`                                                                                      |
+| `car_settings_versions_unread` | warn                | the versions couldn't be read; no save is offered                                                                        |
+
 ## Left out, and why
 
 | In the design or the plan                                                                 | Why                                                                       |
@@ -94,3 +120,27 @@ Part of these pages (owner, 2026-12-29), for a role that reads the protection ar
 | `catalogue_read_failed` | warn  | `reason` is `missing` (the migration isn't live), `refused` or `not_found`                                                                                                           |
 
 **Alerts:** any `shape`, `missing` or `refused` pages someone; more than 10 others in 5 minutes goes to ops.
+
+## Deleting, and "Recently deleted" (`admin_recycle_bin`)
+
+A flag of its own (distinct id `admin-portal`), off by default, on top of `admin_cars`. Off, missing or unreachable: neither is there, nothing of them is read, and a request sent anyway is refused.
+
+- **Where:** "Delete" is the last panel on a car's and on a brand's page. "Recently deleted" is the Catalogue's fourth part (`/catalogue?view=deleted`), for every market at once.
+- **Who:** the database's own rule (`app_auth.soft_delete_area`). Cars go by the catalogue area, brands by the clients area.
+
+| Role               | Deleted cars             | Deleted brands           |
+| ------------------ | ------------------------ | ------------------------ |
+| Owner, operations  | delete and restore       | delete and restore       |
+| Artist, tech       | delete and restore       | not shown                |
+| Sales              | look                     | delete and restore       |
+| Advisor, marketing | look                     | look                     |
+| Read only          | look                     | look                     |
+| Finance, HR        | can't open the Catalogue | can't open the Catalogue |
+
+- **What deleting does:** the car or brand leaves this admin's lists. Its configurator and brochures stay online, and the current admin keeps it. The import from the current admin doesn't bring it back; only Restore does.
+- **What stays:** a published car and a live brand are refused by the database. A brand takes all its cars with it, in every market, and brings them back.
+- **For good:** nothing is removed by itself. `app_auth.purge_soft_deleted()` exists and nothing runs it, so the page says "kept at least until".
+- **Not the current admin's own list:** what is deleted there is in its own "recently deleted".
+- **Left out:** the brand of a deleted car. The read gives only its id.
+
+`bin_action_refused` (warn): a request stopped before it was sent; `reason` says at which check. A failed read is `catalogue_read_failed` with `source` `bin_model` or `bin_brand`.

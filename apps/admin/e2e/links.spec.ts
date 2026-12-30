@@ -55,11 +55,59 @@ test("sales finds a link, copies it and sends it, and can't send one that is dow
 test("check now asks each link once and says what it found", async ({ page }) => {
   await signInFully(page, SALES);
   await page.goto("/links");
-  await expect(page.getByText("Checked 28 Dec, 14:05.")).toBeVisible();
+  // Checked an hour ago: opening the page asks nobody.
+  await expect(page.getByText(/^Checked /)).toBeVisible();
+  await expect(page.getByText("1 link doesn't work")).toBeVisible();
   // None of the made-up addresses exists, so none answers.
   await page.getByRole("button", { name: "Check now" }).click();
   await expect(page.getByText("8 links don't work")).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText("Checked 28 Dec, 14:05.")).toHaveCount(0);
+});
+
+test("opening the page checks what wasn't checked for a day, without holding it up", async ({
+  page,
+}) => {
+  await control("links", { checked: "never" });
+  await signInFully(page, SALES);
+  // The check is held back, to see the page while it runs.
+  let checks = 0;
+  let go = () => {};
+  const held = new Promise<void>((resolve) => (go = resolve));
+  await page.route("**/links", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    checks++;
+    await held;
+    await route.continue();
+  });
+  await page.goto("/links");
+  await expect(page.getByRole("status").getByText("Checking…")).toBeVisible();
+  await expect(row(page, "Website")).toContainText("Checking…");
+  await expect(row(page, "Website").getByRole("button", { name: /^Copy/ })).toBeVisible();
+  await expect(page.getByText("Not checked")).toHaveCount(0);
+  await page.getByRole("searchbox", { name: "Find a link" }).fill("meeting");
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(1);
+  await page.getByRole("searchbox", { name: "Find a link" }).fill("");
+  go();
+  await expect(page.getByText("8 links don't work")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/^Checked /)).toBeVisible();
+  expect(checks).toBe(1);
+  // Opened again, by anybody: it was checked today.
+  await page.reload();
+  await expect(page.getByText(/^Checked /)).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(checks).toBe(1);
+});
+
+test("a check that fails says nothing, and 'Not checked' stays true", async ({ page }) => {
+  await control("links", { checked: "never" });
+  await signInFully(page, SALES);
+  await page.route("**/links", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.continue(),
+  );
+  await page.goto("/links");
+  await expect(page.getByText("Not checked yet.")).toBeVisible();
+  await expect(row(page, "Website")).toContainText("Not checked");
+  await expect(page.getByRole("button", { name: "Check now" })).toBeEnabled();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
 });
 
 test("marketing adds, changes and hides a link, and isn't saved over", async ({ page }) => {

@@ -3,9 +3,9 @@
 // counted from today in Cairo. Made-up clients, brands and figures only.
 import { seesMoney } from "./plans.mjs";
 
-const cairoToday = () =>
+export const cairoToday = () =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "Africa/Cairo" }).format(new Date());
-const day = (offset) =>
+export const day = (offset) =>
   offset === null
     ? null
     : new Date(Date.parse(`${cairoToday()}T00:00:00Z`) + offset * 86_400_000)
@@ -25,7 +25,7 @@ export const CLIENT_IDS = {
   ours: orgId(8),
 };
 
-const contract = (n, plan, status, over = {}) => ({
+export const contract = (n, plan, status, over = {}) => ({
   id: `46000000-0000-4000-9000-${String(n).padStart(12, "0")}`,
   plan_id: plan,
   plan_name: plan && plan[0].toUpperCase() + plan.slice(1),
@@ -53,7 +53,7 @@ const balance = (monthly, used, from, to, packs = 0) => ({
 });
 
 /** One client: what it is, its contract, and the parts of its record that aren't empty. */
-function fixtures() {
+export function clientFixtures() {
   const yearly = contract(1, "growth", "active", {
     billing_cycle: "yearly",
     price: 10777,
@@ -149,8 +149,8 @@ function fixtures() {
   ];
 }
 
-const hides = (text) => text && /777/.test(text);
-const contractRow = (c, money) => {
+export const hides = (text) => text && /777/.test(text);
+export const contractRow = (c, money) => {
   const { starts, renews, ends, trialEnds, ...rest } = c;
   return {
     ...rest,
@@ -179,9 +179,9 @@ const base = (o) => ({
   created_at: "2026-03-01T10:00:00+00:00",
 });
 
-export function adminClients(role) {
+export function adminClients(role, all = clientFixtures()) {
   const money = seesMoney(role);
-  return fixtures()
+  return [...all]
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((o) => {
       const c = o.live ?? o.past?.[0];
@@ -210,9 +210,9 @@ export function adminClients(role) {
 }
 
 /** One client's record, or null when there is no such client. */
-export function adminClient(role, id) {
+export function adminClient(role, id, all = clientFixtures()) {
   const money = seesMoney(role);
-  const o = fixtures().find((f) => f.id === id);
+  const o = all.find((f) => f.id === id);
   if (!o) return null;
   return {
     today: cairoToday(),
@@ -221,17 +221,20 @@ export function adminClient(role, id) {
     brands: (o.brands ?? []).map(([brand_id, market]) => ({ brand_id, brand_uuid: null, market })),
     subscription: o.live ? contractRow(o.live, money) : null,
     past_subscriptions: (o.past ?? []).map((c) => contractRow(c, money)),
-    items: (o.items ?? []).map(([kind, ref, label, quantity, price, recurring, s, e], i) => ({
-      id: i + 1,
-      kind,
-      ref,
-      label,
-      quantity,
-      unit_price: money ? price : null,
-      recurring,
-      starts_on: day(s),
-      ends_on: day(e),
-    })),
+    // A removed charge leaves its place empty, so the others keep their ids.
+    items: (o.items ?? [])
+      .flatMap((item, i) => (item ? [[i + 1, ...item]] : []))
+      .map(([id, kind, ref, label, quantity, price, recurring, s, e]) => ({
+        id,
+        kind,
+        ref,
+        label,
+        quantity,
+        unit_price: money ? price : null,
+        recurring,
+        starts_on: day(s),
+        ends_on: day(e),
+      })),
     overrides: (o.overrides ?? []).map(([feature_key, value, reason, until]) => ({
       feature_key,
       value,

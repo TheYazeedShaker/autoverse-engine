@@ -8,7 +8,7 @@
 --   2. alerts: which kinds each role gets, and no amount, person or unknown kind for a role that may
 --      not see it, in the title or the body; newest first; the limit; nothing else returned;
 --   3. the change log: exactly read_audit_log()'s rows for every role, rows with no area for the owner
---      only, no cross-area leak, amounts blanked, names only for those who may read the profile;
+--      only, no cross-area leak, amounts blanked, who did it for every role, whose profile changed for HR and the owner;
 --   4. its period (Cairo days), actor, kind and paging, past read_audit_log's 500-row cap, and the
 --      refused arguments (22023), after the access check;
 --   5. owners, SECURITY DEFINER, search_path, EXECUTE; no table grant; another apply changes nothing.
@@ -253,9 +253,11 @@ begin
     if p.role not in ('superadmin', 'finance', 'advisor') and got ~ '4141|5151|[$]41' then
       raise exception 'CRITICAL: an amount reached %', p.who; end if;
     if p.role not in ('superadmin', 'hr') and got ~ 'Staff (hr|superadmin|sales) 41' then
-      raise exception 'CRITICAL: a colleague''s name reached %', p.who; end if;
-    if p.role not in ('superadmin', 'hr', 'ops') and got ~ 'Staff ops 41' then
-      raise exception 'CRITICAL: who did it reached %', p.who; end if;
+      raise exception 'CRITICAL: whose profile changed reached %', p.who; end if;
+    -- Who did it is said to every staff member since 20261231420000 (0082).
+    if exists (select 1 from public.admin_audit_log(p_limit => 200)
+                where actor_id = '00000000-0000-0000-0000-0000000041b1' and actor_name is distinct from 'Staff ops 41') then
+      raise exception 'FAIL: who did it isn''t said to %', p.who; end if;
     if p.role = 'hr' and got ~ 'Brand Person 41' then raise exception 'CRITICAL: a client''s person reached hr'; end if;
     perform test_helpers.back();
   end loop;
@@ -372,6 +374,8 @@ $$;
 insert into test_helpers.fp select 'catalogue', test_helpers.fingerprint();
 
 \ir ../migrations/20261228180000_overview_reads.sql
+-- It has readable_person_name's rule since.
+\ir ../migrations/20261231420000_staff_names_seen.sql
 
 do $$
 begin

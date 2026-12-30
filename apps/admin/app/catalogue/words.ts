@@ -38,6 +38,12 @@ export function pricesFrom(prices: readonly PriceFrom[], market: string | null):
 
 const DAY = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "Africa/Cairo" });
 export const day = (at: string) => DAY.format(new Date(at));
+const MOMENT = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Africa/Cairo",
+});
+export const moment = (at: string) => MOMENT.format(new Date(at));
 
 /** A trim's price with where it came from. */
 export function sourced(price: TrimPrice | undefined, currency: string) {

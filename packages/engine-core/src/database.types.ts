@@ -595,6 +595,21 @@ export interface DatabaseFunctions {
     Args: { p_org_id: string; p_user_id: string; p_expected_role: ClientRole; p_trace_id?: string };
     Returns: { user_id: string; removed: true };
   };
+  // A staff member's name (20261231410000_staff_names.sql): one's own, for every role; another's, area staff.
+  // `p_expected_name`: what the person was looking at, null for none; PT409 if it changed.
+  admin_set_own_name: {
+    Args: { p_name: string; p_expected_name: string | null; p_trace_id?: string };
+    Returns: { name: string };
+  };
+  admin_set_staff_name: {
+    Args: {
+      p_user_id: string;
+      p_name: string;
+      p_expected_name: string | null;
+      p_trace_id?: string;
+    };
+    Returns: { user_id: string; name: string };
+  };
   // The bell's notifications (20261231320000_role_notifications.sql): a mark is the signed-in person's alone.
   admin_mark_notifications_read: {
     Args: { p_keys: string[]; p_trace_id?: string };
@@ -634,6 +649,139 @@ export interface DatabaseFunctions {
     };
     Returns: { month: string; usd_to_egp: number; changed: boolean };
   };
+  // A client's contract, charges, exceptions and top-ups (20261231390000_contracts_edit.sql). p_expected_state is the
+  // read's `state`; PT409 if anything of the four changed since. p_preview answers what the change would do to the
+  // client and saves nothing; a save sends that answer's `confirm` back, and is refused when it would do anything else.
+  admin_save_contract: {
+    Args: { p_org_id: string; p_fields: ContractFields } & ClientChangeArgs;
+    Returns: ClientChange<{ id?: string }>;
+  };
+  /** p_typed_name: the client's name in full; null is enough for the preview. */
+  admin_end_contract: {
+    Args: { p_org_id: string; p_typed_name: string | null } & ClientChangeArgs;
+    Returns: ClientChange<{ id?: string }>;
+  };
+  /** p_id: null for a new one. A charge never changes what the client can use. */
+  admin_save_charge: {
+    Args: {
+      p_org_id: string;
+      p_id: number | null;
+      p_fields: ChargeFields;
+      p_expected_state: string;
+      p_trace_id?: string;
+    };
+    Returns: { id: number; changed: boolean; state: string };
+  };
+  admin_remove_charge: {
+    Args: { p_org_id: string; p_id: number; p_expected_state: string; p_trace_id?: string };
+    Returns: { id: number; removed: true; state: string };
+  };
+  /** p_value: a JSON null is "no limit". */
+  admin_save_exception: {
+    Args: {
+      p_org_id: string;
+      p_key: string;
+      p_value: Json;
+      p_reason: string;
+      p_expires_on: string | null;
+    } & ClientChangeArgs;
+    Returns: ClientChange<{ key: string }>;
+  };
+  admin_end_exception: {
+    Args: { p_org_id: string; p_key: string } & ClientChangeArgs;
+    Returns: ClientChange<{ key: string }>;
+  };
+  /** p_bought_on: null for today. p_expires_on: null for the price list's months. */
+  admin_add_topup: {
+    Args: {
+      p_org_id: string;
+      p_tokens: number;
+      p_price: number;
+      p_bought_on: string | null;
+      p_expires_on: string | null;
+      p_note: string | null;
+    } & ClientChangeArgs;
+    Returns: ClientChange<{ id?: number; expires_on: string }>;
+  };
+  /** How much of a wrong top-up to take back: by a second entry, never by deleting. */
+  admin_correct_topup: {
+    Args: {
+      p_org_id: string;
+      p_id: number;
+      p_tokens: number;
+      p_price: number;
+      p_reason: string;
+    } & ClientChangeArgs;
+    Returns: ClientChange<{ id?: number }>;
+  };
+  // Invoices and payments (20261231400000_invoices_edit.sql). p_expected_updated_at is the invoice's time of last
+  // change as the read gave it, for a payment too; PT409 if it moved. A number is typed where a client may have it.
+  admin_save_invoice: {
+    Args: {
+      /** Null for a new draft, and then p_expected_updated_at is null too. */
+      p_id: string | null;
+      p_org_id: string;
+      p_currency: "USD" | "EGP";
+      p_issue_date: string;
+      p_due_date: string;
+      p_period_from: string | null;
+      p_period_to: string | null;
+      /** A fraction: 0.14 is 14%. */
+      p_tax_rate: number;
+      p_notes: string | null;
+      p_lines: InvoiceLineToSave[];
+      p_expected_updated_at: string | null;
+      p_trace_id?: string;
+    };
+    Returns: { id: string; number: string; updated_at: string; changed: boolean };
+  };
+  /** p_typed_number: null is enough for a draft. */
+  admin_void_invoice: {
+    Args: {
+      p_id: string;
+      p_typed_number: string | null;
+      p_reason: string;
+      p_expected_updated_at: string;
+      p_trace_id?: string;
+    };
+    Returns: InvoiceChanged;
+  };
+  admin_record_payment: {
+    Args: {
+      p_invoice_id: string;
+      p_amount: number;
+      p_paid_on: string;
+      p_method: PaymentMethodToSave;
+      p_reference: string | null;
+      p_note: string | null;
+      p_expected_updated_at: string;
+      p_trace_id?: string;
+    };
+    Returns: PaymentChanged;
+  };
+  admin_void_payment: {
+    Args: { p_id: number; p_reason: string; p_expected_updated_at: string; p_trace_id?: string };
+    Returns: PaymentChanged;
+  };
+  /** Claims the sending and sends nothing: the configurator server takes send_id, once. */
+  admin_send_invoice: {
+    Args: {
+      p_id: string;
+      p_typed_number: string;
+      /** The address the question showed. */
+      p_send_to: string;
+      p_expected_updated_at: string;
+      p_trace_id?: string;
+    };
+    Returns: InvoiceChanged & { send_id: string };
+  };
+  /** False makes the invoice a draft again. */
+  admin_settle_invoice_send: {
+    Args: { p_send_id: string; p_arrived: boolean; p_trace_id?: string };
+    Returns: InvoiceChanged;
+  };
+  /** Records who asked; the configurator server does the work. */
+  admin_ask_money_run: { Args: { p_trace_id?: string }; Returns: { asked_at: string } };
   // The catalogue writes (A10, migration 20261216220000_catalogue_expand.sql), area catalogue.
   // Not registered in services/admin-mutate yet: each joins it with its page (A12, A13).
   admin_set_model_sale_status: {
@@ -807,6 +955,120 @@ export const CLIENT_WRITE_RPCS = [
   "admin_remove_client_person",
 ] as const satisfies readonly (keyof DatabaseFunctions)[];
 
+/** What a person can set a contract to. past_due comes from a late invoice; ending has its own function. */
+export type ContractStatusToSet = "trial" | "active" | "past_due" | "paused";
+export type ChargeKind = "configurator" | "addon" | "production";
+/** A field that is there is saved. price: only the owner (null for the plan's own). */
+export interface ContractFields {
+  plan_id?: string;
+  status?: ContractStatusToSet;
+  billing_cycle?: "monthly" | "yearly";
+  starts_on?: string;
+  renews_on?: string | null;
+  ends_on?: string | null;
+  trial_ends_on?: string | null;
+  auto_pause_on_end?: boolean;
+  price?: number | null;
+  notes?: string | null;
+}
+export interface ChargeFields {
+  kind?: ChargeKind;
+  ref?: string | null;
+  label?: string | null;
+  quantity?: number;
+  unit_price?: number | null;
+  recurring?: boolean;
+  starts_on?: string | null;
+  ends_on?: string | null;
+}
+/** What the client can use, and what happens to it without anybody doing anything. */
+export interface ClientUse {
+  status: string | null;
+  /** false: no plan, so nothing is limited. */
+  managed: boolean | null;
+  trial_ended: boolean;
+  tokens: {
+    /** What the plan and the exceptions give; null for no limit. */
+    monthly?: number | null;
+    /** The whole contract's, where the AI Studio gives them at once. */
+    allowance?: number | null;
+    term?: boolean;
+    term_months?: number;
+    period_from?: string | null;
+    period_to?: string | null;
+    packs?: number;
+    used?: number;
+    total?: number | null;
+  };
+  bills: boolean;
+  next_invoice_on: string | null;
+  configurators_pause_on: string | null;
+}
+export interface ClientEffect {
+  /** null: the client notices nothing. */
+  confirm: string | null;
+  features: { key: string; before: Json; after: Json }[];
+  before: ClientUse;
+  after: ClientUse;
+}
+export interface ClientChangeArgs {
+  p_expected_state: string;
+  p_confirmed: string | null;
+  p_preview: boolean;
+  p_trace_id?: string;
+}
+/** saved: false for a preview, and when there was nothing to change. */
+export type ClientChange<T> = T & {
+  saved: boolean;
+  changed: boolean;
+  state: string;
+  effect: ClientEffect;
+};
+/** A client's contract and charges (area clients), exceptions and top-ups (area prices). */
+export const CONTRACT_WRITE_RPCS = [
+  "admin_save_contract",
+  "admin_end_contract",
+  "admin_save_charge",
+  "admin_remove_charge",
+  "admin_save_exception",
+  "admin_end_exception",
+  "admin_add_topup",
+  "admin_correct_topup",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+
+/** Invoices and payments (area finance). */
+export const INVOICE_WRITE_RPCS = [
+  "admin_save_invoice",
+  "admin_void_invoice",
+  "admin_record_payment",
+  "admin_void_payment",
+  "admin_send_invoice",
+  "admin_settle_invoice_send",
+  "admin_ask_money_run",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+
+/** A line of a draft. id: the line's on that draft, which keeps what it bills; null for a new one. */
+export interface InvoiceLineToSave {
+  id: number | null;
+  description: string;
+  description_ar: string | null;
+  kind: "plan" | "configurator" | "addon" | "production" | "credits" | "other";
+  quantity: number;
+  unit_price: number;
+}
+export type PaymentMethodToSave = "bank transfer" | "cash" | "cheque" | "card" | "other";
+export interface InvoiceChanged {
+  id: string;
+  number: string;
+  updated_at: string;
+  status: "draft" | "sent" | "paid" | "partly_paid" | "overdue" | "void";
+}
+/** id: the payment's. updated_at and status: its invoice's. */
+export interface PaymentChanged extends Omit<InvoiceChanged, "id"> {
+  id: number;
+  invoice_id: string;
+}
+
 /** Typed costs and exchange rates (area finance). */
 export const COST_WRITE_RPCS = [
   "admin_save_cost",
@@ -863,6 +1125,14 @@ export interface CarSettingsSections {
   interactionBase: { [key: string]: Json } | null;
   interactions: Json[] | null;
 }
+/** A staff member's name: one's own, and another's. */
+export const STAFF_NAME_WRITE_RPCS = [
+  "admin_set_own_name",
+  "admin_set_staff_name",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+/** The longest name. */
+export const STAFF_NAME_MAX = 120;
+
 /** The versions of a car's settings (area catalogue). */
 export const CAR_SETTINGS_WRITE_RPCS = [
   "admin_save_car_settings",

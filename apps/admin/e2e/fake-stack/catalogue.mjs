@@ -301,6 +301,10 @@ export const LINKS = [
   model_name,
 }));
 
+/** The settings document behind one of the configurator's cars; null for a car without any. */
+export const settingsDocumentOf = (link) =>
+  cars().find((c) => c.id === link.model_id)?.settings?.document ?? null;
+
 /** The colour and trim a car turns in behind its interaction buttons, by the configurator's two ids. */
 export function turnBaseOf(brand, model) {
   const link = LINKS.find((l) => l.brand_key === brand && l.model_key === model);

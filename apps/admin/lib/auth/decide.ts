@@ -26,6 +26,8 @@ export interface StaffMember {
   role: PlatformRole;
   /** The profile's display name, else the sign-in email. Shown to the person themself only. */
   name: string;
+  /** They have no display name yet. */
+  nameMissing?: true;
 }
 
 export type Outcome =
@@ -79,11 +81,9 @@ export function decideProfile(
     // different one means the two reads disagree (a role changed between them), so refuse.
     if (areaRole !== profile.platform_role) return { kind: "no_access" };
   }
-  const name =
-    typeof profile.display_name === "string" && profile.display_name.trim()
-      ? profile.display_name.trim()
-      : typeof claims.email === "string"
-        ? claims.email
-        : "";
-  return { kind: "allow", staff: { userId: claims.sub, role: profile.platform_role, name } };
+  const own = typeof profile.display_name === "string" ? profile.display_name.trim() : "";
+  const who = { userId: claims.sub, role: profile.platform_role };
+  if (own) return { kind: "allow", staff: { ...who, name: own } };
+  const email = typeof claims.email === "string" ? claims.email : "";
+  return { kind: "allow", staff: { ...who, name: email, nameMissing: true } };
 }

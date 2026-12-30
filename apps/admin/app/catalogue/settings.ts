@@ -93,8 +93,10 @@ export const SWITCHES = [
 ] as const;
 
 /** As the configurator reads a switch nobody set: on, except the share button. */
-export const isShown = (ui: SettingsView["ui"], key: (typeof SWITCHES)[number]) =>
-  key === "showShare" ? ui[key] === true : ui[key] !== false;
+export const isShown = (
+  ui: Partial<Pick<SettingsView["ui"], (typeof SWITCHES)[number]>>,
+  key: (typeof SWITCHES)[number],
+) => (key === "showShare" ? ui[key] === true : ui[key] !== false);
 
 /** Pixels of dragging for each picture, when nobody set it. */
 export const USUAL_DRAG = 8;

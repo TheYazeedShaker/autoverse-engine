@@ -197,13 +197,14 @@ declare t jsonb;
 begin
   perform test_helpers.be('sales');
   t := public.admin_lead(test_helpers.lead('02')) -> 'timeline';
-  if t::text ~ 'Private|Staff ' then raise exception 'CRITICAL: a note or a colleague''s name reached sales: %', t; end if;
+  -- Colleagues' names are for all staff since 20261231420000 (0082); a note's words aren't.
+  if t::text ~ 'Private' or t -> 2 ->> 'actor_name' is distinct from 'Staff ops 42' then raise exception 'CRITICAL: a note reached sales, or a colleague''s name didn''t: %', t; end if;
   if (t -> 1 ->> 'note_withheld')::boolean is not true or (t -> 0 ->> 'note_withheld')::boolean then raise exception 'FAIL: note_withheld: %', t; end if;
   perform test_helpers.be('ops');
   t := public.admin_lead(test_helpers.lead('02')) -> 'timeline';
   if (select string_agg(x ->> 'event', ',') from jsonb_array_elements(t) x) <> 'captured,note,status_change'
      or t -> 0 ->> 'source' <> 'consumer-form' or (t -> 0 ->> 'by_staff')::boolean
-     or t -> 1 ->> 'note' <> 'Private words 42' or t -> 1 ->> 'actor_name' is not null or not (t -> 1 ->> 'by_staff')::boolean
+     or t -> 1 ->> 'note' <> 'Private words 42' or t -> 1 ->> 'actor_name' is distinct from 'Staff superadmin 42' or not (t -> 1 ->> 'by_staff')::boolean
      or t -> 2 ->> 'to' <> 'contacted' or t -> 2 ->> 'actor_name' <> 'Staff ops 42' then raise exception 'FAIL: the timeline: %', t; end if;
   perform test_helpers.back();
   raise notice 'PASS: the timeline, with a note''s words only for those who may write leads';

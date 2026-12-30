@@ -69,6 +69,18 @@ export const FLAGS = {
    * there, nothing of it is read, and every change is refused.
    */
   adminCarMarkets: "admin_car_markets",
+  /** Changing a car's Setup and Interactions here (A12), for the cars that have moved. */
+  adminSetupEdit: "admin_setup_edit",
+  /**
+   * Deleting a car or a brand from the Catalogue, and "Recently deleted" to bring it back (D8). Off, neither is
+   * there, nothing of them is read, and every request is refused.
+   */
+  adminRecycleBin: "admin_recycle_bin",
+  /**
+   * "Your profile" (A7b): the account button opens it, the Overview asks for a missing name, and who may change
+   * Staff can name somebody. Off, the button has its menu, as before, and none of it is there.
+   */
+  adminProfile: "admin_profile",
   /** The Clients page (A16, view only). Off, the shell with its one line, and no client is read. */
   adminClients: "admin_clients",
   /** Where it's shown, view only (A17). Off, the shell with its one line, and nothing is read. */
@@ -92,6 +104,10 @@ export const FLAGS = {
   adminSystemEdit: "admin_system_edit",
   /** The Links page and its place in the menu. Off, neither is there and no link is read. */
   adminLinks: "admin_links",
+  /** Changing clients, their brands and their people (A16). Off, the page is view only and every change is refused. */
+  adminClientsEdit: "admin_clients_edit",
+  /** Changing a client's contract, charges, exceptions and top-ups (A15). Off, they are view only and every change is refused. */
+  adminContractsEdit: "admin_contracts_edit",
   /** The Finance page, view only (A22). Off, the shell with its one line, and no amount is read. */
   adminFinance: "admin_finance",
   /**
@@ -99,6 +115,11 @@ export const FLAGS = {
    * there, no rate is read, and every action is refused.
    */
   adminFinanceEdit: "admin_finance_edit",
+  /**
+   * Making, changing, sending and voiding invoices, and payments, on the Finance page (A22, editing step 5). Off, the
+   * page opens the current admin for them, nothing more is read, and every action is refused.
+   */
+  adminInvoicesEdit: "admin_invoices_edit",
 } as const;
 
 export const ADMIN_DISTINCT_ID = "admin-portal";

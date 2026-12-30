@@ -9,6 +9,7 @@ const THINGS: Record<string, string> = {
   "public.models": "model",
   "public.option_assignments": "model option",
   "public.configurator_configs": "configurator settings",
+  "public.car_settings_versions": "car's setup and interactions",
   "accounts.organisation_brands": "client's brand",
   "public.profiles": "person's profile",
   "accounts.staff": "staff record",
@@ -40,6 +41,30 @@ const LEAD_ACTIONS: Record<string, string> = {
   "lead.export": "Exported leads",
 };
 
+/** What was done to a client (A16). The row's target is the client, or the brand for a contact. */
+const CLIENT_ACTIONS: Record<string, string> = {
+  "client.added": "Added a client",
+  "client.changed": "Changed a client's details",
+  "client.archived": "Archived a client",
+  "client.brought_back": "Brought a client back",
+  "client.contact_changed": "Changed who to write to about a brand",
+  "client.person_invited": "Invited a client's person",
+  "client.person_asked_again": "Sent a client's person the invitation again",
+  "client.person_role": "Changed the role of a client's person",
+  "client.person_removed": "Removed a client's person",
+  "contract.added": "Added a client's contract",
+  "contract.changed": "Changed a client's contract",
+  "contract.ended": "Ended a client's contract",
+  "charge.added": "Added a charge for a client",
+  "charge.changed": "Changed a client's charge",
+  "charge.removed": "Removed a client's charge",
+  "exception.added": "Gave a client an exception to its plan",
+  "exception.changed": "Changed a client's exception to its plan",
+  "exception.ended": "Ended a client's exception to its plan",
+  "topup.added": "Added a client's top-up",
+  "topup.corrected": "Took back a client's wrong top-up",
+};
+
 export interface ChangeLine {
   who: string;
   what: string;
@@ -65,6 +90,8 @@ export function changeLine(c: Change): ChangeLine {
   const who = c.actor_name ?? (c.actor_id ? "Staff member" : "System");
   const staffAction = STAFF_ACTIONS[c.action];
   if (staffAction) return { who, what: staffAction, where: c.entity_label };
+  const clientAction = CLIENT_ACTIONS[c.action];
+  if (clientAction) return { who, what: clientAction, where: c.target };
   const leadAction = LEAD_ACTIONS[c.action];
   // An export's target is how many people it held; a reveal's is only the lead's id.
   if (leadAction)

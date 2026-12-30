@@ -22,6 +22,7 @@ export const ClientRows = z.array(
     org_id: z.string(),
     name: z.string(),
     kind,
+    status: relationship,
     brand_ids: z.array(z.string()),
     plan_id: text,
     plan_name: text,
@@ -93,8 +94,9 @@ export const ClientRecord = z.object({
   packs: z.array(
     z.object({
       id: count,
-      credits: amount,
-      price: amount,
+      // Below 0 for the entry that takes a wrong top-up back.
+      credits: z.number().nullable(),
+      price: z.number().nullable(),
       currency: currency.nullable(),
       bought_on: z.iso.date(),
       expires_on: z.iso.date(),

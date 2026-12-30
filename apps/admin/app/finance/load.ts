@@ -52,18 +52,30 @@ export interface FinanceData {
   where: Where;
 }
 
-/** Where this person can go from an invoice or a contract, and what they may change there. */
-export async function loadWhere(staff: StaffMember): Promise<Where> {
+/**
+ * Where this person can go from an invoice or a contract, and what they may change there. `here`:
+ * admin_invoices_edit is on.
+ */
+export async function loadWhere(staff: StaffMember, here: boolean): Promise<Where> {
   const [supabase, log] = [await serverClient(), await requestLogger()];
   const [open, editor] = await Promise.all([
     openAreas(staff),
     mayRead(supabase, staff, "finance", log, "w"),
   ]);
-  return { origin: configuratorOrigin(), editor: editor === true, clients: open.has("clients") };
+  return {
+    origin: configuratorOrigin(),
+    editor: editor === true,
+    here,
+    clients: open.has("clients"),
+  };
 }
 
-/** `changes`: admin_finance_edit is on. */
-export async function loadFinance(staff: StaffMember, changes: boolean): Promise<FinanceData> {
+/** `changes`: admin_finance_edit is on. `here`: admin_invoices_edit is. */
+export async function loadFinance(
+  staff: StaffMember,
+  changes: boolean,
+  here: boolean,
+): Promise<FinanceData> {
   const [supabase, log, now] = [await serverClient(), await requestLogger(), new Date()];
   const today = dateIn("Africa/Cairo", now);
   const months = lastMonths(today, MONTHS);
@@ -79,7 +91,7 @@ export async function loadFinance(staff: StaffMember, changes: boolean): Promise
       readExceptions(supabase, SOON_DAYS, log),
       requestClients(),
       openAreas(staff),
-      loadWhere(staff),
+      loadWhere(staff, here),
       changes ? readRates(supabase, log) : null,
     ]);
   return {

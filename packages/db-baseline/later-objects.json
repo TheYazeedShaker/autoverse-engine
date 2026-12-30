@@ -63,6 +63,18 @@
         "constraint ops.notification_reads.notification_reads_user_id_fkey",
         "rls ops.notification_reads"
       ]
+    },
+    {
+      "migration": "20261231400000_invoices_edit.sql",
+      "objects": [
+        "table accounts.invoice_sends",
+        "constraint accounts.invoice_sends.invoice_sends_pkey",
+        "constraint accounts.invoice_sends.invoice_sends_invoice_id_fkey",
+        "index accounts.invoice_sends_one_open",
+        "index accounts.invoice_sends_invoice_idx",
+        "trigger accounts.invoice_sends.invoice_sends_refuse_delete",
+        "rls accounts.invoice_sends"
+      ]
     }
   ]
 }

@@ -78,6 +78,33 @@ const One = z.object({
   ),
 });
 export type OneInvoice = z.output<typeof One>;
+
+/** admin_invoice_to_edit: the same, with what a change needs. */
+const ToEdit = One.extend({
+  updated_at: z.string(),
+  client: One.shape.client.extend({ billing_email: text }),
+  lines: z.array(One.shape.lines.element.extend({ ref: text })),
+  send: z
+    .object({
+      id: z.uuid(),
+      state: z.enum(["asked", "taken", "sent", "failed", "unknown"]),
+      sent_to: z.string(),
+      asked_at: z.string(),
+      asked_by: text,
+      finished_at: text,
+    })
+    .nullable(),
+});
+export type InvoiceToEdit = z.output<typeof ToEdit>;
+
+const Form = z.object({
+  tax_rate: amount.nonnegative(),
+  due_days: count,
+  missing: z.array(z.enum(["from", "bank_usd", "bank_egp"])),
+  today: day,
+  clients: z.array(z.object({ id: z.uuid(), name: z.string(), currency, has_email: z.boolean() })),
+});
+export type InvoiceForm = z.output<typeof Form>;
 export type PaymentMethod = (typeof METHODS)[number];
 
 const Totals = z.array(
@@ -205,6 +232,25 @@ export const readInvoice = (supabase: SupabaseClient, id: string, log: Logger) =
     log,
     async (deadline) =>
       await supabase.rpc("admin_invoice", { p_id: id }).retry(false).abortSignal(deadline),
+  );
+
+/** The same with when it last changed and how its last sending went. Only behind admin_invoices_edit. */
+export const readInvoiceToEdit = (supabase: SupabaseClient, id: string, log: Logger) =>
+  readCommercial(
+    "admin_invoice_to_edit",
+    ToEdit,
+    log,
+    async (deadline) =>
+      await supabase.rpc("admin_invoice_to_edit", { p_id: id }).retry(false).abortSignal(deadline),
+  );
+
+/** What an invoice's form starts from, for who may change finance. */
+export const readInvoiceForm = (supabase: SupabaseClient, log: Logger) =>
+  readCommercial(
+    "admin_invoice_form",
+    Form,
+    log,
+    async (deadline) => await supabase.rpc("admin_invoice_form").retry(false).abortSignal(deadline),
   );
 
 export const readInvoiceTotals = (supabase: SupabaseClient, period: Period, log: Logger) =>

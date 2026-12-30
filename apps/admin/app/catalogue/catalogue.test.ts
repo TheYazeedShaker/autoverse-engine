@@ -56,6 +56,7 @@ describe("the address", () => {
       need: null,
       q: "",
       side: null,
+      edit: false,
     });
   });
 

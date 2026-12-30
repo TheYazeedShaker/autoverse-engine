@@ -6,6 +6,7 @@ import { Suspense, type ReactNode } from "react";
 import { MissingPictures } from "../../components/missing-pictures";
 import type { StaffMember } from "../../lib/auth/decide";
 import { marketName } from "../../lib/shell/markets";
+import { binIsOn, DeleteBrand, DeleteCar, Deleted } from "./bin/on-page";
 import { Brand } from "./brand";
 import { BrandsTable, type BrandRow } from "./brands-table";
 import { CarView } from "./car-view";
@@ -13,12 +14,13 @@ import { CarsBrowser } from "./cars-browser";
 import { currentAdmin } from "./configurator";
 import { carsCopy as copy } from "./copy";
 import { Figures } from "./figures";
+import { EditCar } from "./edit/page-view";
 import { groupByBrand, picturesToMake, type CatalogueCar } from "./groups";
 import { LinksTable } from "./links-table";
 import { BrandMarketsOnPage, CarMarketsOnPage } from "./markets/on-page";
 import { loadCar, loadCatalogue, type Catalogue } from "./load";
 import { goTo } from "./model";
-import { carsHref, NEEDS, VIEWS, type CarsQuery, type Need } from "./query";
+import { carsHref, NEEDS, VIEWS, type CarsQuery, type Need, type View } from "./query";
 import type { ReadFailure } from "./read";
 import { CurrentAdminLink } from "./view-parts";
 
@@ -43,10 +45,40 @@ export function Cars({ query, staff }: { query: CarsQuery; staff: StaffMember })
     >
       {query.car ? (
         <OneCar id={query.car} query={query} staff={staff} />
+      ) : query.view === "deleted" ? (
+        <DeletedView query={query} staff={staff} />
       ) : (
         <Everything query={query} staff={staff} />
       )}
     </Suspense>
+  );
+}
+
+/** The parts of the Catalogue; what was deleted only while that is on. */
+const Views = ({ current, bin }: { current: View; bin: boolean }) => (
+  <Tabs
+    label={copy.views.label}
+    className="flex-1 basis-72"
+    tabs={VIEWS.filter((id) => bin || id !== "deleted").map((id) => ({
+      id,
+      label: <span className="min-w-11 text-center">{copy.views[id]}</span>,
+      href: carsHref({ view: id }),
+    }))}
+    current={current}
+    link={Link}
+  />
+);
+
+/** It needs none of the Catalogue's reads. Switched off, the address shows the cars. */
+async function DeletedView({ query, staff }: { query: CarsQuery; staff: StaffMember }) {
+  if (!(await binIsOn())) return <Everything query={{ ...query, view: "cars" }} staff={staff} />;
+  return (
+    <>
+      <div className="flex">
+        <Views current="deleted" bin />
+      </div>
+      <Deleted staff={staff} />
+    </>
   );
 }
 
@@ -75,6 +107,9 @@ async function Everything({ query, staff }: { query: CarsQuery; staff: StaffMemb
             ) : null
           }
         />
+        {mine[0] ? (
+          <DeleteBrand staff={staff} carId={mine[0].id} brand={mine[0].brandName} />
+        ) : null}
         <p className="text-admin-ink-muted text-dense">{copy.viewOnly}</p>
       </>
     );
@@ -82,17 +117,7 @@ async function Everything({ query, staff }: { query: CarsQuery; staff: StaffMemb
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <Tabs
-          label={copy.views.label}
-          className="flex-1 basis-72"
-          tabs={VIEWS.map((id) => ({
-            id,
-            label: <span className="min-w-11 text-center">{copy.views[id]}</span>,
-            href: carsHref({ view: id }),
-          }))}
-          current={query.view}
-          link={Link}
-        />
+        <Views current={query.view} bin={await binIsOn()} />
         {catalogue.editor && catalogue.origin ? (
           <CurrentAdminLink primary href={currentAdmin.cars(catalogue.origin)}>
             {copy.current.add}
@@ -186,6 +211,9 @@ async function OneCar({ id, query, staff }: { id: string; query: CarsQuery; staf
   const [car] = catalogue.cars;
   if (!car)
     return <Gone>{copy.notInMarket(record.name_en, marketName(catalogue.market ?? ""))}</Gone>;
+  // Somebody who may not change it gets the page to look at.
+  if (query.edit && catalogue.editor)
+    return <EditCar record={record} car={car} catalogue={catalogue} query={query} />;
   return (
     <>
       <Gaps catalogue={catalogue} />
@@ -198,6 +226,7 @@ async function OneCar({ id, query, staff }: { id: string; query: CarsQuery; staf
         side={query.side}
         markets={query.tab === "overview" ? <CarMarketsOnPage staff={staff} car={record} /> : null}
       />
+      {query.tab === "overview" ? <DeleteCar staff={staff} car={record} /> : null}
     </>
   );
 }

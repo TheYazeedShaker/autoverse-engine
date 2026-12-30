@@ -53,6 +53,10 @@ export const MENU_PAGES = [
 }[];
 export type MenuPage = (typeof MENU_PAGES)[number]["id"];
 
+/** A page about the person themself: in the shell, and in no menu. The account button opens it. */
+export const OWN_PAGES = [{ id: "profile", label: "Your profile", path: "/profile" }] as const;
+export type OwnPage = (typeof OWN_PAGES)[number]["id"];
+
 /** In the table's order (app_auth.staff_areas.sort), which is the sidebar's order. */
 export const AREAS: readonly AreaEntry[] = STAFF_AREAS.map((area) => ({
   area,
@@ -60,16 +64,21 @@ export const AREAS: readonly AreaEntry[] = STAFF_AREAS.map((area) => ({
   ...STEPS[area],
 }));
 
-/** A page as the shell shows it: an area's, or one of the menu's own. */
+/** A page as the shell shows it: an area's, one of the menu's own, or the person's. */
 export interface ShellEntry {
-  id: StaffArea | MenuPage;
+  id: StaffArea | MenuPage | OwnPage;
   label: string;
   path: string;
   companyWide: boolean;
 }
 const SHELL_ENTRIES: readonly ShellEntry[] = [
   ...AREAS.map(({ area, label, path, companyWide }) => ({ id: area, label, path, companyWide })),
-  ...MENU_PAGES.map(({ id, label, path }) => ({ id, label, path, companyWide: true })),
+  ...[...MENU_PAGES, ...OWN_PAGES].map(({ id, label, path }) => ({
+    id,
+    label,
+    path,
+    companyWide: true,
+  })),
 ];
 export const entryAt = (path: string) => SHELL_ENTRIES.find((e) => e.path === path);
 export const labelOf = (id: ShellEntry["id"]) =>
