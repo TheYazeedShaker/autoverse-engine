@@ -118,6 +118,15 @@ export type {
   SystemReadFunctions,
   UptimeDailyRow,
 } from "./database.system-reads.types";
+export { INTERIORS_MAX_DAYS } from "./database.view-reads.types";
+export type {
+  AwsBudget,
+  ClientLimitRow,
+  InteriorRow,
+  LiveAnalytics,
+  SupportAccess,
+  ViewReadFunctions,
+} from "./database.view-reads.types";
 export type {
   CatalogueImport,
   CatalogueImportStaffFunctions,
