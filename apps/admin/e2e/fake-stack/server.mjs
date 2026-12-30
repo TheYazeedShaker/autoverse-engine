@@ -42,6 +42,7 @@ import { linksFake } from "./links.mjs";
 import { marketsFake } from "./markets.mjs";
 import { carSettingsFake } from "./car-settings.mjs";
 import { recycleBinFake } from "./recycle-bin.mjs";
+import { staffNamesFake } from "./staff-names.mjs";
 import { answerPictures, isPictureCall } from "./car-pictures.mjs";
 import { adminClient, adminClients } from "./clients.mjs";
 import { adminPlans } from "./plans.mjs";
@@ -95,6 +96,7 @@ export function createFakeStack() {
   let markets = null; // set below, with it
   let carSettings = null; // likewise
   let recycleBin = null; // set below, with it
+  let staffNames = null; // likewise
   let newLeads = null; // set below, once the grants' helpers exist
 
   let olderLeads = null; // set below, once the grants' helpers exist
@@ -135,6 +137,9 @@ export function createFakeStack() {
     carMarketsOn: false, // admin_car_markets (A12, editing), off by default as on the live project
     setupEditOn: false, // admin_setup_edit (A12), off by default as on the live project
     carSettings: "on", // how the configurator server answers for a car's settings (car-settings.mjs, server)
+    profileOn: false, // admin_profile (A7b), off by default as on the live project
+    staffNames: "normal", // what its functions answer: normal, missing or down
+    suggestedName: null, // the current admin's name for somebody without one
     markets: "normal", // what its functions answer: normal, missing or down
     recycleBinOn: false, // admin_recycle_bin (D8), off as on the live project
     recycleBin: "normal", // what its functions answer: normal or down
@@ -198,6 +203,9 @@ export function createFakeStack() {
     state.carPicturesOn = false;
     state.carMarketsOn = false;
     state.markets = "normal";
+    state.profileOn = false;
+    state.staffNames = "normal";
+    state.suggestedName = null;
     markets?.reset();
     state.setupEditOn = false;
     state.carSettings = "on";
@@ -458,6 +466,11 @@ export function createFakeStack() {
     access: (claims, area, action) => mayAccess(matrix, staffRole(claims), area, action),
     canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
   });
+  staffNames = staffNamesFake({
+    state,
+    access: (claims, area, action) => mayAccess(matrix, staffRole(claims), area, action),
+    canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
+  });
   markets = marketsFake({
     state,
     access: (claims, action) => mayAccess(matrix, staffRole(claims), "catalogue", action),
@@ -576,6 +589,7 @@ export function createFakeStack() {
           admin_page_visits: state.pageVisitsOn && b.distinct_id === "admin-portal",
           admin_setup_edit: state.setupEditOn && b.distinct_id === "admin-portal",
           admin_recycle_bin: state.recycleBinOn && b.distinct_id === "admin-portal",
+          admin_profile: state.profileOn && b.distinct_id === "admin-portal",
           admin_car_markets: state.carMarketsOn && b.distinct_id === "admin-portal",
           admin_car_pictures: state.carPicturesOn && b.distinct_id === "admin-portal",
           admin_cars: state.carsOn && b.distinct_id === "admin-portal",
@@ -629,6 +643,12 @@ export function createFakeStack() {
         if ("enabled" in b) state.recycleBinOn = Boolean(b.enabled);
         if ("mode" in b) state.recycleBin = b.mode;
         return send(res, 200, { recycleBinOn: state.recycleBinOn, mode: state.recycleBin });
+      }
+      if (p === "/__control/own-profile") {
+        if ("enabled" in b) state.profileOn = Boolean(b.enabled);
+        if ("mode" in b) state.staffNames = b.mode;
+        if ("suggested" in b) state.suggestedName = b.suggested;
+        return send(res, 200, { profileOn: state.profileOn });
       }
       if (p === "/__control/car-markets") {
         if ("enabled" in b) state.carMarketsOn = Boolean(b.enabled);
@@ -1209,6 +1229,11 @@ export function createFakeStack() {
     // Deleting and restoring a car or a brand, through admin-mutate, and what is in the bin.
     if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && recycleBin.handles(p.slice(13))) {
       const answer = recycleBin.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
+    }
+    // A staff member's own name (A7b), read directly and set through admin-mutate.
+    if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && staffNames.handles(p.slice(13))) {
+      const answer = staffNames.rpc(p.slice(13), claims, await body(req));
       return send(res, answer.status, answer.body);
     }
     // A car's and a brand's markets (A12), read directly and changed through admin-mutate.
