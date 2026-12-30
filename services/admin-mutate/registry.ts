@@ -66,6 +66,16 @@ const market = z
     error: "market must not be internal, company or global",
   });
 
+// A car's and a brand's markets. Every key is required, null for no configurator, so a missing one never
+// takes a configurator off a market by accident.
+const carId = z.guid({ error: "model_id must be a UUID" });
+const brandId = z.guid({ error: "brand_id must be a UUID" });
+const country = z
+  .string({ error: "market must be a two-letter code" })
+  .regex(/^[A-Z]{2}$/, "market must be a two-letter code");
+const configurator = (name: string) =>
+  z.guid({ error: `${name} must be a UUID or null` }).nullable();
+
 const LEAD_TYPES = [
   "test_drive",
   "quote",
@@ -129,6 +139,103 @@ export const ACTIONS = {
       p_trace_id: traceId,
     }),
     logIds: (input) => ({ organisation_id: input.organisation_id, brand_id: input.brand_id }),
+  }),
+  add_car_market: defineAction({
+    rpc: "admin_add_car_market",
+    access: "w",
+    input: z.strictObject({
+      model_id: carId,
+      market: country,
+      configurator_id: configurator("configurator_id"),
+    }),
+    area: () => "catalogue",
+    args: (input, traceId) => ({
+      p_model_id: input.model_id,
+      p_market_code: input.market,
+      p_configurator_id: input.configurator_id,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ id: input.model_id }),
+  }),
+  set_car_market_configurator: defineAction({
+    rpc: "admin_set_car_market_configurator",
+    access: "w",
+    input: z.strictObject({
+      model_id: carId,
+      market: country,
+      expected_configurator_id: configurator("expected_configurator_id"),
+      configurator_id: configurator("configurator_id"),
+    }),
+    area: () => "catalogue",
+    args: (input, traceId) => ({
+      p_model_id: input.model_id,
+      p_market_code: input.market,
+      p_expected_configurator_id: input.expected_configurator_id,
+      p_configurator_id: input.configurator_id,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ id: input.model_id }),
+  }),
+  remove_car_market: defineAction({
+    rpc: "admin_remove_car_market",
+    access: "w",
+    input: z.strictObject({
+      model_id: carId,
+      market: country,
+      expected_configurator_id: configurator("expected_configurator_id"),
+    }),
+    area: () => "catalogue",
+    args: (input, traceId) => ({
+      p_model_id: input.model_id,
+      p_market_code: input.market,
+      p_expected_configurator_id: input.expected_configurator_id,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ id: input.model_id }),
+  }),
+  add_brand_market: defineAction({
+    rpc: "admin_add_brand_market",
+    access: "w",
+    input: z.strictObject({
+      brand_id: brandId,
+      market: country,
+      currency: z
+        .string({ error: "currency must be a three-letter code" })
+        .regex(/^[A-Z]{3}$/, "currency must be a three-letter code"),
+      locale: z
+        .string({ error: "locale must be like en or ar-EG" })
+        .regex(/^[a-z]{2}(-[A-Z]{2})?$/, "locale must be like en or ar-EG"),
+    }),
+    area: () => "catalogue",
+    args: (input, traceId) => ({
+      p_brand_id: input.brand_id,
+      p_market_code: input.market,
+      p_currency: input.currency,
+      p_locale: input.locale,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ brand_id: input.brand_id }),
+  }),
+  remove_brand_market: defineAction({
+    rpc: "admin_remove_brand_market",
+    access: "w",
+    input: z.strictObject({
+      brand_id: brandId,
+      market: country,
+      // The text the read gave, untouched: a Date would drop the microseconds and never match.
+      expected_updated_at: z.iso.datetime({
+        offset: true,
+        error: "expected_updated_at must be the time the read gave",
+      }),
+    }),
+    area: () => "catalogue",
+    args: (input, traceId) => ({
+      p_brand_id: input.brand_id,
+      p_market_code: input.market,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ brand_id: input.brand_id }),
   }),
   recycle_bin: defineAction({
     rpc: "admin_recycle_bin",

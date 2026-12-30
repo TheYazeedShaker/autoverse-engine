@@ -14,6 +14,15 @@ import {
 const ID = "11111111-2222-3333-4444-555555555555";
 const ORG = "66666666-7777-8888-9999-000000000000";
 const TRACE = "trace-0001-abcd";
+/** As PostgREST writes a time: microseconds, and the zone as an offset. */
+const SEEN = "2026-12-30T01:02:03.456789+00:00";
+const MARKET_ACTIONS = [
+  "add_car_market",
+  "set_car_market_configurator",
+  "remove_car_market",
+  "add_brand_market",
+  "remove_brand_market",
+] as const;
 
 function ok(action: ActionName, input: unknown) {
   const result = prepare(action, input, "input");
@@ -49,6 +58,46 @@ describe("soft_delete and restore", () => {
     // Unknown keys are refused, never passed through.
     expect(issues(a, { entity: "brand", id: ID, deleted_by: ID })[0]?.path).toBe("input");
     expect(issues(a, null).length).toBeGreaterThan(0);
+  });
+});
+
+describe("a car's and a brand's markets", () => {
+  it("needs every key, so a missing one never takes a configurator off", () => {
+    expect(issues("add_car_market", { model_id: ID, market: "QX" })[0]?.path).toBe(
+      "input.configurator_id",
+    );
+    expect(
+      issues("set_car_market_configurator", { model_id: ID, market: "QX", configurator_id: ID }),
+    ).toEqual([
+      {
+        path: "input.expected_configurator_id",
+        message: "expected_configurator_id must be a UUID or null",
+      },
+    ]);
+    expect(issues("remove_car_market", { model_id: ID, market: "QX" })).toHaveLength(1);
+  });
+
+  it("refuses what isn't a market, a currency or a language", () => {
+    for (const market of ["qx", "QXX", "", null])
+      expect(issues("add_car_market", { model_id: ID, market, configurator_id: null })).toEqual([
+        { path: "input.market", message: "market must be a two-letter code" },
+      ]);
+    const brand = { brand_id: ORG, market: "QX", currency: "QXD", locale: "en" };
+    expect(issues("add_brand_market", { ...brand, currency: "$" })[0]?.path).toBe("input.currency");
+    expect(issues("add_brand_market", { ...brand, locale: "English" })[0]?.path).toBe(
+      "input.locale",
+    );
+    expect(issues("add_brand_market", { ...brand, live: true })[0]?.path).toBe("input");
+  });
+
+  it("sends the time a brand's market was seen exactly as the read gave it", () => {
+    const call = ok("remove_brand_market", {
+      brand_id: ORG,
+      market: "QX",
+      expected_updated_at: SEEN,
+    });
+    expect(call.args(TRACE)).toMatchObject({ p_expected_updated_at: SEEN });
+    expect(call.logIds).toEqual({ brand_id: ORG });
   });
 });
 
@@ -198,6 +247,16 @@ describe("contract with the migrations", () => {
     export_leads: { market: null, type: null, status: null, from: null, to: null },
     set_lead_status: { id: ID, status: "won" },
     add_lead_note: { id: ID, note: "n" },
+    add_car_market: { model_id: ID, market: "QX", configurator_id: null },
+    set_car_market_configurator: {
+      model_id: ID,
+      market: "QX",
+      expected_configurator_id: null,
+      configurator_id: ORG,
+    },
+    remove_car_market: { model_id: ID, market: "QX", expected_configurator_id: ORG },
+    add_brand_market: { brand_id: ORG, market: "QX", currency: "QXD", locale: "ar-QX" },
+    remove_brand_market: { brand_id: ORG, market: "QX", expected_updated_at: SEEN },
   };
 
   it.each(ACTION_NAMES)("%s sends exactly its RPC's parameters", (action) => {
@@ -224,6 +283,11 @@ describe("contract with the migrations", () => {
       expect(body, rpc).toContain("app_auth.require_staff('leads', 'w')");
       expect(ok(rpc, sample[rpc])).toMatchObject({ area: "leads", access: "w" });
     }
+    for (const action of MARKET_ACTIONS) {
+      const body = sql.split(`function public.${ACTIONS[action].rpc}(`)[1]?.split("$fn$;")[0];
+      expect(body, action).toContain("app_auth.require_staff('catalogue', 'w')");
+      expect(ok(action, sample[action])).toMatchObject({ area: "catalogue", access: "w" });
+    }
     expect(SOFT_DELETE_AREA).toEqual({ brand: "clients", model: "catalogue" });
     expect(sql).toMatch(
       /function public\.admin_set_brand_link_market[\s\S]*?app_auth\.require_staff\('clients', 'w'\)/,
@@ -236,12 +300,17 @@ describe("contract with the migrations", () => {
         .map((a) => a.rpc)
         .sort(),
     ).toEqual([
+      "admin_add_brand_market",
+      "admin_add_car_market",
       "admin_add_lead_note",
       "admin_export_leads",
       "admin_recycle_bin",
+      "admin_remove_brand_market",
+      "admin_remove_car_market",
       "admin_restore",
       "admin_reveal_lead_contact",
       "admin_set_brand_link_market",
+      "admin_set_car_market_configurator",
       "admin_set_lead_status",
       "admin_soft_delete",
     ]);
