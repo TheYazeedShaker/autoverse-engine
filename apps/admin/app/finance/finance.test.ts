@@ -97,11 +97,21 @@ describe("the invoices", () => {
     for (const n of [9, 3, 2]) expect(line(n)).toMatchObject({ owed: null });
   });
 
+  it("open their own page here once they are changed here", () => {
+    const here = { ...WHERE, here: true };
+    expect(line(9, here).action).toEqual({
+      label: "Check and send",
+      href: line(9).href,
+      here: true,
+    });
+    expect(line(7, { ...here, editor: false }).action).toBe(null);
+  });
   it("open the current admin, and offer a change only to someone who may make it", () => {
     expect(line(9).action?.label).toBe("Check and send ↗");
     expect(line(7).action).toEqual({
       label: "Record a payment ↗",
       href: "https://admin.example.test/admin/finance#invoices",
+      here: false,
     });
     expect(line(3).action).toBeNull();
     expect(line(9, { ...WHERE, editor: false }).action).toBeNull();
@@ -239,6 +249,7 @@ it("the address keeps only what the page knows", () => {
     contracts: "",
     exceptions: false,
     invoice: null,
+    change: false,
   });
   const id = "47000000-0000-4000-8000-000000000004";
   expect(parseFinanceQuery({ invoice: id }).invoice).toBe(id);

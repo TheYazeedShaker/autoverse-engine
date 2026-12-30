@@ -113,6 +113,11 @@ export const FLAGS = {
    * there, no rate is read, and every action is refused.
    */
   adminFinanceEdit: "admin_finance_edit",
+  /**
+   * Making, changing, sending and voiding invoices, and payments, on the Finance page (A22, editing step 5). Off, the
+   * page opens the current admin for them, nothing more is read, and every action is refused.
+   */
+  adminInvoicesEdit: "admin_invoices_edit",
 } as const;
 
 export const ADMIN_DISTINCT_ID = "admin-portal";

@@ -48,7 +48,7 @@ it("asks only for what admin-mutate takes", () => {
 
 it("reads an amount as it is written, and nothing that could mean something else", () => {
   expect(["1,234.50", " 7 ", "0.1", "0"].map((t) => readNumber(t, 2))).toEqual([1234.5, 7, 0.1, 0]);
-  for (const text of ["", "1.234", "-1", "1e3", "12 000", "USD 5", ".5", "٥"])
+  for (const text of ["", "1.234", "-1", "1e3", "99,50", "1,5", "12 000", "USD 5", ".5", "٥"])
     expect(readNumber(text, 2), text).toBeNull();
 });
 

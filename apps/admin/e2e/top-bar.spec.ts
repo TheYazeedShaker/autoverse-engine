@@ -146,7 +146,7 @@ test("the kill path: the flag off, neither is there and no alert is read", async
 
 test("one invoice: its lines, its sums and its payments", async ({ page }) => {
   await signInFully(page, staffEmail("finance"), "/finance");
-  await page.getByRole("link", { name: "Invoice FX-2026-0004, its lines and payments" }).click();
+  await page.getByRole("link", { name: "Invoice NM-2026-0004, its lines and payments" }).click();
   await expect(page).toHaveURL(/\/finance\?invoice=/);
   const lines = page.getByRole("region", { name: "What it is for" });
   await expect(lines.getByRole("row")).toHaveCount(3);
@@ -179,7 +179,7 @@ test("one invoice: its lines, its sums and its payments", async ({ page }) => {
   await signInFully(page, OPS);
   const before = await reads("admin_invoice");
   await page.goto(invoice(4));
-  await expect(page.getByText("FX-2026-0004")).toHaveCount(0);
+  await expect(page.getByText("NM-2026-0004")).toHaveCount(0);
   expect(await reads("admin_invoice")).toBe(before);
 });
 
