@@ -144,8 +144,8 @@ declare got text;
 begin
   perform test_helpers.be('finance');
   select string_agg(c::text, ' ' order by c.brand_key, c.model_key) into got from public.admin_analytics_cars() c where c.brand_key like 'fx51%';
-  if got is distinct from '(fx51,one,QX,00000000-0000-0000-0000-0000000051f2,"Model 51",brand-51,"Brand 51") '
-         || '(fx51-y,one,QY,00000000-0000-0000-0000-0000000051f2,"Model 51",brand-51,"Brand 51")' then
+  if got is distinct from '(fx51,one,QX,00000000-0000-0000-0000-0000000051f2,"Model 51",brand-51,"Brand 51",{QX}) '
+         || '(fx51-y,one,QY,00000000-0000-0000-0000-0000000051f2,"Model 51",brand-51,"Brand 51",{QY})' then
     raise exception 'FAIL: the cars: %', got; end if;
   if exists (select 1 from public.admin_analytics_cars() c where c::text ~* 'secret') then
     raise exception 'CRITICAL: more about a car than its market and names'; end if;
@@ -238,7 +238,11 @@ create function test_helpers.fingerprint() returns text language sql stable as $
 $$;
 insert into test_helpers.fp select 'catalogue', test_helpers.fingerprint();
 
+-- The later version gives another column, so it goes first.
+drop function public.admin_analytics_cars();
 \ir ../migrations/20261231120000_analytics_car_markets.sql
+-- A later version replaces what this file makes, so it follows, as it does on the live project.
+\ir ../migrations/20261231200000_car_markets.sql
 
 do $$
 begin

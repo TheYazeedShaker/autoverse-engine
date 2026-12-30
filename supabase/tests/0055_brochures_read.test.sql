@@ -305,6 +305,8 @@ $$;
 insert into test_helpers.fp select 'brochures', test_helpers.fingerprint();
 
 \ir ../migrations/20261231160000_brochures_read.sql
+-- A later version replaces what this file makes, so it follows, as it does on the live project.
+\ir ../migrations/20261231200000_car_markets.sql
 
 do $$
 begin
