@@ -19,13 +19,13 @@ export function sumOf<T>(
 export const isNothing = (sum: Sum) => sum.USD === 0 && sum.EGP === 0;
 
 /** The space inside "EGP 300" never breaks, so an amount stays on one line. */
-const words = (amount: number, currency: Currency) =>
+export const amountWords = (amount: number, currency: Currency) =>
   money(amount, currency).replaceAll(" ", "\u00a0");
 
 /** "$10,777", "EGP 300.50", or both; "$0" when there is nothing. */
 export function sumWords(sum: Sum): string {
-  const parts = CURRENCIES.filter((c) => sum[c] !== 0).map((c) => words(sum[c], c));
-  return parts.length > 0 ? parts.join(" + ") : words(0, "USD");
+  const parts = CURRENCIES.filter((c) => sum[c] !== 0).map((c) => amountWords(sum[c], c));
+  return parts.length > 0 ? parts.join(" + ") : amountWords(0, "USD");
 }
 
 /** The same without cents, for the large figures: the lists have the exact amounts. */

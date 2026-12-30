@@ -56,6 +56,20 @@ Part of these pages (owner, 2026-12-29), for a role that reads the protection ar
 - **`admin_catalogue_cars`** gives an official and an unofficial "from" price as two rows. The pages show the official one alone, or the other with "Not official" beside it. The car's page also says where and when it was seen, and "Price not official" is a filter.
 - **The import** never changes a price that has a source, or that it didn't write itself.
 
+## Changing markets
+
+"Markets" on a car's and on a brand's page is the first thing changed here and not in the current admin. It has its own switch, `admin_car_markets`. Off, missing or unreachable: the panel isn't there, nothing of it is read and every change is refused.
+
+**Before switching it on:** `supabase/migrations/20261231220000_car_markets_writes.sql` is live, after `docs/runbooks/a12-car-markets-writes-precheck.sql`; then `admin-mutate` is deployed (`services/admin-mutate/README.md`). Without it, saving says "This isn't switched on yet. Nothing was changed."
+
+- **Who:** owner, operations, artist and tech. Everybody else who reads the Catalogue sees the markets and no button.
+- **What stays, and why,** is on each line: the configurator's own market in the current admin, prices, a published brochure; for a brand, whatever belongs to the market. A market that may go has "Remove".
+- **The brochure site is asked first.** A brochure it draws from its own files isn't in the database, so nothing there would keep the market. If the site can't answer, the market stays. Its answer can be ten minutes old. An admin with no `ADMIN_SHOWCASE_URL` can't ask, and the question says so.
+- **Somebody else changed it first:** the change is refused, nothing is saved, and the page behind shows what is there now.
+- **A country that isn't offered** for a brand is added to `apps/admin/app/catalogue/markets/countries.ts`, with its money. A market's money and language can't be changed here.
+- **Visitors see no change.** Every change is in Changes, with who made it.
+- `market_action_refused` (warn) has the `reason`: `flag_off`, `invalid` or `no_token`. Each change sent is an `admin_mutate_call` line, as for Leads.
+
 ## Left out, and why
 
 | In the design or the plan                                                                 | Why                                                                       |

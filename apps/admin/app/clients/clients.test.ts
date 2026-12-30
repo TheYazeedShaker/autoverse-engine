@@ -5,6 +5,7 @@ import { adminPlans } from "../../e2e/fake-stack/plans.mjs";
 import { PlansDocument } from "../../lib/commercial/plans-read";
 import { featureWords, money } from "../../lib/commercial/words";
 import type { CarSide } from "../../lib/cars/directory";
+import type { StaffArea } from "../../lib/auth/roles";
 import { brandsOf, goTo, inMarket, unlinkedBrands, usedBy } from "./brands";
 import { ClientRecord, ClientRows, readClient, readClients } from "./read";
 import { byWhatEndsFirst, marketWords, seatWords, standing, toItem, tokenWords } from "./words";
@@ -217,12 +218,13 @@ describe("a client's brands", () => {
   });
 
   it("lead only to areas that are open", () => {
-    const hrefs = (...open: ("catalogue" | "analytics" | "leads" | "changes")[]) =>
+    const hrefs = (...open: StaffArea[]) =>
       goTo(brandsOf(["fxa", "fxa-y"], map, true), new Set(open)).map((l) => l.href);
-    expect(hrefs("catalogue", "analytics", "leads", "changes")).toEqual([
+    expect(hrefs("catalogue", "analytics", "leads", "distribution", "changes")).toEqual([
       "/catalogue?brand=fxa",
       "/analytics?brand=fxa",
       "/leads?brand=fxa",
+      "/distribution?brand=fxa",
       "/changes?area=clients",
     ]);
     expect(hrefs("changes")).toEqual(["/changes?area=clients"]);

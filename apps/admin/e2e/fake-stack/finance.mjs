@@ -60,6 +60,59 @@ const invoices = () => {
   return rows.map((r) => ({ ...r, total_count: rows.length }));
 };
 
+/** One of them, whole: two lines, and a payment for what is paid, after one that was voided. */
+const oneInvoice = ({ p_id }) => {
+  const row = invoices().find((i) => i.id === p_id);
+  if (!row) return null;
+  const { org_id, org_name, total_count: _count, ...r } = row;
+  const line = (id, description, kind, quantity, unit_price, more = {}) => ({
+    id,
+    description,
+    description_ar: null,
+    kind,
+    quantity,
+    unit_price,
+    amount: Math.round(quantity * unit_price * 100) / 100,
+    ref: null,
+    ...more,
+  });
+  const payment = (id, amount, more = {}) => ({
+    id,
+    paid_on: day(-30),
+    amount,
+    currency: r.currency,
+    method: "bank transfer",
+    reference: `FX-REF-${id}`,
+    note: null,
+    voided_at: null,
+    void_reason: null,
+    recorded_at: "2026-12-01T10:00:00+00:00",
+    ...more,
+  });
+  const paid = r.status === "void" ? 0 : r.paid;
+  return {
+    ...r,
+    paid,
+    period_from: month(1),
+    period_to: day(0),
+    notes: r.status === "partly_paid" ? "The rest comes next month" : null,
+    void_reason: r.status === "void" ? "Sent to the wrong client" : null,
+    client: { id: org_id, name: org_name, name_ar: null, country: null, billing_email: null },
+    lines: [
+      line(1, "The plan, one month", "plan", 1, r.total - 77.7, {
+        description_ar: "الباقة، شهر واحد",
+      }),
+      line(2, "Extra configurators", "configurator", 3, 25.9),
+    ],
+    payments: paid
+      ? [
+          payment(1, 77, { voided_at: "2026-12-02T10:00:00+00:00", void_reason: "Typed twice" }),
+          payment(2, paid),
+        ]
+      : [],
+  };
+};
+
 const totals = () =>
   [
     {
@@ -154,6 +207,7 @@ const exceptions = () =>
 const READS = {
   admin_invoices: ({ p_limit = 50, p_offset = 0 }) =>
     invoices().slice(p_offset, p_offset + p_limit),
+  admin_invoice: oneInvoice,
   admin_finance_invoice_totals: totals,
   admin_finance_revenue_by_product: revenue,
   admin_finance_credit_summary: tokens,
@@ -172,5 +226,9 @@ export function answerFinance(mode, name, args, allowed) {
     return refusal(404, "PGRST202");
   if (!allowed) return refusal(403, "42501");
   if (mode === "down") return refusal(500, "XX000");
+  if (name === "admin_invoice") {
+    const one = oneInvoice(args);
+    return one ? { status: 200, body: one } : refusal(404, "PT404");
+  }
   return { status: 200, body: mode === "empty" ? [] : READS[name](args) };
 }

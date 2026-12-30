@@ -20,6 +20,54 @@ const DOT: Record<Alert["level"], string> = {
   info: "bg-admin-info",
 };
 
+/** The alerts as the Overview and the top bar's bell list them. */
+export function AlertList({
+  rows,
+  now,
+  links = NO_LINKS,
+}: {
+  rows: readonly Alert[];
+  now: Date;
+  links?: CatalogueLinks;
+}) {
+  return (
+    <ul className="divide-admin-line divide-y">
+      {rows.map((a) => {
+        const loud = a.level === "bad" && !a.read;
+        const about = links.inTitle(a.title);
+        return (
+          <li key={a.id} className={`flex gap-2.5 px-4 py-3 ${loud ? "bg-admin-error-bg" : ""}`}>
+            <span
+              aria-hidden="true"
+              className={`mt-1.5 size-2 shrink-0 rounded-full ${DOT[a.level]}`}
+            />
+            <div className={`min-w-0 break-words ${loud ? "text-admin-error" : ""}`}>
+              <p className="font-semibold">
+                <span className="sr-only">
+                  {copy.alerts.level[a.level]}
+                  {a.read ? "" : `, ${copy.alerts.notRead}`}:{" "}
+                </span>
+                {about ? (
+                  <>
+                    <NameLink name={about.name} href={about.href} inLine />
+                    {about.rest}
+                  </>
+                ) : (
+                  a.title
+                )}
+              </p>
+              <p className={`mt-0.5 text-xs ${loud ? "" : "text-admin-ink-muted"}`}>
+                {a.body ? `${clip(a.body)} · ` : null}
+                <time dateTime={a.at}>{ago(a.at, now)}</time>
+              </p>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function Alerts({
   alerts,
   now,
@@ -53,43 +101,7 @@ export function Alerts({
       ) : rows.length === 0 ? (
         <PanelLine>{copy.alerts.empty}</PanelLine>
       ) : (
-        <ul className="divide-admin-line divide-y">
-          {rows.slice(0, ALERTS_SHOWN).map((a) => {
-            const loud = a.level === "bad" && !a.read;
-            const about = links.inTitle(a.title);
-            return (
-              <li
-                key={a.id}
-                className={`flex gap-2.5 px-4 py-3 ${loud ? "bg-admin-error-bg" : ""}`}
-              >
-                <span
-                  aria-hidden="true"
-                  className={`mt-1.5 size-2 shrink-0 rounded-full ${DOT[a.level]}`}
-                />
-                <div className={`min-w-0 break-words ${loud ? "text-admin-error" : ""}`}>
-                  <p className="font-semibold">
-                    <span className="sr-only">
-                      {copy.alerts.level[a.level]}
-                      {a.read ? "" : `, ${copy.alerts.notRead}`}:{" "}
-                    </span>
-                    {about ? (
-                      <>
-                        <NameLink name={about.name} href={about.href} inLine />
-                        {about.rest}
-                      </>
-                    ) : (
-                      a.title
-                    )}
-                  </p>
-                  <p className={`mt-0.5 text-xs ${loud ? "" : "text-admin-ink-muted"}`}>
-                    {a.body ? `${clip(a.body)} · ` : null}
-                    <time dateTime={a.at}>{ago(a.at, now)}</time>
-                  </p>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <AlertList rows={rows.slice(0, ALERTS_SHOWN)} now={now} links={links} />
       )}
     </Panel>
   );

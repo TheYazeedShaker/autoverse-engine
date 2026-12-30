@@ -25,6 +25,7 @@ import { parseFinanceQuery } from "./query";
 import {
   readCosts,
   readExceptions,
+  readInvoice,
   readInvoices,
   readInvoiceTotals,
   readRevenue,
@@ -105,7 +106,8 @@ describe("the invoices", () => {
     expect(line(3).action).toBeNull();
     expect(line(9, { ...WHERE, editor: false }).action).toBeNull();
     expect(line(9, { origin: null, editor: true, clients: false })).toMatchObject({
-      href: null,
+      href: "/finance?invoice=47000000-0000-4000-8000-000000000009",
+      print: null,
       clientHref: null,
       action: null,
     });
@@ -236,5 +238,23 @@ it("the address keeps only what the page knows", () => {
     invoices: "overdue",
     contracts: "",
     exceptions: false,
+    invoice: null,
   });
+  const id = "47000000-0000-4000-8000-000000000004";
+  expect(parseFinanceQuery({ invoice: id }).invoice).toBe(id);
+  expect(parseFinanceQuery({ invoice: "../4" }).invoice).toBeNull();
+});
+
+it("one invoice comes whole, with a voided payment beside the one that counts", async () => {
+  const one = await ok(
+    readInvoice(database().supabase, "47000000-0000-4000-8000-000000000004", log),
+  );
+  expect([one.paid, one.outstanding, one.lines.length]).toEqual([577.7, 577.7, 2]);
+  expect(one.payments.map((p) => [p.amount, p.void_reason])).toEqual([
+    [77, "Typed twice"],
+    [577.7, null],
+  ]);
+  expect(
+    await readInvoice(database().supabase, "47000000-0000-4000-8000-000000000099", log),
+  ).toEqual({ kind: "not_found" });
 });
