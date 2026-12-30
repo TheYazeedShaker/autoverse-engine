@@ -1,10 +1,10 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import type { z } from "zod";
 import type { SupabaseConfig } from "./auth/config";
-import type { StaffArea } from "./auth/roles";
 import { requestLogger, requireConfig, serverClient } from "./auth/server";
-import { evaluateStaff } from "./auth/staff";
+import type { GuardResult } from "./auth/staff";
 import { ADMIN_DISTINCT_ID, isFlagEnabled } from "./flags";
 import type { Logger } from "./log";
 import { withNext } from "./routes";
@@ -19,8 +19,11 @@ import { withNext } from "./routes";
 export interface PageAction {
   /** The page's own switch. */
   flag: string;
-  /** The person must be allowed to change this area. */
-  area: StaffArea;
+  /**
+   * The full staff guard, called by the action's own file with its own area and "w", so the file shows
+   * who may use it (routes.test.ts requires it there).
+   */
+  guard: (supabase: SupabaseClient, log: Logger) => Promise<GuardResult>;
   /** Where signing in again brings them back to. */
   path: string;
   /** Why nothing was done, in the page's own words. */
@@ -53,7 +56,7 @@ export async function runPageAction<T, R>(
   }
 
   const supabase = await serverClient();
-  const guard = await evaluateStaff(supabase, page.area, "w", log);
+  const guard = await page.guard(supabase, log);
   switch (guard.kind) {
     case "allow":
       break;

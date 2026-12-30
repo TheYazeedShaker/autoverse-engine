@@ -11,6 +11,7 @@ import {
 import { Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { CarPicture } from "../../components/car-picture";
 import { Badge } from "../leads/badge";
 import { NativeSelect } from "../leads/inbox/native-select";
 import { carsCopy as copy } from "./copy";
@@ -286,16 +287,21 @@ const CARD_LINK =
 function CarCard({ car }: { car: CatalogueCar }) {
   const c = copy.car;
   const links = car.sides.filter((s) => s.href);
+  const picture = car.picture;
   return (
     <li className="border-admin-line flex min-w-0 flex-col rounded-lg border">
-      <div className="bg-admin-page rounded-t-lg px-4 py-3">
-        <CarImageFrame
-          view="side"
-          image={null}
-          placeholder="shape"
-          placeholderLabel={c.side(car.name)}
-        />
-      </div>
+      {picture === undefined ? (
+        <div className="bg-admin-page rounded-t-lg px-4 py-3">
+          <CarImageFrame
+            view="side"
+            image={null}
+            placeholder="shape"
+            placeholderLabel={c.side(car.name)}
+          />
+        </div>
+      ) : (
+        <CarPicture src={picture} label={c.side(car.name)} className="rounded-t-lg" />
+      )}
       <div className="flex flex-1 flex-col gap-2 px-4 py-3">
         <div className="flex items-baseline justify-between gap-2">
           <h3 className="min-w-0 text-base font-semibold break-words">{car.name}</h3>
@@ -384,6 +390,7 @@ export function CarsTable({
 }) {
   const c = copy.car.columns;
   const most = Math.max(1, ...cars.map((x) => x.used ?? 0));
+  const pictured = cars.some((x) => x.picture);
   const columns: DenseColumn<CatalogueCar>[] = [
     {
       key: "car",
@@ -392,8 +399,14 @@ export function CarsTable({
         <Link
           href={carsHref({ car: r.id })}
           prefetch={false}
-          className="admin-link inline-flex min-h-11 min-w-11 items-center break-words"
+          className="admin-link inline-flex min-h-11 min-w-11 items-center gap-3 break-words"
         >
+          {pictured ? (
+            // The name beside it says which car it is.
+            <span aria-hidden="true" className="w-16 shrink-0">
+              <CarPicture src={r.picture ?? null} label="" className="rounded-md" />
+            </span>
+          ) : null}
           {r.name}
         </Link>
       ),

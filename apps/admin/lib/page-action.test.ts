@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import type { GuardResult } from "./auth/staff";
 
 // The order of the checks, and that nothing is sent before all of them pass. What the guard decides for
 // each role is tested against the contract fake by the pages that use this (staff, leads).
@@ -8,7 +9,6 @@ const state = vi.hoisted(() => ({
   guard: { kind: "allow" } as { kind: string },
   token: "token" as string | null,
 }));
-const asked = vi.hoisted(() => ({ evaluate: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
@@ -30,13 +30,6 @@ vi.mock("./auth/server", () => ({
     },
   }),
 }));
-vi.mock("./auth/staff", () => ({
-  evaluateStaff: async (...args: unknown[]) => {
-    asked.evaluate(...args.slice(1, 3));
-    return state.guard;
-  },
-}));
-
 const { runPageAction } = await import("./page-action");
 
 const words = {
@@ -48,7 +41,8 @@ const words = {
 };
 const onRefused = vi.fn();
 const send = vi.fn(async () => ({ kind: "done" }) as const);
-const page = { flag: "a_flag", area: "leads", path: "/leads", words, onRefused } as const;
+const guard = vi.fn(async () => state.guard as GuardResult);
+const page = { flag: "a_flag", guard, path: "/leads", words, onRefused } as const;
 const run = (input: unknown = { id: 1 }) =>
   runPageAction(page, z.strictObject({ id: z.number() }), input, send);
 
@@ -60,7 +54,7 @@ beforeEach(() => {
 describe("a page's action", () => {
   it("sends the checked request with the person's own token, and gives back the answer", async () => {
     expect(await run()).toEqual({ kind: "done" });
-    expect(asked.evaluate).toHaveBeenCalledWith("leads", "w");
+    expect(guard).toHaveBeenCalledOnce();
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({ token: "token", request: { id: 1 } }),
     );
@@ -70,7 +64,7 @@ describe("a page's action", () => {
   it("switched off: refused before anyone is asked who they are", async () => {
     state.on = false;
     expect(await run("nonsense")).toEqual({ kind: "refused", message: "off" });
-    expect(asked.evaluate).not.toHaveBeenCalled();
+    expect(guard).not.toHaveBeenCalled();
     expect(onRefused).toHaveBeenCalledWith(expect.anything(), "flag_off");
   });
 

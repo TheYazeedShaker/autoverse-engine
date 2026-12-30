@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { evaluateStaff } from "../../lib/auth/staff";
 import { FLAGS } from "../../lib/flags";
 import { runPageAction, type PageAction } from "../../lib/page-action";
 import { STAFF_ROUTES } from "../../lib/routes";
@@ -10,7 +11,7 @@ import { callStaffAdmin } from "./staff-admin";
 
 const PAGE: PageAction = {
   flag: FLAGS.adminUsers,
-  area: "access",
+  guard: (supabase, log) => evaluateStaff(supabase, "access", "w", log),
   path: STAFF_ROUTES.staff.path,
   words: failureCopy,
   onRefused(log, reason) {

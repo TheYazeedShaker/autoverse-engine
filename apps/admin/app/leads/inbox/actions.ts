@@ -4,6 +4,7 @@ import { LEAD_TYPES } from "@autoverse/types";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { callAdminMutate, type MutateResult } from "../../../lib/admin-mutate";
+import { evaluateStaff } from "../../../lib/auth/staff";
 import { FLAGS } from "../../../lib/flags";
 import type { Logger } from "../../../lib/log";
 import { runPageAction, type PageAction } from "../../../lib/page-action";
@@ -41,7 +42,7 @@ const failed = (reason: string, unconfirmed = false): Failed =>
 
 const page = (action: string): PageAction => ({
   flag: FLAGS.adminLeads,
-  area: "leads",
+  guard: (supabase, log) => evaluateStaff(supabase, "leads", "w", log),
   path: STAFF_ROUTES.leads.path,
   words: failureCopy,
   onRefused: (log, reason) => log("warn", "lead_action_refused", { action, reason }),

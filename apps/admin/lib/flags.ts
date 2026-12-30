@@ -43,8 +43,15 @@ export const FLAGS = {
   adminAnalytics: "admin_analytics",
   /** Its second tab, visits to the brochures and the showroom. Off, no tab and PostHog isn't asked. */
   adminPageVisits: "admin_page_visits",
+  /**
+   * N-Gen's figures (A19b): Analytics' third tab, a client's AI Studio tab and two lines of the Overview.
+   * Off, none of them is there and the figures aren't read.
+   */
+  adminNgenAnalytics: "admin_ngen_analytics",
   /** The Cars pages, view only (A12). Off, /catalogue is the shell with its one line and no car is read. */
   adminCars: "admin_cars",
+  /** The cars' small pictures (A12). Off, every car is drawn, none is served and none can be made. */
+  adminCarPictures: "admin_car_pictures",
   /** The Clients page (A16, view only). Off, the shell with its one line, and no client is read. */
   adminClients: "admin_clients",
   /** Where it's shown, view only (A17). Off, the shell with its one line, and nothing is read. */
