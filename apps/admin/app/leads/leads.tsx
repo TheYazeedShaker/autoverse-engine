@@ -2,7 +2,7 @@ import { AreaSkeleton } from "../../components/shell/area-skeleton";
 import { LEAD_TYPES } from "@autoverse/types";
 import { Button, KpiCard } from "@autoverse/ui";
 import Form from "next/form";
-import { FormGoing } from "../../components/form-going";
+import { FilterGo } from "../../components/filter-go";
 import Link from "../../components/link";
 import { Suspense } from "react";
 import type { StaffMember } from "../../lib/auth/decide";
@@ -36,12 +36,9 @@ interface Props {
 }
 
 export function Leads(props: Props) {
-  const { query } = props;
   return (
-    <Suspense
-      key={leadsHref(query, query.page)}
-      fallback={<AreaSkeleton area="leads" label={copy.loading} />}
-    >
+    // No key: another filter keeps the list, and the fields being used, until its own is here.
+    <Suspense fallback={<AreaSkeleton area="leads" label={copy.loading} />}>
       <List {...props} />
     </Suspense>
   );
@@ -206,7 +203,6 @@ function Filters({ query, options }: { query: LeadsQuery; options: LeadsData["op
   ];
   return (
     <Form action="/leads" className="flex flex-wrap items-center gap-2">
-      <FormGoing />
       {selects.map((s) => (
         <NativeSelect
           key={s.name}
@@ -230,9 +226,20 @@ function Filters({ query, options }: { query: LeadsQuery; options: LeadsData["op
           />
         </label>
       ))}
-      <Button type="submit" size="sm" variant="secondary" className="min-h-11">
-        {f.show}
-      </Button>
+      <FilterGo
+        values={{
+          brand: query.brand ?? "",
+          car: query.car ?? "",
+          type: query.type ?? "",
+          status: query.status ?? "",
+          from: query.from ?? "",
+          to: query.to ?? "",
+        }}
+      >
+        <Button type="submit" size="sm" variant="secondary" className="min-h-11">
+          {f.show}
+        </Button>
+      </FilterGo>
       <Button asChild size="sm" variant="ghost" className="min-h-11">
         <Link href="/leads">{f.clear}</Link>
       </Button>
