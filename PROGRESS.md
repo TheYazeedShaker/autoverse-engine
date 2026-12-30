@@ -1,3 +1,6 @@
+- 2026-12-30: which admin changes a car's Setup and Interactions (A12, G-db), branch `feat/settings-switch-db`, one PR into `main`, database only; **merging applies it to the live project**, so it waits for the owner's yes.
+  - **Built** (migration `20261231233000_settings_switch.sql`, test 0063): `ops.new_admin_cars`, empty. A row puts one car on the new admin. The configurator server may read it and nothing but the database's owner may change it; each switch is in the change log.
+  - **Next:** the owner runs `docs/runbooks/a12-settings-switch-precheck.sql`, then merges; then the configurator server's side, off until its setting is on.
 - 2026-12-30: one configurator for more than one market, on the pages (A12, G-ui), branch `feat/car-markets-ui`, one PR into `main`, after `feat/car-markets-db`. UI only: no migration, no function, no flag.
   - **Built:** a car is under every market its configurator serves, in the Catalogue, links, Setup ("The same configurator as QX"), brochures, Leads, Clients and Where it's shown, and is still one configurator: one link, one health, one count. Prices stay per market.
   - **Limit:** a visit doesn't say which market it came from. With one market chosen such a car is listed with every market's name, its visits are in no total, and one line says how many were left out.

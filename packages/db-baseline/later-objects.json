@@ -35,6 +35,15 @@
         "trigger brochures.published.published_set_updated_at",
         "rls brochures.published"
       ]
+    },
+    {
+      "migration": "20261231233000_settings_switch.sql",
+      "objects": [
+        "table ops.new_admin_cars",
+        "constraint ops.new_admin_cars.new_admin_cars_pkey",
+        "trigger ops.new_admin_cars.new_admin_cars_audit",
+        "rls ops.new_admin_cars"
+      ]
     }
   ]
 }
