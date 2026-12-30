@@ -51,6 +51,10 @@ insert into public.models (id, brand_id, slug, name_en, name_ar, publish_state, 
   ('00000000-0000-0000-0000-00000022b001', '00000000-0000-0000-0000-0000000022bb', 'b-pub',   'B Pub',   'ب', 'published', 1, 'sedan', 'petrol', 'fwd'),
   ('00000000-0000-0000-0000-00000022c001', '00000000-0000-0000-0000-0000000022cc', 'c-pub',   'C Pub',   'ج', 'published', 1, null, null, null);
 
+-- Every car is sold in EG, the draft too: only its draft state keeps it out.
+insert into public.car_markets (brand_id, model_id, market_code)
+  select m.brand_id, m.id, 'EG' from public.models m where m.id::text like '00000000-0000-0000-0000-00000022%';
+
 insert into public.trims (id, brand_id, model_id, slug, name_en, name_ar, publish_state, drive) values
   ('00000000-0000-0000-0000-00000022a101', '00000000-0000-0000-0000-0000000022aa', '00000000-0000-0000-0000-00000022a001', 'base',   'Base',   'أ', 'published', 'rwd'),
   ('00000000-0000-0000-0000-00000022a102', '00000000-0000-0000-0000-0000000022aa', '00000000-0000-0000-0000-00000022a001', 'secret', 'Secret', 'أ', 'draft',     null),
