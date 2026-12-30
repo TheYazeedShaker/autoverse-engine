@@ -285,7 +285,7 @@ const refusal = (status, code, message) => ({
 });
 
 /** Where each car is in today's configurator. Vela 3 is sold in two markets, under two brands there. */
-const LINKS = [
+export const LINKS = [
   [1, "QX", "Kestrane", "K 9"],
   [2, "QX", "Lumora", "Vela 3"],
   [2, "QY", "Lumora qy", "Vela_3"],
