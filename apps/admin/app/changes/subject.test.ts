@@ -15,7 +15,7 @@ const map: CarMap = {
       id: "car-id",
       brandKey: "lumora-qx",
       modelKey: "vela",
-      market: "QX",
+      markets: ["QX"],
       brandName: "Lumora QX",
       modelName: "Vela 3",
       brand,
