@@ -1,4 +1,5 @@
 import { requestUsage } from "../../app/analytics/request";
+import { loadBrochures } from "../../app/brochures/load";
 import { healthOf } from "../../app/catalogue/groups";
 import { loadCatalogue } from "../../app/catalogue/load";
 import { withPictures } from "../../app/catalogue/pictures";
@@ -6,6 +7,7 @@ import { brandsOf, inMarket } from "../../app/clients/brands";
 import { requestClients } from "../../app/clients/request";
 import { buildWhere } from "../../app/distribution/model";
 import { readOpens } from "../../app/distribution/read";
+import { readInvoices } from "../../app/finance/read";
 import { loadLeads } from "../../app/leads/load";
 import { parseLeadsQuery } from "../../app/leads/query";
 import type { StaffMember } from "../auth/decide";
@@ -17,10 +19,10 @@ import { readLive } from "../live/read";
 import { readSides } from "../live/sides";
 import { openAreas } from "../shell/open-areas";
 import { dateIn } from "./figures";
-import { mostUsed, type Facts, type MostUsedCar } from "./todo";
+import { AREA_OF, LISTS, mostUsed, type Facts, type MostUsedCar } from "./todo";
 
 // The Overview's list, figures and most used cars, for the market in the top bar. They are what the
-// Leads, Clients, Catalogue and Analytics pages say, from those pages' own loaders, so a number here and
+// Leads, Clients, Catalogue, Brochures, Finance and Analytics pages say, from those pages' own loaders, so a number here and
 // the page it links to can't disagree. Only areas the person can open are read.
 
 export interface Home {
@@ -50,13 +52,20 @@ async function loadNewSites(market: string | null): Promise<string[] | null> {
     .map((w) => w.host);
 }
 
+const loadInvoices = async () => readInvoices(await serverClient(), await requestLogger());
+
 export async function loadHome(staff: StaffMember): Promise<Home> {
   const [open, { map, market, linked }] = await Promise.all([openAreas(staff), requestCars(staff)]);
-  const [leads, clients, catalogue, usage, newSites] = await Promise.all([
+  // Two lines have a read of their own: made only for a role whose list has the line.
+  const reads = (line: "brochures" | "invoices") =>
+    open.has(AREA_OF[line]) && LISTS[staff.role].includes(line);
+  const [leads, clients, catalogue, usage, brochures, invoices, newSites] = await Promise.all([
     open.has("leads") ? loadLeads(staff, parseLeadsQuery({})) : null,
     open.has("clients") ? requestClients() : null,
     open.has("catalogue") ? loadCatalogue(staff) : null,
     open.has("analytics") ? requestUsage() : null,
+    reads("brochures") ? loadBrochures(staff, { figures: false }) : null,
+    reads("invoices") ? loadInvoices() : null,
     open.has("distribution") ? loadNewSites(market) : null,
   ]);
   const pictures = catalogue?.kind === "ok" ? await catalogue.data.pictures : null;
@@ -68,6 +77,9 @@ export async function loadHome(staff: StaffMember): Promise<Home> {
   if (catalogue && !cars) failed.push("catalogue");
   if (open.has("analytics") && !usage) failed.push("analytics");
   if (catalogue?.kind === "ok" && catalogue.data.failed.includes("health")) failed.push("system");
+  const lines = typeof brochures === "object" ? (brochures?.lines ?? null) : null;
+  if (brochures && !lines) failed.push("brochures");
+  if (invoices && invoices.kind !== "ok") failed.push("finance");
   if (pictures && pictures.kind !== "ok") failed.push("protection");
   if (open.has("distribution") && !newSites) failed.push("distribution");
   const sides = map.state === "ok" ? map.sides : [];
@@ -87,6 +99,8 @@ export async function loadHome(staff: StaffMember): Promise<Home> {
             )
           : null,
       cars,
+      brochures: lines,
+      invoices: invoices?.kind === "ok" ? invoices.data.rows : null,
       newSites,
     },
     used: usage && usage.reduce((n, r) => n + (scope.has(r.brand_id, r.model_id) ? r.used : 0), 0),

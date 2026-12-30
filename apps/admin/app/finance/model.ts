@@ -67,6 +67,10 @@ const isUnpaid = (r: InvoiceRow) => UNPAID.has(r.status) && r.outstanding > 0;
 const daysLate = (r: InvoiceRow, today: string) =>
   isUnpaid(r) && r.due_date ? Math.max(0, daysBetween(r.due_date, today)) : 0;
 
+/** Somebody has to act on it: check and send it, or ask for the money. */
+export const needsWork = (r: InvoiceRow, today: string) =>
+  r.status === "draft" || daysLate(r, today) > 0;
+
 export function invoiceLine(r: InvoiceRow, today: string, where: Where): InvoiceLine {
   const { origin, editor } = where;
   const late = daysLate(r, today);
@@ -74,6 +78,7 @@ export function invoiceLine(r: InvoiceRow, today: string, where: Where): Invoice
   const state = late > 0 && r.status === "sent" ? "overdue" : r.status;
   const label = r.status === "draft" ? copy.current.check : unpaid ? copy.current.pay : null;
   const filters: InvoiceFilter[] = [
+    ...(needsWork(r, today) ? (["todo"] as const) : []),
     ...(late > 0 ? (["overdue"] as const) : []),
     ...(unpaid ? (["unpaid"] as const) : []),
     ...(r.status === "draft" || r.status === "paid" || r.status === "void" ? [r.status] : []),

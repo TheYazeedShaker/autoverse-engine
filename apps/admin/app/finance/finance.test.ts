@@ -82,7 +82,7 @@ describe("the invoices", () => {
     expect(line(6)).toMatchObject({
       state: "overdue",
       daysLate: 3,
-      filters: ["overdue", "unpaid"],
+      filters: ["todo", "overdue", "unpaid"],
     });
     expect(line(7)).toMatchObject({ state: "sent", daysLate: 0, filters: ["unpaid"] });
     expect(line(4)).toMatchObject({

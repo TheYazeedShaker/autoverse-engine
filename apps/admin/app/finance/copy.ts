@@ -124,6 +124,7 @@ export const financeCopy = {
     filter: "State",
     all: "All invoices",
     filters: {
+      todo: "Draft or late",
       overdue: "Late",
       unpaid: "Not paid yet",
       draft: "Draft",

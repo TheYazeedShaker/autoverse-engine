@@ -3,7 +3,7 @@
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 
-export const INVOICE_FILTERS = ["overdue", "unpaid", "draft", "paid", "void"] as const;
+export const INVOICE_FILTERS = ["todo", "overdue", "unpaid", "draft", "paid", "void"] as const;
 export type InvoiceFilter = (typeof INVOICE_FILTERS)[number];
 
 export const CONTRACT_FILTERS = [

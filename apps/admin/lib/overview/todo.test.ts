@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mayAccess, readRoleMatrix } from "../../e2e/fake-stack/role-matrix.mjs";
+import type { Line } from "../../app/brochures/line";
+import type { InvoiceRow } from "../../app/finance/read";
 import type { CatalogueCar } from "../../app/catalogue/groups";
 import type { ClientRow } from "../../app/clients/read";
 import type { LeadFigures, LeadRow } from "../../app/leads/rows";
@@ -20,6 +22,8 @@ const client = (name: string, more: Partial<ClientRow>) =>
     trial_ends_on: null,
     ...more,
   }) as ClientRow;
+const brochure = (name: string, work: boolean) =>
+  ({ name, brandName: "FXA", marketName: "QX", work }) as Line;
 const longest = {
   name: "Fixture Person",
   brand: { name: "FXA" },
@@ -38,6 +42,8 @@ const leads: LeadFigures = {
   all: 1,
   since: longest.at,
 };
+const invoice = (status: InvoiceRow["status"], due_date: string | null = null) =>
+  ({ status, due_date, outstanding: status === "paid" ? 0 : 4321 }) as InvoiceRow;
 const FACTS: Facts = {
   today: "2026-12-29",
   leads,
@@ -51,6 +57,13 @@ const FACTS: Facts = {
     car("a", { needs: ["price", "client"] }),
     car("b", { needs: ["price", "broken", "unprotected"] }),
     car("c", { needs: ["arabic"] }),
+  ],
+  brochures: [brochure("Alpha", true), brochure("Beta", false)],
+  invoices: [
+    invoice("draft"),
+    invoice("sent", "2026-12-01"),
+    invoice("sent", "2027-02-01"),
+    invoice("paid", "2026-12-01"),
   ],
   newSites: ["news.example.test"],
 };
@@ -103,6 +116,22 @@ describe("the lists", () => {
       title: "Website to check",
       href: "/distribution?show=new",
     });
+    expect(by.brochures).toBeUndefined();
+    expect(linesFor("marketing", FACTS).find((l) => l.key === "brochures")).toMatchObject({
+      count: 1,
+      title: "Brochure to finish",
+      detail: "FXA Alpha, QX",
+      href: "/brochures?state=work",
+    });
+    expect(by.invoices).toBeUndefined();
+    const theirs = linesFor("finance", FACTS);
+    expect(theirs[0]).toEqual({
+      key: "invoices",
+      count: 2,
+      title: "Invoices in draft or late",
+      detail: "1 in draft, 1 late, in every market",
+      href: "/finance?invoices=todo#invoices",
+    });
     expect(JSON.stringify(by)).not.toContain("Fixture Person");
   });
 
@@ -112,6 +141,8 @@ describe("the lists", () => {
       leads: null,
       clients: null,
       cars: null,
+      brochures: null,
+      invoices: null,
       newSites: null,
     };
     for (const role of PLATFORM_ROLES) expect(linesFor(role, nothing)).toEqual([]);

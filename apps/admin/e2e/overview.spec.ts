@@ -122,6 +122,58 @@ test("tech: unprotected pictures and websites to check, each opening only those"
   await expect(list(page).getByRole("status")).toContainText("Protection, Where it's shown.");
 });
 
+test("marketing: brochures to finish, counted as their page counts them, in the chosen market", async ({
+  page,
+}) => {
+  await control("cars", { mode: "normal" });
+  await signInFully(page, staffEmail("marketing"));
+  // Its page is switched off: no line, and nothing asked.
+  await expect(list(page)).toBeVisible();
+  await expect(inList(page, "to finish")).toHaveCount(0);
+  expect((await calls()).filter((r) => r.path.endsWith("/admin_brochures"))).toEqual([]);
+
+  await control("brochures", { enabled: true });
+  await page.reload();
+  await expect(inList(page, "Brochures to finish")).toContainText("2");
+  await page.getByRole("button", { name: /^Market: / }).click();
+  await page.getByRole("menuitemradio", { name: "QY" }).click();
+  await expect(inList(page, "Brochure to finish")).toContainText("Lumora Vela 3, QY");
+  await inList(page, "Brochure to finish").click();
+  await expect(page).toHaveURL(/\/brochures\?state=work$/);
+  await expect(page.getByRole("combobox", { name: "State" })).toHaveValue("work");
+  await expect(page.getByRole("row")).toHaveCount(2);
+
+  await control("brochures", { mode: "down" });
+  await page.goBack();
+  await page.reload();
+  await expect(list(page).getByRole("status")).toContainText("not on the list: Brochures.");
+});
+
+test("finance: invoices in draft or late, how many and never how much, as their page lists them", async ({
+  page,
+}) => {
+  await signInFully(page, staffEmail("finance"));
+  await expect(inList(page, "Trials with no end date")).toBeVisible();
+  // Its page is switched off: no line, and nothing asked.
+  await expect(inList(page, "Invoices in draft or late")).toHaveCount(0);
+  expect((await calls()).filter((r) => r.path.endsWith("/admin_invoices"))).toEqual([]);
+
+  await control("finance", { enabled: true });
+  await page.reload();
+  const line = inList(page, "Invoices in draft or late");
+  await expect(line).toContainText(/\d+ in draft, \d+ late, in every market/);
+  await expect(line).not.toContainText(/\$|EGP/);
+  const count = Number(/\d+/.exec((await line.textContent()) ?? "")?.[0]);
+  await line.click();
+  await expect(page).toHaveURL(/\/finance\?invoices=todo#invoices$/);
+  await expect(region(page, "Invoices").getByRole("row")).toHaveCount(count + 1);
+
+  await control("finance", { mode: "down" });
+  await page.goBack();
+  await page.reload();
+  await expect(list(page).getByRole("status")).toContainText("not on the list: Finance.");
+});
+
 test("finance: contracts only, no lead or car asked for, and why the market can't be followed", async ({
   page,
 }) => {
