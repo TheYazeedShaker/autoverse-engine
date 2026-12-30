@@ -10,17 +10,18 @@ The home page of the admin: what needs doing for the person's role, four figures
 
 Each role has its own lines (`apps/admin/lib/overview/todo.ts`), and each line opens the page that lists what it counts. A role only chooses lines: every read is made as the signed-in person, and only for an area they can open whose own page is switched on. An owner can look at another role's list (`/?as=sales`); that changes the list, never what anyone may read, and the address does nothing for anybody else.
 
-| Line                                       | From                                                       | Area         |
-| ------------------------------------------ | ---------------------------------------------------------- | ------------ |
-| Leads waiting for a first call             | the Leads page's own list (`docs/runbooks/admin-leads.md`) | leads        |
-| Configurators not working                  | `admin_ops_failing_streaks`, through the Catalogue         | system       |
-| Trials with no end date; ending in 60 days | `admin_clients`                                            | clients      |
-| Cars with no client                        | `admin_clients` against the Catalogue                      | clients      |
-| Cars without a price or an Arabic name     | `admin_catalogue_cars`                                     | catalogue    |
-| Cars with unprotected pictures             | today's configurator server, as the Catalogue reads it     | protection   |
-| Websites to check                          | the same server's lists and 30 days of opens               | distribution |
+| Line                                       | From                                                                                               | Area         |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------- | ------------ |
+| Leads waiting for a first call             | the Leads page's own list (`docs/runbooks/admin-leads.md`)                                         | leads        |
+| Configurators not working                  | `admin_ops_failing_streaks`, through the Catalogue                                                 | system       |
+| Trials with no end date; ending in 60 days | `admin_clients`                                                                                    | clients      |
+| Cars with no client                        | `admin_clients` against the Catalogue                                                              | clients      |
+| Cars without a price or an Arabic name     | `admin_catalogue_cars`                                                                             | catalogue    |
+| Brochures to finish                        | the Brochures page's own lines (`docs/runbooks/admin-brochures.md`), new versions of live ones too | brochures    |
+| Cars with unprotected pictures             | today's configurator server, as the Catalogue reads it                                             | protection   |
+| Websites to check                          | the same server's lists and 30 days of opens                                                       | distribution |
 
-**Not on it, because the admin has no read of them yet:** invoices in draft, brochures to finish or missing.
+**Invoices in draft or late** is for owner and finance, while the Finance page is on. It counts invoices and never shows an amount. Invoices have no market, so it is the same whichever market is chosen, and says so.
 
 ## The figures
 

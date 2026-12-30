@@ -37,6 +37,8 @@ export const overviewCopy = {
   todo: {
     waiting: ["Lead waiting for a first call", "Leads waiting for a first call"],
     broken: ["Configurator not working", "Configurators not working"],
+    brochures: ["Brochure to finish", "Brochures to finish"],
+    invoices: ["Invoice in draft or late", "Invoices in draft or late"],
     openTrial: ["Trial with no end date", "Trials with no end date"],
     ending: ["Contract or trial ending soon", "Contracts and trials ending soon"],
     client: ["Car with no client", "Cars with no client"],
@@ -48,6 +50,8 @@ export const overviewCopy = {
   detail: {
     since: (what: string, when: string) => `${what}, since ${when}`,
     longest: (what: string, when: string) => `The longest: ${what}, since ${when}`,
+    invoices: (drafts: number, late: number) =>
+      `${[drafts > 0 && `${drafts} in draft`, late > 0 && `${late} late`].filter(Boolean).join(", ")}, in every market`,
     openTrial: (name: string) => `${name}, until you end it`,
     first: (name: string, note: string) => `First: ${name}. ${note}`,
     websites: (names: string) => `On no list, and shows our cars: ${names}`,
