@@ -146,7 +146,7 @@ test("the Showroom: the cars in it and its visits, once the database says which"
   const showroom = products(page).getByRole("link", { name: /^Showroom/ });
   await expect(showroom).toContainText("1cars in it");
   await expect(showroom).toContainText("500visits");
-  await expect(products(page).getByRole("listitem").locator("b:first-child")).toHaveText([
+  await expect(products(page).locator("li > * > b")).toHaveText([
     "Configurators",
     "Brochures",
     "Showroom",
