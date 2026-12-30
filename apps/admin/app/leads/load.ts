@@ -6,7 +6,7 @@ import type { Logger } from "../../lib/log";
 import { chosenMarket } from "../../lib/shell/context";
 import { openAreas } from "../../lib/shell/open-areas";
 import { requestClients } from "../clients/request";
-import { NEW_READ_SIZE, readNewLeads, type LeadListRow } from "./inbox/inbox-read";
+import { NEW_READ_SIZE, readNewLeads, type LeadListRow, type LeadsPage } from "./inbox/inbox-read";
 import type { ExportRequest } from "./inbox/types";
 import { OLDER_READ_SIZE, readOlderLeads, type OlderLead } from "./older-read";
 import { daysToRead, PAGE_SIZE, type LeadsQuery } from "./query";
@@ -34,34 +34,37 @@ const OLDER_PAGES = 3;
 
 /** Why a source's leads aren't here; capped: only its newest are. */
 export type SourceState = "ok" | "capped" | "missing" | "failed" | "refused";
-type Source<T> = { state: SourceState; rows: T[] };
-type Page<T> = { rows: T[]; total: number } | { why: "missing" | "failed" | "refused" };
+type Source<T, M = unknown> = { state: SourceState; rows: T[]; first: M | null };
+type Page<T, M = unknown> =
+  { rows: T[]; total: number; said?: M } | { why: "missing" | "failed" | "refused" };
 
 /** The first page, then the rest at once. A later page that fails is a source that failed. */
-async function every<T>(
+async function every<T, M = unknown>(
   size: number,
   pages: number,
-  read: (offset: number) => Promise<Page<T>>,
-): Promise<Source<T>> {
+  read: (offset: number) => Promise<Page<T, M>>,
+): Promise<Source<T, M>> {
   const first = await read(0);
-  if ("why" in first) return { state: first.why, rows: [] };
+  if ("why" in first) return { state: first.why, rows: [], first: null };
+  const said = first.said ?? null;
   const more = Math.max(0, Math.min(pages, Math.ceil(first.total / size)) - 1);
   const rest = await Promise.all(Array.from({ length: more }, (_, i) => read((i + 1) * size)));
   const rows = [...first.rows];
   for (const page of rest) {
-    if ("why" in page) return { state: page.why, rows: [] };
+    if ("why" in page) return { state: page.why, rows: [], first: said };
     rows.push(...page.rows);
   }
-  return { state: first.total > size * pages ? "capped" : "ok", rows };
+  return { state: first.total > size * pages ? "capped" : "ok", rows, first: said };
 }
 
 type Days = { from: string; to: string };
 
 const allNew = (supabase: SupabaseClient, market: string | null, days: Days, log: Logger) =>
-  every<LeadListRow>(NEW_READ_SIZE, NEW_PAGES, async (offset) => {
+  every<LeadListRow, LeadsPage>(NEW_READ_SIZE, NEW_PAGES, async (offset) => {
     const asked = { market, type: null, status: null, ...days };
     const page = await readNewLeads(supabase, asked, { offset }, log);
-    if (page.kind === "ok") return { rows: page.data.leads, total: page.data.total };
+    if (page.kind === "ok")
+      return { rows: page.data.leads, total: page.data.total, said: page.data };
     return { why: page.kind === "not_found" ? "failed" : page.kind };
   });
 
@@ -91,6 +94,8 @@ export interface LeadsData {
 export async function loadLeads(
   staff: StaffMember,
   query: LeadsQuery,
+  /** `download: false`: for a page that offers no export, so what one would hold isn't asked for. */
+  { download = true }: { download?: boolean } = {},
 ): Promise<{ kind: "refused" | "failed" } | { kind: "ok"; data: LeadsData }> {
   const [supabase, log] = [await serverClient(), await requestLogger()];
   // The market is known at once; where the cars are isn't needed to ask for the leads.
@@ -99,12 +104,14 @@ export async function loadLeads(
   const days = daysToRead(query, now);
   const { type, status, from, to } = query;
   const request: ExportRequest = { market, type, status, from, to };
+  const sameAsList = !type && !status && from === days.from && to === days.to;
   const [{ map, linked }, fresh, older, file, clients] = await Promise.all([
     requestCars(staff),
     allNew(supabase, market, days, log),
     allOlder(supabase, days, log),
-    // The export has its own filters, so what it would hold is asked for with exactly those.
-    readNewLeads(supabase, request, { limit: 1 }, log),
+    // The export has its own filters, so what it would hold is asked for with exactly those; the list's own
+    // first read says it when they are the same.
+    download && !sameAsList ? readNewLeads(supabase, request, { limit: 1 }, log) : null,
     openAreas(staff).then((open) => (open.has("clients") ? requestClients() : null)),
   ]);
   if (fresh.state === "refused" || older.state === "refused") return { kind: "refused" };
@@ -120,7 +127,9 @@ export async function loadLeads(
   const found = about.filter((r) => matches(r, query));
   const theirs = (clients?.kind === "ok" ? clients.data : []).filter((c) => c.kind === "client");
   const start = (query.page - 1) * PAGE_SIZE;
-  const mayWork = file.kind === "ok" && file.data.can_work;
+  // Whether the person may work a lead is the same whatever the filters: the list's first read knows it.
+  const counts = file ? (file.kind === "ok" ? file.data : null) : sameAsList ? fresh.first : null;
+  const mayWork = (counts ?? fresh.first)?.can_work ?? false;
   return {
     kind: "ok",
     data: {
@@ -142,8 +151,8 @@ export async function loadLeads(
       total: found.length,
       mayWork,
       download:
-        mayWork && !query.brand && !query.car
-          ? { request, people: file.data.people, leads: file.data.total }
+        download && mayWork && counts && !query.brand && !query.car
+          ? { request, people: counts.people, leads: counts.total }
           : null,
       now: now.getTime(),
     },
