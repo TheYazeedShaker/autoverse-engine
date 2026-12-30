@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import { detailCopy as copy, failureCopy } from "./copy";
 import type { RevealResult } from "./types";
 
-// One phone or email (A9): masked, with "Reveal" for the people who may work the lead. The full value
+// One phone or email (A9): masked, with "Reveal" for the people who may show it. The full value
 // is only ever the answer to that one press, which the server records; it lives in this component's
 // memory, never in the page's data, the address or storage, and goes when it is hidden or the page is
 // left. Showing it again asks, and is recorded, again.
@@ -18,7 +18,7 @@ export function ContactValue({
 }: {
   label: string;
   masked: string;
-  /** Absent for anyone who may only read leads. */
+  /** Absent for anyone who may not show it. */
   onReveal?: () => Promise<RevealResult>;
 }) {
   const [shown, setShown] = useState<string | null>(null);

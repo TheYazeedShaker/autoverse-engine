@@ -29,16 +29,23 @@ stay saved, and the answer lists each item as `done`, `failed` or `skipped`.
 
 ## Actions
 
-| Action                  | RPC                           | Area                                    | Input                                                                    |
-| ----------------------- | ----------------------------- | --------------------------------------- | ------------------------------------------------------------------------ |
-| `soft_delete`           | `admin_soft_delete`           | brand: clients; model: catalogue        | `entity` (`brand` or `model`), `id` (UUID)                               |
-| `restore`               | `admin_restore`               | brand: clients; model: catalogue        | `entity`, `id`                                                           |
-| `set_brand_link_market` | `admin_set_brand_link_market` | clients                                 | `organisation_id` (UUID), `brand_id` (1–200), `market` or `null`         |
-| `recycle_bin` (read)    | `admin_recycle_bin`           | brand: clients; model: catalogue (read) | `entity`                                                                 |
-| `reveal_lead_contact`   | `admin_reveal_lead_contact`   | leads                                   | `id` (UUID), `field` (`phone` or `email`)                                |
-| `export_leads`          | `admin_export_leads`          | leads                                   | `market`, `type`, `status`, `from`, `to`: each required, `null` for none |
-| `set_lead_status`       | `admin_set_lead_status`       | leads                                   | `id`, `status`                                                           |
-| `add_lead_note`         | `admin_add_lead_note`         | leads                                   | `id`, `note` (1–2000)                                                    |
+| Action                        | RPC                                 | Area                                    | Input                                                                                |
+| ----------------------------- | ----------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------ |
+| `soft_delete`                 | `admin_soft_delete`                 | brand: clients; model: catalogue        | `entity` (`brand` or `model`), `id` (UUID)                                           |
+| `restore`                     | `admin_restore`                     | brand: clients; model: catalogue        | `entity`, `id`                                                                       |
+| `set_brand_link_market`       | `admin_set_brand_link_market`       | clients                                 | `organisation_id` (UUID), `brand_id` (1–200), `market` or `null`                     |
+| `recycle_bin` (read)          | `admin_recycle_bin`                 | brand: clients; model: catalogue (read) | `entity`                                                                             |
+| `reveal_lead_contact`         | `admin_reveal_lead_contact`         | leads                                   | `id` (UUID), `field` (`phone` or `email`)                                            |
+| `export_leads`                | `admin_export_leads`                | leads                                   | `market`, `type`, `status`, `from`, `to`: each required, `null` for none             |
+| `set_lead_status`             | `admin_set_lead_status`             | leads                                   | `id`, `status`                                                                       |
+| `add_lead_note`               | `admin_add_lead_note`               | leads                                   | `id`, `note` (1–2000)                                                                |
+| `add_car_market`              | `admin_add_car_market`              | catalogue                               | `model_id`, `market` (`EG`), `configurator_id` or `null`                             |
+| `set_car_market_configurator` | `admin_set_car_market_configurator` | catalogue                               | `model_id`, `market`, `expected_configurator_id`, `configurator_id`: `null` for none |
+| `remove_car_market`           | `admin_remove_car_market`           | catalogue                               | `model_id`, `market`, `expected_configurator_id` or `null`                           |
+| `add_brand_market`            | `admin_add_brand_market`            | catalogue                               | `brand_id`, `market`, `currency` (`EGP`), `locale` (`ar-EG`)                         |
+| `remove_brand_market`         | `admin_remove_brand_market`         | catalogue                               | `brand_id`, `market`, `expected_updated_at` as the read gave it                      |
+
+`expected_…` is what the person was looking at. When it isn't so any more the answer is 409, "somebody else changed this first", and nothing is changed.
 
 The answers to `reveal_lead_contact` and `export_leads` hold full contact details. They go to the
 caller only: nothing of an answer is ever logged. The database caps both for each person (30 reveals an

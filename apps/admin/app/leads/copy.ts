@@ -12,7 +12,7 @@ export const leadsCopy = {
     worker:
       "Phone and email stay hidden until you open a new lead and press Reveal. Each time is recorded.",
     reader:
-      "Phone and email stay hidden. Only an owner or operations can reveal them, and each time is recorded.",
+      "Phone and email stay hidden here. If your role can reveal them, the button is on a new lead's own page. Each time is recorded.",
   },
   olderNote:
     "Older leads came from the older configurator form, which kept no record of consent. They are read-only and can't be exported.",

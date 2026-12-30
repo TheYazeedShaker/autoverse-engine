@@ -62,7 +62,8 @@ test("what visitors chose: colours and trims for all, interiors for one car", as
   await page.getByRole("link", { name: "Figures for Alpha 01" }).click();
   await expect(chose(page)).toContainText("Tan Leather60 · 60%");
   await expect(chose(page)).toContainText("Not named10 · 10%");
-  await page.goto("/analytics?from=2026-01-01&to=2026-06-01&car=fxa/alpha-01");
+  const car = new URL(page.url()).searchParams.get("car") ?? "";
+  await page.goto(`/analytics?from=2026-01-01&to=2026-06-01&car=${encodeURIComponent(car)}`);
   await expect(page.getByText(/93 days at most/).first()).toBeVisible();
 });
 
