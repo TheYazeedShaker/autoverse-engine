@@ -229,6 +229,15 @@ const costNote = z
   .trim()
   .max(2000, "note must be at most 2000 characters")
   .nullable();
+/** As the database: 1 to 120 characters on one line. It also refuses marks nobody can see. */
+export const STAFF_NAME_MAX = 120;
+const NAME_SAYS = `name must be 1 to ${STAFF_NAME_MAX} characters, on one line`;
+const personName = z
+  .string({ error: NAME_SAYS })
+  .trim()
+  .min(1, NAME_SAYS)
+  .max(STAFF_NAME_MAX, NAME_SAYS)
+  .regex(/^\P{Cc}+$/u, NAME_SAYS);
 const CAR_SETTINGS_BYTES = 24_000;
 const configuratorKey = (name: string) =>
   z.string({ error: `${name} is required` }).regex(/^[A-Za-z0-9_-]{1,64}$/, `${name} is not an id`);
@@ -1022,6 +1031,36 @@ export const ACTIONS = {
       p_trace_id: traceId,
     }),
     logIds: (input) => ({ organisation_id: input.organisation_id }),
+  }),
+  // A staff member's name. Never logged, and the database says whose it may be.
+  set_own_name: defineAction({
+    rpc: "admin_set_own_name",
+    access: "w",
+    input: z.strictObject({ name: personName, expected_name: z.string().nullable() }),
+    area: () => "overview",
+    args: (input, traceId) => ({
+      p_name: input.name,
+      p_expected_name: input.expected_name,
+      p_trace_id: traceId,
+    }),
+    logIds: () => ({}),
+  }),
+  set_staff_name: defineAction({
+    rpc: "admin_set_staff_name",
+    access: "w",
+    input: z.strictObject({
+      user_id: linkId,
+      name: personName,
+      expected_name: z.string().nullable(),
+    }),
+    area: () => "staff",
+    args: (input, traceId) => ({
+      p_user_id: input.user_id,
+      p_name: input.name,
+      p_expected_name: input.expected_name,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ user_id: input.user_id }),
   }),
   // A person's own read marks in the bell. The database marks only what that person is given.
   mark_notifications_read: defineAction({

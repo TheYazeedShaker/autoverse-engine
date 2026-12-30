@@ -8,6 +8,7 @@ import {
   LEAD_NOTE_MAX_LENGTH as DB_NOTE_MAX,
   LINK_CHECKS_MAX as DB_LINK_CHECKS,
   LINK_LENGTHS as DB_LINK_LENGTHS,
+  STAFF_NAME_MAX as DB_NAME_MAX,
 } from "../../packages/engine-core/src/database.types.ts";
 import {
   ACTIONS,
@@ -23,6 +24,7 @@ import {
   NOTIFICATIONS_MARK_MAX,
   prepare,
   SOFT_DELETE_AREA,
+  STAFF_NAME_MAX,
   type ActionName,
 } from "./registry.ts";
 
@@ -600,6 +602,24 @@ describe("a car's settings", () => {
   });
 });
 
+describe("a staff member's name", () => {
+  it("is one line of 1 to 120 characters, and is never logged", () => {
+    const own = (name: unknown) => ({ name, expected_name: null });
+    expect(ok("set_own_name", own("  Zoë O'Neil ")).args(TRACE)).toMatchObject({
+      p_name: "Zoë O'Neil",
+      p_expected_name: null,
+    });
+    expect(ok("set_own_name", own("سارة")).logIds).toEqual({});
+    expect(ok("set_staff_name", { user_id: ID, name: "A", expected_name: "B" }).logIds).toEqual({
+      user_id: ID,
+    });
+    for (const bad of ["", "  ", "x".repeat(STAFF_NAME_MAX + 1), "two\nlines", null, 5])
+      expect(issues("set_own_name", own(bad))[0]?.path).toBe("input.name");
+    expect(issues("set_own_name", { name: "A" })[0]?.path).toBe("input.expected_name");
+    expect(STAFF_NAME_MAX).toBe(DB_NAME_MAX);
+  });
+});
+
 // The contract with the database: each RPC exists in the migrations with exactly the parameters the
 // registry sends (DatabaseFunctions is hand-written, so this ties it to the SQL), is granted to
 // authenticated, and checks the area the registry logs.
@@ -683,6 +703,8 @@ describe("contract with the migrations", () => {
     },
     remove_cost: { id: 7, expected_updated_at: SEEN },
     set_fx_rate: { month: "2026-12-01", usd_to_egp: 50.5, note: null, expected_usd_to_egp: null },
+    set_own_name: { name: "A Person", expected_name: null },
+    set_staff_name: { user_id: ID, name: "A Person", expected_name: null },
     mark_notifications_read: { keys: ["lead_new:older-7"] },
     save_car_settings: {
       brand_key: "fx",
@@ -769,6 +791,8 @@ describe("contract with the migrations", () => {
       ["remove_cost", "finance", "w"],
       ["set_fx_rate", "finance", "w"],
       ["mark_notifications_read", "overview", "r"],
+      ["set_own_name", "overview", "r"],
+      ["set_staff_name", "staff", "w"],
       ["save_car_settings", "catalogue", "w"],
       ["mark_car_settings_live", "catalogue", "w"],
     ] as const) {
@@ -853,6 +877,8 @@ describe("contract with the migrations", () => {
       "admin_set_lead_status",
       "admin_set_legacy_lead_status",
       "admin_set_ngen_countries",
+      "admin_set_own_name",
+      "admin_set_staff_name",
       "admin_sign_out_ngen_person",
       "admin_soft_delete",
       "admin_solve_problem",

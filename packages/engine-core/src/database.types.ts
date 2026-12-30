@@ -595,6 +595,21 @@ export interface DatabaseFunctions {
     Args: { p_org_id: string; p_user_id: string; p_expected_role: ClientRole; p_trace_id?: string };
     Returns: { user_id: string; removed: true };
   };
+  // A staff member's name (20261231410000_staff_names.sql): one's own, for every role; another's, area staff.
+  // `p_expected_name`: what the person was looking at, null for none; PT409 if it changed.
+  admin_set_own_name: {
+    Args: { p_name: string; p_expected_name: string | null; p_trace_id?: string };
+    Returns: { name: string };
+  };
+  admin_set_staff_name: {
+    Args: {
+      p_user_id: string;
+      p_name: string;
+      p_expected_name: string | null;
+      p_trace_id?: string;
+    };
+    Returns: { user_id: string; name: string };
+  };
   // The bell's notifications (20261231320000_role_notifications.sql): a mark is the signed-in person's alone.
   admin_mark_notifications_read: {
     Args: { p_keys: string[]; p_trace_id?: string };
@@ -863,6 +878,14 @@ export interface CarSettingsSections {
   interactionBase: { [key: string]: Json } | null;
   interactions: Json[] | null;
 }
+/** A staff member's name: one's own, and another's. */
+export const STAFF_NAME_WRITE_RPCS = [
+  "admin_set_own_name",
+  "admin_set_staff_name",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+/** The longest name. */
+export const STAFF_NAME_MAX = 120;
+
 /** The versions of a car's settings (area catalogue). */
 export const CAR_SETTINGS_WRITE_RPCS = [
   "admin_save_car_settings",
