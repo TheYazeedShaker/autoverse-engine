@@ -31,6 +31,8 @@ export type {
   LeadRow,
   LeadStatus,
   LegacyLeadStatus,
+  AlertKind,
+  AlertRecipientState,
   LeadType,
   ModelRow,
   PublishState,
@@ -46,6 +48,7 @@ export {
   CATALOGUE_WRITE_RPCS,
   DAILY_WORK_WRITE_RPCS,
   UNUSUAL_ACTIVITY_WRITE_RPCS,
+  ALERT_EMAIL_WRITE_RPCS,
   LEAD_EXPORT_MAX,
   LEAD_NOTE_MAX_LENGTH,
   LEAD_WRITE_RPCS,
@@ -65,6 +68,8 @@ export {
   type PutAwayProblemRow,
   type UnusualActivityReadFunctions,
 } from "./database.unusual-activity.types";
+
+export { ALERT_KINDS } from "./database.alert-emails.types";
 
 export {
   BRAND_MARKET_KEEPERS,

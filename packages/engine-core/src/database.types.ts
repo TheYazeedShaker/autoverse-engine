@@ -16,6 +16,22 @@ export type LeadType = "test_drive" | "quote" | "contact" | "whatsapp" | "reserv
 /** D12's lead statuses, in the enum's order (migration 20261216180000 added scheduled and closed). */
 export type LeadStatus =
   "new" | "contacted" | "scheduled" | "qualified" | "won" | "lost" | "closed";
+/** What somebody can be emailed about: the configurator server's own kinds. */
+export type AlertKind =
+  | "pictures_down"
+  | "pictures_up"
+  | "protected_frames_down"
+  | "unusual"
+  | "budget_80"
+  | "budget_100"
+  | "contract_soon"
+  | "contract_ended"
+  | "trial_soon"
+  | "trial_ended"
+  | "invoice_overdue"
+  | "invoice_past_due";
+/** One address, as admin_ops_alert_settings gives it. Its kinds as stored: null for every kind. */
+export type AlertRecipientState = { on: boolean; kinds: string[] | null };
 /** An older request's statuses (ops.leads), in D12's words. */
 export type LegacyLeadStatus = "new" | "contacted" | "scheduled" | "closed";
 export type ActivityKind = "status_change" | "contact_attempt" | "note" | "score_update";
@@ -381,6 +397,39 @@ export interface DatabaseFunctions {
     Args: { p_ids: number[]; p_trace_id?: string };
     Returns: { brought_back: number };
   };
+  // Alert emails (20261231260000_alert_emails.sql). An address only for who may see it. Each takes what the screen
+  // showed; PT409 if somebody else changed it.
+  admin_save_alert_recipient: {
+    Args: {
+      p_address: string;
+      p_on: boolean;
+      /** Null for every kind. */
+      p_kinds: AlertKind[] | null;
+      /** Null for an address that isn't on the list. */
+      p_expected: AlertRecipientState | null;
+      p_trace_id?: string;
+    };
+    Returns: AlertRecipientState & { changed: boolean };
+  };
+  admin_remove_alert_recipient: {
+    Args: { p_address: string; p_expected: AlertRecipientState; p_trace_id?: string };
+    Returns: { removed: true };
+  };
+  admin_set_alert_kind: {
+    Args: { p_kind: AlertKind; p_on: boolean; p_expected_on: boolean; p_trace_id?: string };
+    Returns: { kind: AlertKind; on: boolean; changed: boolean };
+  };
+  admin_pause_alert_emails: {
+    Args: {
+      p_paused: boolean;
+      /** The pause's last day (UTC), or null until somebody ends it. */
+      p_until: string | null;
+      p_expected_paused: boolean;
+      p_expected_until: string | null;
+      p_trace_id?: string;
+    };
+    Returns: { paused: boolean; until: string | null; changed: boolean };
+  };
   // The catalogue writes (A10, migration 20261216220000_catalogue_expand.sql), area catalogue.
   // Not registered in services/admin-mutate yet: each joins it with its page (A12, A13).
   admin_set_model_sale_status: {
@@ -484,6 +533,14 @@ export const DAILY_WORK_WRITE_RPCS = [
   "admin_set_legacy_lead_status",
   "admin_add_legacy_lead_note",
   "admin_mark_alerts_read",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+
+/** Alert emails: who, which kinds, and the pause (area system; an address needs the staff area too). */
+export const ALERT_EMAIL_WRITE_RPCS = [
+  "admin_save_alert_recipient",
+  "admin_remove_alert_recipient",
+  "admin_set_alert_kind",
+  "admin_pause_alert_emails",
 ] as const satisfies readonly (keyof DatabaseFunctions)[];
 
 /** Unusual activity: solved, put away, brought back (area overview, which only the owner may change). */

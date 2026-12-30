@@ -8,6 +8,7 @@ import {
   ACTION_NAMES,
   LEAD_NOTE_MAX_LENGTH,
   PROBLEMS_CHANGE_MAX,
+  ALERT_KINDS,
   prepare,
   SOFT_DELETE_AREA,
   type ActionName,
@@ -76,6 +77,43 @@ describe("unusual activity", () => {
       ])
         expect(issues(action, { ids })).toHaveLength(1);
     }
+  });
+});
+
+describe("alert emails", () => {
+  const seen = { on: true, kinds: ["unusual"] };
+  it("an address is checked, sent in small letters and never logged", () => {
+    const input = { address: " Some@One.test ", on: false, kinds: ["unusual"], expected: seen };
+    const call = ok("save_alert_recipient", input);
+    expect(call.args(TRACE)).toEqual({
+      p_address: "some@one.test",
+      p_on: false,
+      p_kinds: ["unusual"],
+      p_expected: seen,
+      p_trace_id: TRACE,
+    });
+    expect(call.logIds).toEqual({});
+    expect(issues("save_alert_recipient", { ...input, address: "no address" })[0]?.path).toBe(
+      "input.address",
+    );
+    expect(issues("save_alert_recipient", { ...input, kinds: [] })).toHaveLength(1);
+    expect(issues("save_alert_recipient", { ...input, kinds: ["test"] })).toHaveLength(1);
+    // Every key is needed: a missing one never means "all kinds" or "new" by accident.
+    for (const key of ["on", "kinds", "expected"])
+      expect(issues("save_alert_recipient", { ...input, [key]: undefined })).toHaveLength(1);
+    expect(ok("remove_alert_recipient", { address: "a@b.test", expected: seen }).logIds).toEqual(
+      {},
+    );
+    expect(issues("remove_alert_recipient", { address: "a@b.test", expected: null })).toHaveLength(
+      1,
+    );
+  });
+
+  it("a kind and the pause say what the screen showed", () => {
+    expect(issues("set_alert_kind", { kind: "unusual", on: false })).toHaveLength(1);
+    expect(issues("set_alert_kind", { kind: "x", on: false, expected_on: true })).toHaveLength(1);
+    const pause = { paused: true, until: "soon", expected_paused: false, expected_until: null };
+    expect(issues("pause_alert_emails", pause)[0]?.path).toBe("input.until");
   });
 });
 
@@ -309,6 +347,15 @@ describe("contract with the migrations", () => {
     solve_problem: { id: 7 },
     put_away_problems: { ids: [7] },
     bring_back_problems: { ids: [7] },
+    save_alert_recipient: { address: "x@y.test", on: true, kinds: null, expected: null },
+    remove_alert_recipient: { address: "x@y.test", expected: { on: true, kinds: null } },
+    set_alert_kind: { kind: "unusual", on: false, expected_on: true },
+    pause_alert_emails: {
+      paused: true,
+      until: "2026-12-31",
+      expected_paused: false,
+      expected_until: null,
+    },
     add_car_market: { model_id: ID, market: "QX", configurator_id: null },
     set_car_market_configurator: {
       model_id: ID,
@@ -353,6 +400,10 @@ describe("contract with the migrations", () => {
       ["solve_problem", "overview", "w"],
       ["put_away_problems", "overview", "w"],
       ["bring_back_problems", "overview", "w"],
+      ["save_alert_recipient", "system", "w"],
+      ["remove_alert_recipient", "system", "w"],
+      ["set_alert_kind", "system", "w"],
+      ["pause_alert_emails", "system", "w"],
     ] as const) {
       const body = sql.split(`function public.${ACTIONS[action].rpc}(`)[1]?.split("$fn$;")[0];
       expect(body, action).toContain(`app_auth.require_staff('${area}', '${needs}')`);
@@ -370,6 +421,14 @@ describe("contract with the migrations", () => {
     );
   });
 
+  it("knows the database's alert kinds", () => {
+    const at = sql.lastIndexOf("function app_auth.alert_kinds()");
+    const kinds = [...sql.slice(at, sql.indexOf("$fn$;", at)).matchAll(/'(\w+)'/g)].map(
+      (m) => m[1],
+    );
+    expect(kinds).toEqual([...ALERT_KINDS]);
+  });
+
   it("has one entry per RPC, and nothing else", () => {
     expect(
       Object.values(ACTIONS)
@@ -383,13 +442,17 @@ describe("contract with the migrations", () => {
       "admin_bring_back_problems",
       "admin_export_leads",
       "admin_mark_alerts_read",
+      "admin_pause_alert_emails",
       "admin_put_away_problems",
       "admin_recycle_bin",
+      "admin_remove_alert_recipient",
       "admin_remove_brand_market",
       "admin_remove_car_market",
       "admin_restore",
       "admin_reveal_lead_contact",
       "admin_reveal_legacy_lead_contact",
+      "admin_save_alert_recipient",
+      "admin_set_alert_kind",
       "admin_set_brand_link_market",
       "admin_set_car_market_configurator",
       "admin_set_lead_status",

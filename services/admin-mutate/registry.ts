@@ -11,6 +11,7 @@
 // what the RPC checks (the contract test reads app_auth.soft_delete_area and require_staff calls).
 import { z } from "zod";
 import type {
+  AlertKind,
   DatabaseFunctions,
   LeadContactField,
   LeadStatus,
@@ -106,6 +107,36 @@ const legacyStatus = (name: string) =>
   z.enum(LEGACY_LEAD_STATUSES, {
     error: `${name} must be new, contacted, scheduled or closed`,
   });
+
+/** app_auth.alert_kinds() (registry.test.ts compares them). */
+export const ALERT_KINDS = [
+  "pictures_down",
+  "pictures_up",
+  "protected_frames_down",
+  "unusual",
+  "budget_80",
+  "budget_100",
+  "contract_soon",
+  "contract_ended",
+  "trial_soon",
+  "trial_ended",
+  "invoice_overdue",
+  "invoice_past_due",
+] as const satisfies readonly AlertKind[];
+const alertKind = (name: string) => z.enum(ALERT_KINDS, { error: `${name} must be an alert kind` });
+const yesNo = (name: string) => z.boolean({ error: `${name} must be true or false` });
+const alertAddress = z
+  .string({ error: "address is required" })
+  .trim()
+  .toLowerCase()
+  .min(6, "address must be an email address")
+  .max(320, "address must be an email address")
+  .regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, "address must be an email address");
+/** An address as the screen showed it. Its kinds as stored, which may hold one this doesn't know. */
+const recipientSeen = z.strictObject(
+  { on: yesNo("expected.on"), kinds: z.array(z.string().max(60)).max(50).nullable() },
+  { error: "expected must be what the screen showed" },
+);
 
 const LEAD_TYPES = [
   "test_drive",
@@ -406,6 +437,80 @@ export const ACTIONS = {
     area: () => "overview",
     args: (input, traceId) => ({ p_ids: input.ids, p_trace_id: traceId }),
     logIds: (input) => ({ problems: String(input.ids.length) }),
+  }),
+  // Alert emails. An address is never logged. Each says what the screen showed.
+  save_alert_recipient: defineAction({
+    rpc: "admin_save_alert_recipient",
+    access: "w",
+    input: z.strictObject({
+      address: alertAddress,
+      on: yesNo("on"),
+      kinds: z
+        .array(alertKind("kinds"), {
+          error: "kinds must be a list of alert kinds, or null for all",
+        })
+        .min(1, "kinds must hold at least one, or be null for all")
+        .max(ALERT_KINDS.length, "kinds must hold each kind once")
+        .nullable(),
+      expected: recipientSeen.nullable(),
+    }),
+    area: () => "system",
+    args: (input, traceId) => ({
+      p_address: input.address,
+      p_on: input.on,
+      p_kinds: input.kinds,
+      p_expected: input.expected,
+      p_trace_id: traceId,
+    }),
+    logIds: () => ({}),
+  }),
+  remove_alert_recipient: defineAction({
+    rpc: "admin_remove_alert_recipient",
+    access: "w",
+    input: z.strictObject({ address: alertAddress, expected: recipientSeen }),
+    area: () => "system",
+    args: (input, traceId) => ({
+      p_address: input.address,
+      p_expected: input.expected,
+      p_trace_id: traceId,
+    }),
+    logIds: () => ({}),
+  }),
+  set_alert_kind: defineAction({
+    rpc: "admin_set_alert_kind",
+    access: "w",
+    input: z.strictObject({
+      kind: alertKind("kind"),
+      on: yesNo("on"),
+      expected_on: yesNo("expected_on"),
+    }),
+    area: () => "system",
+    args: (input, traceId) => ({
+      p_kind: input.kind,
+      p_on: input.on,
+      p_expected_on: input.expected_on,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ kind: input.kind, on: String(input.on) }),
+  }),
+  pause_alert_emails: defineAction({
+    rpc: "admin_pause_alert_emails",
+    access: "w",
+    input: z.strictObject({
+      paused: yesNo("paused"),
+      until: day("until").nullable(),
+      expected_paused: yesNo("expected_paused"),
+      expected_until: day("expected_until").nullable(),
+    }),
+    area: () => "system",
+    args: (input, traceId) => ({
+      p_paused: input.paused,
+      p_until: input.until,
+      p_expected_paused: input.expected_paused,
+      p_expected_until: input.expected_until,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ paused: String(input.paused) }),
   }),
 };
 
