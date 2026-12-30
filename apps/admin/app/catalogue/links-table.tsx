@@ -1,7 +1,7 @@
 "use client";
 
 import { CopyButton, DenseTable, type DenseColumn } from "@autoverse/ui";
-import Link from "next/link";
+import Link from "../../components/link";
 import { useState } from "react";
 import { NativeSelect } from "../leads/inbox/native-select";
 import { carsCopy } from "./copy";

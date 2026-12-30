@@ -1,7 +1,7 @@
 "use client";
 
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import Link from "next/link";
+import Link from "../link";
 import { useRef } from "react";
 import { shellCopy } from "../../lib/copy";
 

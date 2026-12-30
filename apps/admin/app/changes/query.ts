@@ -19,6 +19,7 @@ const DAY_MS = 86_400_000;
 export const RECORDED_AREAS = [
   "brochures",
   "catalogue",
+  "distribution",
   "clients",
   "staff",
   "access",

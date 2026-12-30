@@ -65,7 +65,7 @@ export async function loadBrochures(
     readOpenList(log),
     requestCars(staff),
     analytics,
-    mayRead(supabase, staff, "brochures", log, "brochures", "w"),
+    mayRead(supabase, staff, "brochures", log, "w"),
   ]);
   if (rows === "missing") return "missing";
   if (rows === null) return "failed";

@@ -20,6 +20,7 @@ import { requestCars, type CarMap } from "../cars/car-map";
 import { EVERYTHING, scopeOf, sharedUse, type LeftOut } from "../cars/directory";
 import { readLive } from "../live/read";
 import { readSides } from "../live/sides";
+import { chosenMarket } from "../shell/context";
 import { openAreas } from "../shell/open-areas";
 import { dateIn } from "./figures";
 import { AREA_OF, LISTS, mostUsed, type Facts, type MostUsedCar } from "./todo";
@@ -60,26 +61,37 @@ async function loadNewSites(market: string | null): Promise<string[] | null> {
 const loadInvoices = async () => readInvoices(await serverClient(), await requestLogger());
 
 export async function loadHome(staff: StaffMember): Promise<Home> {
-  const [open, { map, market, linked }, ngenOpen] = await Promise.all([
+  const [open, market, ngenOpen] = await Promise.all([
     openAreas(staff),
-    requestCars(staff),
+    chosenMarket(staff.userId),
     ngenIsOpen(staff),
   ]);
   // These lines have a read of their own: made only for a role whose list has the line.
   const reads = (line: "brochures" | "invoices" | "over") =>
     open.has(AREA_OF[line]) && LISTS[staff.role].includes(line);
-  const [leads, clients, catalogue, usage, brochures, invoices, newSites, ngen, limits] =
-    await Promise.all([
-      open.has("leads") ? loadLeads(staff, parseLeadsQuery({})) : null,
-      open.has("clients") ? requestClients() : null,
-      open.has("catalogue") ? loadCatalogue(staff) : null,
-      open.has("analytics") ? requestUsage() : null,
-      reads("brochures") ? loadBrochures(staff, { figures: false }) : null,
-      reads("invoices") ? loadInvoices() : null,
-      open.has("distribution") ? loadNewSites(market) : null,
-      ngenOpen ? ngenView(staff, 7, null) : null,
-      reads("over") ? requestLimits() : null,
-    ]);
+  const [
+    { map, linked },
+    leads,
+    clients,
+    catalogue,
+    usage,
+    brochures,
+    invoices,
+    newSites,
+    ngen,
+    limits,
+  ] = await Promise.all([
+    requestCars(staff),
+    open.has("leads") ? loadLeads(staff, parseLeadsQuery({})) : null,
+    open.has("clients") ? requestClients() : null,
+    open.has("catalogue") ? loadCatalogue(staff) : null,
+    open.has("analytics") ? requestUsage() : null,
+    reads("brochures") ? loadBrochures(staff, { figures: false }) : null,
+    reads("invoices") ? loadInvoices() : null,
+    open.has("distribution") ? loadNewSites(market) : null,
+    ngenOpen ? ngenView(staff, 7, null) : null,
+    reads("over") ? requestLimits() : null,
+  ]);
   const pictures = catalogue?.kind === "ok" ? await catalogue.data.pictures : null;
   const cars = catalogue?.kind === "ok" ? withPictures(catalogue.data.cars, pictures) : null;
   const failed: StaffArea[] = [];

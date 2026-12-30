@@ -13,6 +13,8 @@ const THINGS: Record<string, string> = {
   "public.profiles": "person's profile",
   "accounts.staff": "staff record",
   "public.staff_links": "link we hand out",
+  "public.showrooms": "showroom",
+  "public.showroom_versions": "published copy of a showroom",
   "app_auth.role_area_access": "role's access",
   "public.catalogue_imports": "copy of today's cars",
   "public.configurator_cars": "car's link to the configurator",

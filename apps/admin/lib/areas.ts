@@ -60,11 +60,20 @@ export const AREAS: readonly AreaEntry[] = STAFF_AREAS.map((area) => ({
   ...STEPS[area],
 }));
 
-/** What the shell needs of the page it shows: an area's, or a page of the menu. */
-export function shellEntry(at: StaffArea | MenuPage): Pick<AreaEntry, "label" | "companyWide"> {
-  const page = MENU_PAGES.find((p) => p.id === at);
-  return page ? { label: page.label, companyWide: true } : areaEntry(at as StaffArea);
+/** A page as the shell shows it: an area's, or one of the menu's own. */
+export interface ShellEntry {
+  id: StaffArea | MenuPage;
+  label: string;
+  path: string;
+  companyWide: boolean;
 }
+const SHELL_ENTRIES: readonly ShellEntry[] = [
+  ...AREAS.map(({ area, label, path, companyWide }) => ({ id: area, label, path, companyWide })),
+  ...MENU_PAGES.map(({ id, label, path }) => ({ id, label, path, companyWide: true })),
+];
+export const entryAt = (path: string) => SHELL_ENTRIES.find((e) => e.path === path);
+export const labelOf = (id: ShellEntry["id"]) =>
+  SHELL_ENTRIES.find((e) => e.id === id)?.label ?? id;
 
 export function areaEntry(area: StaffArea): AreaEntry {
   const entry = AREAS.find((a) => a.area === area);

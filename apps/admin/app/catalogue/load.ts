@@ -113,7 +113,7 @@ async function readPictures(
   try {
     const [live, editor] = await Promise.all([
       readLive("protection", log),
-      mayRead(supabase, staff, "protection", log, "catalogue", "w"),
+      mayRead(supabase, staff, "protection", log, "w"),
     ]);
     if (live.kind !== "ok") return live;
     if (!live.data.known) return { kind: "not_known" };
@@ -165,8 +165,8 @@ async function load(
     readSides(supabase, id, log),
     chosenMarket(staff.userId),
     extras,
-    mayRead(supabase, staff, "catalogue", log, "catalogue", "w"),
-    mayRead(supabase, staff, "clients", log, "catalogue", "w"),
+    mayRead(supabase, staff, "catalogue", log, "w"),
+    mayRead(supabase, staff, "clients", log, "w"),
     isFlagEnabled(FLAGS.adminCarPictures, ADMIN_DISTINCT_ID).then((on) =>
       on ? listPictures(supabase, log) : null,
     ),

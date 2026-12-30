@@ -1,3 +1,4 @@
+import { AreaSkeleton } from "../../components/shell/area-skeleton";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Suspense, type ReactNode } from "react";
 import { z } from "zod";
@@ -113,7 +114,7 @@ export function Choices({
         <Suspense
           fallback={
             <Column title={c.interiors}>
-              <Quiet>{c.loading}</Quiet>
+              <AreaSkeleton area="analytics" label={c.loading} parts={["line", "line"]} />
             </Column>
           }
         >

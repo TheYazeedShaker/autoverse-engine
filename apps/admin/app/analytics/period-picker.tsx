@@ -1,6 +1,7 @@
 import { Button, TextField } from "@autoverse/ui";
 import Form from "next/form";
-import Link from "next/link";
+import Link from "../../components/link";
+import { FormGoing } from "../../components/form-going";
 import { RefreshButton } from "../../components/overview/refresh-button";
 import { analyticsCopy as copy } from "./copy";
 import { Opener } from "./parts";
@@ -66,6 +67,7 @@ export function PeriodPicker({
           aria-label={copy.custom}
           className="admin-card border-admin-line mt-2 flex flex-wrap items-end gap-3 rounded-lg border px-4 py-4"
         >
+          <FormGoing />
           <TextField
             className="max-sm:w-full"
             label={copy.from}

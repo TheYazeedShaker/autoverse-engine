@@ -30,11 +30,11 @@ function answer(result: unknown): unknown {
 }
 
 function fakeClient(opts: {
-  rpc?: (area: string) => unknown;
+  rpc?: (name: string) => unknown;
   table?: () => unknown;
 }): SupabaseClient {
   return {
-    rpc: (_name: string, args: { p_area: string }) => answer(opts.rpc?.(args.p_area)),
+    rpc: (name: string) => answer(opts.rpc?.(name)),
     from: () => answer(opts.table?.()),
   } as unknown as SupabaseClient;
 }
@@ -139,9 +139,24 @@ describe("the markets", () => {
 describe("the sidebar's areas", () => {
   const ops: StaffMember = { userId: ME, role: "ops", name: "Fixture ops" };
 
-  it("are the areas whose answer is the person's own role, in the table's order", async () => {
+  const cell = (role: string, area: string, access: string) => ({ role, area, access });
+
+  it("are what the table gives the person's own role, in its order, from one question", async () => {
+    const asked: string[] = [];
     const client = fakeClient({
-      rpc: (area) => ({ data: area === "system" || area === "leads" ? "ops" : null, error: null }),
+      rpc: (name) => {
+        asked.push(name);
+        return {
+          data: [
+            cell("ops", "system", "r"),
+            cell("ops", "leads", "rw"),
+            cell("ops", "finance", "none"),
+            cell("ops", "staff", "yes"),
+            cell("superadmin", "prices", "rw"),
+          ],
+          error: null,
+        };
+      },
     });
     const { log, lines } = capture();
     const nav = await readableAreas(client, ops, log);
@@ -149,39 +164,26 @@ describe("the sidebar's areas", () => {
       areas: STAFF_AREAS.filter((a) => a === "system" || a === "leads"),
       incomplete: false,
     });
+    expect(asked).toEqual(["admin_role_matrix"]);
     expect(lines).toEqual([]);
   });
 
-  it("hide an area answered with another role", async () => {
-    const client = fakeClient({ rpc: () => ({ data: "superadmin", error: null }) });
-    expect((await readableAreas(client, ops, capture().log)).areas).toEqual([]);
-  });
-
-  it("hide what failed, say so, and log it", async () => {
-    const client = fakeClient({
-      rpc: (area) =>
-        area === "leads"
-          ? { data: null, error: { message: "boom" } }
-          : area === "system"
-            ? new Error("timeout")
-            : area === "staff"
-              ? { data: 42, error: null }
-              : { data: "ops", error: null },
-    });
+  it.each([
+    ["an error", () => ({ data: null, error: { code: "42501" } }), "42501"],
+    ["an odd answer", () => ({ data: 42, error: null }), "shape"],
+    ["no rows", () => ({ data: [], error: null }), "shape"],
+    ["a throw", () => new Error("timeout"), "Error"],
+  ])("are none, said and logged, on %s", async (_name, rpc, reason) => {
     const { log, lines } = capture();
-    const nav = await readableAreas(client, ops, log);
-    expect(nav.incomplete).toBe(true);
-    expect(nav.areas).not.toContain("leads");
-    expect(nav.areas).not.toContain("system");
-    expect(nav.areas).not.toContain("staff");
-    expect(nav.areas).toHaveLength(STAFF_AREAS.length - 3);
-    expect(lines).toEqual([
-      expect.objectContaining({
-        level: "error",
-        event: "shell_nav_lookup_failed",
-        fields: expect.objectContaining({ failed: 3 }),
-      }),
-    ]);
+    expect(await readableAreas(fakeClient({ rpc }), ops, log)).toEqual({
+      areas: [],
+      incomplete: true,
+    });
+    expect(lines).toContainEqual({
+      level: "error",
+      event: "shell_nav_lookup_failed",
+      fields: { reason },
+    });
   });
 });
 

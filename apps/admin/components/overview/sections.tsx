@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../link";
 import { NO_LINKS, type CatalogueLinks } from "../../lib/cars/links";
 import { overviewCopy } from "../../lib/overview/copy";
 import type { Loaded } from "../../lib/overview/read";

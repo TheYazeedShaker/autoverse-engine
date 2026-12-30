@@ -1,4 +1,5 @@
 import { isAuthRetryableFetchError, type SupabaseClient } from "@supabase/supabase-js";
+import { cache } from "react";
 import { z } from "zod";
 import type { Logger } from "../log";
 import { AUTH_TIMEOUT_MS } from "./config";
@@ -13,7 +14,8 @@ import type { StaffAccess, StaffArea } from "./roles";
 //   3. public.staff_role_for(area, access): the database's answer from A2's role x area table.
 // 2 and 3 run together, each once, with a deadline (postgrest-js would otherwise retry a failed
 // read with backoff): the guard runs on every request, so it fails fast and the person's "try again"
-// is the retry. Any failure, timeout or unexpected shape is "error": the page shows "something went
+// is the retry. While a page renders, each answer is kept for that request alone (the layout's guard and
+// the page's own are then one set of reads); the decision is still made each time. Any failure, timeout or unexpected shape is "error": the page shows "something went
 // wrong" and nothing is let through.
 
 export type GuardResult = Outcome | { kind: "error"; reason: string };
@@ -35,55 +37,63 @@ const ProfileRows = z
 /** staff_role_for's answer: the caller's role when the area allows it, else null. */
 export const AreaRole = z.string().nullable();
 
-async function verifiedClaims(
-  supabase: SupabaseClient,
-): Promise<{ claims: Claims | null } | { error: string }> {
-  const { data, error } = await supabase.auth.getClaims();
-  if (error) {
-    // A network or server failure is not "signed out": it must not bounce a signed-in person to
-    // the sign-in screen. Anything else (bad signature, expired, no session) means no session.
-    return isAuthRetryableFetchError(error) ? { error: "claims_unreachable" } : { claims: null };
-  }
-  return { claims: (data?.claims as Claims | undefined) ?? null };
-}
+const verifiedClaims = cache(
+  async (supabase: SupabaseClient): Promise<{ claims: Claims | null } | { error: string }> => {
+    const { data, error } = await supabase.auth.getClaims();
+    if (error) {
+      // A network or server failure is not "signed out": it must not bounce a signed-in person to
+      // the sign-in screen. Anything else (bad signature, expired, no session) means no session.
+      return isAuthRetryableFetchError(error) ? { error: "claims_unreachable" } : { claims: null };
+    }
+    return { claims: (data?.claims as Claims | undefined) ?? null };
+  },
+);
 
-async function ownProfile(
-  supabase: SupabaseClient,
-  userId: string,
-): Promise<{ profile: OwnProfile | null } | { error: string }> {
-  const { data, error } = await supabase
-    .from("profiles")
-    .select(PROFILE_COLUMNS)
-    .eq("id", userId)
-    .limit(1)
-    .retry(false)
-    .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
-  if (error) return { error: "profile_lookup_failed" };
-  const rows = ProfileRows.safeParse(data);
-  if (!rows.success) return { error: "profile_shape" };
-  return { profile: rows.data[0] ?? null };
-}
+const ownProfile = cache(
+  async (
+    supabase: SupabaseClient,
+    userId: string,
+  ): Promise<{ profile: OwnProfile | null } | { error: string }> => {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select(PROFILE_COLUMNS)
+      .eq("id", userId)
+      .limit(1)
+      .retry(false)
+      .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
+    if (error) return { error: "profile_lookup_failed" };
+    const rows = ProfileRows.safeParse(data);
+    if (!rows.success) return { error: "profile_shape" };
+    return { profile: rows.data[0] ?? null };
+  },
+);
 
-async function areaRole(
-  supabase: SupabaseClient,
-  area: StaffArea,
-  access: StaffAccess,
-): Promise<{ role: unknown } | { error: string }> {
-  const { data, error } = await supabase
-    .rpc("staff_role_for", { p_area: area, p_access: access })
-    .retry(false)
-    .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
-  if (error) return { error: "area_lookup_failed" };
-  const role = AreaRole.safeParse(data);
-  return role.success ? { role: role.data } : { error: "area_shape" };
-}
+const areaRole = cache(
+  async (
+    supabase: SupabaseClient,
+    area: StaffArea,
+    access: StaffAccess,
+  ): Promise<{ role: unknown } | { error: string }> => {
+    const { data, error } = await supabase
+      .rpc("staff_role_for", { p_area: area, p_access: access })
+      .retry(false)
+      .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
+    if (error) return { error: "area_lookup_failed" };
+    const role = AreaRole.safeParse(data);
+    return role.success ? { role: role.data } : { error: "area_shape" };
+  },
+);
 
-/** The full guard for a staff page: claims, aal2, profile, area. */
+/**
+ * The full guard for a staff page: claims, aal2, profile, area. `alongside` starts once the session is
+ * known to be a person's at aal2, beside the reads that decide, for what the page will need next.
+ */
 export async function evaluateStaff(
   supabase: SupabaseClient,
   area: StaffArea | null,
   access: StaffAccess,
   log: Logger,
+  alongside?: () => void,
 ): Promise<GuardResult> {
   try {
     const verified = await verifiedClaims(supabase);
@@ -93,6 +103,7 @@ export async function evaluateStaff(
     const early = decide({ claims, profile: null, area, areaRole: null });
     if (early.kind === "signed_out" || early.kind === "needs_totp") return refuse(log, early, area);
     const userId = (claims as Claims & { sub: string }).sub;
+    alongside?.();
     const [profileResult, roleResult] = await Promise.all([
       ownProfile(supabase, userId),
       area === null ? Promise.resolve({ role: null }) : areaRole(supabase, area, access),

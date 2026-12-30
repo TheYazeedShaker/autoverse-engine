@@ -1,5 +1,6 @@
 import { Button } from "@autoverse/ui";
 import Form from "next/form";
+import { FormGoing } from "../form-going";
 import { NativeSelect } from "../../app/leads/inbox/native-select";
 import { PLATFORM_ROLES, ROLE_LABELS, type StaffArea } from "../../lib/auth/roles";
 import { overviewCopy } from "../../lib/overview/copy";
@@ -59,6 +60,7 @@ export function YourList({
 function SeeAs({ role }: { role: Role }) {
   return (
     <Form action="/" className="flex flex-wrap items-end gap-2" title={copy.as.note}>
+      <FormGoing />
       <NativeSelect
         label={copy.as.label}
         showLabel

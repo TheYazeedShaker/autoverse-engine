@@ -9,7 +9,7 @@ import {
   type DenseColumn,
 } from "@autoverse/ui";
 import { Search } from "lucide-react";
-import Link from "next/link";
+import Link from "../../components/link";
 import { useMemo, useState } from "react";
 import { CarPicture } from "../../components/car-picture";
 import { Badge } from "../leads/badge";

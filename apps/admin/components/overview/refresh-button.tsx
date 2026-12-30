@@ -4,6 +4,7 @@ import { Icon } from "@autoverse/ui";
 import { RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { useGoing } from "../shell/going";
 import { overviewCopy } from "../../lib/overview/copy";
 
 // Reads the figures again, only when asked: the page never refreshes by itself. The figures on screen
@@ -12,6 +13,7 @@ import { overviewCopy } from "../../lib/overview/copy";
 export function RefreshButton() {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  useGoing(pending, null);
   return (
     <button
       type="button"

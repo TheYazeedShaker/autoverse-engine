@@ -40,6 +40,14 @@ export const STAFF_ROUTES = {
   setPassword: { path: "/set-password", area: null, access: "r" },
 } as const satisfies Record<string, StaffRoute>;
 
+/** The staff page at a path; for one that isn't listed, only what every page asks: active staff at aal2. */
+export const routeAt = (path: string | null): StaffRoute =>
+  Object.values(STAFF_ROUTES).find((r) => r.path === path) ?? {
+    path: STAFF_ROUTES.home.path,
+    area: null,
+    access: "r",
+  };
+
 /** Sign-in screens and the status pages: reachable without a session. */
 export const PUBLIC_PATHS = [
   "/sign-in",

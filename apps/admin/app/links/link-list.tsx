@@ -1,9 +1,9 @@
 "use client";
 
 import { Button, CopyButton } from "@autoverse/ui";
-import Link from "next/link";
 import { Suspense, use, useId, useState, type ReactNode } from "react";
 import { ROLE_LABELS } from "../../lib/auth/roles";
+import Link from "../../components/link";
 import { Badge } from "../leads/badge";
 import type { BadgeTone } from "../leads/lead-words";
 import { linksCopy as copy } from "./copy";
@@ -130,9 +130,7 @@ function Own({ own, group }: { own: Promise<OwnLinks[]>; group: Group }) {
           <span className="text-admin-ink-muted">{o.note}</span>
         </span>
         <Button asChild size="sm" variant="secondary" className={BUTTON}>
-          <Link href={o.href} prefetch={false}>
-            {o.go}
-          </Link>
+          <Link href={o.href}>{o.go}</Link>
         </Button>
       </li>
     ));
@@ -156,7 +154,6 @@ function Counted({ link, visits }: { link: StaffLink; visits: Promise<Visits | n
     <>
       <Link
         href={mine.href}
-        prefetch={false}
         className="admin-link text-dense inline-flex min-h-11 items-center tabular-nums"
       >
         {copy.visits(number.format(mine.count), mine.count)}
