@@ -69,6 +69,8 @@ export const FLAGS = {
    * there, nothing of it is read, and every change is refused.
    */
   adminCarMarkets: "admin_car_markets",
+  /** Changing a car's Setup and Interactions here (A12), for the cars that have moved. */
+  adminSetupEdit: "admin_setup_edit",
   /** The Clients page (A16, view only). Off, the shell with its one line, and no client is read. */
   adminClients: "admin_clients",
   /** Where it's shown, view only (A17). Off, the shell with its one line, and nothing is read. */

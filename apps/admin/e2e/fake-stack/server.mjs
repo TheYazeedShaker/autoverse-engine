@@ -40,6 +40,7 @@ import { answerLive } from "./live-facts.mjs";
 import { answerCatalogue, CARS_ELSEWHERE, CATALOGUE_READS, CLIENT_OF_CARS } from "./catalogue.mjs";
 import { linksFake } from "./links.mjs";
 import { marketsFake } from "./markets.mjs";
+import { carSettingsFake } from "./car-settings.mjs";
 import { answerPictures, isPictureCall } from "./car-pictures.mjs";
 import { adminClient, adminClients } from "./clients.mjs";
 import { adminPlans } from "./plans.mjs";
@@ -89,6 +90,7 @@ export function createFakeStack() {
   let staffLinks = null; // likewise
   let systemWrites = null; // likewise
   let markets = null; // set below, with it
+  let carSettings = null; // likewise
   let newLeads = null; // set below, once the grants' helpers exist
 
   let olderLeads = null; // set below, once the grants' helpers exist
@@ -125,6 +127,8 @@ export function createFakeStack() {
     pageVisitsOn: false, // admin_page_visits, its second tab's own flag, off as on the live project
     pageVisits: "normal", // what PostHog's query API answers: normal, empty or down
     carMarketsOn: false, // admin_car_markets (A12, editing), off by default as on the live project
+    setupEditOn: false, // admin_setup_edit (A12), off by default as on the live project
+    carSettings: "on", // how the configurator server answers for a car's settings (car-settings.mjs, server)
     markets: "normal", // what its functions answer: normal, missing or down
     carPicturesOn: false, // admin_car_pictures (A12), off by default as on the live project
     carFrames: "normal", // the configurator server's one-frame address: normal, busy, down or broken
@@ -187,6 +191,9 @@ export function createFakeStack() {
     state.carMarketsOn = false;
     state.markets = "normal";
     markets?.reset();
+    state.setupEditOn = false;
+    state.carSettings = "on";
+    carSettings?.reset();
     state.carFrames = "normal";
     state.pictures.clear();
     state.cars = "normal";
@@ -425,6 +432,13 @@ export function createFakeStack() {
     access: (claims, area, action) => mayAccess(matrix, staffRole(claims), area, action),
     canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
   });
+  carSettings = carSettingsFake({
+    state,
+    access: (claims, action, area = "catalogue") =>
+      mayAccess(matrix, staffRole(claims), area, action),
+    canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
+    nameOf: (id) => state.accounts.get(id)?.displayName ?? "Fixture Person",
+  });
   markets = marketsFake({
     state,
     access: (claims, action) => mayAccess(matrix, staffRole(claims), "catalogue", action),
@@ -513,6 +527,12 @@ export function createFakeStack() {
       return send(res, answer.status, answer.body);
     }
 
+    // ---- The configurator server: a car's live settings, read and saved
+    if (carSettings.isServerCall(p) && m === "POST") {
+      const answer = carSettings.server(p, req.headers.authorization, await body(req));
+      return answer ? send(res, answer.status, answer.body) : res.destroy();
+    }
+
     // ---- PostHog (posthog-node: POST /flags/?v=2)
     if (p === "/flags/" && m === "POST") {
       const b = await body(req);
@@ -530,6 +550,7 @@ export function createFakeStack() {
           admin_finance: state.financeOn && b.distinct_id === "admin-portal",
           admin_our_pages: state.ourPagesOn && b.distinct_id === "admin-portal",
           admin_page_visits: state.pageVisitsOn && b.distinct_id === "admin-portal",
+          admin_setup_edit: state.setupEditOn && b.distinct_id === "admin-portal",
           admin_car_markets: state.carMarketsOn && b.distinct_id === "admin-portal",
           admin_car_pictures: state.carPicturesOn && b.distinct_id === "admin-portal",
           admin_cars: state.carsOn && b.distinct_id === "admin-portal",
@@ -569,6 +590,15 @@ export function createFakeStack() {
       if (p === "/__control/reset") return (reset(), send(res, 200, { ok: true }));
       if (p === "/__control/flag")
         return ((state.flagOn = Boolean(b.enabled)), send(res, 200, { flag: state.flagOn }));
+      if (p === "/__control/setup-edit") {
+        if ("enabled" in b) state.setupEditOn = Boolean(b.enabled);
+        if ("mode" in b) state.carSettings = b.mode;
+        if (b.change) carSettings.change(b.change.car, b.change.ui);
+        return send(res, 200, {
+          setupEditOn: state.setupEditOn,
+          live: b.car ? carSettings.live(b.car) : null,
+        });
+      }
       if (p === "/__control/car-markets") {
         if ("enabled" in b) state.carMarketsOn = Boolean(b.enabled);
         if ("mode" in b) state.markets = b.mode;
@@ -1124,6 +1154,11 @@ export function createFakeStack() {
     // The links we hand out, read directly and changed through admin-mutate.
     if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && staffLinks.handles(p.slice(13))) {
       const answer = staffLinks.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
+    }
+    // The versions of a car's settings (A12), read directly and written through admin-mutate.
+    if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && carSettings.handles(p.slice(13))) {
+      const answer = carSettings.rpc(p.slice(13), claims, await body(req));
       return send(res, answer.status, answer.body);
     }
     // A car's and a brand's markets (A12), read directly and changed through admin-mutate.

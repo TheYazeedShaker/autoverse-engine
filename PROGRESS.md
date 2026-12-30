@@ -1,3 +1,8 @@
+- 2026-12-30: changing a car's Setup and Interactions here (A12, G-ui + `security-review`; steps 3 and 4 of the setup editing plan), branch `feat/setup-edit`, one PR into `main`. No migration. Behind the new flag `admin_setup_edit` (default off; off, both tabs are as they were).
+  - **Built:** both tabs as forms, for a car that has moved. They open the live file. The interactions' marks are dragged on the car's own pictures, or moved with the arrow keys. Each save is kept as a version first and then sent to the configurator server, which writes its file; "Put back" makes an earlier one live again.
+  - **Rules:** only the values of the forms can be changed, each by name. Nobody saves over somebody else. A save that got no answer is never sent again by itself: the file is read and compared.
+  - **Also:** a button whose film is missing says that visitors don't see it, when the server knows. `our-pages.spec.ts` waits for a page to finish asking before it counts.
+  - **Next:** the runbook's steps ("Changing Setup and Interactions"), then one car.
 - 2026-12-30: editing, step 2: typed costs and the dollar rate on Finance (A22, G-ui), branch `feat/finance-edit`, one PR into `main`. UI only: no migration, no function. Behind the new flag `admin_finance_edit` (default off; off, as before).
   - **Built** (`apps/admin/app/finance/costs/`): adding, changing and removing a cost somebody typed, and each month's rate, for owner and finance. The amount, the currency and the month are said back before anything is saved. On the shared dialog and page action.
   - **To know:** a fixed cost removed from this month alone comes back that night from last month's; the question says so.

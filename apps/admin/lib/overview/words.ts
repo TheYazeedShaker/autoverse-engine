@@ -9,6 +9,7 @@ const THINGS: Record<string, string> = {
   "public.models": "model",
   "public.option_assignments": "model option",
   "public.configurator_configs": "configurator settings",
+  "public.car_settings_versions": "car's setup and interactions",
   "accounts.organisation_brands": "client's brand",
   "public.profiles": "person's profile",
   "accounts.staff": "staff record",

@@ -13,6 +13,7 @@ import { CarsBrowser } from "./cars-browser";
 import { currentAdmin } from "./configurator";
 import { carsCopy as copy } from "./copy";
 import { Figures } from "./figures";
+import { EditCar } from "./edit/page-view";
 import { groupByBrand, picturesToMake, type CatalogueCar } from "./groups";
 import { LinksTable } from "./links-table";
 import { BrandMarketsOnPage, CarMarketsOnPage } from "./markets/on-page";
@@ -186,6 +187,9 @@ async function OneCar({ id, query, staff }: { id: string; query: CarsQuery; staf
   const [car] = catalogue.cars;
   if (!car)
     return <Gone>{copy.notInMarket(record.name_en, marketName(catalogue.market ?? ""))}</Gone>;
+  // Somebody who may not change it gets the page to look at.
+  if (query.edit && catalogue.editor)
+    return <EditCar record={record} car={car} catalogue={catalogue} query={query} />;
   return (
     <>
       <Gaps catalogue={catalogue} />
