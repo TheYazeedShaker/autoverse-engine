@@ -1,0 +1,93 @@
+import type { Chosen } from "./model";
+
+/** Every word on Analytics' second tab: our own pages. */
+export const pagesCopy = {
+  tab: "Our pages",
+  groupsLabel: "Page groups",
+  names: { home: "Home", intro: "The intro", full: "In full" },
+  loading: "Loading our pages…",
+  nothing: "Nobody opened these pages in this period.",
+  neverCounted:
+    "Not counted yet: these pages don't send their visits, so there is no figure to show.",
+  since: (day: string) => `Counted since ${day}`,
+  sinceLine: (day: string) => `Counted since ${day} only, so this period is not complete.`,
+  sinceEach: "Some pages were counted later than others: the table says since when.",
+  noMarket: "These pages aren't about one market, so the figures are for all of them.",
+  wholeGroup:
+    "Only the list of pages follows what you chose. The rest covers every car and market: one visit can open several cars' pages.",
+  before: (day: string) => `Not recorded: these pages have been counted since ${day}.`,
+  latestFailed: "The latest visits couldn't be loaded. Try again in a few minutes.",
+  groups: {
+    all: "All",
+    website: "Website",
+    profile: "Company profile",
+    pitch: "Pitch",
+    pricing: "Pricing",
+    brochures: "Digital brochures",
+    showroom: "Showroom",
+  } satisfies Record<Chosen, string>,
+  kpis: {
+    visits: "Visits",
+    visitors: "Visitors",
+    time: "Time on a page",
+    phones: "On a phone",
+  },
+  help: {
+    visits:
+      "One person's time on the pages, however many they open. Half an hour away starts a new visit.",
+    visitors: "Different browsers. The same person on a phone and a laptop counts twice.",
+    time: "The middle value: half stay longer. Only for pages that were closed properly, so not every visit has one.",
+  },
+  timeFrom: (measured: string, all: string) => `Measured on ${measured} of ${all} openings`,
+  timeNone: "Not measured",
+  phonesOf: (n: string) => `${n} visits`,
+  compare: {
+    title: "Which pages bring them",
+    group: "Pages",
+    last: "Last opened",
+    notCounted: "Not counted yet",
+    notCountedNote: (names: string) =>
+      `${names}: the pages don't send their visits yet, so this isn't 0.`,
+  },
+  chart: { title: "Visits by day", note: "Dashed: the period before", label: "Visits by day" },
+  table: "As a table",
+  day: "Day",
+  pages: "Pages",
+  page: "Page",
+  time: "Time",
+  trend: "Trend",
+  opens: {
+    title: "Latest visits",
+    note: "No names: only what the page counts",
+    when: "When",
+    where: "Country",
+    on: "On",
+    read: "Read",
+    end: "To the end",
+    share: (n: number) => `${n}%`,
+    none: "Nobody opened it in this period.",
+  },
+  reach: {
+    title: "How far they read",
+    help: "The share of visits in which at least half the section was on screen.",
+    notMeasured: "These pages don't say which sections were reached.",
+  },
+  from: {
+    title: "Where they come from",
+    help: "The site before ours. A link in WhatsApp, an email or a document says nothing, so it is counted as opened directly.",
+    direct: "Opened directly",
+    campaigns: "Campaigns",
+    noCampaign: "No link carried a campaign.",
+  },
+  languages: "Languages",
+  devices: "Devices",
+  countries: "Countries",
+  problems: {
+    title: "Clicks that did nothing",
+    help: "Dead: nothing happened after the click. Repeated: several quick clicks on one spot. Only the pitch and pricing pages record them.",
+    page: "Page",
+    dead: "Dead",
+    repeated: "Repeated",
+    none: "None in this period.",
+  },
+} as const;

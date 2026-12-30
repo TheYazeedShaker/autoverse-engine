@@ -103,6 +103,10 @@
   - **Built** (migration `20261231230000_lead_reveal_readers.sql`, test 0062): the reveal asks for the leads area's read instead of its write, with the same audit row and caps; the role table is unchanged. One lead's read says `can_reveal`, and the page offers the button only then, so nothing shows before the migration is live. The export, status and notes stay with owner and operations. `admin-mutate` is unchanged.
   - **Proof:** local Postgres 17 stand-in, both default-privilege modes: 0062 and 0042 pass, and 0062 catches twelve planted faults.
   - **Next:** the owner runs `docs/runbooks/a9-lead-reveal-precheck.sql`, then merges.
+- 2026-12-30: "Our pages", Analytics' second tab for every page of ours (A19b, G-ui), branch `feat/our-pages-tab`, one PR into `main`. UI only: no migration, no function, no timer. Behind the new flag `admin_our_pages` (default off; off, the second tab is as before).
+  - **Built** (`apps/admin/app/analytics/pages/`): the website, profile, pitch, pricing, brochures and showroom, all first: visits, visitors, time, days, where they come from, countries, languages, devices, sections reached, buttons and dead clicks; latest visits without names, only for people who read leads. A group nothing counts says "Not counted yet", never 0.
+  - **To know:** the queries were never run against PostHog, only against the test stand-in.
+  - **Next:** somebody with PostHog access runs the eight queries and compares; then the owner switches the flag on.
 - 2026-12-29: A12, the catalogue's sources and sides (G-ui), branch `feat/catalogue-sources`, one PR into `main`. UI only: no migration, no function. Behind `admin_cars`.
   - **Built:** "Not official" beside every price that isn't, with its source and day on the car's page, and "Price not official" to filter by; each market's own Setup and Interactions with what differs; colour and interior counts; in the showroom or not; one car's brochures (`admin_brochures`); one link to Analytics by the catalogue's own ids.
   - **Next:** the unofficial prices are loaded once this is deployed; protection moves into the Catalogue.
