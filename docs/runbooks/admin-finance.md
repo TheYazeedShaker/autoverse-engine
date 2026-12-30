@@ -36,7 +36,7 @@ To go back, switch the flag off; what was changed stays, because both admins use
 | Clients owe, invoiced, paid                                 | `admin_finance_invoice_totals`     | owed and late as they stand today; invoiced and paid this month                               |
 | Invoiced, month by month                                    | `admin_finance_revenue_by_product` | invoice lines before tax, 12 months; no drafts, no voided invoices                            |
 | N-Gen tokens                                                | `admin_finance_credit_summary`     | the last 30 days                                                                              |
-| Hosting and AI, what it costs                               | `admin_finance_edit`               | whole months. Hosting: Amazon, Railway, Supabase, Vercel, domains. AI: Anthropic, providers   |
+| Hosting and AI, what it costs                               | `admin_finance_costs`              | whole months. Hosting: Amazon, Railway, Supabase, Vercel, domains. AI: Anthropic, providers   |
 | Exceptions running out                                      | `admin_finance_exceptions(60)`     | from today to 60 days ahead, clients only                                                     |
 
 **Amazon against its budget** is `admin_finance_aws_budget`: what the current admin last kept of Amazon's own answer, with that day beside it. It warns when Amazon expects the month to pass the budget, and in red once it has.
