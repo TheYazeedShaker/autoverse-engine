@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  ModelCarousel,
-  ModelDock,
-  CompareTray,
-  SpecDrawer,
-  useReducedMotion,
-  type HeroModel,
-} from "@autoverse/ui";
+import { ModelCarousel, CompareTray, useReducedMotion, type HeroModel } from "@autoverse/ui";
 import {
   useCallback,
   useContext,
@@ -27,6 +20,16 @@ import { SpecDrawerContext } from "./spec-drawer-trigger";
 import { CompareContext, type CompareApi } from "./compare-controls";
 import { COMPARE_LIMIT, COMPARE_MIN, compareHref, toggleCompare } from "../lib/showroom/compare";
 import { LeadContext } from "./lead-capture";
+import { whenIdle } from "../lib/client-sdks";
+import { part, PartFailed, usePart } from "./on-demand";
+
+// The drawer is fetched when it is first opened, and ahead of that once the page is idle, so the
+// press finds it there. A press before it has arrived opens it as soon as it does.
+const specDrawer = part("spec_drawer", () => import("./spec-drawer.lazy"));
+// The dock is hidden until the hero has scrolled away, so it isn't rendered on the server or in the
+// first load: it is fetched once the page is idle, or at the first scroll, whichever comes first. If it
+// can't be, it stays away: nobody pressed anything, and the sections are all on the page.
+const modelDock = part("model_dock", () => import("./model-dock.lazy"));
 
 // The showroom's interactive shell (spec §4, §5.3–5.5): the hero carousel, the model dock and the
 // range, sharing ONE active model.
@@ -109,6 +112,17 @@ export function ShowroomExperience({
   const [activeId, setActiveId] = useState(hero[0]?.id ?? "");
   const [visibleIds, setVisibleIds] = useState<string[]>(() => dock.map((d) => d.id));
   const [heroPast, setHeroPast] = useState(false);
+  const [dockWanted, setDockWanted] = useState(false);
+  const { Component: ModelDock } = usePart(modelDock, dockWanted ? 1 : 0);
+  useEffect(() => {
+    const want = () => setDockWanted(true);
+    const off = whenIdle(want);
+    window.addEventListener("scroll", want, { once: true, passive: true });
+    return () => {
+      off();
+      window.removeEventListener("scroll", want);
+    };
+  }, []);
   const heroRef = useRef<HTMLDivElement>(null);
   const spyHold = useRef<ReturnType<typeof createSpyHold> | null>(null);
 
@@ -228,15 +242,15 @@ export function ShowroomExperience({
           }}
         />
       </div>
-      {dockModels.length >= 2 ? (
+      {ModelDock && dockModels.length >= 2 ? (
         <ModelDock
           models={dockModels}
           activeId={activeId}
           onPick={pick}
           label={t.modelsLabel}
           shown={heroPast}
-          // Its margin stops the dock before the end of the range, so it never floats over the footer.
-          // The section takes the same space back: nothing moves.
+          // Its margin stops the dock before the end of the range, so it never floats over the
+          // footer. The section takes the same space back: nothing moves.
           className="peer mb-20"
         />
       ) : null}
@@ -311,12 +325,29 @@ function SpecDrawerHost({
         setDrawerTrigger(trigger);
         setDrawerTrim(trimId);
         setDrawerOpen(true);
+        setPresses((n) => n + 1);
       },
     }),
     [],
   );
+  useEffect(() => whenIdle(specDrawer.preload), []);
+  const [presses, setPresses] = useState(0);
+  const { Component: SpecDrawer, failed, retry } = usePart(specDrawer, presses);
   const drawer = drawerTrim ? drawers[drawerTrim] : undefined;
   if (!drawer) return null;
+  if (failed) {
+    return (
+      <PartFailed
+        lang={lang}
+        onRetry={retry}
+        onClose={() => {
+          setDrawerOpen(false);
+          setPresses(0);
+        }}
+      />
+    );
+  }
+  if (!SpecDrawer) return null;
   return (
     <SpecDrawer
       open={drawerOpen}

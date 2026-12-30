@@ -1,8 +1,15 @@
 "use client";
 
-import { FilterSheet, FilterSidebar, type FilterGroup, type FilterPanelProps } from "@autoverse/ui";
+import {
+  cn,
+  FILTER_SHEET_TRIGGER_CLASS,
+  FilterSidebar,
+  type FilterGroup,
+  type FilterPanelProps,
+} from "@autoverse/ui";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { COPY, type Lang } from "../lib/showroom/copy";
+import { part, PartFailed, usePart } from "./on-demand";
 import type { FacetOption } from "../lib/showroom/loader";
 import {
   activeCount,
@@ -27,6 +34,10 @@ import {
 // initial render (no filters, featured order) is exactly the server's.
 //
 // Slice 4's dock will read the same visible list; slice 9 adds filter/sort events.
+
+// The phones' filter sheet is fetched when a visitor first reaches for its pill. Until it is here
+// the page shows the same pill, and a press before then opens the sheet as soon as it arrives.
+const filterSheet = part("filter_sheet", () => import("./filter-sheet.lazy"));
 
 export interface RangeSection {
   facts: ModelFacts;
@@ -75,6 +86,14 @@ export function RangeExplorer({
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortKey>("featured");
+  // The sheet: how often its pill was pressed before it was here, and whether it is open.
+  const [sheetPresses, setSheetPresses] = useState(0);
+  const {
+    Component: FilterSheet,
+    failed: sheetFailed,
+    retry: retrySheet,
+  } = usePart(filterSheet, sheetPresses);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const visible = useMemo(
     () =>
@@ -138,6 +157,7 @@ export function RangeExplorer({
   const active = activeCount(selection);
   const shown = int.format(visible.length);
   const resultText = t.resultCount(shown, int.format(sections.length), sections.length);
+  const sheetLabel = active ? t.filtersActive(int.format(active)) : t.filters;
 
   return (
     <>
@@ -153,14 +173,44 @@ export function RangeExplorer({
           >
             {resultText}
           </p>
-          <FilterSheet
-            {...shared}
-            sortOptions={SORT_KEYS.map((k) => ({ value: k, label: t.sortShort[k] }))}
-            triggerLabel={active ? t.filtersActive(int.format(active)) : t.filters}
-            doneLabel={t.showResults(shown, visible.length)}
-            status={resultText}
-            triggerClassName="lg:hidden"
-          />
+          {FilterSheet ? (
+            <FilterSheet
+              {...shared}
+              open={sheetOpen}
+              onOpenChange={setSheetOpen}
+              sortOptions={SORT_KEYS.map((k) => ({ value: k, label: t.sortShort[k] }))}
+              triggerLabel={sheetLabel}
+              doneLabel={t.showResults(shown, visible.length)}
+              status={resultText}
+              triggerClassName="lg:hidden"
+            />
+          ) : (
+            // The pill as the sheet's own trigger draws it, until the sheet is here.
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={false}
+              className={cn(FILTER_SHEET_TRIGGER_CLASS, "lg:hidden")}
+              onPointerEnter={filterSheet.preload}
+              onFocus={filterSheet.preload}
+              onClick={() => {
+                setSheetPresses((n) => n + 1);
+                setSheetOpen(true);
+              }}
+            >
+              {sheetLabel}
+            </button>
+          )}
+          {sheetFailed ? (
+            <PartFailed
+              lang={lang}
+              onRetry={retrySheet}
+              onClose={() => {
+                setSheetPresses(0);
+                setSheetOpen(false);
+              }}
+            />
+          ) : null}
         </div>
       </div>
       <div className="mt-10 flex items-start gap-6 xl:gap-11">

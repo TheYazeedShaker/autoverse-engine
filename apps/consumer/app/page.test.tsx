@@ -37,9 +37,10 @@ vi.mock("../lib/flags", () => ({
   },
   isFlagEnabled: (...args: unknown[]) => state.flag(...args),
 }));
-// next/image's host checks and loader only exist inside Next; a plain <img> keeps the URL visible.
-vi.mock("next/image", () => ({
-  default: ({
+// The image helper's host checks and loader only work inside Next: passing the props through keeps the
+// URL visible. Photo's own test (photo.test.tsx) covers the real one.
+vi.mock("next/dist/shared/lib/get-img-props", () => ({
+  getImgProps: ({
     src,
     alt,
     fetchPriority,
@@ -49,7 +50,7 @@ vi.mock("next/image", () => ({
     alt: string;
     fetchPriority?: "high" | "low" | "auto";
     loading?: "eager" | "lazy";
-  }) => <img src={src} alt={alt} fetchPriority={fetchPriority} loading={loading} />,
+  }) => ({ props: { src, alt, fetchPriority, loading } }),
 }));
 vi.mock("../lib/showroom/source", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/showroom/source")>()),

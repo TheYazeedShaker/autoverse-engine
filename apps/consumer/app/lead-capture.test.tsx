@@ -10,7 +10,7 @@ import type { LeadClientConfig } from "../lib/lead/config";
 // → success with the WhatsApp shortcut. capture-lead and Turnstile are stubbed at the network and
 // widget boundaries; the contract itself is unit tested in lib/lead/capture.test.ts.
 
-const sentry = vi.hoisted(() => ({ captureMessage: vi.fn() }));
+const sentry = vi.hoisted(() => ({ captureMessage: vi.fn(), init: vi.fn() }));
 vi.mock("@sentry/nextjs", () => sentry);
 
 const bot = vi.hoisted(() => ({ n: 0, fail: false }));
@@ -39,6 +39,8 @@ class Inert {
 (globalThis as Record<string, unknown>).ResizeObserver ??= Inert;
 
 const { LeadButton, LeadCapture } = await import("./lead-capture");
+// The form is fetched on its first press. Fetched here, so no test waits for a file to load.
+await import("./lead-form");
 
 const M = "00000000-0000-4000-8000-0000000000a1";
 const T = "00000000-0000-4000-8000-0000000000b1";
@@ -102,17 +104,20 @@ beforeEach(() => {
   bot.n = 0;
   bot.fail = false;
   sentry.captureMessage.mockClear();
+  // Reports are only made with a DSN (lib/client-sdks.ts).
+  vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@sentry.example.test/1");
 });
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("LeadCapture", () => {
   it("a section CTA opens a quote request with its model prefilled", async () => {
     render(<Page />);
     await userEvent.click(screen.getByRole("button", { name: "Request a quote" }));
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveAccessibleName("Demo SUV");
     expect(within(dialog).getByText("Request a quote")).toBeInTheDocument();
     expect(within(dialog).getByRole("combobox", { name: /Model of interest/ })).toHaveTextContent(
@@ -127,7 +132,7 @@ describe("LeadCapture", () => {
     const calls = answer(201);
     render(<Page />);
     await userEvent.click(screen.getByRole("button", { name: "Request a quote" }));
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     await userEvent.type(within(dialog).getByRole("textbox", { name: /Mobile number/ }), "123");
     await userEvent.click(within(dialog).getByRole("button", { name: "Send request" }));
     expect(calls).toHaveLength(0);
@@ -149,7 +154,7 @@ describe("LeadCapture", () => {
     const calls = answer(503, 201);
     render(<Page />);
     await userEvent.click(screen.getByRole("button", { name: "Test drive" }));
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     await fillValid(dialog);
     await userEvent.click(within(dialog).getByRole("button", { name: "Send request" }));
 
@@ -188,14 +193,16 @@ describe("LeadCapture", () => {
     answer(429);
     render(<Page />);
     await userEvent.click(screen.getByRole("button", { name: "Request a quote" }));
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     await fillValid(dialog);
     await userEvent.click(within(dialog).getByRole("button", { name: "Send request" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(/Too many requests/);
     expect(within(dialog).getByRole("textbox", { name: /Full name/ })).toHaveValue("Mona Adel");
-    expect(sentry.captureMessage).toHaveBeenCalledWith(
-      "lead_submit_failed",
-      expect.objectContaining({ tags: expect.objectContaining({ outcome: "rate_limited" }) }),
+    await waitFor(() =>
+      expect(sentry.captureMessage).toHaveBeenCalledWith(
+        "lead_submit_failed",
+        expect.objectContaining({ tags: expect.objectContaining({ outcome: "rate_limited" }) }),
+      ),
     );
     const report = JSON.stringify(sentry.captureMessage.mock.calls);
     expect(report).not.toMatch(/Mona|1012345678|cairo/);
@@ -205,7 +212,7 @@ describe("LeadCapture", () => {
     const calls = answer(422, 422, 201);
     render(<Page />);
     await userEvent.click(screen.getByRole("button", { name: "Request a quote" }));
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     await fillValid(dialog);
     const send = () =>
       userEvent.click(within(dialog).getByRole("button", { name: "Send request" }));
@@ -237,7 +244,7 @@ describe("LeadCapture", () => {
     );
     render(<Page />);
     await userEvent.click(screen.getByRole("button", { name: "Request a quote" }));
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     await fillValid(dialog);
     await userEvent.click(within(dialog).getByRole("button", { name: "Send request" }));
     await waitFor(() => expect(calls).toHaveLength(1));
@@ -252,7 +259,7 @@ describe("LeadCapture", () => {
     const calls = answer(201, 201);
     render(<Page />);
     await userEvent.click(screen.getByRole("button", { name: "Request a quote" }));
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     await fillValid(dialog);
     const form = dialog.querySelector("form")!;
     form.requestSubmit();
@@ -265,7 +272,7 @@ describe("LeadCapture", () => {
     const calls = answer(409, 201);
     render(<Page />);
     await userEvent.click(screen.getByRole("button", { name: "Request a quote" }));
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     await fillValid(dialog);
     const send = () =>
       userEvent.click(within(dialog).getByRole("button", { name: "Send request" }));
@@ -284,20 +291,24 @@ describe("LeadCapture", () => {
     const calls = answer(201);
     render(<Page />);
     await userEvent.click(screen.getByRole("button", { name: "Request a quote" }));
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     await fillValid(dialog);
     await userEvent.click(within(dialog).getByRole("button", { name: "Send request" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(/couldn't verify/);
     expect(calls).toHaveLength(0);
-    expect(sentry.captureMessage).toHaveBeenCalledWith(
-      "lead_bot_check_unavailable",
-      expect.anything(),
+    await waitFor(() =>
+      expect(sentry.captureMessage).toHaveBeenCalledWith(
+        "lead_bot_check_unavailable",
+        expect.anything(),
+      ),
     );
-    expect(sentry.captureMessage).toHaveBeenCalledWith(
-      "lead_submit_failed",
-      expect.objectContaining({
-        tags: expect.objectContaining({ outcome: "verification_failed" }),
-      }),
+    await waitFor(() =>
+      expect(sentry.captureMessage).toHaveBeenCalledWith(
+        "lead_submit_failed",
+        expect.objectContaining({
+          tags: expect.objectContaining({ outcome: "verification_failed" }),
+        }),
+      ),
     );
   });
 });

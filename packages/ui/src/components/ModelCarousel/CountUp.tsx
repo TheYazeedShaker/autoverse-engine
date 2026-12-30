@@ -1,7 +1,8 @@
 "use client";
 
-import { animate, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
 import { useLayoutEffect, useRef } from "react";
+import { useTween } from "../../lazy-motion";
 import { semanticMotion } from "../../motion";
 
 // CountUp — a number that tweens from its previous value to the new one (spec §5.3: the hero's key
@@ -23,6 +24,8 @@ export function CountUp({ value, format, className }: CountUpProps) {
   const formatRef = useRef(format);
   formatRef.current = format;
   const reduced = useReducedMotion();
+  // Fetched after the page has rendered. A value that changes before it is here just shows.
+  const tween = useTween();
   const tweening = useRef(false);
   const text = (n: number | null) => (n === null ? "—" : formatRef.current(n));
 
@@ -37,14 +40,14 @@ export function CountUp({ value, format, className }: CountUpProps) {
     const el = ref.current;
     const from = shown.current;
     if (!el) return;
-    if (value === null || from === null || from === value || reduced) {
+    if (value === null || from === null || from === value || reduced || !tween) {
       shown.current = value;
       el.textContent = text(value);
       return;
     }
     el.textContent = text(from);
     tweening.current = true;
-    const controls = animate(from, value, {
+    const controls = tween(from, value, {
       ...semanticMotion.countUp,
       onUpdate: (v) => {
         shown.current = v;
@@ -62,7 +65,7 @@ export function CountUp({ value, format, className }: CountUpProps) {
       controls.stop();
     };
     // `text` reads the latest format through a ref; re-running on its identity would restart tweens.
-  }, [value, reduced]);
+  }, [value, reduced, tween]);
 
   return (
     <>

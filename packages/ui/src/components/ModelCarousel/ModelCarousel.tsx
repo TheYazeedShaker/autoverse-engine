@@ -2,7 +2,8 @@
 
 import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
+import { useTween } from "../../lazy-motion";
 import {
   useCallback,
   useEffect,
@@ -13,7 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "../../cn";
-import { semanticMotion, safeTransition } from "../../motion";
+import { semanticMotion } from "../../motion";
 import { Button } from "../Button";
 import { CarImageFrame } from "../CarImageFrame";
 import { Icon } from "../Icon";
@@ -374,20 +375,18 @@ export function ModelCarousel({
                     {m.trims.map((t, ti) => {
                       const shown = t.id === selected;
                       return (
-                        <motion.div
+                        <TrimLayer
                           key={t.id}
-                          initial={false}
-                          animate={{ opacity: shown ? 1 : 0 }}
-                          transition={safeTransition(semanticMotion.crossfade, reduced)}
+                          shown={shown}
+                          reduced={reduced}
                           className={cn(ti > 0 && "absolute inset-0")}
-                          aria-hidden={shown ? undefined : true}
                         >
                           <CarImageFrame
                             view="front-34"
                             image={t.image}
                             placeholderLabel={labels.imagePlaceholder}
                           />
-                        </motion.div>
+                        </TrimLayer>
                       );
                     })}
                   </div>
@@ -477,6 +476,49 @@ function Stat({ label, unit, children }: { label: string; unit: string; children
         </span>
         <span className="text-on-dark-soft text-sm">{unit}</span>
       </dd>
+    </div>
+  );
+}
+
+/** One trim's image in the hero. Picking another trim crossfades the two (opacity only). */
+function TrimLayer({
+  shown,
+  reduced,
+  className,
+  children,
+}: {
+  shown: boolean;
+  reduced: boolean | null;
+  className?: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Fetched after the page has rendered. A trim picked before it is here just swaps.
+  const tween = useTween();
+  // The opacity it rendered with, as a class that never changes. From then on the crossfade writes
+  // the element's own style, which wins over it.
+  const [first] = useState(shown);
+  const was = useRef(shown);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || was.current === shown) return;
+    was.current = shown;
+    const to = shown ? 1 : 0;
+    if (reduced || !tween) {
+      el.style.opacity = String(to);
+      return;
+    }
+    const controls = tween(el, { opacity: to }, semanticMotion.crossfade);
+    // Picked again before it ended: it stops where it is, and the next one goes on from there.
+    return () => controls.stop();
+  }, [shown, reduced, tween]);
+  return (
+    <div
+      ref={ref}
+      className={cn(first ? "opacity-100" : "opacity-0", className)}
+      aria-hidden={shown ? undefined : true}
+    >
+      {children}
     </div>
   );
 }

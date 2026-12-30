@@ -1,5 +1,5 @@
 import { Button, ModelSection, SiteFooter, TopBar, VehicleCard } from "@autoverse/ui";
-import Image from "next/image";
+import { Photo } from "./photo";
 import { notFound } from "next/navigation";
 import { FLAGS, isFlagEnabled } from "../lib/flags";
 import { cardProps, sectionProps } from "../lib/showroom/cards";
@@ -187,7 +187,7 @@ export default async function Page({
                   accelS: trim.stats.accelS,
                 },
                 image: src ? (
-                  <Image
+                  <Photo
                     src={src}
                     alt={t.frontView(`${model.name[lang]} ${trim.name[lang]}`)}
                     fill
@@ -213,7 +213,7 @@ export default async function Page({
                   {
                     name,
                     thumbnail: src ? (
-                      <Image
+                      <Photo
                         src={src}
                         alt={t.sideView(name)}
                         fill
@@ -246,7 +246,7 @@ export default async function Page({
                   {
                     content,
                     image: src ? (
-                      <Image
+                      <Photo
                         src={src}
                         alt={t.sideView(`${content.modelName} ${content.trimName}`)}
                         fill
@@ -262,7 +262,7 @@ export default async function Page({
           )}
           backdrop={
             HERO_BACKDROP ? (
-              <Image src={HERO_BACKDROP} alt="" fill sizes="100vw" className="object-cover" />
+              <Photo src={HERO_BACKDROP} alt="" fill sizes="100vw" className="object-cover" />
             ) : undefined
           }
           range={{
@@ -308,7 +308,7 @@ export default async function Page({
                           {...card}
                           image={
                             src ? (
-                              <Image
+                              <Photo
                                 src={src}
                                 alt={t.sideView(card.title)}
                                 fill

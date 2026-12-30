@@ -1,7 +1,7 @@
 "use client";
 
-import { animate as tween, motion, useMotionValue } from "motion/react";
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useTween } from "../../lazy-motion";
 import { semanticMotion } from "../../motion";
 import { useReducedMotionPreference } from "../../use-reduced-motion";
 import { useSeenOnce } from "./Reveal";
@@ -26,7 +26,19 @@ export interface StatCountProps {
 export function StatCount({ final, to, fractionDigits, locale, numberingSystem }: StatCountProps) {
   const reduced = useReducedMotionPreference();
   const { ref, waiting, animate } = useSeenOnce<HTMLSpanElement>(0.25);
-  const text = useMotionValue(final);
+  // Fetched after the page has rendered. A count that is due before it is here just shows its figure.
+  const tween = useTween();
+  // True between showing zero (the figure starts below the fold) and counting up from it.
+  const zeroed = useRef(false);
+  // What the span shows, written straight to it: a count never re-renders the card.
+  const shown = useRef(final);
+  const show = useCallback(
+    (text: string) => {
+      shown.current = text;
+      if (ref.current) ref.current.textContent = text;
+    },
+    [ref],
+  );
   const format = useMemo(
     () =>
       new Intl.NumberFormat(locale, {
@@ -39,26 +51,39 @@ export function StatCount({ final, to, fractionDigits, locale, numberingSystem }
 
   useEffect(() => {
     if (waiting) {
-      text.set(format.format(0));
+      zeroed.current = true;
+      show(format.format(0));
       return;
     }
-    if (!animate || reduced || text.get() === final) {
-      text.set(final);
+    if (!zeroed.current || !animate || reduced || !tween) {
+      zeroed.current = false;
+      show(final);
       return;
     }
+    zeroed.current = false;
+    let done = false;
     const controls = tween(0, to, {
       ...semanticMotion.statCount,
-      onUpdate: (v) => text.set(format.format(v)),
-      onComplete: () => text.set(final),
+      onUpdate: (v) => show(format.format(v)),
+      onComplete: () => {
+        done = true;
+        show(final);
+      },
     });
-    return () => controls.stop();
-  }, [waiting, animate, reduced, final, to, format, text]);
+    // Cut short (React's strict mode runs an effect twice): back to zero, so the next run counts.
+    return () => {
+      if (done) return;
+      controls.stop();
+      zeroed.current = true;
+      show(format.format(0));
+    };
+  }, [waiting, animate, reduced, tween, final, to, format, show]);
 
   return (
     <>
-      <motion.span ref={ref} aria-hidden="true" data-stat-count className="tabular-nums">
-        {text}
-      </motion.span>
+      <span ref={ref} aria-hidden="true" data-stat-count className="tabular-nums">
+        {final}
+      </span>
       <span className="sr-only">{final}</span>
     </>
   );

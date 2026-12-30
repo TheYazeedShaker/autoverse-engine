@@ -9,6 +9,7 @@ import { useReducedMotionPreference } from "../../use-reduced-motion";
 import { cn } from "../../cn";
 import { Button } from "../Button";
 import { FilterPanel, type FilterPanelProps } from "./FilterPanel";
+import { FILTER_SHEET_TRIGGER_CLASS } from "./trigger-class";
 
 // FilterSheet — the mobile frame for the FilterPanel (spec §5.5): a pill trigger ("Filters · 2") that
 // opens a bottom sheet. Built on Radix Dialog, so the focus trap, Escape, the scrim click, scroll lock
@@ -71,12 +72,7 @@ export function FilterSheet({
   }, [isOpen]);
   return (
     <Dialog.Root open={isOpen} onOpenChange={setOpen}>
-      <Dialog.Trigger
-        className={cn(
-          "border-fg/30 bg-surface-white/60 text-fg hover:border-fg/60 focus-visible:ring-focus-ring rounded-full border px-4 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2",
-          triggerClassName,
-        )}
-      >
+      <Dialog.Trigger className={cn(FILTER_SHEET_TRIGGER_CLASS, triggerClassName)}>
         {triggerLabel}
       </Dialog.Trigger>
       <AnimatePresence>

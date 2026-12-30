@@ -85,7 +85,12 @@ export type { LeadModalProps, LeadTextBinding, LeadSelectBinding } from "./compo
 export type { ModelDockProps, DockModel } from "./components/ModelDock";
 export { semanticMotion } from "./motion";
 export { useReducedMotion } from "motion/react";
-export { FilterPanel, FilterSidebar, FilterSheet } from "./components/FilterPanel";
+export {
+  FilterPanel,
+  FilterSidebar,
+  FilterSheet,
+  FILTER_SHEET_TRIGGER_CLASS,
+} from "./components/FilterPanel";
 export type {
   FilterPanelProps,
   FilterGroup,
