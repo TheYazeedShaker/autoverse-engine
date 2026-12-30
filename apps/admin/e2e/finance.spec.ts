@@ -55,8 +55,8 @@ test("the lists filter in the browser, link to the client, and open the current 
 }) => {
   await signInFully(page, FINANCE, "/finance");
   const invoices = region(page, "Invoices");
-  const draft = invoices.getByRole("row").filter({ hasText: "FX-2026-0009" });
-  await expect(draft.getByRole("link", { name: /^Invoice FX-2026-0009/ })).toHaveAttribute(
+  const draft = invoices.getByRole("row").filter({ hasText: "NM-2026-0009" });
+  await expect(draft.getByRole("link", { name: /^Invoice NM-2026-0009/ })).toHaveAttribute(
     "href",
     "/finance?invoice=47000000-0000-4000-8000-000000000009",
   );

@@ -7,6 +7,7 @@ import { NameLink } from "../../components/name-link";
 import { Badge } from "../leads/badge";
 import { NativeSelect } from "../leads/inbox/native-select";
 import { financeCopy as copy } from "./copy";
+import { invoicesCopy } from "./invoices/copy";
 import type { ContractLine, ExceptionLine, InvoiceLine } from "./model";
 import {
   CONTRACT_FILTERS,
@@ -61,6 +62,9 @@ function Filter<F extends string>({
     />
   );
 }
+
+const ACTION =
+  "admin-link text-dense inline-flex min-h-11 items-center text-end font-semibold lg:whitespace-nowrap";
 
 const i = copy.invoices;
 const INVOICES: DenseColumn<InvoiceLine>[] = [
@@ -149,12 +153,21 @@ export function InvoicesTable({
       rowActions={
         lines.some((l) => l.action)
           ? (r) =>
-              r.action ? (
+              r.action?.here ? (
+                <Link
+                  href={r.action.href}
+                  prefetch={false}
+                  aria-label={invoicesCopy.ofInvoice(r.action.label, r.number)}
+                  className={ACTION}
+                >
+                  {r.action.label}
+                </Link>
+              ) : r.action ? (
                 <a
                   href={r.action.href}
                   {...NEW_TAB}
                   aria-label={copy.current.of(r.action.label, r.number)}
-                  className="admin-link text-dense inline-flex min-h-11 items-center text-end font-semibold lg:whitespace-nowrap"
+                  className={ACTION}
                 >
                   {r.action.label}
                 </a>

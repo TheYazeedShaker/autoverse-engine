@@ -137,7 +137,7 @@ test("charges: added, changed, removed; on an invoice only the last day; an amou
   await expect(lines).toContainText("$55");
   await button(page, "Last day of: One film").click();
   await expect(dialog(page)).toContainText("It is on an invoice already");
-  await expect(dialog(page).getByLabel("Last day")).toBeVisible();
+  await expect(dialog(page).getByLabel("Last day", { exact: true })).toBeVisible();
   await expect(dialog(page).locator("input, select")).toHaveCount(1);
   await press(page, "Cancel");
   await expect(button(page, "Remove: One film")).toHaveCount(0);

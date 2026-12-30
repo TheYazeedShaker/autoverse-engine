@@ -17,28 +17,56 @@ import { loadWhere } from "./load";
 import { invoiceLine } from "./model";
 import { amountWords } from "./money";
 import { invoiceHref } from "./query";
-import { readInvoice, type OneInvoice } from "./read";
+import { invoicesCopy } from "./invoices/copy";
+import { InvoiceButtons, VoidPayment } from "./invoices/invoice-buttons";
+import { invoiceActions } from "./invoices/view";
+import {
+  readInvoice,
+  readInvoiceForm,
+  readInvoiceToEdit,
+  type InvoiceToEdit,
+  type OneInvoice,
+} from "./read";
 
-// One invoice (A22, view only): what is on it, what it adds up to, and what was paid. The figures are the
-// database's own; nothing is added up here. It is printed and changed in the current admin.
+// One invoice (A22): what is on it, what it adds up to, and what was paid. The figures are the
+// database's own; nothing is added up here. It is printed in the current
+// admin, and changed there too unless admin_invoices_edit is on (./invoices).
 
 const copy = financeCopy.invoice;
 
-export function Invoice({ id, staff }: { id: string; staff: StaffMember }) {
+export function Invoice({
+  id,
+  staff,
+  changes,
+}: {
+  id: string;
+  staff: StaffMember;
+  /** admin_invoices_edit: it can be changed here, by who may. */
+  changes: boolean;
+}) {
   return (
     <Suspense
       key={id}
       fallback={<AreaSkeleton area="finance" label={copy.loading} parts={RECORD} />}
     >
-      <Loaded id={id} staff={staff} />
+      <Loaded id={id} staff={staff} changes={changes} />
     </Suspense>
   );
 }
 
-async function Loaded({ id, staff }: { id: string; staff: StaffMember }) {
+async function Loaded({
+  id,
+  staff,
+  changes,
+}: {
+  id: string;
+  staff: StaffMember;
+  changes: boolean;
+}) {
+  const [supabase, log] = [await serverClient(), await requestLogger()];
   const [read, where] = await Promise.all([
-    readInvoice(await serverClient(), id, await requestLogger()),
-    loadWhere(staff),
+    changes ? readInvoiceToEdit(supabase, id, log) : readInvoice(supabase, id, log),
+    loadWhere(staff, changes),
   ]);
   if (read.kind !== "ok")
     return (
@@ -53,6 +81,11 @@ async function Loaded({ id, staff }: { id: string; staff: StaffMember }) {
   const today = dateIn("Africa/Cairo", new Date());
   const line = invoiceLine({ ...r, org_id: r.client.id, org_name: r.client.name }, today, where);
   const { states, late } = financeCopy.invoices;
+  // Only a draft can be sent, so only then is it asked whether what it prints is there.
+  const mine = isToEdit(r) && where.editor ? r : null;
+  const form = mine?.status === "draft" ? await readInvoiceForm(supabase, log) : null;
+  const actions =
+    mine && invoiceActions(mine, form?.kind === "ok" ? form.data : null, today, Date.now());
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -68,7 +101,7 @@ async function Loaded({ id, staff }: { id: string; staff: StaffMember }) {
           <span className="text-admin-error text-xs font-semibold">{late(line.daysLate)}</span>
         ) : null}
         <div className="ms-auto flex flex-wrap gap-2">
-          {line.action ? (
+          {line.action && !line.action.here ? (
             <CurrentAdminLink primary href={line.action.href}>
               {line.action.label}
             </CurrentAdminLink>
@@ -78,6 +111,7 @@ async function Loaded({ id, staff }: { id: string; staff: StaffMember }) {
           ) : null}
         </div>
       </div>
+      {actions ? <InvoiceButtons of={actions} /> : null}
       <Panel id="invoice-details" title={copy.details}>
         <Facts>
           <Fact label={copy.client}>
@@ -100,8 +134,10 @@ async function Loaded({ id, staff }: { id: string; staff: StaffMember }) {
         </Facts>
       </Panel>
       <Lines r={r} owed={line.owed !== null} />
-      <Payments r={r} />
-      <p className="text-admin-ink-muted text-dense">{copy.viewOnly}</p>
+      <Payments r={r} updatedAt={mine?.updated_at ?? null} />
+      <p className="text-admin-ink-muted text-dense">
+        {actions ? invoicesCopy.oneOnly : copy.viewOnly}
+      </p>
     </>
   );
 }
@@ -164,7 +200,10 @@ function Lines({ r, owed }: { r: OneInvoice; owed: boolean }) {
   );
 }
 
-function Payments({ r }: { r: OneInvoice }) {
+const isToEdit = (r: OneInvoice | InvoiceToEdit): r is InvoiceToEdit => "updated_at" in r;
+
+/** updatedAt: for who may void one here. */
+function Payments({ r, updatedAt }: { r: OneInvoice; updatedAt: string | null }) {
   const c = copy.paymentColumns;
   return (
     <Panel id="invoice-payments" title={copy.payments}>
@@ -178,6 +217,7 @@ function Payments({ r }: { r: OneInvoice }) {
             { header: c.how },
             { header: c.note },
             { header: c.amount, number: true },
+            ...(updatedAt ? [{ header: invoicesCopy.payment.void }] : []),
           ]}
           rows={r.payments.map((p) => ({
             key: p.id,
@@ -195,6 +235,21 @@ function Payments({ r }: { r: OneInvoice }) {
                   </span>
                 ) : null}
               </span>,
+              ...(updatedAt
+                ? [
+                    p.voided_at ? (
+                      "–"
+                    ) : (
+                      <VoidPayment
+                        key="void"
+                        id={p.id}
+                        amount={amountWords(p.amount, p.currency)}
+                        day={dayWords(p.paid_on)}
+                        updatedAt={updatedAt}
+                      />
+                    ),
+                  ]
+                : []),
             ],
           }))}
         />
