@@ -16,14 +16,16 @@ export interface AreaEntry {
    * Staff, Access (roles and invites), the audit trail (Changes), System, and Finance's totals.
    */
   companyWide: boolean;
+  /** Shown inside another page, so not in the menu. Who may see it is still its own area. */
+  inside?: StaffArea;
 }
 
-const STEPS: Record<StaffArea, { path: string; arrivesIn: string; companyWide: boolean }> = {
+const STEPS: Record<StaffArea, Omit<AreaEntry, "area" | "label">> = {
   overview: { path: "/", arrivesIn: "A6", companyWide: false },
   catalogue: { path: "/catalogue", arrivesIn: "A12", companyWide: false },
   brochures: { path: "/brochures", arrivesIn: "A26", companyWide: false },
   distribution: { path: "/distribution", arrivesIn: "A17", companyWide: false },
-  protection: { path: "/protection", arrivesIn: "A19", companyWide: false },
+  protection: { path: "/protection", arrivesIn: "A19", companyWide: false, inside: "catalogue" },
   leads: { path: "/leads", arrivesIn: "A9", companyWide: false },
   analytics: { path: "/analytics", arrivesIn: "A19b", companyWide: false },
   clients: { path: "/clients", arrivesIn: "A16", companyWide: false },

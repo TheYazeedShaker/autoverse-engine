@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useId, type ReactNode } from "react";
 import { Badge } from "../leads/badge";
 import { carsCopy as copy } from "./copy";
+import type { CatalogueCar } from "./groups";
 import type { ListedCar } from "./read";
 import { STATE_TONES } from "./words";
 
@@ -61,6 +62,13 @@ export function CarBadges({ car }: { car: Pick<ListedCar, "publish_state"> }) {
       <Badge tone={STATE_TONES[car.publish_state]}>{copy.states[car.publish_state]}</Badge>
     </span>
   );
+}
+
+/** On a car in a list, only when its pictures are known not to be protected in a market shown. */
+export function PicturesMark({ car }: { car: Pick<CatalogueCar, "sides" | "unprotected"> }) {
+  if (!car.unprotected?.length) return null;
+  const markets = car.sides.length > 1 ? car.unprotected.flatMap((m) => m ?? []).join(", ") : "";
+  return <Badge tone="warning">{copy.pictures.mark(markets)}</Badge>;
 }
 
 /** A colour, or two on a diagonal. The colours are the car's own data, not design tokens. */

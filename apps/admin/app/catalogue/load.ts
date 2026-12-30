@@ -13,10 +13,13 @@ import { chosenMarket, shellAreas } from "../../lib/shell/context";
 import { openAreas } from "../../lib/shell/open-areas";
 import { requestUsage } from "../analytics/request";
 import { requestClients } from "../clients/request";
+import { readLive } from "../../lib/live/read";
+import { sideKey } from "../../lib/live/sides";
 import { brochuresOf, type Brochure } from "./brochures";
-import { configuratorOrigin } from "./configurator";
+import { configuratorOrigin, currentAdmin } from "./configurator";
 import type { CatalogueCar } from "./groups";
 import { asListed, buildCatalogue, inItsMarkets, type ClientOf, type Health } from "./model";
+import type { Pictures } from "./pictures";
 import {
   readCar,
   readCars,
@@ -32,6 +35,9 @@ import {
 // Everything a Catalogue page reads, together. The cars and their links are the page. The rest (use,
 // health, clients) is asked for only when the person may open that area and its own page is switched on;
 // without it the page has a gap, and when a read fails, one line says which.
+
+// Whether the pictures are protected is asked of today's server, not of the database, so it is handed on
+// as a promise: the page is sent without waiting for it.
 
 export type Extra = "usage" | "health" | "clients" | "sides" | "brochures";
 
@@ -50,6 +56,8 @@ export interface Catalogue {
   sides: CarSides["sides"] | null;
   /** One car's brochures, of the markets shown; null when nobody can say. */
   brochures: Brochure[] | null;
+  /** null when this person isn't shown protection. It never rejects. */
+  pictures: Promise<Pictures> | null;
   failed: Extra[];
 }
 
@@ -94,6 +102,32 @@ async function readHealth(supabase: SupabaseClient, log: Logger): Promise<Health
   return checks && failing && { checks, failing };
 }
 
+async function readPictures(
+  supabase: SupabaseClient,
+  staff: StaffMember,
+  log: Logger,
+): Promise<Pictures> {
+  try {
+    const [live, editor] = await Promise.all([
+      readLive("protection", log),
+      mayRead(supabase, staff, "protection", log, "catalogue", "w"),
+    ]);
+    if (live.kind !== "ok") return live;
+    if (!live.data.known) return { kind: "not_known" };
+    const origin = configuratorOrigin();
+    return {
+      kind: "ok",
+      sides: Object.fromEntries(
+        live.data.cars.map(({ brand, model, ...rest }) => [sideKey(brand, model), rest]),
+      ),
+      keyDates: live.data.keyDates,
+      change: editor === true && origin ? currentAdmin.protection(origin) : null,
+    };
+  } catch {
+    return { kind: "failed" };
+  }
+}
+
 /** The clients and their brands. Our own organisations aren't anybody's client. */
 async function readClientsOf(): Promise<ClientOf[] | null> {
   const read = await requestClients();
@@ -110,6 +144,7 @@ async function load(
 ): Promise<Read<Catalogue>> {
   const [supabase, log] = [await serverClient(), await requestLogger()];
   const extras = openAreas(staff).then(async (open) => {
+    const pictures = open.has("protection") ? readPictures(supabase, staff, log) : null;
     const when = <T>(area: StaffArea, read: () => Promise<T>) => (open.has(area) ? read() : null);
     const [usage, health, clients, brochures] = await Promise.all([
       when("analytics", requestUsage),
@@ -119,7 +154,7 @@ async function load(
         ? Promise.all([readBrochures(supabase, log, id), readOpenList(log)])
         : null,
     ]);
-    return { open, usage, health, clients, brochures };
+    return { open, usage, health, clients, brochures, pictures };
   });
   const [cars, links, sides, market, more, editor, linker] = await Promise.all([
     readTheCars(supabase, log),
@@ -131,7 +166,7 @@ async function load(
     mayRead(supabase, staff, "clients", log, "catalogue", "w"),
   ]);
   if (cars.kind !== "ok") return cars;
-  const { open, usage, health, clients, brochures } = more;
+  const { open, usage, health, clients, brochures, pictures } = more;
   const origin = configuratorOrigin();
   const known = links.kind === "ok" ? links.data : null;
   const failed: Extra[] = [];
@@ -168,6 +203,7 @@ async function load(
         rows && rows !== "missing"
           ? brochuresOf(cars.data[0], rows, siteList ?? null, known ?? [], market)
           : null,
+      pictures,
       failed,
     },
   };

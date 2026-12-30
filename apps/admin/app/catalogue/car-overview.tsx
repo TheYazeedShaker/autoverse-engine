@@ -6,6 +6,7 @@ import { carsCopy as copy } from "./copy";
 import { brandSides, type CatalogueCar } from "./groups";
 import type { Catalogue } from "./load";
 import { goTo } from "./model";
+import { CarNeeds, Protection } from "./pictures-parts";
 import { CAR_PARTS, carsHref } from "./query";
 import type { CarAnswer } from "./read";
 import { TrimPrices } from "./trim-prices";
@@ -40,6 +41,7 @@ export function CarOverview({ record, car, catalogue }: Props) {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-col gap-4 lg:flex-[3]">
           <Where car={car} brochures={catalogue.brochures ?? []} />
+          <Protection sides={car.sides} later={catalogue.pictures} />
           <TrimPrices
             markets={record.markets.map((m) => ({
               code: m.market_code,
@@ -60,10 +62,10 @@ export function CarOverview({ record, car, catalogue }: Props) {
           <HandOut car={car} several={several} hasOrigin={catalogue.origin !== null} />
         </div>
         <aside className="flex min-w-0 flex-col gap-4 lg:flex-1">
-          <LineList
-            title={copy.needs.title}
+          <CarNeeds
+            sides={car.sides}
             lines={missing(record, car, catalogue)}
-            empty={copy.needs.nothing}
+            later={catalogue.pictures}
           />
           <LineList
             title={copy.go.title}
