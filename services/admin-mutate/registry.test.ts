@@ -140,6 +140,14 @@ describe("N-Gen's sign-ins", () => {
       ).toHaveLength(1);
   });
 
+  it("signs out by the question's time and country, and logs neither", () => {
+    const call = ok("sign_out_ngen_person", { at: SEEN, country: "QX" });
+    expect(call.args(TRACE)).toEqual({ p_at: SEEN, p_country: "QX", p_trace_id: TRACE });
+    expect(call.logIds).toEqual({});
+    for (const wrong of [{ at: "today" }, { country: null }, { email: "x@y.test" }])
+      expect(issues("sign_out_ngen_person", { at: SEEN, country: "QX", ...wrong })).toHaveLength(1);
+  });
+
   it("a client's countries need the ones on the screen, and may be none", () => {
     const input = { organisation_id: ORG, countries: [], expected: ["QX"] };
     expect(ok("set_ngen_countries", input).args(TRACE)).toMatchObject({ p_countries: [] });
@@ -527,6 +535,7 @@ describe("contract with the migrations", () => {
     },
     mark_ngen_sign_in_fine: { at: SEEN, flag: "country", country: "QX" },
     set_ngen_countries: { organisation_id: ORG, countries: ["QX"], expected: [] },
+    sign_out_ngen_person: { at: SEEN, country: "QX" },
     save_cost: {
       id: null,
       month: "2026-12-01",
@@ -596,6 +605,7 @@ describe("contract with the migrations", () => {
       ["pause_alert_emails", "system", "w"],
       ["mark_ngen_sign_in_fine", "system", "w"],
       ["set_ngen_countries", "system", "w"],
+      ["sign_out_ngen_person", "system", "w"],
       ["save_cost", "finance", "w"],
       ["remove_cost", "finance", "w"],
       ["set_fx_rate", "finance", "w"],
@@ -671,6 +681,7 @@ describe("contract with the migrations", () => {
       "admin_set_lead_status",
       "admin_set_legacy_lead_status",
       "admin_set_ngen_countries",
+      "admin_sign_out_ngen_person",
       "admin_soft_delete",
       "admin_solve_problem",
       "admin_staff_links_checked",

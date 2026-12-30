@@ -477,6 +477,12 @@ export interface DatabaseFunctions {
     /** How many sign-ins the answer covers. */
     Returns: { answered: number };
   };
+  /** 20261231330000_ngen_sign_out.sql. Ends every session of the client's person the question is about. */
+  admin_sign_out_ngen_person: {
+    Args: { p_at: string; p_country: string; p_trace_id?: string };
+    /** Both 0: somebody had answered it already. */
+    Returns: { answered: number; sessions: number };
+  };
   admin_set_ngen_countries: {
     /** p_expected: the countries on the screen. An empty p_countries takes the rule away. */
     Args: { p_org_id: string; p_countries: string[]; p_expected: string[]; p_trace_id?: string };
@@ -642,6 +648,7 @@ export const COST_WRITE_RPCS = [
 export const NGEN_SIGN_IN_WRITE_RPCS = [
   "admin_mark_ngen_sign_in_fine",
   "admin_set_ngen_countries",
+  "admin_sign_out_ngen_person",
 ] as const satisfies readonly (keyof DatabaseFunctions)[];
 
 /** Alert emails: who, which kinds, and the pause (area system; an address needs the staff area too). */
