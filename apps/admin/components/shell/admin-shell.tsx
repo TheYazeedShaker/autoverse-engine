@@ -5,6 +5,7 @@ import { ROLE_LABELS } from "../../lib/auth/roles";
 import { shellCopy } from "../../lib/copy";
 import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
 import { pagePlaces } from "../../lib/shell/search";
+import { NOTIFIED } from "../../lib/shell/notifications";
 import { initials } from "../../lib/shell/initials";
 import { MARKET_COOKIE, readChoice } from "../../lib/shell/market-choice";
 import { shellAreas, shellMarkets, shellPages } from "../../lib/shell/context";
@@ -34,7 +35,7 @@ import { ThemeToggle } from "./theme-toggle";
 //   drawer on a phone.
 // - Top bar: the market switcher (D32; "All markets" as text on company-wide pages), the environment,
 //   the theme toggle and the person's menu; behind admin_top_bar, the search (in the drawer on a phone) and
-//   the alert bell, whose alerts come with each page (alert-bell.tsx).
+//   the bell, whose alerts and notifications come with each page (alert-bell.tsx).
 // Reads per request, as the person, each with a deadline: the sidebar's areas and the markets. Either
 // failing leaves the page working with less (and logs it).
 
@@ -47,11 +48,14 @@ const SIDEBAR_ID = "admin-sidebar";
 
 export async function AdminShell({ staff, children }: ShellProps) {
   const store = await cookies();
-  const [nav, menuPages, markets, more] = await Promise.all([
+  const [nav, menuPages, markets, more, notifications] = await Promise.all([
     shellAreas(staff),
     shellPages(),
     shellMarkets(),
     isFlagEnabled(FLAGS.adminTopBar, ADMIN_DISTINCT_ID),
+    NOTIFIED.has(staff.role)
+      ? isFlagEnabled(FLAGS.adminRoleNotifications, ADMIN_DISTINCT_ID)
+      : false,
   ]);
   const pages = more ? pagePlaces(nav.areas, menuPages, shellCopy.search.page) : null;
   const market = readChoice(store.get(MARKET_COOKIE)?.value, staff.userId, markets);
@@ -125,7 +129,7 @@ export async function AdminShell({ staff, children }: ShellProps) {
                   </>
                 )}
               </span>
-              {more && nav.areas.includes("system") ? <AlertBellPlace /> : null}
+              {more && (nav.areas.includes("system") || notifications) ? <AlertBellPlace /> : null}
               <ThemeToggle />
               <PersonMenu
                 name={staff.name}

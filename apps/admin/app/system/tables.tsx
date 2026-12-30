@@ -1,7 +1,7 @@
 "use client";
 
 import { DenseTable, type DenseColumn } from "@autoverse/ui";
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { NameLink } from "../../components/name-link";
 import { CarName } from "../../lib/live/car-link";
 import { num } from "../../lib/live/words";
@@ -144,7 +144,18 @@ export function AlertsTable({ rows }: { rows: AlertLine[] }) {
 
 const RECIPIENT = { on: "success", off: "neutral", left: "neutral" } as const;
 
-export function RecipientsTable({ rows }: { rows: RecipientRow[] }) {
+/** The last column, where a row can be changed: only the forms (edit.tsx) give one. */
+type Edit<Row> = ((row: Row) => ReactNode) | undefined;
+const editColumn = <Row,>(edit: Edit<Row>): DenseColumn<Row>[] =>
+  edit ? [{ key: "edit", header: systemCopy.change, cell: edit }] : [];
+
+export function RecipientsTable({
+  rows,
+  edit,
+}: {
+  rows: RecipientRow[];
+  edit?: Edit<RecipientRow>;
+}) {
   const copy = systemCopy.emails;
   const columns: DenseColumn<RecipientRow>[] = [
     {
@@ -158,6 +169,7 @@ export function RecipientsTable({ rows }: { rows: RecipientRow[] }) {
       cell: (r) => <Badge tone={RECIPIENT[r.state]}>{copy.states[r.state]}</Badge>,
     },
     { key: "about", header: copy.kinds, cell: (r) => r.about },
+    ...editColumn(edit),
   ];
   return (
     <DenseTable
@@ -223,7 +235,7 @@ export function SignInsTable({ rows }: { rows: SignInRow[] }) {
   );
 }
 
-export function CountriesTable({ rows }: { rows: ClientRow[] }) {
+export function CountriesTable({ rows, edit }: { rows: ClientRow[]; edit?: Edit<ClientRow> }) {
   const copy = systemCopy.nGen;
   const columns: DenseColumn<ClientRow>[] = [
     {
@@ -236,6 +248,7 @@ export function CountriesTable({ rows }: { rows: ClientRow[] }) {
       header: copy.places,
       cell: (r) => (r.countries.length > 0 ? r.countries.join(", ") : copy.anywhere),
     },
+    ...editColumn(edit),
   ];
   return (
     <DenseTable

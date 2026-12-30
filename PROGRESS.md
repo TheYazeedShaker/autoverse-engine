@@ -2,10 +2,20 @@
   - **Built** (migration `20261231340000_older_leads_export.sql`, test 0074): owner and operations export the requests named, at most 500; five exports in 24 hours over both lists; one audit row with the counts and ids, never a person's details. No row of `ops.leads` changes.
   - **Proof:** local Postgres 17 stand-in, both default-privilege modes: 0074 passes and catches thirteen planted faults.
   - **Next:** the owner runs `docs/runbooks/a9-older-leads-export-precheck.sql`, merges, deploys `admin-mutate`; then the Leads page's Export covers them.
+- 2026-12-30: phone filters, branch `fix/phone-filters`: lists and date fields drawn by us in `globals.css` (Safari on iPhone ignored their height), two to a line on a phone; the Analytics periods in one line that scrolls. Checked by `e2e/phone-filters.spec.ts`. No flag, no database change.
 - 2026-12-30: "Sign out" for N-Gen's sign-ins (A7b, G-db + `security-review`), branch `feat/ngen-sign-out-db`, one PR into `main`, database, types and `admin-mutate` only; **merging applies it to the live project**, so it waits for the owner's yes.
   - **Built** (migration `20261231330000_ngen_sign_out.sql`, test 0073): the last answer that only the current admin could give. Owner, operations and tech end every session of a client's person who signed in from another country; never one of ours. It runs N-Gen's own function and changes nothing of N-Gen's.
   - **Proof:** local Postgres 17 stand-in, both default-privilege modes: 0067 and 0073 pass, and 0073 catches sixteen planted faults. N-Gen's function was a stand-in there.
   - **Next:** the owner runs `docs/runbooks/a7b-ngen-sign-out-precheck.sql`, merges, deploys `admin-mutate`; then the button on the System page.
+- 2026-12-30: each role's notifications in the bell (A6), branch `feat/bell-notifications`, one PR into `main` after the database part, behind `admin_role_notifications`, off by default.
+  - **Built:** the bell for sales, finance, operations, marketing and the owner: "For you" on top, the system's alerts under it for who reads System. Opening one, or "Mark all as read", marks it for that person alone.
+  - **Fixed on the way:** a link in the bell loaded the whole page, because the panel closed before the link's own click.
+  - **Visual note:** the bell's panel as it is, with two headings and a dot for each one not read: red for urgent, blue for the rest. Checked at 390, 768 and 1440 in light and dark, with axe.
+  - **Next:** switch it on after `admin-mutate` is deployed.
+- 2026-12-30: the System page's forms (A7b, G-ui), branch `feat/system-edit`, one PR into `main`. UI only: no migration, no function. Behind the new flag `admin_system_edit` (default off; off, the page is view only as before).
+  - **Built** (`apps/admin/app/system/{edit,actions,contract}`): who gets alert emails (the owner only), which alerts send one, the pause, unusual activity (the owner only), "It's fine" and a client's expected countries for N-Gen. All on writes that were in the database and in `admin-mutate` already.
+  - **To know:** the test email and "Check now" stay in the current admin, which does them itself. "Sign out" of N-Gen has its own database PR first.
+  - **Next:** the owner switches `admin_system_edit` on; then the "Sign out" button, once its migration is live.
 - 2026-12-30: the new Overview (A6, G-ui), branch `feat/overview-v2`, one PR into `main`. UI only, behind the new flag `admin_overview_v2` (default off; off, the first Overview is as it was): no migration, no function.
   - **Built:** what is working, the last 7 full days against the 7 before, what needs the person, this month against the last, our products, the biggest changes, by market, the clients' tokens and what is coming up. Each role has its own parts; an area somebody can't read is never asked for.
   - **Left out, no read has it:** when the last check ran, whether the brochures, N-Gen and the website are up, and last month's number of clients.

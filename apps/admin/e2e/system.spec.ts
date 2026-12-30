@@ -229,6 +229,166 @@ test("failed, not there yet, nothing to say and loading each say so", async ({ p
   await expect(region(page, "Wrong now")).toBeVisible();
 });
 
+test.describe("with its forms", () => {
+  test.beforeEach(() => control("system", { edit: true }));
+  const dialog = (page: Page) => page.getByRole("dialog");
+  const question = (page: Page) => page.getByRole("alertdialog");
+
+  test("the owner adds, changes and removes an address", async ({ page }) => {
+    await signInFully(page, OWNER);
+    await page.goto(ALERTS);
+    await expect(main(page)).not.toContainText("View only");
+    const people = "Who gets alert emails";
+    await page.getByRole("button", { name: "Add an address" }).click();
+    const box = dialog(page);
+    await box.getByRole("textbox", { name: "Email address" }).fill("ops@studio.example.test");
+    await box.getByRole("button", { name: "Add an address" }).click();
+    await expect(box.getByText("This address is on the list already.")).toBeVisible();
+    await box.getByRole("textbox", { name: "Email address" }).fill("New@studio.example.test");
+    await box.getByRole("combobox", { name: "About" }).selectOption("Only what I choose");
+    await box.getByRole("button", { name: "Add an address" }).click();
+    await expect(box.getByText("Choose at least one.")).toBeVisible();
+    await box.getByRole("checkbox", { name: "A client has no tokens left" }).check();
+    await box.getByRole("button", { name: "Add an address" }).click();
+    await expect(box).toHaveCount(0);
+    await expect(row(page, people, "new@studio")).toContainText("A client has no tokens left");
+
+    await page.getByRole("button", { name: "Change gone@studio.example.test" }).click();
+    await box.getByRole("checkbox", { name: "Send alert emails to it" }).check();
+    await expect(box).toContainText("This person asked to stop.");
+    await box.getByRole("button", { name: "Save" }).click();
+    await expect(row(page, people, "gone@")).toContainText("Everything");
+
+    await page.getByRole("button", { name: "Change new@studio.example.test" }).click();
+    await box.getByRole("button", { name: "Remove from the list" }).click();
+    await expect(question(page)).toContainText("switch it off instead");
+    await question(page).getByRole("button", { name: "Remove from the list" }).click();
+    await expect(row(page, people, "new@studio")).toHaveCount(0);
+    await expect(page.getByText("Removed.")).toBeVisible();
+  });
+
+  test("a kind is turned off, and the pause is changed but never over somebody else's", async ({
+    page,
+  }) => {
+    await signInFully(page, staffEmail("tech"));
+    await page.goto(ALERTS);
+    // Addresses are the owner's.
+    await expect(page.getByRole("button", { name: /address/i })).toHaveCount(0);
+    const late = page.getByRole("button", { name: "Turn off: An invoice is late" });
+    await late.click();
+    await expect(page.getByRole("button", { name: "Turn on: An invoice is late" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Change the pause" }).click();
+    await dialog(page).getByLabel("Last day of the pause").fill("2020-01-01");
+    await dialog(page).getByRole("button", { name: "Pause", exact: true }).click();
+    await expect(dialog(page)).toContainText("Choose today or a later day");
+    await dialog(page).getByLabel("Last day of the pause").fill("");
+    await dialog(page).getByRole("button", { name: "Pause", exact: true }).click();
+    await expect(main(page)).toContainText("paused until somebody turns them on");
+
+    await page.getByRole("button", { name: "Turn alert emails on" }).click();
+    await question(page).getByRole("button", { name: "Turn alert emails on" }).click();
+    await expect(main(page).getByText("Alert emails are on.").first()).toBeVisible();
+    await page.getByRole("button", { name: "Pause all alert emails" }).click();
+    await control("system", { touch: true });
+    await dialog(page).getByRole("button", { name: "Pause", exact: true }).click();
+    // Somebody paused them the same way meanwhile: said, and nothing is written over.
+    await expect(dialog(page).getByRole("alert")).toContainText(/somebody else changed this/i);
+  });
+
+  test("the owner answers unusual activity; operations only see it", async ({ page }) => {
+    await signInFully(page, OWNER, "/system");
+    const table = region(page, "Unusual activity");
+    await expect(table.getByRole("row")).toHaveCount(4);
+    await page.getByRole("button", { name: "Solved: Kestrane K 9, QX has gone quiet" }).click();
+    await expect(question(page)).toContainText("This can't be taken back.");
+    await question(page).getByRole("button", { name: "Solved" }).click();
+    await expect(table.getByRole("row")).toHaveCount(3);
+    await page.getByRole("button", { name: "Put all 2 away" }).click();
+    await question(page).getByRole("button", { name: "Put away" }).click();
+    await expect(table).toContainText("Nothing unusual is open.");
+    const away = region(page, "Put away, still open");
+    await away.getByRole("button", { name: /^Bring back: The configurator server/ }).click();
+    await expect(table.getByRole("row")).toHaveCount(2);
+    await page.context().clearCookies();
+    await signInFully(page, staffEmail("ops"), "/system");
+    await expect(region(page, "Wrong now")).toBeVisible();
+    await expect(table).toHaveCount(0);
+  });
+
+  test("N-Gen: a sign-in is fine, and a client's countries", async ({ page }) => {
+    await signInFully(page, staffEmail("ops"));
+    await page.goto(N_GEN);
+    const check = region(page, "N-Gen: sign-ins to check");
+    await expect(check.getByRole("listitem")).toHaveCount(2);
+    await check.getByRole("button", { name: /^It's fine: .*France/ }).click();
+    await expect(question(page)).toContainText("again for 30 days");
+    await question(page).getByRole("button", { name: "It's fine" }).click();
+    await expect(check.getByRole("listitem")).toHaveCount(1);
+
+    await page.getByRole("button", { name: "Change the countries of Fixture Motors" }).click();
+    await dialog(page).getByRole("button", { name: "Remove Egypt" }).click();
+    await dialog(page).getByRole("combobox", { name: "Add a country" }).selectOption("France");
+    await dialog(page).getByRole("button", { name: "Save" }).click();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(row(page, "Where each client signs in from", "Fixture Motors")).toContainText(
+      "United Arab Emirates, France",
+    );
+  });
+
+  for (const [width, height] of [
+    [390, 844],
+    [768, 1024],
+    [1440, 900],
+  ] as const)
+    for (const colorScheme of ["light", "dark"] as const)
+      test.describe(`${width} px, ${colorScheme}`, () => {
+        test.use({ viewport: { width, height }, colorScheme });
+        test("the forms fit, targets are 44 px, axe finds nothing", async ({ page }) => {
+          test.setTimeout(90_000);
+          await page.emulateMedia({ reducedMotion: "reduce", colorScheme });
+          await signInFully(page, OWNER);
+          for (const [name, address, button] of [
+            ["problems", "/system", null],
+            ["person", ALERTS, "Change on-call@studio.example.test"],
+            ["pause", ALERTS, "Change the pause"],
+            ["countries", N_GEN, "Change the countries of Fixture Motors"],
+          ] as const) {
+            await page.goto(address);
+            await expect(region(page, "Wrong now")).toBeVisible();
+            for (const open of button ? [false, true] : [false]) {
+              if (open) await page.getByRole("button", { name: button! }).click();
+              await proof(
+                page,
+                `system-edit-${name}${open ? "-form" : ""}-${width}-${colorScheme}`,
+              );
+              const layout = await page.evaluate(() => ({
+                overflows: document.documentElement.scrollWidth > window.innerWidth,
+                small: [...document.querySelectorAll("main button, [role=dialog] button")]
+                  .filter((el) => {
+                    // A checkbox is pressed on its words too.
+                    const words = el.id && document.querySelector(`label[for="${el.id}"]`);
+                    const box = (words || el).getBoundingClientRect();
+                    return box.width > 0 && box.height > 0 && box.height < 44;
+                  })
+                  .map((el) => el.textContent),
+              }));
+              expect.soft(layout, name).toEqual({ overflows: false, small: [] });
+              const { violations } = await new AxeBuilder({ page })
+                .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+                .analyze();
+              expect
+                .soft(
+                  violations.map((v) => `${v.id}: ${v.nodes[0]?.target}`),
+                  name,
+                )
+                .toEqual([]);
+            }
+          }
+        });
+      });
+});
+
 for (const [width, height] of [
   [390, 844],
   [768, 1024],
