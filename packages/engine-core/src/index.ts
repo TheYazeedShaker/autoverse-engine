@@ -45,6 +45,7 @@ export type {
 export {
   CATALOGUE_WRITE_RPCS,
   DAILY_WORK_WRITE_RPCS,
+  UNUSUAL_ACTIVITY_WRITE_RPCS,
   LEAD_EXPORT_MAX,
   LEAD_NOTE_MAX_LENGTH,
   LEAD_WRITE_RPCS,
@@ -58,6 +59,12 @@ export {
   type LegacyLead,
   type LegacyLeadTimelineRow,
 } from "./database.daily-work.types";
+
+export {
+  PROBLEMS_CHANGE_MAX,
+  type PutAwayProblemRow,
+  type UnusualActivityReadFunctions,
+} from "./database.unusual-activity.types";
 
 export {
   BRAND_MARKET_KEEPERS,

@@ -43,6 +43,9 @@ stay saved, and the answer lists each item as `done`, `failed` or `skipped`.
 | `set_legacy_lead_status`      | `admin_set_legacy_lead_status`      | leads                                   | `id`, `status`, `expected_status` (`new`, `contacted`, `scheduled`, `closed`)        |
 | `add_legacy_lead_note`        | `admin_add_legacy_lead_note`        | leads                                   | `id`, `note` (1–2000)                                                                |
 | `mark_alerts_read`            | `admin_mark_alerts_read`            | system                                  | `ids` (1–50 numbers); the mark is everybody's                                        |
+| `solve_problem`               | `admin_solve_problem`               | overview                                | `id` (number); it can't be taken back                                                |
+| `put_away_problems`           | `admin_put_away_problems`           | overview                                | `ids` (1–200 numbers)                                                                |
+| `bring_back_problems`         | `admin_bring_back_problems`         | overview                                | `ids` (1–200 numbers)                                                                |
 | `add_car_market`              | `admin_add_car_market`              | catalogue                               | `model_id`, `market` (`EG`), `configurator_id` or `null`                             |
 | `set_car_market_configurator` | `admin_set_car_market_configurator` | catalogue                               | `model_id`, `market`, `expected_configurator_id`, `configurator_id`: `null` for none |
 | `remove_car_market`           | `admin_remove_car_market`           | catalogue                               | `model_id`, `market`, `expected_configurator_id` or `null`                           |

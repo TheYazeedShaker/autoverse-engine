@@ -7,6 +7,7 @@ import {
   ALERTS_MARK_MAX,
   ACTION_NAMES,
   LEAD_NOTE_MAX_LENGTH,
+  PROBLEMS_CHANGE_MAX,
   prepare,
   SOFT_DELETE_AREA,
   type ActionName,
@@ -59,6 +60,22 @@ describe("soft_delete and restore", () => {
     // Unknown keys are refused, never passed through.
     expect(issues(a, { entity: "brand", id: ID, deleted_by: ID })[0]?.path).toBe("input");
     expect(issues(a, null).length).toBeGreaterThan(0);
+  });
+});
+
+describe("unusual activity", () => {
+  it("names its rows, 1 to 200 of them, and logs only which one or how many", () => {
+    expect(ok("solve_problem", { id: 7 }).logIds).toEqual({ id: "7" });
+    expect(issues("solve_problem", { id: "7" })[0]?.path).toBe("input.id");
+    for (const action of ["put_away_problems", "bring_back_problems"] as const) {
+      expect(ok(action, { ids: [3, 4] }).logIds).toEqual({ problems: "2" });
+      for (const ids of [
+        [],
+        Array.from({ length: PROBLEMS_CHANGE_MAX + 1 }, (_, i) => i + 1),
+        "all",
+      ])
+        expect(issues(action, { ids })).toHaveLength(1);
+    }
   });
 });
 
@@ -289,6 +306,9 @@ describe("contract with the migrations", () => {
     set_legacy_lead_status: { id: 7, status: "closed", expected_status: "new" },
     add_legacy_lead_note: { id: 7, note: "n" },
     mark_alerts_read: { ids: [7] },
+    solve_problem: { id: 7 },
+    put_away_problems: { ids: [7] },
+    bring_back_problems: { ids: [7] },
     add_car_market: { model_id: ID, market: "QX", configurator_id: null },
     set_car_market_configurator: {
       model_id: ID,
@@ -330,6 +350,9 @@ describe("contract with the migrations", () => {
       ["set_legacy_lead_status", "leads", "w"],
       ["add_legacy_lead_note", "leads", "w"],
       ["mark_alerts_read", "system", "w"],
+      ["solve_problem", "overview", "w"],
+      ["put_away_problems", "overview", "w"],
+      ["bring_back_problems", "overview", "w"],
     ] as const) {
       const body = sql.split(`function public.${ACTIONS[action].rpc}(`)[1]?.split("$fn$;")[0];
       expect(body, action).toContain(`app_auth.require_staff('${area}', '${needs}')`);
@@ -357,8 +380,10 @@ describe("contract with the migrations", () => {
       "admin_add_car_market",
       "admin_add_lead_note",
       "admin_add_legacy_lead_note",
+      "admin_bring_back_problems",
       "admin_export_leads",
       "admin_mark_alerts_read",
+      "admin_put_away_problems",
       "admin_recycle_bin",
       "admin_remove_brand_market",
       "admin_remove_car_market",
@@ -370,6 +395,7 @@ describe("contract with the migrations", () => {
       "admin_set_lead_status",
       "admin_set_legacy_lead_status",
       "admin_soft_delete",
+      "admin_solve_problem",
     ]);
   });
 });

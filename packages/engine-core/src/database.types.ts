@@ -368,6 +368,19 @@ export interface DatabaseFunctions {
     Args: { p_ids: number[]; p_trace_id?: string };
     Returns: { marked: number };
   };
+  // Unusual activity (20261231250000_unusual_activity.sql): the owner only. Rows are named, never "all".
+  admin_solve_problem: {
+    Args: { p_id: number; p_trace_id?: string };
+    Returns: { id: number; changed: boolean };
+  };
+  admin_put_away_problems: {
+    Args: { p_ids: number[]; p_trace_id?: string };
+    Returns: { put_away: number };
+  };
+  admin_bring_back_problems: {
+    Args: { p_ids: number[]; p_trace_id?: string };
+    Returns: { brought_back: number };
+  };
   // The catalogue writes (A10, migration 20261216220000_catalogue_expand.sql), area catalogue.
   // Not registered in services/admin-mutate yet: each joins it with its page (A12, A13).
   admin_set_model_sale_status: {
@@ -471,6 +484,13 @@ export const DAILY_WORK_WRITE_RPCS = [
   "admin_set_legacy_lead_status",
   "admin_add_legacy_lead_note",
   "admin_mark_alerts_read",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+
+/** Unusual activity: solved, put away, brought back (area overview, which only the owner may change). */
+export const UNUSUAL_ACTIVITY_WRITE_RPCS = [
+  "admin_solve_problem",
+  "admin_put_away_problems",
+  "admin_bring_back_problems",
 ] as const satisfies readonly (keyof DatabaseFunctions)[];
 
 /** The writes of a car's and a brand's markets; each checks app_auth.require_staff('catalogue', 'w'). */

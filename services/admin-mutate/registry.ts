@@ -85,12 +85,22 @@ const LEGACY_LEAD_STATUSES = [
 ] as const satisfies readonly LegacyLeadStatus[];
 /** What admin_mark_alerts_read takes at once. */
 export const ALERTS_MARK_MAX = 50;
-/** The older requests and the alerts have numbers for ids. */
+/** What admin_put_away_problems and admin_bring_back_problems take at once. */
+export const PROBLEMS_CHANGE_MAX = 200;
+/** The older requests, the alerts and unusual activity have numbers for ids. */
 const rowId = (name: string) =>
   z
     .number({ error: `${name} must be a row's number` })
     .int(`${name} must be a row's number`)
     .positive(`${name} must be a row's number`);
+/** The rows on the screen, never "all": one that arrived meanwhile is left alone. */
+const rowIds = (max: number) =>
+  z.strictObject({
+    ids: z
+      .array(rowId("ids"), { error: "ids must be a list of ids" })
+      .min(1, `ids must hold 1 to ${max} ids`)
+      .max(max, `ids must hold 1 to ${max} ids`),
+  });
 const legacyLeadId = rowId("id");
 const legacyStatus = (name: string) =>
   z.enum(LEGACY_LEAD_STATUSES, {
@@ -367,16 +377,35 @@ export const ACTIONS = {
   mark_alerts_read: defineAction({
     rpc: "admin_mark_alerts_read",
     access: "w",
-    // The ones on the screen, never "all": one that arrived meanwhile stays unread.
-    input: z.strictObject({
-      ids: z
-        .array(rowId("ids"), { error: "ids must be a list of alert ids" })
-        .min(1, `ids must hold 1 to ${ALERTS_MARK_MAX} alert ids`)
-        .max(ALERTS_MARK_MAX, `ids must hold 1 to ${ALERTS_MARK_MAX} alert ids`),
-    }),
+    input: rowIds(ALERTS_MARK_MAX),
     area: () => "system",
     args: (input, traceId) => ({ p_ids: input.ids, p_trace_id: traceId }),
     logIds: (input) => ({ alerts: String(input.ids.length) }),
+  }),
+  // Unusual activity: whoever may change the Overview, which is the owner.
+  solve_problem: defineAction({
+    rpc: "admin_solve_problem",
+    access: "w",
+    input: z.strictObject({ id: rowId("id") }),
+    area: () => "overview",
+    args: (input, traceId) => ({ p_id: input.id, p_trace_id: traceId }),
+    logIds: (input) => ({ id: String(input.id) }),
+  }),
+  put_away_problems: defineAction({
+    rpc: "admin_put_away_problems",
+    access: "w",
+    input: rowIds(PROBLEMS_CHANGE_MAX),
+    area: () => "overview",
+    args: (input, traceId) => ({ p_ids: input.ids, p_trace_id: traceId }),
+    logIds: (input) => ({ problems: String(input.ids.length) }),
+  }),
+  bring_back_problems: defineAction({
+    rpc: "admin_bring_back_problems",
+    access: "w",
+    input: rowIds(PROBLEMS_CHANGE_MAX),
+    area: () => "overview",
+    args: (input, traceId) => ({ p_ids: input.ids, p_trace_id: traceId }),
+    logIds: (input) => ({ problems: String(input.ids.length) }),
   }),
 };
 
