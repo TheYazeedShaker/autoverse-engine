@@ -1,5 +1,5 @@
 - 2026-12-30: the press of "Test Drive" can be kept (A19b, G-db), branch `db/test-drive-clicked`, one PR into `main`, database only; **merging applies it to the live project**, so it waits for the owner's yes.
-  - **Built** (migration `20261231350000_test_drive_clicked.sql`, test 0075): one more kind of event, `test_drive_clicked`, and a visit with it counts as "used", as one with `build_price_clicked` does. No row and no day is changed.
+  - **Built** (migration `20261231360000_test_drive_clicked.sql`, test 0076): one more kind of event, `test_drive_clicked`, and a visit with it counts as "used", as one with `build_price_clicked` does. No row and no day is changed.
   - **To know:** nothing is counted until the configurator server is told the new kind, and it must not be told before this is live. No page shows the number of presses, of either button.
   - **Next:** the owner runs `docs/runbooks/a19b-test-drive-clicked-precheck.sql`, then merges; then the configurator server.
 - 2026-12-30: phone filters, branch `fix/phone-filters`: lists and date fields drawn by us in `globals.css` (Safari on iPhone ignored their height), two to a line on a phone; the Analytics periods in one line that scrolls. Checked by `e2e/phone-filters.spec.ts`. No flag, no database change.

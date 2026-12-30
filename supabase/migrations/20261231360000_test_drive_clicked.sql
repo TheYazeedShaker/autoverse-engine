@@ -1,4 +1,4 @@
--- 20261231350000_test_drive_clicked.sql
+-- 20261231360000_test_drive_clicked.sql
 -- The press of "Test Drive" on a configurator can be kept, as the press of "Build & Price" is (A19b).
 --
 --   analytics.events            one more kind is allowed: test_drive_clicked
@@ -17,7 +17,7 @@
 -- THE FUNCTION is not written out again: the one that is there gets one line more, and only if it is the one the
 -- repository knows, by its fingerprint. Anything else stops the whole file. Its owner, grants and search_path stay.
 --
--- Safe to run twice (supabase/tests/0075). To take it back: stop the server sending the kind, delete or keep its
+-- Safe to run twice (supabase/tests/0076). To take it back: stop the server sending the kind, delete or keep its
 -- rows, then put the list and the function back as in the baseline (20261202180000).
 
 -- =================================================================================================

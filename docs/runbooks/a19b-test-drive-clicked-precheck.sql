@@ -1,4 +1,4 @@
--- Before merging supabase/migrations/20261231350000_test_drive_clicked.sql (the press of "Test Drive"): what it
+-- Before merging supabase/migrations/20261231360000_test_drive_clicked.sql (the press of "Test Drive"): what it
 -- expects of the live project. Read only: run it in the SQL editor. Every row must say ok = true. It returns
 -- counts and names of database objects, never a visitor's details.
 begin transaction read only;
