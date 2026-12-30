@@ -81,6 +81,9 @@
   - **Built** (`apps/admin/app/analytics/pages/`): the website, profile, pitch, pricing, brochures and showroom, all first: visits, visitors, time, days, where they come from, countries, languages, devices, sections reached, buttons and dead clicks; latest visits without names, only for people who read leads. A group nothing counts says "Not counted yet", never 0.
   - **To know:** the queries were never run against PostHog, only against the test stand-in.
   - **Next:** somebody with PostHog access runs the eight queries and compares; then the owner switches the flag on.
+- 2026-12-30: the Links page (G-ui + `security-review`), branch `feat/links-page`, one PR into `main`, after the links' database part and "Our pages". Behind the new flag `admin_links` (default off; off, there is no page and no line in the menu). No migration, no function, no timer.
+  - **Built** (`apps/admin/app/links/`): the links by what they are for, one search, Copy, WhatsApp and Email, never for one that is down or for the team; "Check now"; adding, changing, hiding and order for owner, operations and marketing; one line each for the brochures and configurators; visits from "Our pages". Runbook: `docs/runbooks/admin-links.md`.
+  - **Next:** the owner merges the database part, deploys `admin-mutate`, runs the one-time list, then switches the flag on.
 - 2026-12-29: A12, the catalogue's sources and sides (G-ui), branch `feat/catalogue-sources`, one PR into `main`. UI only: no migration, no function. Behind `admin_cars`.
   - **Built:** "Not official" beside every price that isn't, with its source and day on the car's page, and "Price not official" to filter by; each market's own Setup and Interactions with what differs; colour and interior counts; in the showroom or not; one car's brochures (`admin_brochures`); one link to Analytics by the catalogue's own ids.
   - **Next:** the unofficial prices are loaded once this is deployed; protection moves into the Catalogue.

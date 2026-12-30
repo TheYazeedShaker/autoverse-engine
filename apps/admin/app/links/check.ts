@@ -2,6 +2,7 @@ import "server-only";
 import dns from "node:dns";
 import https from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
+import { WEBSITE } from "./model";
 
 // "Check now": does each address answer? The server asks for a page somebody typed, so it must never be led to
 // a machine only the server can reach. Therefore:
@@ -14,9 +15,6 @@ import { BlockList, isIP, type LookupFunction } from "node:net";
 const DEADLINE_MS = 6_000;
 const HOPS = 3;
 const AT_ONCE = 6;
-/** The same rule as the database's and admin-mutate's. */
-const WEBSITE = /^https:\/\/([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}([/?#]\S*)?$/i;
-
 const closed = new BlockList();
 for (const [net, bits] of [
   ["0.0.0.0", 8],

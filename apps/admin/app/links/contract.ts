@@ -1,13 +1,11 @@
 import { z } from "zod";
 import { isPlatformRole } from "../../lib/auth/roles";
-import { ACCESS, COUNTED, GROUPS } from "./model";
+import { ACCESS, COUNTED, GROUPS, WEBSITE } from "./model";
 
-// What the Links page's form sends to its action, checked on both sides. admin-mutate and the database check
-// it again.
+// What the Links page's actions take. The form checks the same by hand: Zod would be most of what the page
+// loads. admin-mutate and the database check it again.
 
 const words = (most: number) => z.string().trim().min(1).max(most);
-
-export const WEBSITE = /^https:\/\/([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}([/?#]\S*)?$/i;
 
 export const SaveLink = z.strictObject({
   id: z.guid().nullable(),

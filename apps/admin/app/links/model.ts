@@ -6,6 +6,9 @@ export type Group = (typeof GROUPS)[number];
 export const ACCESS = ["open", "password", "sign_in"] as const;
 export type Access = (typeof ACCESS)[number];
 
+/** An address we take: https, a website's name, and no port, user or number for a host. As the database's. */
+export const WEBSITE = /^https:\/\/([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}([/?#]\S*)?$/i;
+
 export interface StaffLink {
   id: string;
   group: Group;
