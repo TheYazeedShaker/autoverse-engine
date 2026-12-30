@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import { dirOf, LANG_HEADER, langFrom } from "../lib/showroom/lang";
 import "./globals.css";
 
-export const metadata = { title: "Consumer" };
+// Kept out of search engines: no brand has agreed to be listed yet (the showroom plan). The page a brand
+// does agree to will say so itself.
+export const metadata = { title: "Consumer", robots: { index: false, follow: false } };
 
 // `<html lang dir>` follows the page language (spec §8), which proxy.ts passes in a request header.
 export default async function RootLayout({ children }: { children: ReactNode }) {

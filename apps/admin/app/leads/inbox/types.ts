@@ -28,13 +28,17 @@ export interface TimelineEntry {
   who: string | null;
 }
 
-export interface LeadDetailView extends LeadListItem {
+/** A lead's page, of either kind. An older request kept no consent and says less. */
+export interface LeadDetailView extends Omit<LeadListItem, "type"> {
+  type: LeadType | null;
   emailMasked: string | null;
   trim: string | null;
   preferredTime: string | null;
   reference: string | null;
-  consentAt: string;
-  consentVersion: string;
+  /** null: nothing was recorded. */
+  consent: { at: string; version: string } | null;
+  /** An older request's other answers, or that there are some this role can't read. */
+  answers?: { text: string } | "withheld" | null;
   timeline: TimelineEntry[];
 }
 

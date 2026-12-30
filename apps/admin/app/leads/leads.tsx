@@ -19,7 +19,7 @@ import { LeadsTable, type LeadItem } from "./leads-table";
 import { loadLeads, type LeadsData } from "./load";
 import { Pager } from "./pager";
 import { Problem } from "./problem";
-import { leadsHref, PAGE_SIZE, type LeadsQuery } from "./query";
+import { leadsHref, olderKey, PAGE_SIZE, type LeadsQuery } from "./query";
 import type { Option } from "./rows";
 
 // The leads as the approved design draws them: who waits for a first call, then the figures, then one
@@ -28,18 +28,26 @@ import type { Option } from "./rows";
 
 const MUTED = "text-admin-ink-muted text-dense";
 
-export function Leads({ staff, query }: { staff: StaffMember; query: LeadsQuery }) {
+interface Props {
+  staff: StaffMember;
+  query: LeadsQuery;
+  /** An older request opens, as a new lead does. */
+  olderOpen: boolean;
+}
+
+export function Leads(props: Props) {
+  const { query } = props;
   return (
     <Suspense
       key={leadsHref(query, query.page)}
       fallback={<AreaSkeleton area="leads" label={copy.loading} />}
     >
-      <List staff={staff} query={query} />
+      <List {...props} />
     </Suspense>
   );
 }
 
-async function List({ staff, query }: { staff: StaffMember; query: LeadsQuery }) {
+async function List({ staff, query, olderOpen }: Props) {
   const read = await loadLeads(staff, query);
   const here = leadsHref(query, query.page);
   if (read.kind !== "ok")
@@ -110,7 +118,7 @@ async function List({ staff, query }: { staff: StaffMember; query: LeadsQuery })
         ) : null}
       </div>
       <LeadsTable
-        leads={data.rows.map((r) => toItem(r, data.now, query))}
+        leads={data.rows.map((r) => toItem(r, data.now, query, olderOpen))}
         offset={start}
         total={data.total}
         empty={
@@ -133,18 +141,28 @@ async function List({ staff, query }: { staff: StaffMember; query: LeadsQuery })
             : null
         }
       />
-      <p className={MUTED}>{data.mayWork ? copy.hidden.worker : copy.hidden.reader}</p>
-      {data.rows.some((r) => r.older) ? <p className={MUTED}>{copy.olderNote}</p> : null}
+      <p className={MUTED}>
+        {olderOpen ? copy.hidden.every : data.mayWork ? copy.hidden.worker : copy.hidden.reader}
+      </p>
+      {data.rows.some((r) => r.older) ? (
+        <p className={MUTED}>{olderOpen ? copy.olderOpenNote : copy.olderNote}</p>
+      ) : null}
     </>
   );
 }
 
 /** Only what the list shows goes to the browser, field by field, already in words. */
-function toItem(r: LeadsData["rows"][number], now: number, query: LeadsQuery): LeadItem {
+function toItem(
+  r: LeadsData["rows"][number],
+  now: number,
+  query: LeadsQuery,
+  olderOpen: boolean,
+): LeadItem {
+  const opens = r.id ?? (olderOpen && r.olderId ? olderKey(r.olderId) : null);
   return {
     key: r.key,
     name: r.name,
-    href: r.id ? leadsHref(query, query.page, r.id) : null,
+    href: opens ? leadsHref(query, query.page, opens) : null,
     contact: [r.phone, r.email, r.city].filter(Boolean).join(" · "),
     brand: { name: r.brand.name, href: r.brand.href },
     car: r.car ? { name: r.car.name, href: r.car.href } : null,

@@ -1,4 +1,4 @@
-import { AREAS } from "../areas";
+import { menuEntries, type MenuPage } from "../areas";
 import type { StaffArea } from "../auth/roles";
 
 // The top bar's search: a list to jump from, not a report. The pages the person has in their menu, and the
@@ -14,12 +14,16 @@ export interface Place {
 export const RESULTS = 8;
 
 /** The menu's own pages, in its order. One shown inside another page is found through that page. */
-export const pagePlaces = (areas: readonly StaffArea[], note: string): Place[] =>
-  AREAS.filter((a) => !a.inside && areas.includes(a.area)).map((a) => ({
-    key: `page ${a.area}`,
-    label: a.label,
+export const pagePlaces = (
+  areas: readonly StaffArea[],
+  pages: readonly MenuPage[],
+  note: string,
+): Place[] =>
+  menuEntries(areas, pages).map((e) => ({
+    key: `page ${e.id}`,
+    label: e.label,
     note,
-    href: a.path,
+    href: e.path,
   }));
 
 /** Lower case, no accents, and one space for whatever stands between two words. */

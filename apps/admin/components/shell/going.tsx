@@ -11,7 +11,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { AREAS, type AreaEntry } from "../../lib/areas";
+import { entryAt, type ShellEntry } from "../../lib/areas";
 
 // Where the person is going, from the moment they press until the page is there. Links, forms, the market
 // switcher and Refresh report it (useGoing); the menu and the page show it. It is only what is on screen:
@@ -51,13 +51,11 @@ export function useGoing(pending: boolean, href: string | null) {
   }, [pending, href, id, report]);
 }
 
-const areaAt = (path: string): AreaEntry | undefined => AREAS.find((a) => a.path === path);
-
 export interface Whereabouts {
-  /** The area on screen; undefined on a page without one. */
-  here: AreaEntry | undefined;
+  /** The area or menu page on screen; undefined on a page without one. */
+  here: ShellEntry | undefined;
   /** Another area that was asked for and isn't here yet, and what its address says. */
-  next: AreaEntry | undefined;
+  next: ShellEntry | undefined;
   params: URLSearchParams;
   /** Something was asked for: another page, or this one again. */
   busy: boolean;
@@ -68,8 +66,8 @@ export function useWhereabouts(): Whereabouts {
   const going = useContext(Now);
   const [path = "", query] = (going?.href ?? "").split("#")[0]?.split("?") ?? [];
   return {
-    here: areaAt(here),
-    next: path && path !== here ? areaAt(path) : undefined,
+    here: entryAt(here),
+    next: path && path !== here ? entryAt(path) : undefined,
     params: new URLSearchParams(query),
     busy: going !== null,
   };

@@ -33,6 +33,7 @@ vi.mock("../lib/flags", () => ({
     pageShowroom: "page_showroom",
     pageCompare: "page_compare",
     showroomLeadCapture: "showroom_lead_capture",
+    showroomFooter: "showroom_footer",
   },
   isFlagEnabled: (...args: unknown[]) => state.flag(...args),
 }));
@@ -251,6 +252,47 @@ describe("showroom page: compare (slice 6)", () => {
         'data-intro-curtain="true"[^>]*aria-hidden="true"|aria-hidden="true"[^>]*data-intro-curtain',
       ),
     );
+  });
+
+  describe("footer (the showroom plan, step 2a)", () => {
+    const footerOf = (html: string) =>
+      html.slice(html.indexOf("<footer"), html.indexOf("</footer>"));
+    const render = async (lang = "en") =>
+      renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ lang }) }));
+
+    it("shows the brand-market's own words and links, and a link to each model", async () => {
+      const footer = footerOf((await render()).replace(/^.*<\/main>/s, ""));
+      expect(footer).toContain("Demo Motors · Egypt");
+      expect(footer).toContain("Choose yours. Drive it this week.");
+      expect(footer).toContain('href="#demo-suv"');
+      expect(footer).toContain('href="tel:19000"');
+      expect(footer).toContain('href="https://demo.example/service"');
+      expect(footer).toContain('href="/compare?lang=en"');
+      // The fixture has no capture key and no WhatsApp number: no call to action, not a dead one.
+      expect(footer).not.toContain("<button");
+      expect(footer).not.toContain("WhatsApp");
+    });
+
+    it("is in Arabic on the Arabic page", async () => {
+      const html = await render("ar");
+      const footer = footerOf(html.replace(/^.*<\/main>/s, ""));
+      expect(footer).toContain("Demo Motors · مصر");
+      expect(footer).toContain("اختر سيارتك");
+      expect(footer).not.toContain("Choose yours");
+      expect(footer).toContain('href="/compare?lang=ar"');
+    });
+
+    it("leaves out the compare page while its flag is off", async () => {
+      state.flag.mockImplementation(async (flag) => flag !== "page_compare");
+      expect(await render()).not.toContain('href="/compare');
+    });
+
+    it("flag off: the page ends at the range, as before", async () => {
+      state.flag.mockImplementation(async (flag) => flag !== "showroom_footer");
+      const html = await render();
+      expect(html.replace(/^.*<\/main>/s, "")).toBe("");
+      expect(html).not.toContain("Choose yours");
+    });
   });
 
   describe("lead capture (slice 7)", () => {

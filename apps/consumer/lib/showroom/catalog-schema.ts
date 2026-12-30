@@ -39,8 +39,8 @@ export const CatalogMarket = z.strictObject({
   footer_description_ar: maybeText,
   footer_tagline_en: maybeText,
   footer_tagline_ar: maybeText,
-  // Passed through unvalidated for now. TODO(footer slice): validate these strictly before any of
-  // it reaches an href (https, mailto and tel only; never javascript:).
+  // Lists only, here: footer.ts checks each entry before it reaches an href, so one bad link costs
+  // the footer that link and never costs the brand its page.
   footer_link_columns: z.array(z.unknown()),
   social_links: z.array(z.unknown()),
   hotline: maybeText,

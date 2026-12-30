@@ -3,8 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { AUTH_TIMEOUT_MS } from "../../../lib/auth/config";
 import type { Logger } from "../../../lib/log";
-import { LEAD_STATUSES } from "../lead-words";
-import { MASKED_EMAIL, MASKED_PHONE } from "../older-read";
+import { LEAD_STATUSES, OLDER_STATUSES } from "../lead-words";
+import { MASKED_EMAIL, MASKED_PHONE, OlderLeadRow } from "../older-read";
 import type { ExportRequest } from "./types";
 
 // The new leads (public.admin_leads and public.admin_lead), read as the signed-in person. The
@@ -155,5 +155,58 @@ export async function readLead(
     return settle("lead", LeadDetailRow, answer, log);
   } catch (err) {
     return threw("lead", err, log);
+  }
+}
+
+const olderStatus = z.enum(OLDER_STATUSES);
+/** public.admin_legacy_lead: one older request, masked, with what staff did to it. */
+const OlderTimelineRow = TimelineRow.pick({
+  id: true,
+  at: true,
+  note: true,
+  note_withheld: true,
+  actor_name: true,
+}).extend({
+  event: z.enum(["status_change", "note"]),
+  from: olderStatus.nullable(),
+  to: olderStatus.nullable(),
+});
+export const OlderDetailRow = OlderLeadRow.pick({
+  created_at: true,
+  brand_id: true,
+  model_id: true,
+  trim_name: true,
+  colour: true,
+  type: true,
+  full_name: true,
+  phone_masked: true,
+  email_masked: true,
+  city: true,
+  preferred_date: true,
+  source_host: true,
+}).extend({
+  id: z.number().int().positive(),
+  status: olderStatus,
+  answers: z.string().nullable(),
+  answers_withheld: z.boolean(),
+  can_work: z.boolean(),
+  can_reveal: z.boolean(),
+  timeline: z.array(OlderTimelineRow),
+});
+export type OlderDetailRow = z.output<typeof OlderDetailRow>;
+
+export async function readOlderLead(
+  supabase: SupabaseClient,
+  id: number,
+  log: Logger,
+): Promise<Read<OlderDetailRow>> {
+  try {
+    const answer = await supabase
+      .rpc("admin_legacy_lead", { p_id: id })
+      .retry(false)
+      .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
+    return settle("older_lead", OlderDetailRow, answer, log);
+  } catch (err) {
+    return threw("older_lead", err, log);
   }
 }

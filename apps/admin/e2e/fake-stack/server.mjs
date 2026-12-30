@@ -38,12 +38,13 @@ import { FIXTURE_BRAND_MARKETS, fixtureAccounts, SECTION_READS } from "./fixture
 import { ANALYTICS_READS, CAR_READS, LATE_READS } from "./analytics.mjs";
 import { answerLive } from "./live-facts.mjs";
 import { answerCatalogue, CARS_ELSEWHERE, CATALOGUE_READS, CLIENT_OF_CARS } from "./catalogue.mjs";
+import { linksFake } from "./links.mjs";
 import { marketsFake } from "./markets.mjs";
 import { answerPictures, isPictureCall } from "./car-pictures.mjs";
 import { adminClient, adminClients } from "./clients.mjs";
 import { adminPlans } from "./plans.mjs";
 import { readGrants } from "./grants.mjs";
-import { adminLegacyLeads, legacyLeads } from "./legacy-leads.mjs";
+import { adminLegacyLeads, olderLeadsFake } from "./legacy-leads.mjs";
 import { adminPriceBook } from "./price-book.mjs";
 import { newLeadsFake } from "./new-leads.mjs";
 import { answerBrochures, OPEN_LIST } from "./brochures.mjs";
@@ -78,8 +79,11 @@ export function createFakeStack() {
     key_ops: ["verify"],
   };
 
+  let staffLinks = null; // likewise
   let markets = null; // set below, with it
   let newLeads = null; // set below, once the grants' helpers exist
+
+  let olderLeads = null; // set below, once the grants' helpers exist
   const state = {
     url: "",
     flagOn: true,
@@ -93,8 +97,11 @@ export function createFakeStack() {
     protectionOn: false, // admin_protection (A19), likewise
     live: "normal", // today's configurator server: normal, empty, down, slow, starting, or not-enforced
     brochuresOn: false, // admin_brochures, off as on the live project
+    brochuresV2: false, // admin_brochures_v2, off as on the live project
     brochures: "normal", // what admin_brochures answers: normal, empty, down, missing or slow
     topBarOn: false, // admin_top_bar: the search and the bell, off as on the live project
+    staffLinks: "normal", // what its functions answer: normal, missing or down
+    linksOn: false, // admin_links, off as on the live project
     systemOn: false, // admin_system (A7b), off as on the live project
     system: "normal", // what its own four reads answer: normal, empty, down, missing, slow or many
     financeOn: false, // admin_finance (A22), off by default as on the live project
@@ -117,6 +124,8 @@ export function createFakeStack() {
     sections: "normal", // the same for its two lists; "missing": the database has no such function
     plansOn: false, // admin_plans (A20), off by default as on the live project
     plans: "normal", // what its two reads answer: normal, empty, down, slow or missing
+    olderLeadsOn: false, // admin_older_leads (A9), off by default as on the live project
+    olderLead: "normal", // one older request and its changes: normal or missing
     leadsFlagOn: false, // the Leads page's own flag (A9), off by default as on the live project
     legacyLeads: "ok", // the older leads read: "ok", "empty", "down" (500), "unmasked" (a broken mask), or "cars" (of FIGURE_CARS)
     changesOn: false, // the audit trail's own flag, admin_changes: off, as it ships
@@ -173,9 +182,13 @@ export function createFakeStack() {
     state.carReads = "missing";
     state.viewReads = "normal";
     state.brochuresOn = false;
+    state.brochuresV2 = false;
     state.brochures = "normal";
     state.topBarOn = false;
     state.systemOn = false;
+    state.linksOn = false;
+    state.staffLinks = "normal";
+    staffLinks?.reset();
     state.system = "normal";
     state.financeOn = false;
     state.finance = "normal";
@@ -185,6 +198,9 @@ export function createFakeStack() {
     state.sections = "normal";
     state.plansOn = false;
     state.plans = "normal";
+    state.olderLeadsOn = false;
+    state.olderLead = "normal";
+    olderLeads?.reset();
     state.leadsFlagOn = false;
     state.legacyLeads = "ok";
     state.changesOn = false;
@@ -376,6 +392,12 @@ export function createFakeStack() {
     canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
   });
 
+  staffLinks = linksFake({
+    state,
+    access: (claims, area, action) => mayAccess(matrix, staffRole(claims), area, action),
+    canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
+    roleOf: staffRole,
+  });
   markets = marketsFake({
     state,
     access: (claims, action) => mayAccess(matrix, staffRole(claims), "catalogue", action),
@@ -385,6 +407,11 @@ export function createFakeStack() {
     state,
     access: (claims, action) => mayAccess(matrix, staffRole(claims), "leads", action),
     canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
+  });
+
+  olderLeads = olderLeadsFake({
+    state,
+    access: (claims, action) => mayAccess(matrix, staffRole(claims), "leads", action),
   });
 
   // ---------------------------------------------------------------- http
@@ -465,7 +492,9 @@ export function createFakeStack() {
         featureFlags: {
           admin_portal: state.flagOn && b.distinct_id === "admin-portal",
           admin_top_bar: state.topBarOn && b.distinct_id === "admin-portal",
+          admin_links: state.linksOn && b.distinct_id === "admin-portal",
           admin_system: state.systemOn && b.distinct_id === "admin-portal",
+          admin_brochures_v2: state.brochuresV2 && b.distinct_id === "admin-portal",
           admin_brochures: state.brochuresOn && b.distinct_id === "admin-portal",
           admin_finance: state.financeOn && b.distinct_id === "admin-portal",
           admin_our_pages: state.ourPagesOn && b.distinct_id === "admin-portal",
@@ -480,6 +509,7 @@ export function createFakeStack() {
           admin_analytics: state.analyticsOn && b.distinct_id === "admin-portal",
           admin_overview: state.overviewOn && b.distinct_id === "admin-portal",
           admin_plans: state.plansOn && b.distinct_id === "admin-portal",
+          admin_older_leads: state.olderLeadsOn && b.distinct_id === "admin-portal",
           admin_leads: state.leadsFlagOn && b.distinct_id === "admin-portal",
           admin_changes: state.changesOn && b.distinct_id === "admin-portal",
           admin_users: state.usersOn && b.distinct_id === "admin-portal",
@@ -512,6 +542,12 @@ export function createFakeStack() {
         if ("mode" in b) state.markets = b.mode;
         if (b.change) markets.change(b.change.model, b.change.market, b.change.configurator);
         return send(res, 200, { carMarketsOn: state.carMarketsOn, mode: state.markets });
+      }
+      if (p === "/__control/links") {
+        if ("enabled" in b) state.linksOn = Boolean(b.enabled);
+        if ("mode" in b) state.staffLinks = b.mode;
+        if (b.touch) staffLinks.touch(b.touch);
+        return send(res, 200, { linksOn: state.linksOn, links: staffLinks.list() });
       }
       if (p === "/__control/car-pictures") {
         if ("enabled" in b) state.carPicturesOn = Boolean(b.enabled);
@@ -552,6 +588,7 @@ export function createFakeStack() {
       }
       if (p === "/__control/brochures") {
         if ("enabled" in b) state.brochuresOn = Boolean(b.enabled);
+        if ("v2" in b) state.brochuresV2 = Boolean(b.v2);
         if ("mode" in b) state.brochures = b.mode;
         return send(res, 200, { brochuresOn: state.brochuresOn, mode: state.brochures });
       }
@@ -593,6 +630,12 @@ export function createFakeStack() {
           (state.leadsFlagOn = Boolean(b.enabled)),
           send(res, 200, { leadsFlag: state.leadsFlagOn })
         );
+      if (p === "/__control/older-lead") {
+        if ("enabled" in b) state.olderLeadsOn = Boolean(b.enabled);
+        if ("mode" in b) state.olderLead = b.mode;
+        if (b.change) olderLeads.change(b.change.id, b.change.status);
+        return send(res, 200, { enabled: state.olderLeadsOn, mode: state.olderLead });
+      }
       if (p === "/__control/legacy-leads")
         return ((state.legacyLeads = b.mode), send(res, 200, { mode: state.legacyLeads }));
       if (p === "/__control/changes-flag")
@@ -1029,6 +1072,11 @@ export function createFakeStack() {
       const allowed = role && mayAccess(matrix, role, b.p_area, b.p_access);
       return send(res, 200, allowed ? role : null);
     }
+    // The links we hand out, read directly and changed through admin-mutate.
+    if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && staffLinks.handles(p.slice(13))) {
+      const answer = staffLinks.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
+    }
     // A car's and a brand's markets (A12), read directly and changed through admin-mutate.
     if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && markets.handles(p.slice(13))) {
       const answer = markets.rpc(p.slice(13), claims, await body(req));
@@ -1037,6 +1085,11 @@ export function createFakeStack() {
     // The new leads (A9), read directly and through admin-mutate.
     if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && newLeads.handles(p.slice(13))) {
       const answer = newLeads.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
+    }
+    if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && olderLeads.handles(p.slice(13))) {
+      const granted = grants[roleOf(claims)].canExecute(`public.${p.slice(13)}`);
+      const answer = olderLeads.rpc(p.slice(13), granted ? claims : null, await body(req));
       return send(res, answer.status, answer.body);
     }
     // The cars' small pictures (A12): the private bucket, and the frame they are made from.
@@ -1177,10 +1230,7 @@ export function createFakeStack() {
       if (name === "admin_legacy_leads") {
         if (state.legacyLeads === "down")
           return send(res, 500, { code: "XX000", message: "down", details: null, hint: null });
-        const stored =
-          state.legacyLeads === "empty"
-            ? []
-            : legacyLeads(Date.now(), state.legacyLeads === "cars");
+        const stored = state.legacyLeads === "empty" ? [] : olderLeads.rows();
         const answer = adminLegacyLeads(stored, args);
         if (state.legacyLeads === "unmasked" && answer.status === 200)
           answer.body.forEach((row, i) => (row.phone_masked = stored[i].phone));
