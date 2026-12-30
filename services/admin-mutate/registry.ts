@@ -12,6 +12,7 @@
 import { z } from "zod";
 import type {
   AlertKind,
+  ClientRole,
   CarSettingsSections,
   DatabaseFunctions,
   LeadContactField,
@@ -257,7 +258,233 @@ const timeSeen = z.iso.datetime({
   error: "expected_updated_at must be the time the read gave",
 });
 
+/** A client's texts, as long as the database takes them (registry.test.ts compares them). */
+export const CLIENT_LENGTHS = {
+  name: 160,
+  name_ar: 160,
+  country: 60,
+  billing_email: 200,
+  notes: 2000,
+  contact_name: 160,
+  contact_email: 200,
+} as const;
+type ClientText = keyof typeof CLIENT_LENGTHS;
+const clientText = (name: ClientText) =>
+  z
+    .string({ error: `${name} must be text or null` })
+    .trim()
+    .max(CLIENT_LENGTHS[name], `${name} must be at most ${CLIENT_LENGTHS[name]} characters`);
+const clientLine = (name: ClientText) =>
+  // eslint-disable-next-line no-control-regex -- matching control characters is the point
+  clientText(name).regex(/^[^\u0000-\u001f\u007f]*$/, `${name} must be on one line`);
+const clientEmail = (name: ClientText) =>
+  clientLine(name).regex(/^([^@\s]+@[^@\s]+\.[^@\s]+)?$/, `${name} must be an email address`);
+const clientName = clientLine("name").min(1, "a client needs a name");
+/** Only the fields that are there are saved; null or nothing typed empties one. */
+const clientFields = {
+  name_ar: clientLine("name_ar").nullable().optional(),
+  country: clientLine("country").nullable().optional(),
+  currency: z.enum(["USD", "EGP"], { error: "currency must be USD or EGP" }).optional(),
+  billing_email: clientEmail("billing_email").nullable().optional(),
+  notes: clientText("notes").nullable().optional(),
+};
+const something = (changes: object) => Object.keys(changes).length > 0;
+const clientId = z.guid({ error: "organisation_id must be a UUID" });
+const clientBrand = z
+  .string({ error: "brand_id is required" })
+  .min(1, "brand_id is required (1 to 200 characters)")
+  .max(200, "brand_id is required (1 to 200 characters)");
+/** As the screen showed it, which may be one this doesn't know. */
+const marketSeen = z
+  .string({ error: "expected_market must be the market on the screen, or null" })
+  .max(40)
+  .nullable();
+const CLIENT_ROLES = ["owner", "creator", "viewer"] as const satisfies readonly ClientRole[];
+const clientRole = (name: string) =>
+  z.enum(CLIENT_ROLES, { error: `${name} must be owner, creator or viewer` });
+const clientPerson = {
+  organisation_id: clientId,
+  user_id: z.guid({ error: "user_id must be a UUID" }),
+};
+const ofClient = (input: { organisation_id: string }) => ({
+  organisation_id: input.organisation_id,
+});
+const ofClientBrand = (input: { organisation_id: string; brand_id: string }) => ({
+  organisation_id: input.organisation_id,
+  brand_id: input.brand_id,
+});
+
 export const ACTIONS = {
+  // A client, its brands and its people. No name, address or note is ever logged.
+  add_client: defineAction({
+    rpc: "admin_add_client",
+    access: "w",
+    input: z.strictObject({ name: clientName, ...clientFields }),
+    area: () => "clients",
+    args: (input, traceId) => ({ p_fields: input, p_trace_id: traceId }),
+    logIds: () => ({}),
+  }),
+  update_client: defineAction({
+    rpc: "admin_update_client",
+    access: "w",
+    input: z.strictObject({
+      organisation_id: clientId,
+      changes: z
+        .strictObject({ name: clientName.optional(), ...clientFields })
+        .refine(something, { error: "nothing to save" }),
+      expected_updated_at: timeSeen,
+    }),
+    area: () => "clients",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_changes: input.changes,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: ofClient,
+  }),
+  archive_client: defineAction({
+    rpc: "admin_archive_client",
+    access: "w",
+    input: z.strictObject({
+      organisation_id: clientId,
+      // What the person typed. The database compares it with the client's name.
+      typed_name: z
+        .string({ error: "typed_name must be the client's name" })
+        .min(1, "typed_name must be the client's name")
+        .max(200, "typed_name must be the client's name"),
+      expected_updated_at: timeSeen,
+    }),
+    area: () => "clients",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_typed_name: input.typed_name,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: ofClient,
+  }),
+  bring_back_client: defineAction({
+    rpc: "admin_bring_back_client",
+    access: "w",
+    input: z.strictObject({ organisation_id: clientId, expected_updated_at: timeSeen }),
+    area: () => "clients",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: ofClient,
+  }),
+  add_client_brand: defineAction({
+    rpc: "admin_add_client_brand",
+    access: "w",
+    input: z.strictObject({
+      organisation_id: clientId,
+      brand_id: clientBrand,
+      market: market.nullable(),
+    }),
+    area: () => "clients",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_brand_id: input.brand_id,
+      p_market: input.market,
+      p_trace_id: traceId,
+    }),
+    logIds: ofClientBrand,
+  }),
+  change_client_brand_market: defineAction({
+    rpc: "admin_change_client_brand_market",
+    access: "w",
+    input: z.strictObject({
+      organisation_id: clientId,
+      brand_id: clientBrand,
+      market: market.nullable(),
+      expected_market: marketSeen,
+    }),
+    area: () => "clients",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_brand_id: input.brand_id,
+      p_market: input.market,
+      p_expected_market: input.expected_market,
+      p_trace_id: traceId,
+    }),
+    logIds: ofClientBrand,
+  }),
+  take_off_client_brand: defineAction({
+    rpc: "admin_take_off_client_brand",
+    access: "w",
+    input: z.strictObject({
+      organisation_id: clientId,
+      brand_id: clientBrand,
+      expected_market: marketSeen,
+    }),
+    area: () => "clients",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_brand_id: input.brand_id,
+      p_expected_market: input.expected_market,
+      p_trace_id: traceId,
+    }),
+    logIds: ofClientBrand,
+  }),
+  set_brand_contact: defineAction({
+    rpc: "admin_set_brand_contact",
+    access: "w",
+    input: z.strictObject({
+      organisation_id: clientId,
+      brand_id: clientBrand,
+      changes: z
+        .strictObject({
+          contact_name: clientLine("contact_name").nullable().optional(),
+          contact_email: clientEmail("contact_email").nullable().optional(),
+          notes: clientFields.notes,
+        })
+        .refine(something, { error: "nothing to save" }),
+      expected_updated_at: timeSeen.nullable(),
+    }),
+    area: () => "clients",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_brand_id: input.brand_id,
+      p_changes: input.changes,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: ofClientBrand,
+  }),
+  set_client_person_role: defineAction({
+    rpc: "admin_set_client_person_role",
+    access: "w",
+    input: z.strictObject({
+      ...clientPerson,
+      role: clientRole("role"),
+      expected_role: clientRole("expected_role"),
+    }),
+    area: () => "clients",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_user_id: input.user_id,
+      p_role: input.role,
+      p_expected_role: input.expected_role,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ ...ofClient(input), user_id: input.user_id }),
+  }),
+  remove_client_person: defineAction({
+    rpc: "admin_remove_client_person",
+    access: "w",
+    input: z.strictObject({ ...clientPerson, expected_role: clientRole("expected_role") }),
+    area: () => "clients",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_user_id: input.user_id,
+      p_expected_role: input.expected_role,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ ...ofClient(input), user_id: input.user_id }),
+  }),
   // The links we hand out. An address or a word of one is never logged: it can be for some roles only.
   save_staff_link: defineAction({
     rpc: "admin_save_staff_link",

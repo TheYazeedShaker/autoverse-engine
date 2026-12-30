@@ -57,3 +57,11 @@ verify_jwt = false
 entrypoint = "../services/staff-admin/index.ts"
 import_map = "../services/deno.json"
 verify_jwt = false
+
+# client-people (A16): as staff-admin, the browser's preflight carries no token. The function's first call
+# sends the caller's own token to PostgREST, which verifies it, and the database answers only for staff who
+# may change clients at aal2; until then no email is sent and the service-role key isn't touched.
+[functions.client-people]
+entrypoint = "../services/client-people/index.ts"
+import_map = "../services/deno.json"
+verify_jwt = false
