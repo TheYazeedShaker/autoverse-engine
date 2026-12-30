@@ -19,6 +19,17 @@ test.beforeEach(async () => {
   await control("older-lead", { enabled: true });
 });
 
+test("with only older requests, the grey Export says why", async ({ page }) => {
+  await control("new-leads", { mode: "empty" });
+  await signInFully(page, OPS);
+  await page.goto("/leads");
+  await expect(main(page).getByRole("button", { name: "Export new leads" })).toBeDisabled();
+  await expect(main(page).getByText(/^Nothing to export: these are all older/)).toBeVisible();
+  const [width, height] = [390, 844];
+  await page.setViewportSize({ width, height });
+  await proof(page, "leads-export-why-390");
+});
+
 test("operations opens one from the list, reveals, moves it on and writes a note", async ({
   page,
 }) => {

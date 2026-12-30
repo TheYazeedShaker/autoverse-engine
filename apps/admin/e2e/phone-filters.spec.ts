@@ -18,11 +18,13 @@ test.beforeEach(async () => {
     await control(page, { enabled: true });
   await control("overview", { enabled: true, v2: true });
   await control("leads-flag", { enabled: true });
+  await control("system", { enabled: true, edit: true });
   await control("brochures", { enabled: true, v2: true });
 });
 
 const PHONE = [390, 844] as const;
-const PATHS = [
+/** An address, and for a form in a dialog the button that opens it. */
+const PATHS: (string | [string, string])[] = [
   "/",
   "/leads",
   "/analytics?tab=ngen",
@@ -31,21 +33,26 @@ const PATHS = [
   "/catalogue",
   "/changes",
   "/finance",
+  ["/system?tab=alerts", "Change the pause"],
+  ["/system?tab=alerts", "Add an address"],
+  ["/system?tab=n-gen", "Change the countries of Fixture Motors"],
 ];
 
-for (const path of PATHS)
-  test(`${path} on a phone`, async ({ page }) => {
+for (const [path, button] of PATHS.map((p) => (typeof p === "string" ? [p] : p)))
+  test(`${[path, button].filter(Boolean).join(", ")} on a phone`, async ({ page }) => {
     await page.setViewportSize({ width: PHONE[0], height: PHONE[1] });
     await signInFully(page, staffEmail("superadmin"));
-    await page.goto(path);
+    await page.goto(path!);
+    if (button) await page.getByRole("button", { name: button }).click();
     await page.waitForLoadState("networkidle");
     if (process.env.SHOTS)
       await page.screenshot({
-        path: `${process.env.SHOTS}/${path.replace(/\W+/g, "-")}.png`,
+        path: `${process.env.SHOTS}/${path!.replace(/\W+/g, "-")}.png`,
         fullPage: false,
       });
+    const where = button ? '[role="dialog"]' : "main";
     const fields = await page
-      .locator('main select:visible, main input[type="date"]:visible')
+      .locator(["select", 'input[type="date"]'].map((f) => `${where} ${f}:visible`).join(", "))
       .evaluateAll((all) =>
         all.map((el) => {
           const [box, css] = [el.getBoundingClientRect(), getComputedStyle(el)];

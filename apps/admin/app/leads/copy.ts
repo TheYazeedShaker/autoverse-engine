@@ -88,6 +88,10 @@ export const leadsCopy = {
   prefers: (when: string) => `Prefers ${when}`,
   hasNotes: "Has notes in the older admin",
   olderForm: "Older form",
+  /** Beside the grey button: why it is grey. */
+  exportOnlyOlder:
+    "Nothing to export: these are all older requests, and Export covers only the new leads.",
+  exportNone: "Nothing to export: no lead matches.",
   exportNarrowed: "The export can't follow a brand or a car. Clear them to export.",
   none: "—",
 } as const;

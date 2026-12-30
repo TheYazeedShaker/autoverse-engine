@@ -111,6 +111,7 @@ async function List({ staff, query, olderOpen }: Props) {
           <ExportButton
             people={download.people}
             leads={download.leads}
+            none={download.older ? copy.exportOnlyOlder : copy.exportNone}
             onExport={exportLeads.bind(null, download.request)}
           />
         ) : data.mayWork ? (
