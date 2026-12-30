@@ -8,6 +8,10 @@
   - **Fixed on the way:** a link in the bell loaded the whole page, because the panel closed before the link's own click.
   - **Visual note:** the bell's panel as it is, with two headings and a dot for each one not read: red for urgent, blue for the rest. Checked at 390, 768 and 1440 in light and dark, with axe.
   - **Next:** switch it on after `admin-mutate` is deployed.
+- 2026-12-30: the System page's forms (A7b, G-ui), branch `feat/system-edit`, one PR into `main`. UI only: no migration, no function. Behind the new flag `admin_system_edit` (default off; off, the page is view only as before).
+  - **Built** (`apps/admin/app/system/{edit,actions,contract}`): who gets alert emails (the owner only), which alerts send one, the pause, unusual activity (the owner only), "It's fine" and a client's expected countries for N-Gen. All on writes that were in the database and in `admin-mutate` already.
+  - **To know:** the test email and "Check now" stay in the current admin, which does them itself. "Sign out" of N-Gen has its own database PR first.
+  - **Next:** the owner switches `admin_system_edit` on; then the "Sign out" button, once its migration is live.
 - 2026-12-30: the new Overview (A6, G-ui), branch `feat/overview-v2`, one PR into `main`. UI only, behind the new flag `admin_overview_v2` (default off; off, the first Overview is as it was): no migration, no function.
   - **Built:** what is working, the last 7 full days against the 7 before, what needs the person, this month against the last, our products, the biggest changes, by market, the clients' tokens and what is coming up. Each role has its own parts; an area somebody can't read is never asked for.
   - **Left out, no read has it:** when the last check ran, whether the brochures, N-Gen and the website are up, and last month's number of clients.

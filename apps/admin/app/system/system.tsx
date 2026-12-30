@@ -25,33 +25,44 @@ import {
   type ListLine,
 } from "../catalogue/view-parts";
 import { systemCopy as copy } from "./copy";
+import { Countries, KindSwitch, Pause, Problems, Questions, Recipients } from "./edit";
+import { editCopy } from "./edit-copy";
 import {
   alertRows,
   checkRows,
   clientRows,
   namesFrom,
+  problemLines,
   questionLines,
   signInRows,
   wrongNow,
 } from "./model";
 import { placeHref, systemHref, TABS, type Place, type SystemTab } from "./query";
-import { CHECK_DAYS, readSystem, type AlertEmails, type Answer, type SignInsAnswer } from "./read";
-import type { CheckRow } from "./rows";
+import {
+  CHECK_DAYS,
+  readPutAway,
+  readSystem,
+  type AlertEmails,
+  type Answer,
+  type SignInsAnswer,
+} from "./read";
+import type { CheckRow, RecipientRow } from "./rows";
 import { AlertsTable, ChecksTable, CountriesTable, RecipientsTable, SignInsTable } from "./tables";
 
-// System (A7b), view only: what is wrong now, and under it a tab for the configurators and the server, one
+// System (A7b): what is wrong now, and under it a tab for the configurators and the server, one
 // for the alerts and their emails, and one for who signs in to N-Gen. Tech and operations first; the owner also sees addresses. Company
 // wide: no market changes it. Read on each load, never on a timer. A part that can't be read says so.
+// View only until admin_system_edit is on; then what this person may change has its form beside it (edit.tsx).
 
-export function System({ staff, tab }: { staff: StaffMember; tab: SystemTab }) {
+export function System(props: { staff: StaffMember; tab: SystemTab; edit: boolean }) {
   return (
     <Suspense fallback={<AreaSkeleton area="system" label={copy.loading} />}>
-      <Loaded staff={staff} tab={tab} />
+      <Loaded {...props} />
     </Suspense>
   );
 }
 
-async function Loaded({ staff, tab }: { staff: StaffMember; tab: SystemTab }) {
+async function Loaded({ staff, tab, edit }: { staff: StaffMember; tab: SystemTab; edit: boolean }) {
   const [supabase, log, now] = [await serverClient(), await requestLogger(), new Date()];
   const week = parseAnalyticsQuery({ period: "7d" }, now);
   const [read, traffic, cars, open, { areas }, changes] = await Promise.all([
@@ -62,6 +73,10 @@ async function Loaded({ staff, tab }: { staff: StaffMember; tab: SystemTab }) {
     shellAreas(staff),
     mayRead(supabase, staff, "system", log, "w"),
   ]);
+  const editing = edit && changes === true;
+  // Who gets alert emails, and answering unusual activity, are the owner's.
+  const owner = editing && staff.role === "superadmin";
+  const putAway = owner && tab === "configurators" ? await readPutAway(supabase, log) : null;
   const origin = configuratorOrigin();
   const current = (path: string) => (changes === true && origin ? `${origin}${path}` : null);
   const names = namesFrom(cars.map);
@@ -99,7 +114,7 @@ async function Loaded({ staff, tab }: { staff: StaffMember; tab: SystemTab }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-admin-ink-muted text-dense me-auto">{copy.viewOnly}</p>
+        <p className="text-admin-ink-muted text-dense me-auto">{editing ? null : copy.viewOnly}</p>
         <Button asChild size="sm" variant="secondary" className="min-h-11">
           {/* A plain link: a full load, so everything is read again. */}
           <a href={here}>{copy.refresh}</a>
@@ -147,6 +162,15 @@ async function Loaded({ staff, tab }: { staff: StaffMember; tab: SystemTab }) {
               </>
             ) : null}
           </Part>
+          {owner && problems ? (
+            <>
+              <Problems
+                open={problemLines(problems, names, now)}
+                away={putAway && putAway !== "missing" ? problemLines(putAway, names, now) : null}
+              />
+              {putAway === null ? <Notice retry={here}>{editCopy.problems.failed}</Notice> : null}
+            </>
+          ) : null}
           <Part id="speed">
             <ChartPanel id="system-speed" title={copy.speed.title} note={copy.speed.note}>
               {traffic?.state === "ok" ? (
@@ -173,7 +197,15 @@ async function Loaded({ staff, tab }: { staff: StaffMember; tab: SystemTab }) {
               failed={copy.emails.failed}
               here={here}
             />
-            {emails ? <Emails emails={emails} change={current("/admin/settings")} /> : null}
+            {emails ? (
+              <Emails
+                emails={emails}
+                change={current("/admin/settings")}
+                editing={editing}
+                owner={owner}
+                today={now.toISOString().slice(0, 10)}
+              />
+            ) : null}
           </Part>
         </>
       ) : (
@@ -184,6 +216,7 @@ async function Loaded({ staff, tab }: { staff: StaffMember; tab: SystemTab }) {
               answer={nGen}
               clients={open.has("clients")}
               change={current("/admin/studio-access")}
+              editing={editing}
               now={now}
             />
           ) : known(read.nGen) ? (
@@ -194,8 +227,14 @@ async function Loaded({ staff, tab }: { staff: StaffMember; tab: SystemTab }) {
 
       <Elsewhere
         links={[
-          [copy.elsewhere.settings, current("/admin/settings")],
-          [copy.elsewhere.access, current("/admin/studio-access")],
+          [
+            editing ? editCopy.elsewhere.settings : copy.elsewhere.settings,
+            current("/admin/settings"),
+          ],
+          [
+            editing ? editCopy.elsewhere.access : copy.elsewhere.access,
+            current("/admin/studio-access"),
+          ],
           // That page gives out a protected car's key, so it is for who reads Protection there.
           [
             copy.elsewhere.frames,
@@ -283,16 +322,30 @@ function Figures({
   );
 }
 
-function Emails({ emails, change }: { emails: AlertEmails; change: string | null }) {
+function Emails({
+  emails,
+  change,
+  editing,
+  owner,
+  today,
+}: {
+  emails: AlertEmails;
+  change: string | null;
+  editing: boolean;
+  owner: boolean;
+  today: string;
+}) {
   const c = copy.emails;
   const { recipients, kinds } = emails;
-  const shown = recipients.flatMap((r) =>
+  const shown: RecipientRow[] = recipients.flatMap((r) =>
     r.address === null
       ? []
       : [
           {
             address: r.address,
             state: r.on ? ("on" as const) : r.left ? ("left" as const) : ("off" as const),
+            on: r.on,
+            kinds: r.kinds,
             about: r.on ? (r.kinds?.map((k) => c.names[k] ?? k).join(", ") ?? c.every) : c.nothing,
           },
         ],
@@ -306,6 +359,8 @@ function Emails({ emails, change }: { emails: AlertEmails; change: string | null
           <p>{c.hidden(recipients.length)}</p>
           <Quiet>{c.hiddenNote(recipients.filter((r) => r.on).length)}</Quiet>
         </Panel>
+      ) : owner ? (
+        <Recipients rows={shown} />
       ) : (
         <RecipientsTable rows={shown} />
       )}
@@ -314,18 +369,27 @@ function Emails({ emails, change }: { emails: AlertEmails; change: string | null
           <p className={`me-auto ${emails.paused ? "text-admin-warning font-semibold" : ""}`}>
             {emails.paused ? c.paused(emails.until && dayWords(emails.until)) : c.on}
           </p>
-          {change ? <CurrentAdminLink href={change}>{c.change}</CurrentAdminLink> : null}
+          {editing ? <Pause paused={emails.paused} until={emails.until} today={today} /> : null}
+          {change ? (
+            <CurrentAdminLink href={change}>
+              {editing ? editCopy.elsewhere.emails : c.change}
+            </CurrentAdminLink>
+          ) : null}
         </div>
         <ul className="grid gap-x-6 sm:grid-cols-2">
           {Object.entries(c.names).map(([kind, name]) => (
             <li
               key={kind}
-              className="border-admin-line flex min-h-11 items-center justify-between gap-3 border-t"
+              className={`border-admin-line flex min-h-11 items-center justify-between gap-3 border-t ${editing ? "py-1.5" : ""}`}
             >
               <span className="min-w-0">{name}</span>
-              <span className={off.includes(kind) ? "text-admin-ink-muted" : "font-semibold"}>
-                {off.includes(kind) ? c.states.off : c.states.on}
-              </span>
+              {editing ? (
+                <KindSwitch kind={kind} on={!off.includes(kind)} />
+              ) : (
+                <span className={off.includes(kind) ? "text-admin-ink-muted" : "font-semibold"}>
+                  {off.includes(kind) ? c.states.off : c.states.on}
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -339,19 +403,28 @@ function NGen({
   answer,
   clients,
   change,
+  editing,
   now,
 }: {
   answer: SignInsAnswer;
   clients: boolean;
   change: string | null;
+  editing: boolean;
   now: Date;
 }) {
   const c = copy.nGen;
   const { counts } = answer;
   const rules = clientRows(answer, clients);
+  const questions = questionLines(answer, now);
   return (
     <>
-      <LineList title={c.check} lines={questionLines(answer, now)} empty={c.checkNone} />
+      {editing && questions.length > 0 ? (
+        <Panel title={c.check}>
+          <Questions rows={questions} />
+        </Panel>
+      ) : (
+        <LineList title={c.check} lines={questions} empty={c.checkNone} />
+      )}
       <div className="text-dense flex flex-wrap items-center gap-3">
         <p className="text-admin-ink-muted me-auto">
           {[
@@ -362,11 +435,19 @@ function NGen({
             .filter(Boolean)
             .join(" ")}
         </p>
-        {change ? <CurrentAdminLink href={change}>{c.answer}</CurrentAdminLink> : null}
+        {change ? (
+          <CurrentAdminLink href={change}>
+            {editing ? editCopy.elsewhere.nGen : c.answer}
+          </CurrentAdminLink>
+        ) : null}
       </div>
       <SignInsTable rows={signInRows(answer, clients, now)} />
       {answer.names ? (
-        <CountriesTable rows={rules} />
+        editing ? (
+          <Countries rows={rules} />
+        ) : (
+          <CountriesTable rows={rules} />
+        )
       ) : (
         <Panel title={c.countries}>
           <p>

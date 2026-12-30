@@ -40,10 +40,36 @@ export interface ClientRow {
   name: string;
   href: string | null;
   countries: string[];
+  /** The same as codes, to change them. */
+  codes: string[];
 }
+
+export interface QuestionLine {
+  key: string;
+  label: string;
+  note: string;
+  /** What names it when it is answered: nothing that says who. */
+  ask: {
+    at: string;
+    flag: "country" | "many_refused" | "no_access";
+    country: string | null;
+  };
+}
+
+export interface ProblemLine {
+  id: number;
+  label: string;
+  since: string;
+}
+
+/** An email address, as the database asks for it. */
+export const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 export interface RecipientRow {
   address: string;
   state: "on" | "off" | "left";
   about: string;
+  /** As the read gave them, to send back with a change. */
+  on: boolean;
+  kinds: string[] | null;
 }
