@@ -9,8 +9,8 @@ import { Badge } from "./badge";
 import { leadsCopy as copy } from "./copy";
 import { statusInList, TYPE_WORDS, type LeadStatus } from "./lead-words";
 
-// One page of the leads, new and older together. A new lead's name opens it; an older one is read-only
-// (D22 = B): no page of its own, no reveal, no export, and it says where it came from. The page is
+// One page of the leads, new and older together. A new lead's name opens it; an older one opens
+// only behind admin_older_leads, is never exported (D22), and says where it came from. The page is
 // chosen on the server, so the list shows all it is given and the pager under it is links.
 
 /** What the browser is given: only what the list shows, the phone and email masked. */

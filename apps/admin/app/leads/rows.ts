@@ -27,8 +27,10 @@ export interface Place {
 
 export interface LeadRow {
   key: string;
-  /** Opens it: only a new lead has a page of its own. */
+  /** Opens a new lead. */
   id: string | null;
+  /** Opens an older request, where that is switched on. */
+  olderId: string | null;
   older: boolean;
   name: string;
   /** Masked by the database, both. */
@@ -76,6 +78,7 @@ export function rowMaker(sides: readonly CarSide[], linked: boolean) {
     return {
       key: `older ${l.legacy_id}`,
       id: null,
+      olderId: l.legacy_id,
       older: true,
       name: l.full_name,
       phone: l.phone_masked,
@@ -121,6 +124,7 @@ export function rowMaker(sides: readonly CarSide[], linked: boolean) {
     return {
       key: l.id,
       id: l.id,
+      olderId: null,
       older: false,
       name: l.full_name,
       phone: l.phone_masked,

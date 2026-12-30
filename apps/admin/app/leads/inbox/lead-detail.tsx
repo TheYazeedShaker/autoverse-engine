@@ -23,6 +23,8 @@ import { shortTime } from "./when";
 export interface LeadDetailProps {
   lead: LeadDetailView;
   backHref: string;
+  /** The statuses it can have, in order. */
+  statuses?: readonly LeadStatus[];
   reveal?: Reveal;
   actions?: LeadActions;
 }
@@ -91,8 +93,13 @@ function useSave() {
   return { save, pending, status, setMessage };
 }
 
-export function LeadDetail({ lead, backHref, reveal, actions }: LeadDetailProps) {
-  const type = TYPE_WORDS[lead.type];
+export function LeadDetail({
+  lead,
+  backHref,
+  statuses = LEAD_STATUSES,
+  reveal,
+  actions,
+}: LeadDetailProps) {
   const status = STATUS_WORDS[lead.status];
   const model = [lead.model, lead.trim].filter(Boolean).join(" · ");
   return (
@@ -107,7 +114,12 @@ export function LeadDetail({ lead, backHref, reveal, actions }: LeadDetailProps)
         <h2 className="min-w-0 text-lg font-semibold break-words">{lead.name}</h2>
         <Badge tone={status.tone}>{status.label}</Badge>
         <p className="text-admin-ink-muted text-xs">
-          {[type.label, lead.brand, lead.model, lead.source ? copy.via(lead.source) : null]
+          {[
+            lead.type && TYPE_WORDS[lead.type].label,
+            lead.brand,
+            lead.model,
+            lead.source ? copy.via(lead.source) : null,
+          ]
             .filter(Boolean)
             .join(" · ")}
         </p>
@@ -158,10 +170,21 @@ export function LeadDetail({ lead, backHref, reveal, actions }: LeadDetailProps)
                 </Fact>
               ) : null}
               <Fact label={copy.consent}>
-                <Value>{copy.consentValue(lead.consentVersion, shortTime(lead.consentAt))}</Value>
+                <Value>
+                  {lead.consent
+                    ? copy.consentValue(lead.consent.version, shortTime(lead.consent.at))
+                    : copy.noConsent}
+                </Value>
               </Fact>
             </dl>
           </Panel>
+          {lead.answers ? (
+            <Panel title={copy.answers}>
+              <p className="break-words whitespace-pre-line">
+                {lead.answers === "withheld" ? copy.answersWithheld : lead.answers.text}
+              </p>
+            </Panel>
+          ) : null}
           <Panel title={copy.timeline}>
             {lead.timeline.length === 0 ? (
               <p className="text-admin-ink-muted">{copy.noTimeline}</p>
@@ -191,7 +214,7 @@ export function LeadDetail({ lead, backHref, reveal, actions }: LeadDetailProps)
           </Panel>
           {actions ? <NoteForm key={lead.id} lead={lead} actions={actions} /> : null}
         </div>
-        <StatusPanel key={lead.id} lead={lead} actions={actions} />
+        <StatusPanel key={lead.id} lead={lead} statuses={statuses} actions={actions} />
       </div>
     </>
   );
@@ -265,8 +288,16 @@ function NoteForm({ lead, actions }: { lead: LeadDetailView; actions: LeadAction
   );
 }
 
-function StatusPanel({ lead, actions }: { lead: LeadDetailView; actions?: LeadActions }) {
-  const others = LEAD_STATUSES.filter((s) => s !== lead.status);
+function StatusPanel({
+  lead,
+  statuses,
+  actions,
+}: {
+  lead: LeadDetailView;
+  statuses: readonly LeadStatus[];
+  actions?: LeadActions;
+}) {
+  const others = statuses.filter((s) => s !== lead.status);
   const [picked, setPicked] = useState<LeadStatus | null>(null);
   // What was picked, until it is the status itself.
   const next = others.find((s) => s === picked) ?? others[0] ?? lead.status;
@@ -279,7 +310,7 @@ function StatusPanel({ lead, actions }: { lead: LeadDetailView; actions?: LeadAc
   return (
     <Panel title={copy.status}>
       <ul className="flex flex-col gap-2">
-        {LEAD_STATUSES.map((s) => {
+        {statuses.map((s) => {
           const current = s === lead.status;
           return (
             <li

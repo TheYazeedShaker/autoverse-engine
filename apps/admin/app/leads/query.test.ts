@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { daysToRead, leadsHref, NO_FILTERS, parseLeadId, parseLeadsQuery } from "./query";
+import {
+  daysToRead,
+  leadsHref,
+  NO_FILTERS,
+  olderKey,
+  parseLeadId,
+  parseLeadsQuery,
+  parseOlderId,
+} from "./query";
 
 const NONE = { ...NO_FILTERS, page: 1, problems: [] };
 const ID = "00000000-0000-4000-8000-0000000a0001";
@@ -25,6 +33,23 @@ describe("the leads' address", () => {
     expect(parseLeadsQuery(params)).toEqual({ ...query, page: 3, problems: [] });
     expect(parseLeadId(params)).toBe(ID);
     expect(leadsHref({})).toBe("/leads");
+  });
+
+  it("opens an older request by its number, never by anything as long as a phone's", () => {
+    const { lead } = Object.fromEntries(
+      new URL(leadsHref({}, 1, olderKey(12)), "http://localhost").searchParams,
+    );
+    expect([parseOlderId({ lead }), parseLeadId({ lead })]).toEqual([12, null]);
+    for (const wrong of [
+      "older-0",
+      "older-",
+      "older-1x",
+      "older-201000000001",
+      "12",
+      ID,
+      ["older-1"],
+    ])
+      expect(parseOlderId({ lead: wrong })).toBeNull();
   });
 
   it("still opens the two tabs' old addresses", () => {

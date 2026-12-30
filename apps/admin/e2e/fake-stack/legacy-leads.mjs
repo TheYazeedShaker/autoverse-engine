@@ -55,6 +55,122 @@ const refused = (message) => ({
 const cairoDay = (iso) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date(iso));
 
+const raise = (status, code, message) => ({
+  status,
+  body: { code, message, details: null, hint: null },
+});
+const WORDS = ["new", "contacted", "scheduled", "closed"];
+const word = (status) => (status === "booked" ? "scheduled" : status);
+
+/**
+ * One older request and its changes, as supabase/migrations/20261231240000_daily_work.sql writes them: the
+ * role first, then the arguments, then the row. `may`: whether the caller reads and changes leads. A reveal
+ * counts with the new leads'. What changes is kept until reset, and the list shows it too.
+ */
+export function olderLeadsFake({ state, access }) {
+  let changes = new Map();
+  const changed = (id) => changes.get(id) ?? { timeline: [] };
+  const rows = () =>
+    legacyLeads(Date.now(), state.legacyLeads === "cars").map((l) => ({
+      ...l,
+      status: changed(l.id).status ?? l.status,
+    }));
+  const record = (id, status, entry) =>
+    changes.set(id, {
+      status,
+      timeline: [
+        ...changed(id).timeline,
+        { id: `${id}-${changed(id).timeline.length}`, at: new Date().toISOString(), ...entry },
+      ],
+    });
+  const rpcs = {
+    admin_legacy_lead: (claims, a, l) => {
+      const work = access(claims, "w");
+      return {
+        id: l.id,
+        created_at: l.at,
+        brand_id: l.brand_id,
+        model_id: l.model_id,
+        trim_name: l.trim,
+        colour: l.colour,
+        type: l.kind === "test_drive" ? "test_drive" : "quote",
+        status: word(l.status),
+        full_name: l.name,
+        phone_masked: maskPhone(l.phone),
+        email_masked: maskEmail(l.email),
+        city: l.city,
+        preferred_date: l.preferred_date,
+        source_host: l.source_host,
+        answers: work ? l.notes : null,
+        answers_withheld: !work && l.notes !== null,
+        can_work: work,
+        can_reveal: true,
+        timeline: changed(l.id).timeline.map(({ actor, ...t }) => ({
+          from: null,
+          to: null,
+          ...t,
+          note: work ? (t.note ?? null) : null,
+          note_withheld: t.event === "note" && !work,
+          actor_name: actor === claims.sub ? state.accounts.get(actor).profile.display_name : null,
+        })),
+      };
+    },
+    admin_reveal_legacy_lead_contact: (claims, a, l) => {
+      const made = state.audit.filter(
+        (r) => r.actor_id === claims.sub && r.action.startsWith("lead.reveal_"),
+      );
+      if (made.length >= 30)
+        return raise(429, "PT429", "too many reveals: at most 30 an hour. Try again later");
+      if (l[a.p_field] === null) return raise(404, "PT404", `this request has no ${a.p_field}`);
+      state.audit.push({
+        actor_id: claims.sub,
+        action: `lead.reveal_${a.p_field}`,
+        entity_id: String(l.id),
+        after: { field: a.p_field },
+      });
+      return { field: a.p_field, value: l[a.p_field] };
+    },
+    admin_set_legacy_lead_status: (claims, a, l) => {
+      if (!WORDS.includes(a.p_status) || !WORDS.includes(a.p_expected_status))
+        return raise(400, "22023", "status must be new, contacted, scheduled or closed");
+      const [from, to] = [word(l.status), a.p_status];
+      if (from !== to && from !== a.p_expected_status)
+        return raise(409, "PT409", "somebody else changed this first: look at it again");
+      if (from !== to)
+        record(l.id, to === "scheduled" ? "booked" : to, {
+          event: "status_change",
+          actor: claims.sub,
+          from,
+          to,
+        });
+      return { id: l.id, status: to, changed: from !== to };
+    },
+    admin_add_legacy_lead_note: (claims, a, l) => {
+      record(l.id, l.status, { event: "note", actor: claims.sub, note: a.p_note });
+      const { id, at } = changed(l.id).timeline.at(-1);
+      return { id, at };
+    },
+  };
+  const READS = ["admin_legacy_lead", "admin_reveal_legacy_lead_contact"];
+  return {
+    rows,
+    reset: () => void (changes = new Map()),
+    /** Somebody else's change, for the tests. */
+    change: (id, status) => record(id, status, { event: "status_change", actor: null }),
+    handles: (name) => Object.hasOwn(rpcs, name),
+    rpc(name, claims, args) {
+      if (state.olderLead === "missing") return raise(404, "PGRST202", "no such function");
+      if (!claims || !access(claims, READS.includes(name) ? "r" : "w"))
+        return raise(403, "42501", "not allowed");
+      if (state.legacyLeads === "down") return raise(500, "XX000", "down");
+      const lead = rows().find((l) => l.id === args.p_id);
+      if (!lead) return raise(404, "PT404", "no such request");
+      const answer = rpcs[name](claims, args, lead);
+      return answer.body ? answer : { status: 200, body: answer };
+    },
+  };
+}
+
 /** The function's answer to a caller already allowed to read leads: { status, body }. */
 export function adminLegacyLeads(rows, args) {
   const { p_from, p_to, p_brand = null, p_limit = 50, p_offset = 0 } = args;

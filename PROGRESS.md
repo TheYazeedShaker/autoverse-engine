@@ -1,3 +1,8 @@
+- 2026-12-30: editing, step 2: the older requests' form (A9), branch `feat/older-requests-form`, one PR into `main`, behind the new flag `admin_older_leads`, off by default.
+  - **Built:** an older test-drive request opens from the Leads list like a new lead: reveal its phone or email, change its status, add a note, and read what else the visitor wrote. The database part is merged (#196).
+  - **Rules:** as the database's: four roles reveal, the owner and operations change. It is never exported. A status somebody else changed first isn't saved, and the page shows what is there.
+  - **Visual note:** the new lead's page as it is, with a panel for the visitor's answers; "Not recorded: the older form didn't ask" for consent. Checked at 390, 768 and 1440 in light and dark, with axe.
+  - **Next:** deploy `admin-mutate`; on the day the flag goes on, the current admin's status menu on Leads stops.
 - 2026-12-30: which admin changes a car's Setup and Interactions (A12, G-db), branch `feat/settings-switch-db`, one PR into `main`, database only; **merging applies it to the live project**, so it waits for the owner's yes.
   - **Built** (migration `20261231233000_settings_switch.sql`, test 0063): `ops.new_admin_cars`, empty. A row puts one car on the new admin. The configurator server may read it and nothing but the database's owner may change it; each switch is in the change log.
   - **Next:** the owner runs `docs/runbooks/a12-settings-switch-precheck.sql`, then merges; then the configurator server's side, off until its setting is on.

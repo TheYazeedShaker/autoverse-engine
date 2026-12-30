@@ -24,6 +24,9 @@ export const detailCopy = {
   reference: "Reference",
   city: "City",
   consent: "Consent",
+  noConsent: "Not recorded: the older form didn't ask",
+  answers: "Their answers",
+  answersWithheld: "They wrote something more. Your role can't read it.",
   consentValue: (version: string, when: string) => `${version} · recorded ${when}`,
   via: (source: string) => `via ${source}`,
   reveal: "Reveal",
@@ -34,6 +37,7 @@ export const detailCopy = {
   loading: "Loading the lead…",
   notFound: "There's no such lead.",
   missing: "New leads aren't shown here yet.",
+  olderMissing: "Older requests can't be opened yet: the database is waiting for an update.",
   failed: "The lead couldn't be loaded.",
   brand: "Brand",
   events: {
@@ -64,6 +68,7 @@ export const detailCopy = {
 /** Why nothing was shown or saved. */
 export const failureCopy = {
   pageOff: "This page is switched off.",
+  olderOff: "Older requests can only be read right now.",
   notAllowed: "Only an owner or operations can do this.",
   guardFailed: "Your access couldn't be checked. Try again.",
   invalid: "That request isn't valid.",
