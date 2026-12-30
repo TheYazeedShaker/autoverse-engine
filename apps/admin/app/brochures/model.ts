@@ -1,6 +1,9 @@
 import { PAGE_ADDRESS, type OpenBrochure } from "../../lib/brochures/open-list";
-import { BROCHURE_PARTS, type BrochureRow } from "../../lib/brochures/read";
+import { BROCHURE_PARTS } from "../../lib/brochures/parts";
+import { type BrochureRow } from "../../lib/brochures/read";
 import type { CatalogueCar, CarSide } from "../../lib/cars/directory";
+import { pictureUrl } from "../../lib/car-pictures/names";
+import type { Pictures } from "../../lib/car-pictures/store";
 import { marketName } from "../../lib/shell/markets";
 import { nameOf } from "../analytics/words";
 import { carsHref } from "../catalogue/query";
@@ -28,6 +31,8 @@ export interface Sources {
   visits: ReadonlyMap<string, number> | null;
   /** Use of each car's configurator, "<brand>/<model>": the cars nobody has started are in its order. */
   used: ReadonlyMap<string, number> | null;
+  /** The cars' small pictures; null: every car is drawn. */
+  pictures?: Pictures | null;
 }
 
 const plain = (text: string | null | undefined) =>
@@ -95,7 +100,7 @@ function missingWords(row: BrochureRow, live: boolean, work: boolean): string {
 const RANK: Record<Filter, number> = { work: 0, published: 1, down: 2, none: 3 };
 
 export function linesOf(from: Sources): Line[] {
-  const { cars, sides, linked, market, site, admin, editor, visits, used } = from;
+  const { cars, sides, linked, market, site, admin, editor, visits, used, pictures = null } = from;
   const carById = new Map(cars.map((c) => [c.id, c]));
   const brandByKey = new Map(
     sides.flatMap((s) => (s.brand ? [[s.brandKey, s.brand] as const] : [])),
@@ -132,6 +137,14 @@ export function linesOf(from: Sources): Line[] {
           : state === "none" && editor
             ? copy.start
             : null;
+      const mine = sides
+        .filter((s) => row.model_id !== null && s.id === row.model_id)
+        .map((s) => ({ s, here: s.markets.includes(row.market_code ?? "") }))
+        .sort((a, b) => Number(b.here) - Number(a.here))
+        .map(({ s }) => ({ brandKey: s.brandKey, modelKey: s.modelKey }));
+      const [picture = null] = pictures
+        ? mine.flatMap((c) => pictureUrl(pictures, c.brandKey, c.modelKey) ?? [])
+        : [];
       const line: Line = {
         key: [row.model_id, row.market_code, brandKey, row.model_key, row.page_model].join(" "),
         name: car?.name ?? nameOf(row.model_key ?? row.page_model ?? "", "model"),
@@ -147,6 +160,7 @@ export function linesOf(from: Sources): Line[] {
         work,
         changed: row.changed_since,
         missing: missingWords(row, live, work),
+        lacks: row.missing,
         detail: work
           ? [
               row.sections_without_headline > 0 && copy.headlines(row.sections_without_headline),
@@ -165,6 +179,9 @@ export function linesOf(from: Sources): Line[] {
                 href: `${admin}/admin/brochures#/${encodeURIComponent(row.brand_key)}/models/${encodeURIComponent(row.model_key)}`,
               }
             : null,
+        used: used && useOf(row.model_id),
+        picture,
+        cars: mine,
       };
       return { line, use: useOf(row.model_id) };
     })

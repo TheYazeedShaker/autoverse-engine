@@ -2,6 +2,7 @@ import type { StaffMember } from "../../lib/auth/decide";
 import { requestLogger, serverClient } from "../../lib/auth/server";
 import { brochureSite, readOpenList } from "../../lib/brochures/open-list";
 import { readBrochures } from "../../lib/brochures/read";
+import { listPictures } from "../../lib/car-pictures/store";
 import { requestCars } from "../../lib/cars/car-map";
 import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
 import type { Logger } from "../../lib/log";
@@ -43,10 +44,10 @@ async function readVisits(log: Logger, now: Date) {
   };
 }
 
-/** `figures: false`: the lines alone, without asking for visits or use. */
+/** `figures: false`: the lines alone, without asking for visits or use. `pictures`: with the cars' own. */
 export async function loadBrochures(
   staff: StaffMember,
-  { figures = true }: { figures?: boolean } = {},
+  { figures = true, pictures = false }: { figures?: boolean; pictures?: boolean } = {},
 ): Promise<Page | "missing" | "failed"> {
   const [supabase, log, now] = [await serverClient(), await requestLogger(), new Date()];
   const { from, to } = parseAnalyticsQuery({}, now);
@@ -60,13 +61,19 @@ export async function loadBrochures(
     ]);
     return { visits, totals };
   });
-  const [rows, open, { map, market, linked }, { visits, totals }, editor] = await Promise.all([
-    readBrochures(supabase, log),
-    readOpenList(log),
-    requestCars(staff),
-    analytics,
-    mayRead(supabase, staff, "brochures", log, "w"),
-  ]);
+  const [rows, open, { map, market, linked }, { visits, totals }, editor, small] =
+    await Promise.all([
+      readBrochures(supabase, log),
+      readOpenList(log),
+      requestCars(staff),
+      analytics,
+      mayRead(supabase, staff, "brochures", log, "w"),
+      pictures
+        ? isFlagEnabled(FLAGS.adminCarPictures, ADMIN_DISTINCT_ID).then((on) =>
+            on ? listPictures(supabase, log) : null,
+          )
+        : null,
+    ]);
   if (rows === "missing") return "missing";
   if (rows === null) return "failed";
 
@@ -82,6 +89,7 @@ export async function loadBrochures(
     admin: configuratorOrigin(),
     editor: editor === true,
     visits: known?.byAddress ?? null,
+    pictures: small,
     used: totals && new Map(totals.map((t) => [`${t.brand_id}/${t.model_id}`, t.used])),
   });
   const gaps: Gap[] = [];

@@ -6,16 +6,16 @@ import { z } from "zod";
 import { callAdminMutate, type MutateResult } from "../../../lib/admin-mutate";
 import type { StaffAccess } from "../../../lib/auth/roles";
 import { evaluateStaff } from "../../../lib/auth/staff";
-import { FLAGS } from "../../../lib/flags";
+import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../lib/flags";
 import type { Logger } from "../../../lib/log";
 import { runPageAction, type PageAction } from "../../../lib/page-action";
 import { STAFF_ROUTES } from "../../../lib/routes";
-import { LEAD_STATUSES } from "../lead-words";
+import { LEAD_STATUSES, OLDER_STATUSES } from "../lead-words";
 import { failureCopy, NOTE_MAX_LENGTH } from "./copy";
 import { exportFile, ExportAnswer } from "./export-file";
 import type { ExportResult, Failed, RevealResult, SaveResult } from "./types";
 
-// Everything the inbox does to a lead: reveal, export, status, note. lib/page-action.ts checks the
+// Everything the page does to a lead: reveal, status, note, and the new leads' export. lib/page-action.ts checks the
 // page's flag, the person and the request; then admin-mutate runs it with the person's own access token.
 // Reading leads is enough to reveal; everything else changes the leads area. The database checks again
 // and is what protects the leads: owner and operations, and for a reveal sales and marketing too; one
@@ -28,6 +28,14 @@ const Reveal = z.strictObject({ id, field: z.enum(["phone", "email"]) });
 const RevealAnswer = z.object({ field: z.enum(["phone", "email"]), value: z.string().min(1) });
 const Status = z.strictObject({ id, status: z.enum(LEAD_STATUSES) });
 const Note = z.strictObject({ id, note: z.string().trim().min(1).max(NOTE_MAX_LENGTH) });
+const olderId = z.number().int().positive();
+const OlderReveal = Reveal.extend({ id: olderId });
+const OlderStatus = z.strictObject({
+  id: olderId,
+  status: z.enum(OLDER_STATUSES),
+  expected_status: z.enum(OLDER_STATUSES),
+});
+const OlderNote = Note.extend({ id: olderId });
 const Export = z.strictObject({
   market: z
     .string()
@@ -42,11 +50,12 @@ const Export = z.strictObject({
 const failed = (reason: string, unconfirmed = false): Failed =>
   unconfirmed ? { ok: false, reason, unconfirmed } : { ok: false, reason };
 
-const page = (action: string, access: StaffAccess): PageAction => ({
-  flag: FLAGS.adminLeads,
+type Kind = "new" | "older";
+const page = (action: string, access: StaffAccess, kind: Kind): PageAction => ({
+  flag: kind === "older" ? FLAGS.adminOlderLeads : FLAGS.adminLeads,
   guard: (supabase, log) => evaluateStaff(supabase, "leads", access, log),
   path: STAFF_ROUTES.leads.path,
-  words: failureCopy,
+  words: kind === "older" ? { ...failureCopy, pageOff: failureCopy.olderOff } : failureCopy,
   onRefused: (log, reason) => log("warn", "lead_action_refused", { action, reason }),
 });
 
@@ -56,9 +65,13 @@ async function run(
   schema: z.ZodType<Record<string, unknown>>,
   input: unknown,
   access: StaffAccess = "w",
+  kind: Kind = "new",
 ): Promise<{ ok: true; data: unknown; log: Logger } | Failed> {
+  // The older requests' own switch is on top of the page's.
+  if (kind === "older" && !(await isFlagEnabled(FLAGS.adminLeads, ADMIN_DISTINCT_ID)))
+    return failed(failureCopy.pageOff);
   const result = await runPageAction(
-    page(action, access),
+    page(action, access, kind),
     schema,
     input,
     async ({ config, token, request, log }) => {
@@ -93,12 +106,41 @@ function unreadable(log: Logger, action: string): Failed {
 }
 
 export async function revealLeadContact(leadId: string, field: string): Promise<RevealResult> {
-  const result = await run("reveal_lead_contact", Reveal, { id: leadId, field }, "r");
+  const action = "reveal_lead_contact";
+  return shown(action, field, await run(action, Reveal, { id: leadId, field }, "r"));
+}
+
+function shown(
+  action: string,
+  field: string,
+  result: Awaited<ReturnType<typeof run>>,
+): RevealResult {
   if (!result.ok) return result;
   const answer = RevealAnswer.safeParse(result.data);
-  if (!answer.success || answer.data.field !== field)
-    return unreadable(result.log, "reveal_lead_contact");
+  if (!answer.success || answer.data.field !== field) return unreadable(result.log, action);
   return { ok: true, value: answer.data.value };
+}
+
+// The same three for an older request, whose id is a number. Its export doesn't exist (D22).
+export async function revealOlderContact(leadId: string, field: string): Promise<RevealResult> {
+  const action = "reveal_legacy_lead_contact";
+  const input = { id: Number(leadId), field };
+  return shown(action, field, await run(action, OlderReveal, input, "r", "older"));
+}
+
+/** `seen`: the status on the screen. If somebody else changed it since, nothing is saved. */
+export async function setOlderStatus(
+  seen: string,
+  leadId: string,
+  status: string,
+): Promise<SaveResult> {
+  const input = { id: Number(leadId), status, expected_status: seen };
+  return saved(await run("set_legacy_lead_status", OlderStatus, input, "w", "older"), true);
+}
+
+export async function addOlderNote(leadId: string, note: string): Promise<SaveResult> {
+  const input = { id: Number(leadId), note };
+  return saved(await run("add_legacy_lead_note", OlderNote, input, "w", "older"));
 }
 
 export async function exportLeads(request: unknown): Promise<ExportResult> {
@@ -118,8 +160,8 @@ export async function addLeadNote(leadId: string, note: string): Promise<SaveRes
   return saved(await run("add_lead_note", Note, { id: leadId, note }));
 }
 
-/** Reads the lead again after anything that may have changed it. */
-function saved(result: { ok: true } | Failed): SaveResult {
-  if (result.ok || result.unconfirmed) revalidatePath(STAFF_ROUTES.leads.path);
+/** Reads the lead again after anything that may have changed it; `again`: also after a refusal. */
+function saved(result: { ok: true } | Failed, again = false): SaveResult {
+  if (result.ok || result.unconfirmed || again) revalidatePath(STAFF_ROUTES.leads.path);
   return result.ok ? { ok: true } : result;
 }

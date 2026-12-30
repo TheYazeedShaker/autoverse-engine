@@ -1,10 +1,11 @@
-import { ModelSection, TopBar, VehicleCard } from "@autoverse/ui";
+import { Button, ModelSection, SiteFooter, TopBar, VehicleCard } from "@autoverse/ui";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { FLAGS, isFlagEnabled } from "../lib/flags";
 import { cardProps, sectionProps } from "../lib/showroom/cards";
 import { COPY, type Lang } from "../lib/showroom/copy";
 import { assetBase, assetUrl } from "../lib/showroom/images";
+import { countryName } from "../lib/showroom/footer";
 import { facetGroups, modelFacts } from "../lib/showroom/range";
 import { ShowroomExperience } from "./showroom-experience";
 import { loadGatedShowroom } from "./showroom-gate";
@@ -69,10 +70,11 @@ export default async function Page({
   const { showroom, themeCss, logos, subdomain } = outcome;
   // The compare page placeholder has its own flag (slice 6), evaluated per request like the page's.
   // Off, the tray still works and "Compare N" is disabled.
-  const [compareOn, leadOn, params] = await Promise.all([
+  const [compareOn, leadOn, footerOn, params] = await Promise.all([
     isFlagEnabled(FLAGS.pageCompare, subdomain, undefined, undefined, traceId),
     // Lead capture (slice 7): every lead CTA and the modal. Off → none of them render.
     isFlagEnabled(FLAGS.showroomLeadCapture, subdomain, undefined, undefined, traceId),
+    isFlagEnabled(FLAGS.showroomFooter, subdomain, undefined, undefined, traceId),
     searchParams,
   ]);
   const logoSrc = logos.dark ? assetUrl(logos.dark, assetBase(process.env.ASSET_BASE_URL)) : null;
@@ -111,6 +113,9 @@ export default async function Page({
     assetBaseWarned = true; // once per server instance: a config gap, not a per-request event
     log("warn", "showroom_asset_base_missing", { brand: showroom.brand.slug });
   }
+
+  const { footer } = showroom;
+  const whatsapp = whatsappHref(showroom.lead.whatsapp);
 
   const page = (
     <>
@@ -336,6 +341,96 @@ export default async function Page({
           }}
         />
       </main>
+      {footerOn ? (
+        <div dir={dirOf(lang)} lang={lang}>
+          <SiteFooter
+            eyebrow={`${showroom.brand.name} · ${countryName(showroom.market.code, lang)}`}
+            headline={footer.headline?.[lang]}
+            // The footer is dark, like the TopBar: the same logo, the same way.
+            logo={
+              logoSrc ? (
+                <img
+                  src={logoSrc}
+                  alt={showroom.brand.name}
+                  loading="lazy"
+                  className="h-5 w-auto max-w-40 object-contain"
+                />
+              ) : null
+            }
+            brandName={showroom.brand.name}
+            description={footer.description?.[lang]}
+            columns={[
+              {
+                id: "models",
+                title: t.footerModels,
+                links: [
+                  ...showroom.models.map((m) => ({ label: m.name[lang], href: `#${m.slug}` })),
+                  // The compare page keeps the page's language, and only exists while its flag is on.
+                  ...(compareOn && showroom.models.length > 0
+                    ? [{ label: t.compareTitle, href: `/compare?lang=${lang}` }]
+                    : []),
+                ],
+              },
+              {
+                id: "places",
+                title: t.footerPlaces,
+                text: footer.cities?.[lang],
+                links: [],
+              },
+              {
+                id: "contact",
+                title: t.footerContact,
+                links: [
+                  ...(footer.hotline
+                    ? [
+                        {
+                          label: t.footerCall,
+                          ltrValue: footer.hotline.label,
+                          href: footer.hotline.href,
+                        },
+                      ]
+                    : []),
+                  ...(footer.email ? [footer.email] : []),
+                ],
+              },
+              ...footer.columns.map((column, i) => ({
+                id: `own-${i}`,
+                title: column.title[lang],
+                links: column.links.map((link) => ({
+                  label: link.label[lang],
+                  href: link.href,
+                  external: link.href.startsWith("https:"),
+                })),
+              })),
+            ]}
+            social={footer.social.map((link) => ({ ...link, external: true }))}
+            socialLabel={t.footerSocial}
+            newTabLabel={t.newTab}
+            credit={t.poweredBy}
+            actions={
+              leadReady || whatsapp ? (
+                <>
+                  {leadReady ? (
+                    <LeadButton
+                      request={{ type: "test_drive" }}
+                      label={t.bookTestDrive}
+                      variant="primary"
+                      size="lg"
+                    />
+                  ) : null}
+                  {whatsapp ? (
+                    <Button asChild variant="secondary" size="lg">
+                      <a href={whatsapp} target="_blank" rel="noopener noreferrer">
+                        {t.footerWhatsapp} <span className="sr-only">({t.newTab})</span>
+                      </a>
+                    </Button>
+                  ) : null}
+                </>
+              ) : null
+            }
+          />
+        </div>
+      ) : null}
     </>
   );
 

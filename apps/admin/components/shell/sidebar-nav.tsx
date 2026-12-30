@@ -1,12 +1,15 @@
 "use client";
 
 import { Icon } from "@autoverse/ui";
+import { Link2, type LucideIcon } from "lucide-react";
 import type { StaffArea } from "../../lib/auth/roles";
-import { AREAS } from "../../lib/areas";
+import { menuEntries, type MenuPage } from "../../lib/areas";
 import { shellCopy } from "../../lib/copy";
 import Link from "../link";
 import { AREA_ICONS } from "./area-icons";
 import { useWhereabouts } from "./going";
+
+const ICONS = { ...AREA_ICONS, links: Link2 } satisfies Record<StaffArea | MenuPage, LucideIcon>;
 
 // The sidebar's links: the areas this person may open (lib/shell/nav.ts), in the table's order, the
 // current one marked, and the one that was pressed from that moment on. Used in the sidebar and in the phone drawer. In the narrow sidebar (tablet, or
@@ -15,24 +18,27 @@ import { useWhereabouts } from "./going";
 
 export function SidebarNav({
   areas,
+  pages,
   narrowable,
 }: {
   areas: readonly StaffArea[];
+  /** The pages of the menu that aren't areas and are switched on. */
+  pages: readonly MenuPage[];
   /** In the sidebar (true) the names hide when it is narrow; in the drawer (false) they never do. */
   narrowable: boolean;
 }) {
   const { here, next } = useWhereabouts();
-  const shown = AREAS.filter((a) => !a.inside && areas.includes(a.area));
+  const shown = menuEntries(areas, pages);
   return (
     <nav aria-label={shellCopy.nav} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
       <ul className="flex flex-col gap-1">
         {shown.map((entry) => (
-          <li key={entry.area}>
+          <li key={entry.id}>
             <Link
               href={entry.path}
               title={entry.label}
-              aria-current={!next && entry.area === here?.area ? "page" : undefined}
-              data-next={entry.area === next?.area ? "" : undefined}
+              aria-current={!next && entry.id === here?.id ? "page" : undefined}
+              data-next={entry.id === next?.id ? "" : undefined}
               className={[
                 "text-dense flex min-h-11 items-center gap-3 rounded-md px-3",
                 narrowable
@@ -45,7 +51,7 @@ export function SidebarNav({
                 "transition-colors motion-reduce:transition-none",
               ].join(" ")}
             >
-              <Icon icon={AREA_ICONS[entry.area]} size="sm" className="shrink-0" />
+              <Icon icon={ICONS[entry.id]} size="sm" className="shrink-0" />
               <span
                 className={
                   narrowable

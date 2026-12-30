@@ -38,6 +38,21 @@ const STEPS: Record<StaffArea, Omit<AreaEntry, "area" | "label">> = {
   access: { path: "/access", arrivesIn: "A7b", companyWide: true },
 };
 
+/**
+ * A page in the menu that isn't an area of its own: the Links page. Whoever reads `needs` may open it, which
+ * for the Overview is every role. It is about the whole company.
+ */
+export const MENU_PAGES = [
+  { id: "links", label: "Links", path: "/links", needs: "overview", after: "overview" },
+] as const satisfies readonly {
+  id: string;
+  label: string;
+  path: string;
+  needs: StaffArea;
+  after: StaffArea;
+}[];
+export type MenuPage = (typeof MENU_PAGES)[number]["id"];
+
 /** In the table's order (app_auth.staff_areas.sort), which is the sidebar's order. */
 export const AREAS: readonly AreaEntry[] = STAFF_AREAS.map((area) => ({
   area,
@@ -45,8 +60,35 @@ export const AREAS: readonly AreaEntry[] = STAFF_AREAS.map((area) => ({
   ...STEPS[area],
 }));
 
+/** A page as the shell shows it: an area's, or one of the menu's own. */
+export interface ShellEntry {
+  id: StaffArea | MenuPage;
+  label: string;
+  path: string;
+  companyWide: boolean;
+}
+const SHELL_ENTRIES: readonly ShellEntry[] = [
+  ...AREAS.map(({ area, label, path, companyWide }) => ({ id: area, label, path, companyWide })),
+  ...MENU_PAGES.map(({ id, label, path }) => ({ id, label, path, companyWide: true })),
+];
+export const entryAt = (path: string) => SHELL_ENTRIES.find((e) => e.path === path);
+export const labelOf = (id: ShellEntry["id"]) =>
+  SHELL_ENTRIES.find((e) => e.id === id)?.label ?? id;
+
 export function areaEntry(area: StaffArea): AreaEntry {
   const entry = AREAS.find((a) => a.area === area);
   if (!entry) throw new Error(`unknown area: ${area}`);
   return entry;
 }
+
+/** The menu for one person: their areas in order, each with the pages that follow it. */
+export const menuEntries = (
+  areas: readonly StaffArea[],
+  pages: readonly MenuPage[],
+): { id: StaffArea | MenuPage; label: string; path: string }[] =>
+  AREAS.filter((a) => !a.inside && areas.includes(a.area)).flatMap((a) => [
+    { id: a.area, label: a.label, path: a.path },
+    ...MENU_PAGES.filter(
+      (p) => p.after === a.area && pages.includes(p.id) && areas.includes(p.needs),
+    ),
+  ]);

@@ -1,3 +1,5 @@
+import type { BrochurePart } from "../../lib/brochures/parts";
+import type { PictureCar } from "../../lib/car-pictures/queue";
 import type { Filter } from "./query";
 
 // One line of the page, as the browser gets it. model.ts makes them.
@@ -18,6 +20,8 @@ export interface Line {
   work: boolean;
   changed: boolean;
   missing: string;
+  /** The parts the database misses; none doesn't mean ready to publish: the current admin checks the rest. */
+  lacks: BrochurePart[];
   /** The counts behind it. */
   detail: string;
   /** null: it isn't live, or nobody could say. */
@@ -25,6 +29,11 @@ export interface Line {
   visitsHref: string | null;
   openHref: string | null;
   edit: { label: string; href: string } | null;
+  /** Who used its configurator in the last 30 days; null: not known. */
+  used: number | null;
+  /** Its small picture's address, or null for the drawn car, and the car in each market, this one first. */
+  picture: string | null;
+  cars: PictureCar[];
 }
 
 export const inFilter = (line: Line, filter: Filter | "") =>

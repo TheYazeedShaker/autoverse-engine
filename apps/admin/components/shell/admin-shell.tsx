@@ -7,7 +7,7 @@ import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
 import { pagePlaces } from "../../lib/shell/search";
 import { initials } from "../../lib/shell/initials";
 import { MARKET_COOKIE, readChoice } from "../../lib/shell/market-choice";
-import { shellAreas, shellMarkets } from "../../lib/shell/context";
+import { shellAreas, shellMarkets, shellPages } from "../../lib/shell/context";
 import {
   deploymentEnvironment,
   readSidebarCollapsed,
@@ -47,12 +47,13 @@ const SIDEBAR_ID = "admin-sidebar";
 
 export async function AdminShell({ staff, children }: ShellProps) {
   const store = await cookies();
-  const [nav, markets, more] = await Promise.all([
+  const [nav, menuPages, markets, more] = await Promise.all([
     shellAreas(staff),
+    shellPages(),
     shellMarkets(),
     isFlagEnabled(FLAGS.adminTopBar, ADMIN_DISTINCT_ID),
   ]);
-  const pages = more ? pagePlaces(nav.areas, shellCopy.search.page) : null;
+  const pages = more ? pagePlaces(nav.areas, menuPages, shellCopy.search.page) : null;
   const market = readChoice(store.get(MARKET_COOKIE)?.value, staff.userId, markets);
   const collapsed = readSidebarCollapsed(store.get(SIDEBAR_COOKIE)?.value);
   const environment = deploymentEnvironment();
@@ -60,7 +61,7 @@ export async function AdminShell({ staff, children }: ShellProps) {
     shellCopy.environment[environment],
     shellCopy.environmentShort[environment],
   ];
-  const navList = <SidebarNav areas={nav.areas} narrowable={false} />;
+  const navList = <SidebarNav areas={nav.areas} pages={menuPages} narrowable={false} />;
 
   return (
     <GoingProvider>
@@ -96,7 +97,7 @@ export async function AdminShell({ staff, children }: ShellProps) {
                 <span className="text-on-admin-muted text-xs">{shellCopy.productLine}</span>
               </span>
             </div>
-            <SidebarNav areas={nav.areas} narrowable />
+            <SidebarNav areas={nav.areas} pages={menuPages} narrowable />
             <CollapseButton collapsed={collapsed} controls={SIDEBAR_ID} />
           </aside>
 
