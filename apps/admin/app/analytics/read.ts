@@ -44,6 +44,9 @@ const Totals = z
       avg_seconds: seconds,
       used_avg_seconds: seconds,
       used_timed_sessions: count,
+      // null for a car nobody changed.
+      colours: counts.nullish(),
+      trims: counts.nullish(),
       devices: counts,
       countries: counts,
       cities: counts,

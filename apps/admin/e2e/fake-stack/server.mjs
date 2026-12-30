@@ -53,6 +53,7 @@ import { answerQuery } from "./page-visits.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
 import { staffAdminFake } from "./staff-admin.mjs";
 import { answerSystem, SYSTEM_READS } from "./system.mjs";
+import { answerViewRead, VIEW_READS } from "./view-reads.mjs";
 import { randomSecret, verifyTotp } from "./totp.mjs";
 
 /** The older leads (legacy-leads.mjs answers them). */
@@ -97,6 +98,7 @@ export function createFakeStack() {
     systemOn: false, // admin_system (A7b), off as on the live project
     system: "normal", // what its own four reads answer: normal, empty, down, missing, slow or many
     financeOn: false, // admin_finance (A22), off by default as on the live project
+    viewReads: "normal", // the reads of 20261231210000_view_reads.sql: normal, empty, down or missing
     finance: "normal", // what its reads answer: normal, empty, down, missing, slow, or no-exceptions
     pageVisitsOn: false, // admin_page_visits, its second tab's own flag, off as on the live project
     pageVisits: "normal", // what PostHog's query API answers: normal, empty or down
@@ -168,6 +170,7 @@ export function createFakeStack() {
     state.live = "normal";
     state.lateReads = "missing";
     state.carReads = "missing";
+    state.viewReads = "normal";
     state.brochuresOn = false;
     state.brochures = "normal";
     state.topBarOn = false;
@@ -548,6 +551,10 @@ export function createFakeStack() {
         if ("enabled" in b) state.brochuresOn = Boolean(b.enabled);
         if ("mode" in b) state.brochures = b.mode;
         return send(res, 200, { brochuresOn: state.brochuresOn, mode: state.brochures });
+      }
+      if (p === "/__control/view-reads") {
+        if ("mode" in b) state.viewReads = b.mode;
+        return send(res, 200, { mode: state.viewReads });
       }
       if (p === "/__control/finance") {
         if ("enabled" in b) state.financeOn = Boolean(b.enabled);
@@ -1056,6 +1063,16 @@ export function createFakeStack() {
       if (state.system === "slow") await new Promise((done) => setTimeout(done, 1500));
       const may = allowed ? { emails: reads("staff"), names: reads("clients") } : null;
       const answer = answerSystem(state.system, systemRead, await body(req), may);
+      return send(res, answer.status, answer.body);
+    }
+    // What the pages show from 20261231210000_view_reads.sql.
+    const viewRead = VIEW_READS.find((n) => p === `/rest/v1/rpc/${n}`);
+    if (viewRead && m === "POST") {
+      const role = claims && staffRole(claims);
+      const granted = grants[roleOf(claims)].canExecute(`public.${viewRead}`);
+      const answer = answerViewRead(state.viewReads, viewRead, await body(req), (area) =>
+        Boolean(granted && role && mayAccess(matrix, role, area, "r")),
+      );
       return send(res, answer.status, answer.body);
     }
     // The Cars pages' reads (A12).
