@@ -76,6 +76,11 @@ export const FLAGS = {
    * there, nothing of them is read, and every request is refused.
    */
   adminRecycleBin: "admin_recycle_bin",
+  /**
+   * "Your profile" (A7b): the account button opens it, the Overview asks for a missing name, and who may change
+   * Staff can name somebody. Off, the button has its menu, as before, and none of it is there.
+   */
+  adminProfile: "admin_profile",
   /** The Clients page (A16, view only). Off, the shell with its one line, and no client is read. */
   adminClients: "admin_clients",
   /** Where it's shown, view only (A17). Off, the shell with its one line, and nothing is read. */

@@ -22,6 +22,7 @@ export const SHAPES: Record<Id, readonly SkeletonPart[]> = {
   system: ["line", "panel", "figures", "table"],
   staff: ["table", "table"],
   access: ["table"],
+  profile: ["panels"],
 };
 
 /** One car, client or lead: its tabs, then what is known about it. */
