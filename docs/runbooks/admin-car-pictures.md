@@ -30,6 +30,8 @@ Both read and write the bucket with the person's own token: the admin holds no s
 
 **A first view that changes later isn't noticed.** The admin's copy of a car's settings is from the import, not live, so comparing with it would say nothing. To have a picture made again, delete its file (`<brand>.<car>.webp`) from the bucket in Supabase Storage; the next open makes it.
 
+**Turn pictures.** The bucket also takes `turn/<brand>.<car>.<look>.<number>.webp` (`20261231350000_turn_pictures.sql`): one picture of the turn a car's interaction buttons sit on. The look is eight hex characters for the colour and trim it turns in, so another choice is another file. The same people see and save them.
+
 ## Log events
 
 | Event                   | Level        | Meaning                                                                                                                                          |
