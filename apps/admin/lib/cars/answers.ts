@@ -20,3 +20,12 @@ export const askLinks = cache(
       .retry(false)
       .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
 );
+
+/** The configurators whose newest picture check failed: the Catalogue and what is wrong now both ask. */
+export const askFailing = cache(
+  async (supabase: SupabaseClient) =>
+    await supabase
+      .rpc("admin_ops_failing_streaks", { p_min_fails: 1 })
+      .retry(false)
+      .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
+);

@@ -1,18 +1,13 @@
 import { ngenIsOpen } from "../../app/analytics/ngen/request";
 import { ngenView } from "../../app/analytics/ngen/load";
 import { requestUsage } from "../../app/analytics/request";
-import { loadBrochures } from "../../app/brochures/load";
 import { healthOf } from "../../app/catalogue/groups";
-import { loadCatalogue } from "../../app/catalogue/load";
 import { withPictures } from "../../app/catalogue/pictures";
 import { brandsOf, inMarket } from "../../app/clients/brands";
 import { requestLimits } from "../../app/clients/limits-read";
 import { requestClients } from "../../app/clients/request";
 import { buildWhere } from "../../app/distribution/model";
 import { readOpens } from "../../app/distribution/read";
-import { readInvoices } from "../../app/finance/read";
-import { loadLeads } from "../../app/leads/load";
-import { parseLeadsQuery } from "../../app/leads/query";
 import type { StaffMember } from "../auth/decide";
 import type { StaffArea } from "../auth/roles";
 import { requestLogger, serverClient } from "../auth/server";
@@ -22,6 +17,7 @@ import { readLive } from "../live/read";
 import { readSides } from "../live/sides";
 import { chosenMarket } from "../shell/context";
 import { openAreas } from "../shell/open-areas";
+import { askBrochures, askCatalogue, askInvoices, askLeads } from "./asks";
 import { dateIn } from "./figures";
 import { AREA_OF, LISTS, mostUsed, type Facts, type MostUsedCar } from "./todo";
 
@@ -58,8 +54,6 @@ async function loadNewSites(market: string | null): Promise<string[] | null> {
     .map((w) => w.host);
 }
 
-const loadInvoices = async () => readInvoices(await serverClient(), await requestLogger());
-
 export async function loadHome(staff: StaffMember): Promise<Home> {
   const [open, market, ngenOpen] = await Promise.all([
     openAreas(staff),
@@ -82,12 +76,12 @@ export async function loadHome(staff: StaffMember): Promise<Home> {
     limits,
   ] = await Promise.all([
     requestCars(staff),
-    open.has("leads") ? loadLeads(staff, parseLeadsQuery({})) : null,
+    open.has("leads") ? askLeads(staff) : null,
     open.has("clients") ? requestClients() : null,
-    open.has("catalogue") ? loadCatalogue(staff) : null,
+    open.has("catalogue") ? askCatalogue(staff) : null,
     open.has("analytics") ? requestUsage() : null,
-    reads("brochures") ? loadBrochures(staff, { figures: false }) : null,
-    reads("invoices") ? loadInvoices() : null,
+    reads("brochures") ? askBrochures(staff) : null,
+    reads("invoices") ? askInvoices() : null,
     open.has("distribution") ? loadNewSites(market) : null,
     ngenOpen ? ngenView(staff, 7, null) : null,
     reads("over") ? requestLimits() : null,

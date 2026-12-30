@@ -54,6 +54,8 @@ const leads: LeadFigures = {
   lastWeek: 1,
   lastWeekTestDrives: 1,
   lastMonth: 1,
+  thisMonth: 1,
+  monthBefore: 0,
   all: 1,
   since: longest.at,
 };
