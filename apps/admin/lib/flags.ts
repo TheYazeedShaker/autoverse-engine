@@ -44,6 +44,11 @@ export const FLAGS = {
   /** Its second tab, visits to the brochures and the showroom. Off, no tab and PostHog isn't asked. */
   adminPageVisits: "admin_page_visits",
   /**
+   * "Our pages" in place of the second tab: the website, profile, pitch and pricing beside the brochures and
+   * the showroom. Off, the second tab is as adminPageVisits has it. On, that flag still decides the tab.
+   */
+  adminOurPages: "admin_our_pages",
+  /**
    * N-Gen's figures (A19b): Analytics' third tab, a client's AI Studio tab and two lines of the Overview.
    * Off, none of them is there and the figures aren't read.
    */

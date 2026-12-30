@@ -12,7 +12,11 @@
 -- marketing, which is who looks after the links. Each function checks app_auth.require_staff first (aal2, an
 -- active staff profile; every refusal 42501), then its arguments (22023), then the row (PT404, PT409).
 --
--- A LINK FOR SOME ROLES ONLY goes to those and to whoever may change links. A hidden one goes only to them.
+-- A LINK FOR SOME ROLES ONLY is seen by those and by the owner. Being able to change links doesn't show it: to
+-- anybody else, in every function, it is a link that isn't there (PT404), also by its id. roles = superadmin
+-- alone is "Only the owner". A hidden link is for who may change links, and of those only who may see it.
+-- Nobody but the owner saves a link that they then couldn't see. One address is there once among the links a
+-- person sees: if it is also a link they can't see, they may add their own, because a refusal would tell them.
 --
 -- THE ADDRESS is https, with a name and not a number for a host, no port, user or password. The admin's server
 -- asks only addresses that are in this table. An address and the words are recorded in the audit log as
@@ -61,7 +65,8 @@ create table if not exists public.staff_links (
   constraint staff_links_roles_ck check (roles is null or (pg_catalog.cardinality(roles) between 1 and 10 and pg_catalog.array_position(roles, null) is null)),
   constraint staff_links_counted_ck check (counted_as ~ '^[a-z]+( [a-z]+)?$' and pg_catalog.length(counted_as) <= 40)
 );
-create unique index if not exists staff_links_url_key on public.staff_links (url);
+-- Not unique: see the header. The save checks it, one save at a time.
+create index if not exists staff_links_url_idx on public.staff_links (url);
 create index if not exists staff_links_place_idx on public.staff_links (link_group, place);
 
 create table if not exists public.staff_link_checks (
@@ -79,7 +84,7 @@ revoke all on table public.staff_link_checks from public, anon, authenticated, s
 
 comment on table public.staff_links is
   'The links the team hands out, for the admin''s Links page. Read and written through functions only.';
-comment on column public.staff_links.roles is 'Who sees it besides those who may change links. Null: everybody who may open the admin.';
+comment on column public.staff_links.roles is 'Who sees it, with the owner. Null: everybody who may open the admin.';
 comment on column public.staff_links.place is 'Its order in the group. A link put between two others gets the middle of theirs.';
 comment on column public.staff_links.counted_as is 'Which pages of Analytics'' "Our pages" count its visits: a group, or a group and one page. Null: nothing does.';
 comment on table public.staff_link_checks is
@@ -120,7 +125,8 @@ begin
     into v_links
     from public.staff_links l
     left join public.staff_link_checks c on c.link_id = l.id
-   where v_change or (not l.hidden and (l.roles is null or v_role = any (l.roles)));
+   where (v_change or not l.hidden)
+     and (v_role = 'superadmin' or l.roles is null or v_role = any (l.roles));
   return pg_catalog.jsonb_build_object('can_change', v_change, 'links', v_links);
 end $fn$;
 
@@ -138,6 +144,7 @@ create or replace function public.admin_save_staff_link(
 returns jsonb
 language plpgsql volatile security definer set search_path = '' as $fn$
 declare
+  v_role  public.platform_role;
   v_old   public.staff_links%rowtype;
   v_low   numeric;
   v_high  numeric;
@@ -145,7 +152,7 @@ declare
   v_roles public.platform_role[];
   v_new   record;
 begin
-  perform 1 from app_auth.require_staff('brochures', 'w');
+  select s.role into v_role from app_auth.require_staff('brochures', 'w') s;
   perform app_auth.take_staff_write();
   perform app_auth.audit_context(p_trace_id);
   if p_group is null or p_group not in ('send', 'demos', 'products', 'team') then
@@ -180,6 +187,9 @@ begin
       raise exception 'roles must be staff roles, or null for everybody' using errcode = '22023';
     end if;
     v_roles := p_roles::public.platform_role[];
+    if v_role <> 'superadmin' and v_role <> all (v_roles) then
+      raise exception 'choose your own role too, or you wouldn''t see this link again' using errcode = '22023';
+    end if;
   end if;
   if p_counted_as !~ '^[a-z]+( [a-z]+)?$' or pg_catalog.length(p_counted_as) > 40 then
     raise exception 'counted_as must be a group of pages, or null' using errcode = '22023';
@@ -194,7 +204,8 @@ begin
   -- One change of the order at a time, so two links never get the same place.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('staff_links', 0));
   if p_id is not null then
-    select * into v_old from public.staff_links l where l.id = p_id for update;
+    select * into v_old from public.staff_links l
+     where l.id = p_id and (v_role = 'superadmin' or l.roles is null or v_role = any (l.roles)) for update;
     if not found then
       raise exception 'no such link' using errcode = 'PT404';
     end if;
@@ -202,7 +213,9 @@ begin
       raise exception 'somebody else changed this first: look at it again' using errcode = 'PT409';
     end if;
   end if;
-  if exists (select 1 from public.staff_links l where l.url = p_url and l.id is distinct from p_id) then
+  if v_old.url is distinct from p_url and exists (
+       select 1 from public.staff_links l where l.url = p_url and l.id is distinct from p_id
+          and (v_role = 'superadmin' or l.roles is null or v_role = any (l.roles))) then
     raise exception 'this address is already in the list' using errcode = 'PT409';
   end if;
 
@@ -212,7 +225,9 @@ begin
     select coalesce(max(l.place), 0) + 1 into v_place from public.staff_links l where l.link_group = p_group and l.id is distinct from p_id;
   else
     if p_after <> 'first' then
-      select l.place into v_low from public.staff_links l where l.id = p_after::uuid and l.link_group = p_group and l.id is distinct from p_id;
+      select l.place into v_low from public.staff_links l
+       where l.id = p_after::uuid and l.link_group = p_group and l.id is distinct from p_id
+         and (v_role = 'superadmin' or l.roles is null or v_role = any (l.roles));
       if not found then
         raise exception 'the link to put it after isn''t in this group' using errcode = 'PT404';
       end if;
@@ -244,21 +259,23 @@ begin
 end $fn$;
 
 comment on function public.admin_save_staff_link(uuid, text, text, text, text, text[], text, text, boolean, text[], text, text, timestamptz, text) is
-  'Adds a link or changes one, for staff who may change the brochures area at aal2. PT409 when somebody else changed it first, or the address is already there.';
+  'Adds a link or changes one, for staff who may change the brochures area at aal2. PT409 when somebody else changed it first, or the address is already in a link they see.';
 
 create or replace function public.admin_hide_staff_link(p_id uuid, p_hidden boolean, p_expected_updated_at timestamptz, p_trace_id text default null)
 returns jsonb
 language plpgsql volatile security definer set search_path = '' as $fn$
 declare
+  v_role public.platform_role;
   v_seen timestamptz;
 begin
-  perform 1 from app_auth.require_staff('brochures', 'w');
+  select s.role into v_role from app_auth.require_staff('brochures', 'w') s;
   perform app_auth.take_staff_write();
   perform app_auth.audit_context(p_trace_id);
   if p_id is null or p_hidden is null or p_expected_updated_at is null then
     raise exception 'id, hidden and expected_updated_at are required' using errcode = '22023';
   end if;
-  select l.updated_at into v_seen from public.staff_links l where l.id = p_id for update;
+  select l.updated_at into v_seen from public.staff_links l
+   where l.id = p_id and (v_role = 'superadmin' or l.roles is null or v_role = any (l.roles)) for update;
   if not found then
     raise exception 'no such link' using errcode = 'PT404';
   end if;
@@ -301,7 +318,8 @@ begin
     select l.id, pg_catalog.bool_and((r ->> 'ok')::boolean), pg_catalog.now()
       from pg_catalog.jsonb_array_elements(p_results) r
       join public.staff_links l on l.id = (r ->> 'id')::uuid and l.url = r ->> 'url'
-     where v_change or (not l.hidden and (l.roles is null or v_role = any (l.roles)))
+     where (v_change or not l.hidden)
+     and (v_role = 'superadmin' or l.roles is null or v_role = any (l.roles))
      group by l.id
   on conflict (link_id) do update set ok = excluded.ok, at = excluded.at;
   get diagnostics v_n = row_count;

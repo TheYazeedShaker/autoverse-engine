@@ -66,6 +66,8 @@ stay saved, and the answer lists each item as `done`, `failed` or `skipped`.
 | `hide_staff_link` | `admin_hide_staff_link` | brochures | `id`, `hidden`, `expected_updated_at` |
 | `staff_links_checked` | `admin_staff_links_checked` | overview (read) | `results`: 1 to 100 of `id`, `url`, `ok` |
 
+A link for some roles is seen by those and the owner. For anybody else, `save_staff_link` and `hide_staff_link` answer 404 as for a link that isn't there, and only the owner may choose roles without their own (400).
+
 The answers to `reveal_lead_contact` and `export_leads` hold full contact details. They go to the
 caller only: nothing of an answer is ever logged. The database caps both for each person (30 reveals an
 hour and 100 in 24 hours; 5 exports in 24 hours, 500 leads each) and answers 429 over them.

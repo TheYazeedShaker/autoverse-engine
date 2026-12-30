@@ -4,7 +4,7 @@ import Link from "next/link";
 import { RefreshButton } from "../../components/overview/refresh-button";
 import { analyticsCopy as copy } from "./copy";
 import { Opener } from "./parts";
-import { analyticsHref, PERIODS, type AnalyticsQuery, type Tab } from "./query";
+import { analyticsHref, pagesHref, PERIODS, type AnalyticsQuery, type Tab } from "./query";
 
 // The page's period, in its address: links and a GET form, so it works before any script runs.
 
@@ -16,9 +16,12 @@ const PILL = [
 export function PeriodPicker({
   query,
   tab = "configurators",
+  pages,
 }: {
   query: AnalyticsQuery;
   tab?: Tab;
+  /** The second tab's group of pages, kept when the period changes. */
+  pages?: string;
 }) {
   const said = {
     dates: copy.badDates,
@@ -33,7 +36,11 @@ export function PeriodPicker({
           {PERIODS.map((key) => (
             <Link
               key={key}
-              href={analyticsHref({ ...query, key }, query, tab)}
+              href={
+                pages
+                  ? pagesHref({ ...query, key }, query, pages)
+                  : analyticsHref({ ...query, key }, query, tab)
+              }
               prefetch={false}
               aria-current={key === query.key ? "true" : undefined}
               className={`${PILL} ${key === query.key ? "bg-admin-ink text-admin-panel font-semibold" : "text-admin-ink-muted hover:text-admin-ink"}`}
@@ -78,6 +85,7 @@ export function PeriodPicker({
           {query.brand ? <input type="hidden" name="brand" value={query.brand} /> : null}
           {query.car ? <input type="hidden" name="car" value={query.car} /> : null}
           {tab === "visits" ? <input type="hidden" name="tab" value={tab} /> : null}
+          {pages ? <input type="hidden" name="pages" value={pages} /> : null}
           <Button type="submit" className="h-12">
             {copy.show}
           </Button>

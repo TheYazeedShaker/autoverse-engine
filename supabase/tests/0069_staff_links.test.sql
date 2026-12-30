@@ -3,8 +3,9 @@
 -- Proves:
 --   1. each of the four functions answers or refuses (42501) the ten roles, one-step sign-in, a switched-off
 --      profile, no profile, a brand user, anon and the service role as the header says;
---   2. a link for some roles goes to those and to who may change links; a hidden one only to them; nobody else
---      learns that there is one, or its roles;
+--   2. a link for some roles goes to those and the owner, also when the person may change links; a hidden one only
+--      to who may change them. To anybody else it isn't there: the ten roles against an owner-only link in every
+--      function, by its real id, its real time and its address;
 --   3. adding, changing and putting in order; one address once; nobody saves over somebody else (PT409);
 --   4. an address is https with a website's name, and nothing else; the other arguments (22023), after access;
 --   5. a check is kept only for a link the person sees, at the address that was asked, and a new address
@@ -111,16 +112,69 @@ begin
      or test_helpers.is_not(test_helpers.call('ops', test_helpers.save('After', 'https://after.example', p_after => test_helpers.id('Zero')::text)), 'PT404') then raise exception 'FAIL: a missing link isn''t PT404'; end if;
 
   -- For some roles only, and hidden.
-  perform test_helpers.call('ops', test_helpers.save('Secret 69', 'https://secret.example', p_roles => '{tech,sales}'));
+  perform test_helpers.call('superadmin', test_helpers.save('Secret 69', 'https://secret.example', p_roles => '{tech,sales}'));
   perform test_helpers.call('ops', format('admin_hide_staff_link(%L, true, %L)', test_helpers.id('Three'), test_helpers.seen('Three')));
   foreach w in array array['superadmin', 'ops', 'marketing', 'sales', 'tech', 'finance', 'artist', 'advisor', 'hr', 'read_only'] loop
     v := test_helpers.call(w, 'admin_staff_links()');
     if (v ->> 'can_change')::boolean <> (w in ('superadmin', 'ops', 'marketing')) then raise exception 'CRITICAL: can_change for %', w; end if;
-    if (v::text ~ 'secret') <> (w in ('superadmin', 'ops', 'marketing', 'sales', 'tech')) then raise exception 'CRITICAL: a link for some roles, and %', w; end if;
+    if (v::text ~ 'secret') <> (w in ('superadmin', 'sales', 'tech')) then raise exception 'CRITICAL: a link for some roles, and %', w; end if;
     if (v::text ~ 'three[.]') <> (w in ('superadmin', 'ops', 'marketing')) then raise exception 'CRITICAL: a hidden link, and %', w; end if;
     if w in ('sales', 'tech') and v::text ~ '"roles": \[' then raise exception 'CRITICAL: % is told a link''s roles', w; end if;
   end loop;
   raise notice 'PASS: added, ordered and changed by who may; each person sees only their own; nobody saves over somebody else';
+end $$;
+
+-- ---- 2b. an owner-only link, and the ten roles ----
+do $$
+declare v jsonb; gone jsonb; w text; i uuid; t timestamptz; was text; pair text[]; writer boolean; c jsonb;
+begin
+  v := test_helpers.call('superadmin', test_helpers.save('Owner 69', 'https://owner.example', p_roles => '{superadmin}'));
+  if v ->> 'id' is null then raise exception 'FAIL: the owner can''t keep a link: %', v; end if;
+  i := test_helpers.id('Owner 69'); t := test_helpers.seen('Owner 69');
+  select l::text into was from public.staff_links l where l.id = i;
+  foreach w in array array['ops', 'marketing', 'sales', 'finance', 'artist', 'tech', 'advisor', 'hr', 'read_only'] loop
+    writer := w in ('ops', 'marketing');
+    if test_helpers.call(w, 'admin_staff_links()')::text ~ 'owner[.]|Owner 69' or test_helpers.call(w, 'admin_staff_links()')::text ~ i::text then raise exception 'CRITICAL: % reads the owner''s link', w; end if;
+    -- The same answer as for an id that isn't there, whether the time is right or not: changed, widened, hidden, put after.
+    foreach pair slice 1 in array array[
+      [test_helpers.save('Mine', 'https://owner.example', i, null, t), test_helpers.save('Mine', 'https://owner.example', gen_random_uuid(), null, t)],
+      [test_helpers.save('Mine', 'https://mine.example', i, null, now()), test_helpers.save('Mine', 'https://mine.example', gen_random_uuid(), null, now())],
+      [test_helpers.save('Mine', 'https://mine.example', i, null, t, p_roles => array[w]), test_helpers.save('Mine', 'https://mine.example', gen_random_uuid(), null, t, p_roles => array[w])],
+      [test_helpers.save('Mine', 'https://mine.example', p_after => i::text), test_helpers.save('Mine', 'https://mine.example', p_after => gen_random_uuid()::text)],
+      [format('admin_hide_staff_link(%L, true, %L)', i, t), format('admin_hide_staff_link(%L, true, %L)', gen_random_uuid(), t)],
+      [format('admin_hide_staff_link(%L, true, now())', i), format('admin_hide_staff_link(%L, true, now())', gen_random_uuid())]] loop
+      v := test_helpers.call(w, pair[1]); gone := test_helpers.call(w, pair[2]);
+      if v is distinct from gone or test_helpers.is_not(v, case when writer then 'PT404' else '42501' end) then raise exception 'CRITICAL: % is told of the owner''s link: % and % for %', w, v, gone, pair[1]; end if;
+    end loop;
+    v := test_helpers.call(w, format('admin_staff_links_checked(%L)', jsonb_build_array(jsonb_build_object('id', i, 'url', 'https://owner.example', 'ok', false))));
+    if v <> '{"kept":0}' then raise exception 'CRITICAL: % kept a check of the owner''s link', w; end if;
+    -- Its address is answered like any new one, and the person's own link is theirs.
+    v := test_helpers.call(w, test_helpers.save('Same ' || w, 'https://owner.example'));
+    if writer and v ->> 'id' is null then raise exception 'CRITICAL: % is told that the address is in the list: %', w, v; end if;
+    if writer then
+      if test_helpers.is_not(test_helpers.call(w, test_helpers.save('Again', 'https://owner.example')), 'PT409') then raise exception 'FAIL: % added one address twice', w; end if;
+      -- Two links that everybody sees may have come to share an address: its other words can still be changed.
+      v := test_helpers.call('superadmin', test_helpers.save('Same ' || w, 'https://owner.example', test_helpers.id('Same ' || w), 'first', test_helpers.seen('Same ' || w)));
+      if v ->> 'id' is null then raise exception 'FAIL: a link that shares an address can''t be changed: %', v; end if;
+      delete from public.staff_links where name = 'Same ' || w;
+      -- One they then couldn't see is refused, new or theirs; one with their own role is not.
+      if test_helpers.is_not(test_helpers.call(w, test_helpers.save('Lost', 'https://lost.example', p_roles => '{superadmin}')), '22023')
+         or test_helpers.is_not(test_helpers.call(w, test_helpers.save('One more', 'https://one.example/a?b=1', test_helpers.id('One more'), null, test_helpers.seen('One more'), p_roles => '{sales}')), '22023') then raise exception 'CRITICAL: % saved a link that they can''t see', w; end if;
+      v := test_helpers.call(w, test_helpers.save('Ours ' || w, 'https://ours.example', p_roles => array[w, 'sales']));
+      if v ->> 'id' is null or test_helpers.names(case w when 'ops' then 'marketing' else 'ops' end) ~ 'Ours' or test_helpers.names(w) !~ 'Ours' or test_helpers.names('superadmin') !~ 'Ours' then raise exception 'FAIL: % and a link for their role: %', w, v; end if;
+      delete from public.staff_links where name = 'Ours ' || w;
+    end if;
+    if (select l::text from public.staff_links l where l.id = i) is distinct from was or exists (select 1 from public.staff_link_checks where link_id = i) then raise exception 'CRITICAL: % changed the owner''s link', w; end if;
+  end loop;
+  -- The owner does all of it.
+  if test_helpers.names('superadmin') !~ 'Owner 69' then raise exception 'FAIL: the owner doesn''t see it'; end if;
+  if test_helpers.is_not(test_helpers.call('superadmin', test_helpers.save('Twice', 'https://owner.example')), 'PT409') then raise exception 'FAIL: the owner added one address twice'; end if;
+  c := test_helpers.call('superadmin', format('admin_staff_links_checked(%L)', jsonb_build_array(jsonb_build_object('id', i, 'url', 'https://owner.example', 'ok', true))));
+  perform test_helpers.call('superadmin', format('admin_hide_staff_link(%L, true, %L)', i, t));
+  -- Hidden and for the owner: still nobody else's.
+  if c <> '{"kept":1}' or not (select hidden from public.staff_links where id = i) or test_helpers.names('ops') ~ 'Owner 69' then raise exception 'FAIL: the owner''s check or hiding'; end if;
+  delete from public.staff_links where id = i;
+  raise notice 'PASS: an owner-only link isn''t there for the other nine roles, in every function';
 end $$;
 
 -- ---- 4. arguments ----
@@ -132,7 +186,7 @@ begin
     if test_helpers.is_not(test_helpers.call('ops', test_helpers.save('Bad', u)), '22023') then raise exception 'CRITICAL: the address % was taken', u; end if;
   end loop;
   foreach s in array array[test_helpers.save(' ', 'https://a.example'), test_helpers.save(repeat('x', 81), 'https://a.example'), test_helpers.save('A', 'https://a.example', p_group => 'other'), test_helpers.save('A', 'https://a.example', p_access => 'x'),
-    test_helpers.save('A', 'https://a.example', p_roles => '{}'), test_helpers.save('A', 'https://a.example', p_roles => '{boss}'), test_helpers.save('A', 'https://a.example', p_languages => '{english}'), test_helpers.save('A', 'https://a.example', p_languages => '{en,null}'),
+    test_helpers.save('A', 'https://a.example', p_roles => '{}'), test_helpers.save('A', 'https://a.example', p_roles => '{ops,boss}'), test_helpers.save('A', 'https://a.example', p_roles => '{sales}'), test_helpers.save('A', 'https://a.example', p_languages => '{english}'), test_helpers.save('A', 'https://a.example', p_languages => '{en,null}'),
     test_helpers.save('A', 'https://a.example', p_counted => 'x; drop'), test_helpers.save('A', 'https://a.example', p_after => 'last'), test_helpers.save('A', 'https://a.example', gen_random_uuid()), test_helpers.save('A', 'https://a.example', p_seen => now()),
     'admin_hide_staff_link(null, true, now())', 'admin_hide_staff_link(gen_random_uuid(), null, now())'] loop
     if test_helpers.is_not(test_helpers.call('ops', s), '22023') then raise exception 'FAIL: % isn''t refused as a bad argument (%)', s, test_helpers.call('ops', s); end if;
@@ -165,7 +219,7 @@ end $$;
 do $$
 declare a record;
 begin
-  if exists (select 1 from ops.audit_log where entity_type = 'public.staff_links' and (to_jsonb(ops.audit_log.*) - 'at')::text ~ 'example|Purpose|Secret|Any client') then raise exception 'CRITICAL: an address or a word is in the audit log'; end if;
+  if exists (select 1 from ops.audit_log where entity_type = 'public.staff_links' and (to_jsonb(ops.audit_log.*) - 'at')::text ~ 'example|Purpose|Secret|Owner 69|Any client') then raise exception 'CRITICAL: an address or a word is in the audit log'; end if;
   select * into a from ops.audit_log where entity_type = 'public.staff_links' and entity_id = test_helpers.id('One more')::text and action = 'update' order by id limit 1;
   if a.actor_id is distinct from '00000000-0000-0000-0000-0000000069b1' or a.area <> 'brochures' or a.trace_id <> 'trace-69-save' or not a.after -> '_changed' ? 'name' then raise exception 'FAIL: the change''s row: %', a; end if;
   if exists (select 1 from ops.audit_log where entity_type = 'public.staff_link_checks') then raise exception 'FAIL: a check is audited'; end if;

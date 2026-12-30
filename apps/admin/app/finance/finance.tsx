@@ -8,6 +8,7 @@ import type { StaffMember } from "../../lib/auth/decide";
 import { count } from "../../lib/commercial/words";
 import { AsTable, Bars, CELL, FailedLine, HEAD, Line, NUMBER, Panel } from "../analytics/parts";
 import { CurrentAdminLink, LineList, type ListLine } from "../catalogue/view-parts";
+import { AwsAgainstBudget } from "./aws";
 import { financeCopy as copy } from "./copy";
 import { ContractsTable, ExceptionsTable, InvoicesTable } from "./finance-tables";
 import { Fold } from "./fold";
@@ -346,6 +347,7 @@ function Costs({ data: { costs, months, where } }: { data: FinanceData }) {
   const newest = rows[0]?.month;
   return (
     <Panel id="finance-costs" title={c.title} note={c.note} help={c.help}>
+      <AwsAgainstBudget />
       {costs.kind !== "ok" ? (
         <FailedLine>{copy.figures.unknownNote}</FailedLine>
       ) : !newest ? (

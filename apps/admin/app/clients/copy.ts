@@ -6,8 +6,11 @@ export const clientsCopy = {
   only: {
     "open-trial": "Only trials with no end date.",
     ending: "Only contracts and trials that end or renew within 60 days.",
+    over: "Only clients past their plan. Offer a bigger plan, or give an exception.",
   },
   showAll: "Show every client",
+  overFailed: "What clients use against their plans couldn't be loaded, so none can be listed.",
+  pastPlan: "Past its plan",
   noneOfThem: "No client is in this list now.",
   failures: {
     missing: "Clients aren't available here yet: the database doesn't have this page's reads.",
@@ -41,6 +44,25 @@ export const clientsCopy = {
     unlinkedNote: "Counted for each market",
     users: "Users",
     usersNote: "People who can sign in",
+  },
+  use: {
+    title: "Use against the plan",
+    help: "Exceptions are counted. Seats are the people who can sign in to N-Gen, invited ones too.",
+    cars: "Cars online",
+    seats: "Seats in N-Gen",
+    over: (by: string) => `${by} past the plan`,
+    none: "Nothing to count: no plan is running, or the plan sets no number for cars or seats.",
+    failed: "This couldn't be loaded.",
+  },
+  support: {
+    title: "Support access",
+    help: "While it is open, our staff can look at this client's N-Gen. The client opens and closes it.",
+    now: "N-Gen is open to our support",
+    open: "Open to our staff",
+    closed:
+      "Closed. To let us in, an owner there turns on \u201cAllow Nmesis support access\u201d in N-Gen's company settings.",
+    failed: "Whether it is open couldn't be loaded.",
+    failedAll: "Which clients let our support in couldn't be loaded.",
   },
   unlinked: {
     title: "Brands with no client",

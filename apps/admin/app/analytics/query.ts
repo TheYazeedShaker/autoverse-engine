@@ -118,3 +118,14 @@ export function analyticsHref(
   if (tab === "visits") params.set("tab", tab);
   return `/analytics?${params}`;
 }
+
+/** The second tab's group of pages in the address (`&pages=…`). A car's or a brand's link means its brochures. */
+export function pagesHref(
+  query: Pick<AnalyticsQuery, "key" | "from" | "to">,
+  subject: Subject,
+  pages: string,
+): string {
+  // Only the brochures and the showroom are about a car or a brand.
+  const about = pages === "brochures" || pages === "showroom" ? subject : {};
+  return `${analyticsHref(query, about, "visits")}&pages=${pages}`;
+}
