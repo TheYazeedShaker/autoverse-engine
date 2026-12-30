@@ -52,6 +52,7 @@ export {
   ALERT_EMAIL_WRITE_RPCS,
   NGEN_SIGN_IN_WRITE_RPCS,
   COST_WRITE_RPCS,
+  NOTIFICATION_WRITE_RPCS,
   LEAD_EXPORT_MAX,
   LEAD_NOTE_MAX_LENGTH,
   LEAD_WRITE_RPCS,
@@ -75,6 +76,13 @@ export {
 export { ALERT_KINDS } from "./database.alert-emails.types";
 
 export { COST_NOTE_MAX_LENGTH, FX_RATE_MAX, TYPED_COST_CATEGORIES } from "./database.costs.types";
+
+export {
+  NOTIFICATIONS_MAX,
+  type NotificationKind,
+  type NotificationReadFunctions,
+  type NotificationRow,
+} from "./database.notifications.types";
 
 export {
   BRAND_MARKET_KEEPERS,

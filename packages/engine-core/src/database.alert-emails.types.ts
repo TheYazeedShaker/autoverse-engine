@@ -16,4 +16,6 @@ export const ALERT_KINDS = [
   "trial_ended",
   "invoice_overdue",
   "invoice_past_due",
+  "lead_waiting",
+  "tokens_out",
 ] as const satisfies readonly AlertKind[];

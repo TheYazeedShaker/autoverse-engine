@@ -15,6 +15,7 @@ import {
   LINK_LENGTHS,
   PROBLEMS_CHANGE_MAX,
   ALERT_KINDS,
+  NOTIFICATIONS_MARK_MAX,
   prepare,
   SOFT_DELETE_AREA,
   type ActionName,
@@ -198,6 +199,17 @@ describe("costs and exchange rates", () => {
     ])
       expect(issues("set_fx_rate", { ...rate, ...wrong })).toHaveLength(1);
     expect(issues("remove_cost", { id: 7 })).toHaveLength(1);
+  });
+});
+
+describe("the bell's notifications", () => {
+  it("are marked by their keys, 1 to 50 of them, and only how many is logged", () => {
+    expect(ok("mark_notifications_read", { keys: ["lead_new:older-7"] }).logIds).toEqual({
+      notifications: "1",
+    });
+    const many = Array.from({ length: NOTIFICATIONS_MARK_MAX + 1 }, (_, i) => `x:${i}`);
+    for (const keys of [[], many, ["no key"], "all"])
+      expect(issues("mark_notifications_read", { keys })).toHaveLength(1);
   });
 });
 
@@ -528,6 +540,7 @@ describe("contract with the migrations", () => {
     },
     remove_cost: { id: 7, expected_updated_at: SEEN },
     set_fx_rate: { month: "2026-12-01", usd_to_egp: 50.5, note: null, expected_usd_to_egp: null },
+    mark_notifications_read: { keys: ["lead_new:older-7"] },
     add_car_market: { model_id: ID, market: "QX", configurator_id: null },
     set_car_market_configurator: {
       model_id: ID,
@@ -586,6 +599,7 @@ describe("contract with the migrations", () => {
       ["save_cost", "finance", "w"],
       ["remove_cost", "finance", "w"],
       ["set_fx_rate", "finance", "w"],
+      ["mark_notifications_read", "overview", "r"],
     ] as const) {
       const body = sql.split(`function public.${ACTIONS[action].rpc}(`)[1]?.split("$fn$;")[0];
       expect(body, action).toContain(`app_auth.require_staff('${area}', '${needs}')`);
@@ -636,6 +650,7 @@ describe("contract with the migrations", () => {
       "admin_hide_staff_link",
       "admin_mark_alerts_read",
       "admin_mark_ngen_sign_in_fine",
+      "admin_mark_notifications_read",
       "admin_pause_alert_emails",
       "admin_put_away_problems",
       "admin_recycle_bin",
