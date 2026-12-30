@@ -68,8 +68,40 @@ test("a car's link opens its brochures, and what can't be split says so", async 
     "aria-current",
     "page",
   );
-  await expect(region(page, "Brochures").getByRole("row")).toHaveCount(2);
-  await expect(page.getByText("Only the list of pages follows what you chose")).toBeVisible();
+  await expect(region(page, "Brochures").getByRole("row")).toHaveCount(3);
+  // The figures are the car's too, not only the list.
+  await expect(region(page, "Digital brochures")).toContainText("210");
+});
+
+test("one brand and one market of the brochures and the showroom", async ({ page }) => {
+  await control("cars", { enabled: true, mode: "figures" });
+  await control("brochures", { enabled: true });
+  await signInFully(page, staffEmail("sales"));
+  await page.goto(at("2026-12-18", "2026-12-26", "brochures"));
+  const figures = region(page, "Digital brochures");
+  await expect(figures).toContainText("340");
+  const [brand, market] = ["Brand", "Market"].map((name) =>
+    page.getByRole("main").getByRole("combobox", { name, exact: true }),
+  );
+  const show = page.getByRole("form", { name: "Brand and market" }).getByRole("button");
+  await brand!.selectOption("FXA QX");
+  await show.click();
+  await expect(page).toHaveURL(/brand=fxa&market=all/);
+  await expect(figures).toContainText("210");
+  await expect(region(page, "Brochures").getByRole("link", { name: /BETA/i })).toHaveCount(0);
+  await expect(page.getByText("Some visits here don't say their brand")).toBeVisible();
+  await market!.selectOption("QX");
+  await show.click();
+  await expect(page).toHaveURL(/brand=fxa&market=QX/);
+  await expect(figures).toContainText("210");
+  // Another period and another group keep them; the showroom's one brand is there to be seen.
+  await page.getByRole("link", { name: "Last 7 days" }).click();
+  await expect(page).toHaveURL(/period=7d.*brand=fxa.*market=QX/);
+  await page.goto(at("2026-12-18", "2026-12-26", "showroom") + "&market=QX");
+  await expect(brand!.getByRole("option")).toHaveText(["Every brand", "FXA QX"]);
+  await expect(page.getByText("Nobody opened these pages in this period, for what")).toBeVisible();
+  await page.getByRole("link", { name: "Show every market" }).click();
+  await expect(region(page, "Showroom").first()).toContainText("500");
 });
 
 test("not counted, not recorded yet, and switched off", async ({ page }) => {
@@ -95,9 +127,13 @@ for (const [width, height] of [
       test("everything fits, targets are 44 px, axe finds nothing", async ({ page }) => {
         await page.emulateMedia({ reducedMotion: "reduce", colorScheme });
         await signInFully(page, staffEmail("sales"));
-        for (const pages of ["all", "profile", "brochures"]) {
+        for (const pages of ["all", "profile", "brochures", "showroom&market=QX"]) {
           await page.goto(at("2026-12-20", "2026-12-26", pages));
-          await expect(region(page, "Countries")).toBeVisible();
+          await expect(
+            pages.includes("market")
+              ? page.getByRole("link", { name: "Show every market" })
+              : region(page, "Countries"),
+          ).toBeVisible();
           const layout = await page.evaluate(() => ({
             overflows: document.documentElement.scrollWidth > window.innerWidth,
             small: [...document.querySelectorAll("main button, main a, main summary")].flatMap(
@@ -112,7 +148,7 @@ for (const [width, height] of [
             .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
             .analyze();
           expect(violations.map((v) => v.id)).toEqual([]);
-          await proof(page, `our-pages-${pages}-${width}-${colorScheme}`);
+          await proof(page, `our-pages-${pages.split("&")[0]}-${width}-${colorScheme}`);
         }
       });
     });

@@ -131,6 +131,14 @@ const PAGES = {
     ["pitch", "investor", 9, 2],
     ["pitch", "<b>odd</b>", 1, 0],
   ],
+  // "<brand as sent> <market as sent> <page type>": the showroom's front page says neither.
+  our_pages_tags: [
+    ["showroom", "  fxa_showcase", 450],
+    ["brochures", "fxa-qx  ", 280],
+    ["brochures", "fixture-two  ", 100],
+    ["showroom", "fxa  ", 60],
+    ["brochures", "  ", 2],
+  ],
   our_pages_since: [
     ["profile", "2026-11-01"],
     ["pitch", "2026-11-01"],
@@ -144,6 +152,28 @@ const PAGES = {
     ["pitch", "intro", "2026-12-25 10:00:00.000", "EG", "Desktop", 1, 95, 0, 0],
   ],
 };
+/** One brand, market or car: the rows of its pages, with a total of their own. */
+function partOf(name, sql) {
+  const list = (what) =>
+    [...(new RegExp(`AND ${what} IN \\((.*)\\)`).exec(sql)?.[1] ?? "").matchAll(/'([^']*)'/g)].map(
+      (m) => m[1],
+    );
+  const [group, tags, pages] = [
+    /AND grp = '([a-z]+)'/.exec(sql)[1],
+    list("tag").map((t) => t.split(" ")[0]),
+    list("page"),
+  ];
+  if (name === "our_pages_days") return dayRows(group, 20);
+  const mine = PAGES[name].filter(([scope]) => scope.split(" ")[0] === group);
+  if (name !== "our_pages_totals") return mine;
+  const own = mine.filter(([scope]) => {
+    const page = scope.slice(group.length + 1);
+    return pages.length > 0
+      ? pages.includes(page)
+      : page !== "" && (group === "showroom" || tags.includes(page.split("/")[2]));
+  });
+  return [...own, ...own.map(([, ...rest]) => [group, ...rest])];
+}
 const ANSWERS = { ...ROWS, ...PAGES };
 
 /** The status, body and headers for one query. */
@@ -153,5 +183,7 @@ export function answerQuery(mode, { path, authorization, body }) {
   if (mode === "down") return { status: 500, body: { detail: "down" } };
   if (body.query?.kind !== "HogQLQuery" || !body.query.query || !Object.hasOwn(ANSWERS, body.name))
     return { status: 400, body: { detail: "bad query" } };
-  return { status: 200, body: { results: mode === "empty" ? [] : ANSWERS[body.name] } };
+  const sql = body.query.query;
+  const rows = sql.includes(" AND tag IN (") ? partOf(body.name, sql) : ANSWERS[body.name];
+  return { status: 200, body: { results: mode === "empty" ? [] : rows } };
 }

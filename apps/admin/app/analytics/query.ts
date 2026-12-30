@@ -29,6 +29,8 @@ export interface AnalyticsQuery {
   brand: string | null;
   /** One car; its brand is dropped, since the car says it. */
   car: string | null;
+  /** The brochures' and the showroom's market: a code, "all" or "none" (not recorded); null: the top bar's. */
+  market: string | null;
   problems: ("dates" | "range" | "brand" | "car")[];
 }
 
@@ -63,6 +65,7 @@ function preset(key: PeriodKey, today: string): [string, string] {
 
 /** A brand's id as the catalogue has it: nothing else is ever sent to the database. */
 const BRAND = /^[a-z0-9][a-z0-9_-]{0,99}$/i;
+const MARKET = /^(?:all|none|[A-Z]{2})$/;
 /** The Catalogue's id of a car, or the configurator's own two ids: "<brand>/<model>". */
 const CAR =
   /^(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[a-z0-9][a-z0-9_-]{0,99}\/[a-z0-9][a-z0-9._-]{0,99})$/i;
@@ -82,6 +85,8 @@ export function parseAnalyticsQuery(params: SearchParams, now: Date): AnalyticsQ
   const named = typeof params.brand === "string" && BRAND.test(params.brand) ? params.brand : null;
   if (params.brand && !named) problems.push("brand");
   const brand = car ? null : named;
+  const market =
+    typeof params.market === "string" && MARKET.test(params.market) ? params.market : null;
   const days = daysBetween(from, to);
   const previousTo = shiftDay(from, -1);
   return {
@@ -93,6 +98,7 @@ export function parseAnalyticsQuery(params: SearchParams, now: Date): AnalyticsQ
     previousTo,
     brand,
     car,
+    market,
     problems,
   };
 }
@@ -102,7 +108,7 @@ export const TABS = ["configurators", "visits", "ngen"] as const;
 export type Tab = (typeof TABS)[number];
 
 /** What the page is about: one brand, one car, or everything. */
-export type Subject = Partial<Pick<AnalyticsQuery, "brand" | "car">>;
+export type Subject = Partial<Pick<AnalyticsQuery, "brand" | "car" | "market">>;
 
 /** The address of a period and a brand or car, on the first tab unless told otherwise. */
 export function analyticsHref(
@@ -127,5 +133,6 @@ export function pagesHref(
 ): string {
   // Only the brochures and the showroom are about a car or a brand.
   const about = pages === "brochures" || pages === "showroom" ? subject : {};
-  return `${analyticsHref(query, about, "visits")}&pages=${pages}`;
+  const market = about.market ? `&market=${about.market}` : "";
+  return `${analyticsHref(query, about, "visits")}&pages=${pages}${market}`;
 }

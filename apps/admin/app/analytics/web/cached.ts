@@ -22,16 +22,22 @@ export interface Answer<Rows> {
 /** One PostHog for every read: when it asks to be left alone, all of them wait. */
 let pausedUntil = 0;
 
-/** A read of a period, kept as above. `name` tells one read's answers from another's. */
+/** A read of a period, or of a `part` of it, kept as above. `name` tells one read's answers from another's. */
 export function keptRead<Rows>(
   name: string,
-  readRows: (config: WebConfig, window: Window) => Promise<Rows>,
+  readRows: (config: WebConfig, window: Window, part: string) => Promise<Rows>,
 ) {
   const read = unstable_cache(
-    async (before: string, from: string, until: string, slot: number): Promise<Answer<Rows>> => {
+    async (
+      before: string,
+      from: string,
+      until: string,
+      slot: number,
+      part: string,
+    ): Promise<Answer<Rows>> => {
       const config = webConfig();
       if (!config) throw new WebReadError("settings", "missing");
-      const rows = await readRows(config, { before, from, until });
+      const rows = await readRows(config, { before, from, until }, part);
       return {
         rows,
         readAt: new Date(Math.max(Date.now(), slot * KEEP_SECONDS * 1000)).toISOString(),
@@ -42,14 +48,18 @@ export function keptRead<Rows>(
   );
   const running = new Map<string, Promise<Answer<Rows>>>();
 
-  return async (window: Window, log: Logger): Promise<Answer<Rows> | "not_connected" | null> => {
+  return async (
+    window: Window,
+    log: Logger,
+    part = "",
+  ): Promise<Answer<Rows> | "not_connected" | null> => {
     if (!webConfig()) return "not_connected";
     if (Date.now() < pausedUntil) return null;
     const slot = Math.floor(Date.now() / (KEEP_SECONDS * 1000));
-    const key = [window.before, window.from, window.until, slot].join(" ");
+    const key = [window.before, window.from, window.until, slot, part].join(" ");
     let answer = running.get(key);
     if (!answer) {
-      answer = read(window.before, window.from, window.until, slot);
+      answer = read(window.before, window.from, window.until, slot, part);
       running.set(key, answer);
     }
     try {

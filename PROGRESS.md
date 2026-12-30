@@ -103,6 +103,10 @@
   - **Built** (migration `20261231230000_lead_reveal_readers.sql`, test 0062): the reveal asks for the leads area's read instead of its write, with the same audit row and caps; the role table is unchanged. One lead's read says `can_reveal`, and the page offers the button only then, so nothing shows before the migration is live. The export, status and notes stay with owner and operations. `admin-mutate` is unchanged.
   - **Proof:** local Postgres 17 stand-in, both default-privilege modes: 0062 and 0042 pass, and 0062 catches twelve planted faults.
   - **Next:** the owner runs `docs/runbooks/a9-lead-reveal-precheck.sql`, then merges.
+- 2026-12-30: brand and market for the brochures and the showroom in "Our pages" (A19b, G-ui), branch `feat/our-pages-filters`, one PR into `main`. UI only: no migration, no function, no timer. `admin_our_pages` is on, so it shows as soon as it is deployed.
+  - **Built** (`apps/admin/app/analytics/pages/{owners,filters}`): two lists beside the period, in the address, starting at the top bar's market; every figure, day and list follows them, and a car's link too. Brand and market are read from what the page sent, and "Market not recorded" is a choice of its own.
+  - **To know:** the changed queries were run only against the test stand-in.
+  - **Next:** somebody with PostHog access runs them before the merge; the new showrooms send a `market` label, which then wins.
 - 2026-12-30: "Our pages", Analytics' second tab for every page of ours (A19b, G-ui), branch `feat/our-pages-tab`, one PR into `main`. UI only: no migration, no function, no timer. Behind the new flag `admin_our_pages` (default off; off, the second tab is as before).
   - **Built** (`apps/admin/app/analytics/pages/`): the website, profile, pitch, pricing, brochures and showroom, all first: visits, visitors, time, days, where they come from, countries, languages, devices, sections reached, buttons and dead clicks; latest visits without names, only for people who read leads. A group nothing counts says "Not counted yet", never 0.
   - **To know:** the queries were never run against PostHog, only against the test stand-in.
