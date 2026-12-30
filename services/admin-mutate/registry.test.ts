@@ -2,6 +2,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  CHARGE_QUANTITY_MAX as DB_CHARGE_QUANTITY,
+  CONTRACT_LENGTHS as DB_CONTRACT_LENGTHS,
+  TOPUP_TOKENS_MAX as DB_TOPUP_TOKENS,
+} from "../../packages/engine-core/src/database.contracts-edit.types.ts";
+import {
   CAR_SETTINGS_MAX_BYTES,
   LEAD_EXPORT_MAX as DB_EXPORT_MAX,
   LEAD_NOTE_MAX_LENGTH as DB_NOTE_MAX,
@@ -12,6 +17,8 @@ import {
   ACTIONS,
   ALERTS_MARK_MAX,
   ACTION_NAMES,
+  CHARGE_QUANTITY_MAX,
+  CONTRACT_LENGTHS,
   LEAD_EXPORT_MAX,
   LEAD_NOTE_MAX_LENGTH,
   LINK_CHECKS_MAX,
@@ -21,6 +28,7 @@ import {
   NOTIFICATIONS_MARK_MAX,
   prepare,
   SOFT_DELETE_AREA,
+  TOPUP_TOKENS_MAX,
   type ActionName,
 } from "./registry.ts";
 
@@ -71,6 +79,81 @@ describe("soft_delete and restore", () => {
     // Unknown keys are refused, never passed through.
     expect(issues(a, { entity: "brand", id: ID, deleted_by: ID })[0]?.path).toBe("input");
     expect(issues(a, null).length).toBeGreaterThan(0);
+  });
+});
+
+const STATE = "0123456789abcdef0123456789abcdef";
+const CHANGE = { organisation_id: ORG, expected_state: STATE, confirmed: null, preview: true };
+const CONTRACT_SAMPLES = {
+  save_contract: { ...CHANGE, changes: { ends_on: null } },
+  end_contract: { ...CHANGE, typed_name: "A" },
+  save_charge: {
+    organisation_id: ORG,
+    expected_state: STATE,
+    id: null,
+    changes: { kind: "addon", label: "A" },
+  },
+  remove_charge: { organisation_id: ORG, expected_state: STATE, id: 7 },
+  save_exception: { ...CHANGE, key: "a.b", value: null, reason: "R", expires_on: null },
+  end_exception: { ...CHANGE, key: "a.b" },
+  add_topup: { ...CHANGE, tokens: 10, price: 0, bought_on: null, expires_on: null, note: null },
+  correct_topup: { ...CHANGE, id: 7, tokens: 10, price: 0, reason: "R" },
+} as const;
+
+describe("a client's contract", () => {
+  it("send what was confirmed and whether it is a preview, and log no amount, name or note", () => {
+    const save = { ...CONTRACT_SAMPLES.save_contract, confirmed: STATE, preview: false };
+    expect(ok("save_contract", save).args(TRACE)).toEqual({
+      p_org_id: ORG,
+      p_fields: { ends_on: null },
+      p_expected_state: STATE,
+      p_confirmed: STATE,
+      p_preview: false,
+      p_trace_id: TRACE,
+    });
+    expect(ok("end_contract", CONTRACT_SAMPLES.end_contract).logIds).toEqual({
+      organisation_id: ORG,
+      preview: "true",
+    });
+    expect(ok("correct_topup", CONTRACT_SAMPLES.correct_topup).logIds).toEqual({
+      organisation_id: ORG,
+      preview: "true",
+      id: "7",
+    });
+    expect(CONTRACT_LENGTHS).toEqual(DB_CONTRACT_LENGTHS);
+    expect([TOPUP_TOKENS_MAX, CHARGE_QUANTITY_MAX]).toEqual([DB_TOPUP_TOKENS, DB_CHARGE_QUANTITY]);
+  });
+
+  it("never take a missing yes, or a missing state, for one", () => {
+    for (const [action, sample] of Object.entries(CONTRACT_SAMPLES))
+      for (const key of ["expected_state", "confirmed", "preview"].filter((k) => k in sample))
+        expect(issues(action as ActionName, { ...sample, [key]: undefined })[0]?.path).toBe(
+          `input.${key}`,
+        );
+    expect(
+      issues("add_topup", { ...CONTRACT_SAMPLES.add_topup, expires_on: undefined })[0]?.path,
+    ).toBe("input.expires_on");
+  });
+
+  it("refuse nothing to save, an ending by hand, and amounts and tokens that can't be", () => {
+    const contract = (changes: unknown) =>
+      issues("save_contract", { ...CONTRACT_SAMPLES.save_contract, changes })[0];
+    expect(contract({})).toEqual({ path: "input.changes", message: "nothing to save" });
+    expect(contract({ status: "ended" })?.path).toBe("input.changes.status");
+    expect(contract({ currency: "USD" })?.path).toBe("input.changes");
+    expect(contract({ price: 1.005 })?.message).toBe("price must have at most 2 decimals");
+    expect(contract({ starts_on: null })?.path).toBe("input.changes.starts_on");
+    for (const tokens of [0, -1, 1.5, TOPUP_TOKENS_MAX + 1])
+      expect(issues("add_topup", { ...CONTRACT_SAMPLES.add_topup, tokens })[0]?.path).toBe(
+        "input.tokens",
+      );
+    expect(
+      issues("save_exception", { ...CONTRACT_SAMPLES.save_exception, reason: " " })[0]?.message,
+    ).toBe("a reason is required");
+    expect(
+      issues("save_charge", { ...CONTRACT_SAMPLES.save_charge, changes: { label: "a\nb" } })[0]
+        ?.message,
+    ).toBe("label must be on one line");
   });
 });
 
@@ -540,6 +623,7 @@ describe("contract with the migrations", () => {
   }
 
   const sample: Record<ActionName, unknown> = {
+    ...CONTRACT_SAMPLES,
     soft_delete: { entity: "brand", id: ID },
     restore: { entity: "brand", id: ID },
     set_brand_link_market: { organisation_id: ORG, brand_id: "b", market: "eg" },
@@ -673,6 +757,14 @@ describe("contract with the migrations", () => {
       ["save_cost", "finance", "w"],
       ["remove_cost", "finance", "w"],
       ["set_fx_rate", "finance", "w"],
+      ["save_contract", "clients", "w"],
+      ["end_contract", "clients", "w"],
+      ["save_charge", "clients", "w"],
+      ["remove_charge", "clients", "w"],
+      ["save_exception", "prices", "w"],
+      ["end_exception", "prices", "w"],
+      ["add_topup", "prices", "w"],
+      ["correct_topup", "prices", "w"],
       ["mark_notifications_read", "overview", "r"],
       ["save_car_settings", "catalogue", "w"],
       ["mark_car_settings_live", "catalogue", "w"],
@@ -721,7 +813,11 @@ describe("contract with the migrations", () => {
       "admin_add_car_market",
       "admin_add_lead_note",
       "admin_add_legacy_lead_note",
+      "admin_add_topup",
       "admin_bring_back_problems",
+      "admin_correct_topup",
+      "admin_end_contract",
+      "admin_end_exception",
       "admin_export_leads",
       "admin_export_legacy_leads",
       "admin_hide_staff_link",
@@ -735,13 +831,17 @@ describe("contract with the migrations", () => {
       "admin_remove_alert_recipient",
       "admin_remove_brand_market",
       "admin_remove_car_market",
+      "admin_remove_charge",
       "admin_remove_cost",
       "admin_restore",
       "admin_reveal_lead_contact",
       "admin_reveal_legacy_lead_contact",
       "admin_save_alert_recipient",
       "admin_save_car_settings",
+      "admin_save_charge",
+      "admin_save_contract",
       "admin_save_cost",
+      "admin_save_exception",
       "admin_save_staff_link",
       "admin_set_alert_kind",
       "admin_set_brand_link_market",

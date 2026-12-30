@@ -59,6 +59,14 @@ stay saved, and the answer lists each item as `done`, `failed` or `skipped`.
 | `save_cost`                   | `admin_save_cost`                   | finance                                 | `id` or `null` for a new one, `month` (`2026-12-01`), `category`, `amount`, `currency`, `organisation_id`, `note`, `recurring`, `expected_updated_at` |
 | `remove_cost`                 | `admin_remove_cost`                 | finance                                 | `id`, `expected_updated_at` as the read gave it                                                                                                       |
 | `set_fx_rate`                 | `admin_set_fx_rate`                 | finance                                 | `month`, `usd_to_egp`, `note`, `expected_usd_to_egp` or `null` for none yet                                                                           |
+| `save_contract`               | `admin_save_contract`               | clients; its amount: the owner          | `organisation_id`, `changes` (only the fields that changed), `expected_state`, `confirmed`, `preview`                                                 |
+| `end_contract`                | `admin_end_contract`                | clients                                 | `organisation_id`, `typed_name`, `expected_state`, `confirmed`, `preview`                                                                             |
+| `save_charge`                 | `admin_save_charge`                 | clients; an amount: the owner           | `organisation_id`, `id` or `null` for a new one, `changes`, `expected_state`                                                                          |
+| `remove_charge`               | `admin_remove_charge`               | clients; an amount: the owner           | `organisation_id`, `id`, `expected_state`                                                                                                             |
+| `save_exception`              | `admin_save_exception`              | prices                                  | `organisation_id`, `key`, `value` (`null`: no limit), `reason`, `expires_on` or `null`, `expected_state`, `confirmed`, `preview`                      |
+| `end_exception`               | `admin_end_exception`               | prices                                  | `organisation_id`, `key`, `expected_state`, `confirmed`, `preview`                                                                                    |
+| `add_topup`                   | `admin_add_topup`                   | prices                                  | `organisation_id`, `tokens`, `price`, `bought_on`, `expires_on`, `note` (each may be `null`), `expected_state`, `confirmed`, `preview`                |
+| `correct_topup`               | `admin_correct_topup`               | prices                                  | `organisation_id`, `id`, `tokens` and `price` to take back, `reason`, `expected_state`, `confirmed`, `preview`                                        |
 | `mark_notifications_read`     | `admin_mark_notifications_read`     | overview (read)                         | `keys` (1–50); the mark is the person's own                                                                                                           |
 | `add_car_market`              | `admin_add_car_market`              | catalogue                               | `model_id`, `market` (`EG`), `configurator_id` or `null`                                                                                              |
 | `set_car_market_configurator` | `admin_set_car_market_configurator` | catalogue                               | `model_id`, `market`, `expected_configurator_id`, `configurator_id`: `null` for none                                                                  |
@@ -130,3 +138,9 @@ supabase functions deploy admin-mutate
 `supabase/config.toml` sets `verify_jwt = false` for it: a browser preflight carries no token, and
 PostgREST verifies the caller's token on every RPC call. The admin's Leads
 page (A9) is its first caller.
+
+**A change to a client's contract, exceptions or tokens is asked about first.** `preview: true` saves nothing and answers
+`effect`: what the client can use before and after, whether it is billed, and when its configurators would be paused.
+Then `preview: false` with `confirmed` set to that answer's `effect.confirm` (`null` when the client notices nothing).
+If the change would do anything else by then, it is 409 and nothing is saved. `expected_state` is the `state` of
+`admin_contract_to_edit`, one for the contract, its charges, the exceptions and the top-ups together.
