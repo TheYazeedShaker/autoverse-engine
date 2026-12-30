@@ -89,6 +89,7 @@ export function createFakeStack() {
     url: "",
     flagOn: true,
     overviewOn: false, // admin_overview (A6), off by default as on the live project
+    overviewV2On: false, // admin_overview_v2, the new one in its place: off, as it ships
     ngenOn: false, // admin_ngen_analytics (A19b), off by default as on the live project
     ngen: "normal", // what its read answers: normal, empty, busy (much didn't finish), down, slow, none (null) or missing
     analyticsOn: false, // admin_analytics (A19b), off by default as on the live project
@@ -163,6 +164,7 @@ export function createFakeStack() {
   function reset() {
     state.flagOn = true;
     state.overviewOn = false;
+    state.overviewV2On = false;
     state.ngenOn = false;
     state.ngen = "normal";
     state.analyticsOn = false;
@@ -518,6 +520,7 @@ export function createFakeStack() {
           admin_ngen_analytics: state.ngenOn && b.distinct_id === "admin-portal",
           admin_analytics: state.analyticsOn && b.distinct_id === "admin-portal",
           admin_overview: state.overviewOn && b.distinct_id === "admin-portal",
+          admin_overview_v2: state.overviewV2On && b.distinct_id === "admin-portal",
           admin_plans: state.plansOn && b.distinct_id === "admin-portal",
           admin_older_leads: state.olderLeadsOn && b.distinct_id === "admin-portal",
           admin_leads: state.leadsFlagOn && b.distinct_id === "admin-portal",
@@ -626,9 +629,11 @@ export function createFakeStack() {
       }
       if (p === "/__control/overview") {
         if ("enabled" in b) state.overviewOn = Boolean(b.enabled);
+        if ("v2" in b) state.overviewV2On = Boolean(b.v2);
         if ("sections" in b) state.sections = b.sections;
         return send(res, 200, {
           overviewOn: state.overviewOn,
+          overviewV2On: state.overviewV2On,
           sections: state.sections,
         });
       }

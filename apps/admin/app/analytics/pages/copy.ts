@@ -13,8 +13,20 @@ export const pagesCopy = {
   sinceLine: (day: string) => `Counted since ${day} only, so this period is not complete.`,
   sinceEach: "Some pages were counted later than others: the table says since when.",
   noMarket: "These pages aren't about one market, so the figures are for all of them.",
-  wholeGroup:
-    "Only the list of pages follows what you chose. The rest covers every car and market: one visit can open several cars' pages.",
+  nothingHere: "Nobody opened these pages in this period, for what you chose.",
+  filters: {
+    label: "Brand and market",
+    brand: "Brand",
+    market: "Market",
+    everyBrand: "Every brand",
+    everyMarket: "Every market",
+    show: "Show",
+    brandNotSaid: "Brand not recorded",
+    marketNotSaid: "Market not recorded",
+    brandUnsaid: "Some visits here don't say their brand, so they aren't in these figures.",
+    marketUnsaid: "Some visits here don't say their market, so they aren't in these figures.",
+    showEveryMarket: "Show every market",
+  },
   before: (day: string) => `Not recorded: these pages have been counted since ${day}.`,
   latestFailed: "The latest visits couldn't be loaded. Try again in a few minutes.",
   groups: {

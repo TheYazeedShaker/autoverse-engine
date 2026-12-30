@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { AUTH_TIMEOUT_MS } from "../../lib/auth/config";
+import { askFailing } from "../../lib/cars/answers";
 import type { Logger } from "../../lib/log";
 import { rowsOf } from "../../lib/overview/read";
 import { ALERTS_READ } from "../../lib/overview/sections";
@@ -101,6 +102,31 @@ export type Answer<T> = T | "missing" | null;
 
 const deadline = () => AbortSignal.timeout(AUTH_TIMEOUT_MS);
 
+const failingRows = (supabase: SupabaseClient, log: Logger) =>
+  rowsOf<FailingRow[], "missing">(
+    "failing",
+    Failing,
+    log,
+    () => askFailing(supabase),
+    "missing",
+    "system",
+  );
+const openRows = (supabase: SupabaseClient, log: Logger) =>
+  rowsOf<OpenRow[], "missing">(
+    "open",
+    Open,
+    log,
+    async () => await supabase.rpc("admin_ops_open_problems").retry(false).abortSignal(deadline()),
+    "missing",
+    "system",
+  );
+
+/** What is wrong now, alone: the Overview's first line says what this page's does. */
+export async function readProblems(supabase: SupabaseClient, log: Logger) {
+  const [failing, open] = await Promise.all([failingRows(supabase, log), openRows(supabase, log)]);
+  return { failing, open };
+}
+
 export async function readSystem(supabase: SupabaseClient, log: Logger) {
   const rows = <T>(
     source: string,
@@ -108,21 +134,8 @@ export async function readSystem(supabase: SupabaseClient, log: Logger) {
     read: Parameters<typeof rowsOf<T, "missing">>[3],
   ): Promise<Answer<T>> => rowsOf(source, schema, log, read, "missing", "system");
   const [failing, open, daily, alerts, emails, nGen] = await Promise.all([
-    rows<FailingRow[]>(
-      "failing",
-      Failing,
-      async () =>
-        await supabase
-          .rpc("admin_ops_failing_streaks", { p_min_fails: 1 })
-          .retry(false)
-          .abortSignal(deadline()),
-    ),
-    rows<OpenRow[]>(
-      "open",
-      Open,
-      async () =>
-        await supabase.rpc("admin_ops_open_problems").retry(false).abortSignal(deadline()),
-    ),
+    failingRows(supabase, log),
+    openRows(supabase, log),
     rows<DailyRow[]>(
       "checks",
       Daily,

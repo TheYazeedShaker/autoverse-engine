@@ -1,11 +1,13 @@
 import "server-only";
 import { z } from "zod";
+import type { Logger } from "../../../lib/log";
 import { keptRead } from "../web/cached";
 import { moment, runQuery, type WebConfig } from "../web/posthog";
 import type { Window } from "../web/window";
 import { PAGE_GROUPS } from "./model";
 
-// Our own pages from PostHog: seven fixed queries, two at a time, with only the period's moments varying.
+// Our own pages from PostHog: eight fixed queries, two at a time, with only the period's moments varying,
+// and five of them again for one brand, market or car of the brochures or the showroom.
 //
 // WHICH PAGES. Told by the label each sends with its events, never by an address: the showcase and the website
 // send `site`, the profile and the pricing page `page`, the pitch `deck`. An event without one is not ours.
@@ -26,7 +28,37 @@ const GROUP = `multiIf(
 /** Seconds. A tab left open for days counts as half an hour, not as days of reading. */
 const LONGEST_STAY = 1800;
 
-const events = (from: string, w: Window, names: string) => `
+/**
+ * What the brochures' and the showroom's pages say about their brand and market, for owners.ts: "<brand> <market>
+ * <page type>". The brand is the address's own id, or the label of a page about a car: elsewhere that label can
+ * be left over from the page before. Anything but plain letters and digits is left out: anyone can send an event.
+ */
+const clean = (text: string, shape: string) =>
+  `if(match(${text}, '^[${shape}]+$') AND length(${text}) <= 80, ${text}, '')`;
+const TAG = `if(grp IN ('brochures', 'showroom'), concat(${clean("owner", "a-z0-9_-")}, ' ', ${clean("sold", "A-Z")}, ' ', ${clean("kind", "a-z0-9_-")}), '')`;
+const SENT_TAG = /^[a-z0-9_-]{0,80} [A-Z]{0,80} [a-z0-9_-]{0,80}$/;
+/** An address that may go into a query; another one is nobody's page. */
+export const PLAIN_PAGE = /^\/[a-z0-9_./-]{0,200}$/i;
+
+/** One brand, market or car of a group: the tags it has, and for a car its pages. */
+export interface Part {
+  group: "brochures" | "showroom";
+  tags: string[];
+  pages: string[] | null;
+}
+/** The part as a condition. Only plain tags and addresses get in; anything else stops the read. */
+function within({ group, tags, pages }: Part): string {
+  if (!["brochures", "showroom"].includes(group)) throw new Error("not a group with parts");
+  const list = (values: string[], shape: RegExp) => {
+    if (values.length === 0 || !values.every((v) => shape.test(v))) throw new Error("not a part");
+    return values.map((v) => `'${v}'`).join(", ");
+  };
+  return `
+    AND grp = '${group}'
+    AND tag IN (${list(tags, SENT_TAG)})${pages ? `\n    AND page IN (${list(pages, PLAIN_PAGE)})` : ""}`;
+}
+
+const events = (from: string, w: Window, names: string, part?: Part) => `
   SELECT
     event,
     timestamp,
@@ -36,6 +68,13 @@ const events = (from: string, w: Window, names: string) => `
     ${GROUP} AS grp,
     if(grp = 'pitch', ifNull(properties.deck, ''), ifNull(properties.$pathname, '')) AS page,
     ifNull(properties.brochure_slug, '-') AS slug,
+    lower(multiIf(
+      startsWith(page, '/brands/'), splitByChar('/', page)[3],
+      endsWith(page, concat('/', slug)), ifNull(properties.brand, ''),
+      '')) AS owner,
+    upper(ifNull(properties.market, '')) AS sold,
+    if(owner = '', lower(ifNull(properties.page_type, '')), '') AS kind,
+    ${TAG} AS tag,
     properties.model AS model,
     if(toFloat(properties.$prev_pageview_duration) > ${LONGEST_STAY}, ${LONGEST_STAY}, toFloat(properties.$prev_pageview_duration)) AS seconds,
     ifNull(properties.$device_type, '') AS device,
@@ -55,13 +94,13 @@ const events = (from: string, w: Window, names: string) => `
     AND grp != ''
     AND NOT (ifNull(properties.$host, '') LIKE 'localhost%' OR ifNull(properties.$host, '') LIKE '127.%')
     AND NOT (grp NOT IN ('brochures', 'showroom') AND ifNull(properties.$host, '') LIKE '%.vercel.app')
-    AND NOT (ifNull(properties.$current_url, '') LIKE '%ph_debug=%')`;
-const both = (w: Window, names: string) => events(moment(w.before), w, names);
+    AND NOT (ifNull(properties.$current_url, '') LIKE '%ph_debug=%')${part ? within(part) : ""}`;
+const both = (w: Window, names: string, part?: Part) => events(moment(w.before), w, names, part);
 const visitsWith = (event: string) => `count(DISTINCT if(event = '${event}', session, NULL))`;
 
 export const PAGE_QUERIES = {
   /** Each group, each of its pages, and all of them: counted by themselves, since one visit can be in several. */
-  our_pages_totals: (w: Window) => `
+  our_pages_totals: (w: Window, part?: Part) => `
 SELECT
   arrayJoin(['all', grp, concat(grp, ' ', page)]) AS scope,
   period,
@@ -75,20 +114,20 @@ SELECT
   countIf(event = '$pageleave' AND isNotNull(seconds)) AS measured,
   round(quantileIf(0.5)(ifNull(seconds, 0), event = '$pageleave' AND isNotNull(seconds)), 1) AS middle,
   toString(toTimeZone(maxIf(timestamp, event = '$pageview'), 'UTC')) AS last
-FROM (${both(w, "'$pageview', '$pageleave', 'configurator_opened', 'gallery_used', 'cta_clicked'")})
+FROM (${both(w, "'$pageview', '$pageleave', 'configurator_opened', 'gallery_used', 'cta_clicked'", part)})
 GROUP BY scope, period
 ORDER BY visits DESC
 LIMIT 5000`,
-  our_pages_days: (w: Window) => `
+  our_pages_days: (w: Window, part?: Part) => `
 SELECT arrayJoin(['all', grp]) AS scope,
   toString(toDate(toTimeZone(timestamp, 'Africa/Cairo'))) AS day,
   count(DISTINCT session) AS visits
-FROM (${both(w, "'$pageview'")})
+FROM (${both(w, "'$pageview'", part)})
 GROUP BY scope, day
 ORDER BY day
 LIMIT 10000`,
   /** Each visit once, by what its first page said. */
-  our_pages_audience: (w: Window) => `
+  our_pages_audience: (w: Window, part?: Part) => `
 SELECT scope,
   arrayJoin([concat('device ', first_device), concat('country ', first_country), concat('language ', first_language),
     concat('from ', first_referrer), concat('campaign ', first_campaign)]) AS what,
@@ -102,7 +141,7 @@ FROM (
     argMin(campaign, timestamp) AS first_campaign
   FROM (
     SELECT arrayJoin(['all', grp]) AS scope, session, timestamp, device, country, language, referrer, campaign
-    FROM (${both(w, "'$pageview'")})
+    FROM (${both(w, "'$pageview'", part)})
     WHERE period = 'now' AND isNotNull(session)
   )
   GROUP BY scope, session
@@ -110,17 +149,17 @@ FROM (
 GROUP BY scope, what
 ORDER BY visits DESC
 LIMIT 5000`,
-  our_pages_sections: (w: Window) => `
+  our_pages_sections: (w: Window, part?: Part) => `
 SELECT grp, section, min(place) AS first_place, count(DISTINCT session) AS visits
-FROM (${both(w, "'section_viewed', 'profile_page_viewed'")})
+FROM (${both(w, "'section_viewed', 'profile_page_viewed'", part)})
 WHERE period = 'now' AND section != ''
 GROUP BY grp, section
 ORDER BY visits DESC
 LIMIT 1000`,
   /** On the pitch and the pricing page only the presses that lead out: the rest is moving between slides. */
-  our_pages_buttons: (w: Window) => `
+  our_pages_buttons: (w: Window, part?: Part) => `
 SELECT grp, if(event = 'profile_downloaded', 'Download', label) AS button, href, period, count() AS clicks
-FROM (${both(w, "'cta_clicked', 'profile_link_clicked', 'profile_downloaded', '$autocapture'")})
+FROM (${both(w, "'cta_clicked', 'profile_link_clicked', 'profile_downloaded', '$autocapture'", part)})
 WHERE event != '$autocapture' OR (grp IN ('pitch', 'pricing') AND href != '')
 GROUP BY grp, button, href, period
 ORDER BY clicks DESC
@@ -132,6 +171,14 @@ WHERE period = 'now'
 GROUP BY grp, page
 ORDER BY dead + repeated DESC
 LIMIT 200`,
+  /** What the brochures' and the showroom's pages say about themselves, with the visits that say it. */
+  our_pages_tags: (w: Window) => `
+SELECT grp, tag, ${visitsWith("$pageview")} AS visits
+FROM (${both(w, "'$pageview', '$pageleave', 'configurator_opened', 'gallery_used', 'cta_clicked', 'section_viewed'")})
+WHERE tag != ''
+GROUP BY grp, tag
+ORDER BY visits DESC
+LIMIT 1000`,
   /** The first day of each group in the last 400: before it there is no figure, never a 0. */
   our_pages_since: (w: Window) => `
 SELECT grp, toString(toDate(toTimeZone(min(timestamp), 'Africa/Cairo'))) AS since
@@ -169,11 +216,12 @@ const Rows = {
   our_pages_sections: z.array(z.tuple([group, text, count, count])),
   our_pages_buttons: z.array(z.tuple([group, text, text, period, count])),
   our_pages_problems: z.array(z.tuple([group, text, count, count])),
+  our_pages_tags: z.array(z.tuple([z.enum(["brochures", "showroom"]), text, count])),
   our_pages_since: z.array(z.tuple([group, day])),
 };
 export type PageRows = { [K in PageQuery]: z.infer<(typeof Rows)[K]> };
 
-/** All seven answers, or the first failure: never a half page. */
+/** All eight answers, or the first failure: never a half page. */
 export async function readPageRows(config: WebConfig, w: Window): Promise<PageRows> {
   const run = <K extends PageQuery>(name: K) =>
     runQuery(config, name, PAGE_QUERIES[name](w), Rows[name] as unknown as z.ZodType<PageRows[K]>);
@@ -189,6 +237,10 @@ export async function readPageRows(config: WebConfig, w: Window): Promise<PageRo
     run("our_pages_buttons"),
     run("our_pages_problems"),
   ]);
+  const [our_pages_tags, our_pages_since] = await Promise.all([
+    run("our_pages_tags"),
+    run("our_pages_since"),
+  ]);
   return {
     our_pages_totals,
     our_pages_days,
@@ -196,7 +248,44 @@ export async function readPageRows(config: WebConfig, w: Window): Promise<PageRo
     our_pages_sections,
     our_pages_buttons,
     our_pages_problems,
-    our_pages_since: await run("our_pages_since"),
+    our_pages_tags,
+    our_pages_since,
+  };
+}
+
+export type PartRows = Pick<
+  PageRows,
+  | "our_pages_totals"
+  | "our_pages_days"
+  | "our_pages_audience"
+  | "our_pages_sections"
+  | "our_pages_buttons"
+>;
+
+/** The same figures for one brand, market or car, each visit counted once. */
+export async function readPartRows(config: WebConfig, w: Window, part: Part): Promise<PartRows> {
+  const run = <K extends keyof PartRows>(name: K) =>
+    runQuery(
+      config,
+      name,
+      PAGE_QUERIES[name](w, part),
+      Rows[name] as unknown as z.ZodType<PageRows[K]>,
+    );
+  const [our_pages_totals, our_pages_days] = await Promise.all([
+    run("our_pages_totals"),
+    run("our_pages_days"),
+  ]);
+  const [our_pages_audience, our_pages_sections] = await Promise.all([
+    run("our_pages_audience"),
+    run("our_pages_sections"),
+  ]);
+  const our_pages_buttons = await run("our_pages_buttons");
+  return {
+    our_pages_totals,
+    our_pages_days,
+    our_pages_audience,
+    our_pages_sections,
+    our_pages_buttons,
   };
 }
 
@@ -236,4 +325,14 @@ export const readLatestVisits = keptRead("admin-our-pages-latest-1", (config, w)
   runQuery(config, "our_pages_latest", latestQuery(w), LatestRows),
 );
 
-export const readOurPages = keptRead("admin-our-pages-1", readPageRows);
+export const readOurPages = keptRead("admin-our-pages-2", readPageRows);
+
+const keptPart = keptRead("admin-our-pages-part-1", (config, w, part) =>
+  readPartRows(config, w, JSON.parse(part) as Part),
+);
+export const readPart = (w: Window, log: Logger, { group, tags, pages }: Part) =>
+  keptPart(
+    w,
+    log,
+    JSON.stringify({ group, tags: [...tags].sort(), pages: pages && [...pages].sort() }),
+  );

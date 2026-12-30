@@ -65,3 +65,24 @@ Both functions come from `20261228180000_overview_reads.sql`. On a database with
 | ------------------------------------------------------- | ------------- | ----------------------------------------------- |
 | `overview_read_failed` with `reason` `shape` or `42501` | any one       | **page** (a read's shape or its grants changed) |
 | `overview_read_failed`, any other reason                | > 10 in 5 min | ops (the database is slow or down)              |
+
+## The new Overview (`admin_overview_v2`)
+
+A flag of its own, off by default. On, it takes the first one's place whatever `admin_overview` says; off, the first one is as it was. It adds no read to the database and changes nothing.
+
+**Its order:** what is working; the visits, with what needs the person beside them; the figures; our products; the biggest changes and the markets; the clients and what is coming up. `apps/admin/lib/overview/roles.ts` says which of these a role gets. The role only chooses: a part whose area the person can't open isn't there and its read is never asked for.
+
+| Part                                       | From                                                                                                     | Area                            |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| The first line                             | `admin_ops_failing_streaks` and `admin_ops_open_problems`, in the System page's words                    | system                          |
+| Visits, biggest changes, by market         | `admin_analytics_car_daily`, once for all of them: 30 days in two halves                                 | analytics                       |
+| Needs you                                  | the first Overview's own lines, and three more: prices to confirm, cars with no brochure, N-Gen not used | each line's                     |
+| New leads, clients, invoiced, hosting + AI | the loaders of Leads, Clients and Finance, for this month and the last                                   | leads, clients, finance         |
+| Our products                               | the Catalogue's, Brochures' and N-Gen's loaders; page visits from PostHog, which never hold the rest up  | catalogue, brochures, analytics |
+| Clients, coming up                         | `admin_clients`, `admin_ngen_analytics` (7 days), and invoices' due days for who reads finance           | clients, analytics, finance     |
+
+- **A week is the last 7 full UTC days.** Today is in the 30 days and drawn apart, and in no comparison. The week's number is the Analytics page's for the same dates, which its link opens.
+- **Biggest changes** needs 50 visits in one of the two weeks. The largest changes in visits are kept, the ones that grew first.
+- **A configurator that serves two markets** has a line of its own in By market. With a market chosen its visits are in no total, and a line says how many.
+- **"As of"** is when the page was read. When the last picture check ran isn't in any read.
+- What two parts need is asked once for each page (`apps/admin/lib/overview/asks.ts`). Each part loads by itself; one that fails says so in its place and logs under its own page's event.

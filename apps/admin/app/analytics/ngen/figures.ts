@@ -222,6 +222,12 @@ export const SOON_DAYS = 14;
 const running = (c: NgenClient) =>
   !c.internal && (c.status === "trial" || c.status === "active" || c.status === "past_due");
 
+/** Pays for N-Gen, or tries it, and hasn't used a token of its allowance. */
+export const neverUsed = (c: NgenClient) => {
+  const tokens = running(c) ? allowanceOf(c) : null;
+  return tokens !== null && tokens.has > 0 && tokens.used === 0;
+};
+
 /** The clients whose tokens are gone, or will be within 14 days: the soonest first. */
 export function runningOut(
   clients: readonly NgenClient[],
