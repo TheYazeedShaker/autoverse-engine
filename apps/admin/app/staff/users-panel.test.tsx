@@ -9,11 +9,13 @@ import { UsersPanel } from "./users-panel";
 const run = vi.hoisted(() => vi.fn<(input: unknown) => Promise<StaffActionResult>>());
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("./actions", () => ({ runStaffAction: run }));
+vi.mock("../profile/actions", () => ({ setStaffName: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }), unstable_rethrow: () => {} }));
 
 const user = (over: Partial<StaffUser>): StaffUser => ({
   id: "00000000-0000-4000-8000-000000000001",
   name: "Fixture Owner",
+  saved: "Fixture Owner",
   role: "superadmin",
   active: true,
   you: false,
