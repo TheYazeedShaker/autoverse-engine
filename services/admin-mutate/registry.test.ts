@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { CLIENT_LENGTHS as DB_CLIENT_LENGTHS } from "../../packages/engine-core/src/database.clients-edit.types.ts";
 import {
   LEAD_EXPORT_MAX as DB_EXPORT_MAX,
   LEAD_NOTE_MAX_LENGTH as DB_NOTE_MAX,
@@ -11,6 +12,7 @@ import {
   ACTIONS,
   ALERTS_MARK_MAX,
   ACTION_NAMES,
+  CLIENT_LENGTHS,
   LEAD_EXPORT_MAX,
   LEAD_NOTE_MAX_LENGTH,
   LINK_CHECKS_MAX,
@@ -70,6 +72,88 @@ describe("soft_delete and restore", () => {
     // Unknown keys are refused, never passed through.
     expect(issues(a, { entity: "brand", id: ID, deleted_by: ID })[0]?.path).toBe("input");
     expect(issues(a, null).length).toBeGreaterThan(0);
+  });
+});
+
+const CLIENT_SAMPLES = {
+  add_client: { name: "A", billing_email: "a@b.test" },
+  update_client: {
+    organisation_id: ORG,
+    changes: { country: "Land" },
+    expected_updated_at: SEEN,
+  },
+  archive_client: { organisation_id: ORG, typed_name: "A", expected_updated_at: SEEN },
+  bring_back_client: { organisation_id: ORG, expected_updated_at: SEEN },
+  add_client_brand: { organisation_id: ORG, brand_id: "b", market: null },
+  change_client_brand_market: {
+    organisation_id: ORG,
+    brand_id: "b",
+    market: "eg",
+    expected_market: null,
+  },
+  take_off_client_brand: { organisation_id: ORG, brand_id: "b", expected_market: "eg" },
+  set_brand_contact: {
+    organisation_id: ORG,
+    brand_id: "b",
+    changes: { contact_name: "P" },
+    expected_updated_at: null,
+  },
+  set_client_person_role: {
+    organisation_id: ORG,
+    user_id: ID,
+    role: "viewer",
+    expected_role: "owner",
+  },
+  remove_client_person: { organisation_id: ORG, user_id: ID, expected_role: "viewer" },
+} as const;
+
+describe("clients", () => {
+  it("send only the fields that were changed, and log no name, address or note", () => {
+    expect(ok("update_client", CLIENT_SAMPLES.update_client).args(TRACE)).toEqual({
+      p_org_id: ORG,
+      p_changes: { country: "Land" },
+      p_expected_updated_at: SEEN,
+      p_trace_id: TRACE,
+    });
+    expect(ok("add_client", CLIENT_SAMPLES.add_client).logIds).toEqual({});
+    expect(ok("archive_client", CLIENT_SAMPLES.archive_client).logIds).toEqual({
+      organisation_id: ORG,
+    });
+    expect(ok("remove_client_person", CLIENT_SAMPLES.remove_client_person).logIds).toEqual({
+      organisation_id: ORG,
+      user_id: ID,
+    });
+    expect(CLIENT_LENGTHS).toEqual(DB_CLIENT_LENGTHS);
+  });
+
+  it("refuse nothing to save, a field that isn't on the form, and a bad one", () => {
+    const change = (changes: unknown) =>
+      issues("update_client", { ...CLIENT_SAMPLES.update_client, changes })[0];
+    expect(change({})).toEqual({ path: "input.changes", message: "nothing to save" });
+    expect(change({ status: "ended" })?.path).toBe("input.changes");
+    expect(change({ name: " " })?.message).toBe("a client needs a name");
+    expect(change({ country: "a\nb" })?.message).toBe("country must be on one line");
+    expect(change({ billing_email: "nobody" })?.path).toBe("input.changes.billing_email");
+    expect(change({ notes: "x".repeat(2001) })?.path).toBe("input.changes.notes");
+    const fine = { notes: "a\nb", billing_email: "" };
+    ok("update_client", { ...CLIENT_SAMPLES.update_client, changes: fine });
+  });
+
+  it("need what the screen showed: a missing one never counts as null", () => {
+    for (const [action, key] of [
+      ["update_client", "expected_updated_at"],
+      ["archive_client", "expected_updated_at"],
+      ["bring_back_client", "expected_updated_at"],
+      ["add_client_brand", "market"],
+      ["change_client_brand_market", "expected_market"],
+      ["take_off_client_brand", "expected_market"],
+      ["set_brand_contact", "expected_updated_at"],
+      ["set_client_person_role", "expected_role"],
+      ["remove_client_person", "expected_role"],
+    ] as const)
+      expect(issues(action, { ...CLIENT_SAMPLES[action], [key]: undefined })[0]?.path).toBe(
+        `input.${key}`,
+      );
   });
 });
 
@@ -497,6 +581,7 @@ describe("contract with the migrations", () => {
   }
 
   const sample: Record<ActionName, unknown> = {
+    ...CLIENT_SAMPLES,
     soft_delete: { entity: "brand", id: ID },
     restore: { entity: "brand", id: ID },
     set_brand_link_market: { organisation_id: ORG, brand_id: "b", market: "eg" },
@@ -598,6 +683,16 @@ describe("contract with the migrations", () => {
       expect(ok(rpc, sample[rpc])).toMatchObject({ area: "leads", access: "w" });
     }
     for (const [action, area, needs] of [
+      ["add_client", "clients", "w"],
+      ["update_client", "clients", "w"],
+      ["archive_client", "clients", "w"],
+      ["bring_back_client", "clients", "w"],
+      ["add_client_brand", "clients", "w"],
+      ["change_client_brand_market", "clients", "w"],
+      ["take_off_client_brand", "clients", "w"],
+      ["set_brand_contact", "clients", "w"],
+      ["set_client_person_role", "clients", "w"],
+      ["remove_client_person", "clients", "w"],
       ["reveal_legacy_lead_contact", "leads", "r"],
       ["set_legacy_lead_status", "leads", "w"],
       ["add_legacy_lead_note", "leads", "w"],
@@ -660,9 +755,14 @@ describe("contract with the migrations", () => {
     ).toEqual([
       "admin_add_brand_market",
       "admin_add_car_market",
+      "admin_add_client",
+      "admin_add_client_brand",
       "admin_add_lead_note",
       "admin_add_legacy_lead_note",
+      "admin_archive_client",
+      "admin_bring_back_client",
       "admin_bring_back_problems",
+      "admin_change_client_brand_market",
       "admin_export_leads",
       "admin_export_legacy_leads",
       "admin_hide_staff_link",
@@ -675,6 +775,7 @@ describe("contract with the migrations", () => {
       "admin_remove_alert_recipient",
       "admin_remove_brand_market",
       "admin_remove_car_market",
+      "admin_remove_client_person",
       "admin_remove_cost",
       "admin_restore",
       "admin_reveal_lead_contact",
@@ -683,8 +784,10 @@ describe("contract with the migrations", () => {
       "admin_save_cost",
       "admin_save_staff_link",
       "admin_set_alert_kind",
+      "admin_set_brand_contact",
       "admin_set_brand_link_market",
       "admin_set_car_market_configurator",
+      "admin_set_client_person_role",
       "admin_set_fx_rate",
       "admin_set_lead_status",
       "admin_set_legacy_lead_status",
@@ -693,6 +796,8 @@ describe("contract with the migrations", () => {
       "admin_soft_delete",
       "admin_solve_problem",
       "admin_staff_links_checked",
+      "admin_take_off_client_brand",
+      "admin_update_client",
     ]);
   });
 });
