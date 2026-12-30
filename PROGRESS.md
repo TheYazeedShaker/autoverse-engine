@@ -13,6 +13,12 @@
   - **Built** (migration `20261231360000_test_drive_clicked.sql`, test 0076): one more kind of event, `test_drive_clicked`, and a visit with it counts as "used", as one with `build_price_clicked` does. No row and no day is changed.
   - **To know:** nothing is counted until the configurator server is told the new kind, and it must not be told before this is live. No page shows the number of presses, of either button.
   - **Next:** the owner runs `docs/runbooks/a19b-test-drive-clicked-precheck.sql`, then merges; then the configurator server.
+- 2026-12-30: the Interactions tab shows the real pictures (A12, G-ui), branch `feat/interactions-pictures`, one PR into `main`. UI only: no migration, no function. Under the flag of the cars' small pictures, `admin_car_pictures`.
+  - **Built:** each interaction's two pictures of the car's turn, where the configurator draws its button, for the market shown, with A and B where they really sit. Made once, the first time somebody who may change the Catalogue opens the tab, then kept in the private bucket. The tab says whether the car's pictures are protected.
+  - **When there is no picture** its frame says why (not made yet, no such picture, another colour or trim in the configurator by now, busy, not connected, failed, switched off). Never a drawn car.
+  - **Also:** the button on Setup and Interactions reads "Edit in today's admin".
+  - **Needs:** `20261231350000_turn_pictures.sql`, and the configurator server's `POST /api/internal/turn-frame`. Until both are there the frames say so.
+  - **Next:** editing (steps 3 and 4 of the setup editing plan).
 - 2026-12-30: the export of the older requests (A9, D22, G-db + `security-review`), branch `feat/older-leads-export-db`, one PR into `main`, database, types and `admin-mutate` only; **merging applies it to the live project and is the owner's yes to exporting requests that kept no record of consent.**
   - **Built** (migration `20261231340000_older_leads_export.sql`, test 0074): owner and operations export the requests named, at most 500; five exports in 24 hours over both lists; one audit row with the counts and ids, never a person's details. No row of `ops.leads` changes.
   - **Proof:** local Postgres 17 stand-in, both default-privilege modes: 0074 passes and catches thirteen planted faults.
