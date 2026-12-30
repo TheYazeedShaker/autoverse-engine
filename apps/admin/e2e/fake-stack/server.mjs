@@ -51,11 +51,14 @@ import { adminPriceBook } from "./price-book.mjs";
 import { newLeadsFake } from "./new-leads.mjs";
 import { notificationsFake } from "./notifications.mjs";
 import { answerBrochures, OPEN_LIST } from "./brochures.mjs";
+import { LIVE_SECRET } from "./live-facts.mjs";
 import {
   answerFinance,
+  answerMoneyServer,
   FINANCE_READS,
   FINANCE_WRITES,
   resetFinance,
+  setMoneyServer,
   writeFinance,
 } from "./finance.mjs";
 import { answerNgen } from "./ngen.mjs";
@@ -126,6 +129,7 @@ export function createFakeStack() {
     systemEditOn: false, // admin_system_edit: its forms, off as it ships
     system: "normal", // what its own four reads answer: normal, empty, down, missing, slow or many
     financeEditOn: false, // admin_finance_edit, off as on the live project
+    invoicesEditOn: false, // admin_invoices_edit, off as on the live project
     financeOn: false, // admin_finance (A22), off by default as on the live project
     viewReads: "normal", // the reads of 20261231210000_view_reads.sql: normal, empty, down or missing
     finance: "normal", // what its reads answer: normal, empty, down, missing, slow, or no-exceptions
@@ -232,6 +236,7 @@ export function createFakeStack() {
     staffLinks?.reset();
     state.system = "normal";
     state.financeEditOn = false;
+    state.invoicesEditOn = false;
     resetFinance();
     state.financeOn = false;
     state.finance = "normal";
@@ -556,6 +561,12 @@ export function createFakeStack() {
       const answer = carSettings.server(p, req.headers.authorization, await body(req));
       return answer ? send(res, answer.status, answer.body) : res.destroy();
     }
+    if ((p === "/api/internal/invoice-send" || p === "/api/internal/money-run") && m === "POST") {
+      if (req.headers.authorization !== `Bearer ${LIVE_SECRET}`)
+        return send(res, 401, { error: "unauthorised" });
+      const answer = answerMoneyServer(p, await body(req));
+      return answer ? send(res, answer.status, answer.body) : res.destroy();
+    }
 
     // ---- PostHog (posthog-node: POST /flags/?v=2)
     if (p === "/flags/" && m === "POST") {
@@ -571,6 +582,7 @@ export function createFakeStack() {
           admin_brochures_v2: state.brochuresV2 && b.distinct_id === "admin-portal",
           admin_brochures: state.brochuresOn && b.distinct_id === "admin-portal",
           admin_finance_edit: state.financeEditOn && b.distinct_id === "admin-portal",
+          admin_invoices_edit: state.invoicesEditOn && b.distinct_id === "admin-portal",
           admin_finance: state.financeOn && b.distinct_id === "admin-portal",
           admin_our_pages: state.ourPagesOn && b.distinct_id === "admin-portal",
           admin_page_visits: state.pageVisitsOn && b.distinct_id === "admin-portal",
@@ -699,6 +711,8 @@ export function createFakeStack() {
       if (p === "/__control/finance") {
         if ("enabled" in b) state.financeOn = Boolean(b.enabled);
         if ("edit" in b) state.financeEditOn = Boolean(b.edit);
+        if ("invoices" in b) state.invoicesEditOn = Boolean(b.invoices);
+        if (b.server) setMoneyServer(b.server);
         // Somebody else's change, for the tests.
         if (b.other) writeFinance(b.other.name, b.other.args, true);
         if ("mode" in b) state.finance = b.mode;
@@ -1310,7 +1324,7 @@ export function createFakeStack() {
       const role = claims && staffRole(claims);
       const allowed =
         grants[roleOf(claims)].canExecute(`public.${financeRead}`) &&
-        mayAccess(matrix, role, "finance", "r");
+        mayAccess(matrix, role, "finance", financeRead === "admin_invoice_form" ? "w" : "r");
       if (state.finance === "slow") await new Promise((done) => setTimeout(done, 1500));
       const answer = answerFinance(state.finance, financeRead, await body(req), Boolean(allowed));
       return send(res, answer.status, answer.body);
