@@ -76,6 +76,7 @@ export const clientsCopy = {
     cars: "Cars",
     analytics: "Analytics",
     leads: "Leads",
+    websites: "Websites",
     changes: "Changes",
     changesNote: "to every client",
     nowhere: "No other page is open to your role.",

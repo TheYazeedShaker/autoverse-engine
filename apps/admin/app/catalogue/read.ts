@@ -315,3 +315,92 @@ export async function readSides(
     return threw("sides", err, log);
   }
 }
+
+/** Why a car's market stays, and a brand's, as the database says it (packages/engine-core names them too). */
+export const CAR_MARKET_KEEPERS = ["own_market", "prices", "brochure"] as const;
+export const BRAND_MARKET_KEEPERS = [
+  "cars",
+  "live",
+  "prices",
+  "stock",
+  "brochures",
+  "leads",
+  "consent",
+  "settings",
+] as const;
+export type CarMarketKeeper = (typeof CAR_MARKET_KEEPERS)[number];
+export type BrandMarketKeeper = (typeof BRAND_MARKET_KEEPERS)[number];
+
+export const CarMarketsAnswer = z.object({
+  model_id: text,
+  brand_id: text,
+  markets: z.array(
+    z.object({
+      market_code: text,
+      configurator_id: maybe,
+      kept_by: z.array(z.enum(CAR_MARKET_KEEPERS)),
+    }),
+  ),
+  configurators: z.array(
+    z.object({
+      id: text,
+      brand_key: text,
+      model_key: text,
+      is_main: z.boolean(),
+      own_market: maybe,
+    }),
+  ),
+  brand_markets: z.array(text),
+});
+
+/** One car's markets, what serves each and what keeps it (20261231220000_car_markets_writes.sql). */
+export async function readCarMarkets(
+  supabase: SupabaseClient,
+  id: string,
+  log: Logger,
+): Promise<Read<CarMarkets>> {
+  try {
+    const answer = await supabase
+      .rpc("admin_car_markets", { p_model_id: id })
+      .retry(false)
+      .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
+    return settle("car_markets", CarMarketsAnswer, answer, log);
+  } catch (err) {
+    return threw("car_markets", err, log);
+  }
+}
+
+export type CarMarkets = z.output<typeof CarMarketsAnswer>;
+
+export const BrandMarketsAnswer = z.object({
+  brand_id: text,
+  markets: z.array(
+    z.object({
+      market_code: text,
+      currency: text,
+      locale: text,
+      live: z.boolean(),
+      updated_at: text,
+      kept_by: z.array(z.enum(BRAND_MARKET_KEEPERS)),
+    }),
+  ),
+});
+
+export type BrandMarkets = z.output<typeof BrandMarketsAnswer>;
+
+/** One brand's markets and what keeps each. */
+export async function readBrandMarkets(
+  supabase: SupabaseClient,
+  id: string,
+  log: Logger,
+): Promise<Read<BrandMarkets>> {
+  try {
+    const answer = await supabase
+      .rpc("admin_brand_markets", { p_brand_id: id })
+      .retry(false)
+      .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
+    return settle("brand_markets", BrandMarketsAnswer, answer, log);
+  } catch (err) {
+    return threw("brand_markets", err, log);
+  }
+}

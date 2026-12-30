@@ -11,15 +11,16 @@ What needs doing about money, the figures, then the invoices, the contracts and 
 
 ## Where each figure comes from
 
-| Part                          | Read                               | What it counts                                                                                |
-| ----------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------- |
-| Invoices, late, draft, unpaid | `admin_invoices`                   | the newest 1,000. Late: past its due day and not fully paid, marked by the nightly run or not |
-| Revenue a month, contracts    | `admin_clients`                    | running and late-paying contracts; a yearly one is a twelfth. Trials and paused ones are 0    |
-| Clients owe, invoiced, paid   | `admin_finance_invoice_totals`     | owed and late as they stand today; invoiced and paid this month                               |
-| Invoiced, month by month      | `admin_finance_revenue_by_product` | invoice lines before tax, 12 months; no drafts, no voided invoices                            |
-| N-Gen tokens                  | `admin_finance_credit_summary`     | the last 30 days                                                                              |
-| Hosting and AI, what it costs | `admin_finance_costs`              | whole months. Hosting: Amazon, Railway, Supabase, Vercel, domains. AI: Anthropic, providers   |
-| Exceptions running out        | `admin_finance_exceptions(60)`     | from today to 60 days ahead, clients only                                                     |
+| Part                                                        | Read                               | What it counts                                                                                |
+| ----------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------- |
+| One invoice (`?invoice=<id>`): its lines, sums and payments | `admin_invoice`                    | only when it is opened. A voided payment is shown and not counted                             |
+| Invoices, late, draft, unpaid                               | `admin_invoices`                   | the newest 1,000. Late: past its due day and not fully paid, marked by the nightly run or not |
+| Revenue a month, contracts                                  | `admin_clients`                    | running and late-paying contracts; a yearly one is a twelfth. Trials and paused ones are 0    |
+| Clients owe, invoiced, paid                                 | `admin_finance_invoice_totals`     | owed and late as they stand today; invoiced and paid this month                               |
+| Invoiced, month by month                                    | `admin_finance_revenue_by_product` | invoice lines before tax, 12 months; no drafts, no voided invoices                            |
+| N-Gen tokens                                                | `admin_finance_credit_summary`     | the last 30 days                                                                              |
+| Hosting and AI, what it costs                               | `admin_finance_costs`              | whole months. Hosting: Amazon, Railway, Supabase, Vercel, domains. AI: Anthropic, providers   |
+| Exceptions running out                                      | `admin_finance_exceptions(60)`     | from today to 60 days ahead, clients only                                                     |
 
 **Amazon against its budget** is `admin_finance_aws_budget`: what the current admin last kept of Amazon's own answer, with that day beside it. It warns when Amazon expects the month to pass the budget, and in red once it has.
 
@@ -38,7 +39,7 @@ What needs doing about money, the figures, then the invoices, the contracts and 
 | Choosing the period                                                                               | The figures here are this month, the last 30 days and the last 12 months              |
 | Cost for each 1,000 opens and each client                                                         | They follow from costs once one currency is decided                                   |
 | Export CSV                                                                                        | An export has to be recorded, so it needs a database function                         |
-| An invoice's lines and payments; our bank and tax details                                         | The invoice opens in the current admin                                                |
+| Our bank and tax details, and the printed invoice                                                 | "Print" opens it in the current admin                                                 |
 
 ## Log events
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { DenseTable, type DenseColumn } from "@autoverse/ui";
+import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { NameLink } from "../../components/name-link";
 import { Badge } from "../leads/badge";
@@ -69,18 +70,14 @@ const INVOICES: DenseColumn<InvoiceLine>[] = [
     searchText: (r) => r.number,
     cell: (r) => (
       <span className="flex min-w-0 flex-col">
-        {r.href ? (
-          <a
-            href={r.href}
-            {...NEW_TAB}
-            aria-label={copy.current.invoice(r.number)}
-            className="admin-link inline-flex min-h-11 min-w-11 items-center self-start whitespace-nowrap"
-          >
-            {r.number}
-          </a>
-        ) : (
-          r.number
-        )}
+        <Link
+          href={r.href}
+          prefetch={false}
+          aria-label={i.open(r.number)}
+          className="admin-link inline-flex min-h-11 min-w-11 items-center self-start whitespace-nowrap"
+        >
+          {r.number}
+        </Link>
         <Small>{r.issued}</Small>
       </span>
     ),
