@@ -22,6 +22,8 @@ insert into public.models (id, brand_id, slug, name_en, name_ar, publish_state) 
   ('00000000-0000-0000-0000-00000025a001', '00000000-0000-0000-0000-0000000025aa', 'a-pub',   'A Pub',   'أ', 'published'),
   ('00000000-0000-0000-0000-00000025a002', '00000000-0000-0000-0000-0000000025aa', 'a-draft', 'A Draft', 'أ', 'draft'),
   ('00000000-0000-0000-0000-00000025b001', '00000000-0000-0000-0000-0000000025bb', 'b-pub',   'B Pub',   'ب', 'published');
+insert into public.car_markets (brand_id, model_id, market_code)
+  select m.brand_id, m.id, 'EG' from public.models m where m.id::text like '00000000-0000-0000-0000-00000025%';
 insert into public.trims (id, brand_id, model_id, slug, name_en, name_ar, publish_state) values
   ('00000000-0000-0000-0000-00000025a101', '00000000-0000-0000-0000-0000000025aa', '00000000-0000-0000-0000-00000025a001', 'base',   'Base',   'أ', 'published'),
   ('00000000-0000-0000-0000-00000025a102', '00000000-0000-0000-0000-0000000025aa', '00000000-0000-0000-0000-00000025a001', 'secret', 'Secret', 'أ', 'draft'),

@@ -17,7 +17,9 @@ const DAY_MS = 86_400_000;
  * under access). query.test.ts checks the list against the migrations.
  */
 export const RECORDED_AREAS = [
+  "brochures",
   "catalogue",
+  "distribution",
   "clients",
   "staff",
   "access",
