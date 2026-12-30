@@ -92,6 +92,8 @@ export const FLAGS = {
   adminSystemEdit: "admin_system_edit",
   /** The Links page and its place in the menu. Off, neither is there and no link is read. */
   adminLinks: "admin_links",
+  /** Changing clients, their brands and their people (A16). Off, the page is view only and every change is refused. */
+  adminClientsEdit: "admin_clients_edit",
   /** The Finance page, view only (A22). Off, the shell with its one line, and no amount is read. */
   adminFinance: "admin_finance",
 } as const;

@@ -40,7 +40,12 @@ level `error` and on `client_people_misconfigured`.
 After the migration. `SUPABASE_*` are the platform's own; `ADMIN_ORIGINS` is set already for the other staff
 functions.
 
-1. Put the AI Studio's address in Auth's allowed redirect URLs, if it isn't there. Without it the link opens
-   the project's Site URL.
-2. `supabase secrets set NGEN_INVITE_REDIRECT=<the AI Studio's https address>`
+1. Auth, URL configuration: `https://<the AI Studio's host>/auth/callback` is an allowed redirect URL (its own
+   sign-in links use it). Without it the link opens the project's Site URL. The "Invite user" and "Magic link"
+   templates keep `{{ .ConfirmationURL }}`.
+2. `supabase secrets set NGEN_INVITE_REDIRECT=https://<the AI Studio's host>/auth/callback`
 3. `supabase functions deploy client-people`
+4. Invite one address of ours that is new and one that has an account, and open both links.
+
+Both emails are asked for by a server, so neither link has a PKCE code: Auth sends the browser on with the
+session after the `#`, and the AI Studio's page hands it to its own server, which has Auth verify it.

@@ -16,6 +16,7 @@ import {
   type ClientBrand,
   type UsageRow,
 } from "./brands";
+import { mayChangeClients } from "./edit-read";
 import { overWords } from "./limits";
 import { requestLimits } from "./limits-read";
 import { readClient, type ClientRow } from "./read";
@@ -49,6 +50,8 @@ export interface ClientsData {
   unlinked: ReturnType<typeof unlinkedBrands> | null;
   /** Today's admin, for someone who may change clients. */
   origin: string | null;
+  /** Clients are changed here: the forms are on, and archived clients are their own list. */
+  editing: boolean;
 }
 
 export async function loadClients(staff: StaffMember): Promise<Read<ClientsData>> {
@@ -77,13 +80,14 @@ export async function loadClients(staff: StaffMember): Promise<Read<ClientsData>
       return { kind: "ok", rows, everyone: read.data, map, market, linked } as const;
     },
   );
-  const [read, usage, editor, limits] = await Promise.all([
+  const [read, usage, editor, limits, editing] = await Promise.all([
     list,
     openAreas(staff).then((open): Promise<UsageRow[] | null> | null =>
       open.has("analytics") ? requestUsage() : null,
     ),
     mayRead(supabase, staff, "clients", log, "w"),
     limitsRead,
+    mayChangeClients(staff),
   ]);
   if (read.kind !== "ok") return read;
   const { rows, everyone, map, market, linked } = read;
@@ -116,6 +120,7 @@ export async function loadClients(staff: StaffMember): Promise<Read<ClientsData>
             )
           : null,
       origin: editor === true ? configuratorOrigin() : null,
+      editing,
     },
   };
 }

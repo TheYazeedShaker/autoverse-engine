@@ -17,15 +17,21 @@ import { Bar, Line, Panel } from "../analytics/parts";
 import { nameOf } from "../analytics/words";
 import { LineList } from "../catalogue/view-parts";
 import { Badge } from "../leads/badge";
-import { brandsOf, goTo, marketsWords, type ClientBrand } from "./brands";
+import { brandNames, brandsOf, goTo, marketsWords, type ClientBrand } from "./brands";
 import { clientsCopy as copy, ITEM_KIND, RELATIONSHIP } from "./copy";
 import { PlanUse, SupportAccess } from "./limits-parts";
+import { AddBrand, BrandActions } from "./edit-brands";
+import { Archive, EditDetails } from "./edit-client";
+import { editCopy } from "./edit-copy";
+import { People } from "./edit-people";
+import { requestToEdit, type ClientToEdit } from "./edit-read";
 import { readClient, type ClientRecord, type Contract } from "./read";
 import { marketWords, seatWords, standing, tokenWords } from "./words";
 
-// One client (A16, view only), in the approved Brands design's frame: its header, its tabs (each at its
+// One client (A16), in the approved Brands design's frame: its header, its tabs (each at its
 // own address) and its panels. Of that design, what has no data or no safe write yet stays out: the
-// theme, the surfaces, the calls to action and contacts, invoices, and every button that saves.
+// theme, the surfaces, the calls to action and invoices. Whoever may change clients also gets the forms (edit-*.tsx),
+// behind their own switch.
 
 export const CLIENT_TABS = ["profile", "plan", "studio"] as const;
 
@@ -44,12 +50,13 @@ export function Client({ id, tab, staff }: { id: string; tab: string; staff: Sta
 
 async function Record({ id, tab, staff }: { id: string; tab: string; staff: StaffMember }) {
   const [supabase, log] = [await serverClient(), await requestLogger()];
-  const [read, plans, { map, linked }, open] = await Promise.all([
+  const [read, plans, { map, linked }, open, editing] = await Promise.all([
     readClient(supabase, id, log),
     // The names of what an exception is for, and the plan's list price.
     tab === "plan" ? readPlans(supabase, log) : null,
     requestCars(staff),
     openAreas(staff),
+    tab === "plan" ? null : requestToEdit(staff, id),
   ]);
   if (read.kind !== "ok")
     return (
@@ -77,6 +84,11 @@ async function Record({ id, tab, staff }: { id: string; tab: string; staff: Staf
     r.today,
   );
   const plan = r.subscription?.plan_name;
+  const edit = editing?.kind === "ok" ? editing.data : null;
+  const names = edit
+    ? brandNames([...edit.brands.map((b) => b.brand_id), ...edit.free_brands], map, linked)
+    : new Map<string, string>();
+  const nameOfBrand = (key: string) => names.get(key) ?? nameOf(key, "brand");
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-3">
@@ -109,12 +121,32 @@ async function Record({ id, tab, staff }: { id: string; tab: string; staff: Staf
           ) : tab === "studio" ? (
             <>
               <SupportAccess id={id} />
+              {edit ? (
+                <People
+                  client={edit.client}
+                  archived={edit.archived}
+                  allowed={edit.seats.allowed}
+                  people={edit.people.map((p) => ({
+                    id: p.user_id,
+                    name: p.name,
+                    email: p.email,
+                    role: p.role,
+                    invited: p.status === "invited",
+                    last: p.last_sign_in_at && dayWords(p.last_sign_in_at),
+                  }))}
+                />
+              ) : null}
               <Studio r={r} />
               <NgenOnClient staff={staff} client={id} map={map} linked={linked} />
             </>
           ) : (
-            <Profile r={r} brands={brands} />
+            <Profile r={r} brands={brands} edit={edit} nameOfBrand={nameOfBrand} />
           )}
+          {editing && editing.kind !== "ok" && editing.kind !== "missing" ? (
+            <p role="status" className="text-admin-error">
+              {editCopy.failed}
+            </p>
+          ) : null}
           {r.money_withheld && tab !== "profile" ? (
             <p className="text-admin-ink-muted text-dense">{copy.hiddenWhy}</p>
           ) : null}
@@ -123,7 +155,7 @@ async function Record({ id, tab, staff }: { id: string; tab: string; staff: Staf
           <LineList title={copy.go.title} empty={copy.go.nowhere} lines={goTo(brands, open)} />
         </aside>
       </div>
-      <p className="text-admin-ink-muted text-dense">{copy.viewOnly}</p>
+      <p className="text-admin-ink-muted text-dense">{edit ? editCopy.elsewhere : copy.viewOnly}</p>
     </>
   );
 }
@@ -154,7 +186,18 @@ const textOr = (text: string | null, hidden: boolean) =>
 
 // ---- Profile & Markets
 
-function Profile({ r, brands }: { r: ClientRecord; brands: ClientBrand[] }) {
+function Profile({
+  r,
+  brands,
+  edit,
+  nameOfBrand,
+}: {
+  r: ClientRecord;
+  brands: ClientBrand[];
+  /** null: this person changes nothing here. */
+  edit: ClientToEdit | null;
+  nameOfBrand: (key: string) => string;
+}) {
   const c = r.client;
   return (
     <>
@@ -179,6 +222,9 @@ function Profile({ r, brands }: { r: ClientRecord; brands: ClientBrand[] }) {
             {textOr(c.notes, r.money_withheld)}
           </Fact>
         </Facts>
+        {edit && !edit.archived ? (
+          <EditDetails client={edit.client} currency_fixed={edit.currency_fixed} />
+        ) : null}
       </Panel>
       <Panel id="client-brands" title="Brands and markets">
         {r.brands.length === 0 ? (
@@ -208,7 +254,31 @@ function Profile({ r, brands }: { r: ClientRecord; brands: ClientBrand[] }) {
             }))}
           />
         )}
+        {edit ? (
+          <BrandActions
+            client={edit.client}
+            archived={edit.archived}
+            brands={edit.brands.map((b) => ({ ...b, name: nameOfBrand(b.brand_id) }))}
+          />
+        ) : null}
+        {edit && !edit.archived ? (
+          <AddBrand
+            client={edit.client}
+            free={edit.free_brands
+              .map((key) => ({ id: key, name: nameOfBrand(key) }))
+              .sort((a, b) => a.name.localeCompare(b.name, "en"))}
+          />
+        ) : null}
       </Panel>
+      {edit && edit.client.kind === "client" ? (
+        <Panel id="client-archive" title={editCopy.archive.title}>
+          <Archive
+            client={edit.client}
+            archived={edit.archived}
+            waits={edit.archive_waits_for.filter((w) => w !== "ours")}
+          />
+        </Panel>
+      ) : null}
     </>
   );
 }
