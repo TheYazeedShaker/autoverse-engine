@@ -42,6 +42,10 @@ const invoice = (n, who, status, issued, due, total, outstanding, more = {}) => 
   ...more,
 });
 const EGP = { currency: "EGP" };
+const raise = (status, code, message) => ({
+  status,
+  body: { code, message, details: null, hint: null },
+});
 
 /** Newest first. */
 const invoices = () => {
@@ -167,15 +171,15 @@ const cost = (back, category, amount, source = "manual", currency = "USD") => ({
   currency,
   source,
 });
-const costs = () =>
+const typedAndRead = () =>
   [
     cost(0, "aws", 77.7, "auto"),
-    cost(0, "railway", 27.7),
+    { ...cost(0, "railway", 27.7), recurring: true, note: "The servers" },
     cost(0, "anthropic", 7.77, "auto"),
     cost(0, "ai_providers", 16.17, "auto"),
     cost(0, "salaries", 7770, "manual", "EGP"),
     cost(1, "aws", 87.7, "auto"),
-    cost(1, "railway", 27.7),
+    { ...cost(1, "railway", 27.7), recurring: true },
     cost(1, "anthropic", 17.7, "auto"),
     cost(1, "production", 377),
     cost(2, "aws", 97.7, "auto"),
@@ -188,6 +192,63 @@ const costs = () =>
     updated_at: "2026-12-01T10:00:00+00:00",
     ...c,
   }));
+
+const RATES = () => [
+  { month: month(1), usd_to_egp: 50.25, note: "Bank", updated_at: "2026-12-01T10:00:00+00:00" },
+];
+let [costRows, rateRows] = [null, null];
+const costs = () => costRows ?? typedAndRead();
+const rates = () => rateRows ?? RATES();
+export const resetFinance = () => void ([costRows, rateRows] = [null, null]);
+
+const FIRST = () => raise(409, "PT409", "somebody else changed this first: look at it again");
+/**
+ * Typed costs and rates as supabase/migrations/20261231280000_costs.sql writes them (supabase/tests/0068 proves
+ * the real one): a figure that is read stays, and nobody else's change is saved over. Kept until reset.
+ */
+const WRITES = {
+  admin_save_cost: (a) => {
+    const was = costs().find((c) => c.id === a.p_id);
+    if (a.p_id !== null && !was) return raise(404, "PT404", "no such cost");
+    if (was?.source === "auto") return raise(409, "PT409", "this figure is read automatically");
+    if (was && was.updated_at !== a.p_expected_updated_at) return FIRST();
+    const now = {
+      id: was?.id ?? Math.max(...costs().map((c) => c.id)) + 1,
+      month: a.p_month,
+      category: a.p_category,
+      amount: a.p_amount,
+      currency: a.p_currency,
+      source: "manual",
+      org_id: a.p_org_id,
+      product_key: null,
+      note: a.p_note,
+      recurring: a.p_recurring,
+      updated_at: new Date().toISOString(),
+    };
+    costRows = was ? costs().map((c) => (c.id === was.id ? now : c)) : [...costs(), now];
+    return { id: now.id, updated_at: now.updated_at, changed: true };
+  },
+  admin_remove_cost: ({ p_id, p_expected_updated_at }) => {
+    const was = costs().find((c) => c.id === p_id);
+    if (!was) return raise(404, "PT404", "no such cost");
+    if (was.updated_at !== p_expected_updated_at) return FIRST();
+    costRows = costs().filter((c) => c.id !== p_id);
+    return { id: p_id, removed: true };
+  },
+  admin_set_fx_rate: ({ p_month, p_usd_to_egp, p_note, p_expected_usd_to_egp }) => {
+    const was = rates().find((r) => r.month === p_month);
+    if ((was?.usd_to_egp ?? null) !== p_expected_usd_to_egp) return FIRST();
+    const now = { month: p_month, usd_to_egp: p_usd_to_egp, note: p_note, updated_at: "" };
+    rateRows = [...rates().filter((r) => r.month !== p_month), now];
+    return { month: p_month, usd_to_egp: p_usd_to_egp, changed: true };
+  },
+};
+export const FINANCE_WRITES = Object.keys(WRITES);
+export function writeFinance(name, args, allowed) {
+  if (!allowed) return raise(403, "42501", "not allowed");
+  const answer = WRITES[name](args);
+  return answer.status ? answer : { status: 200, body: answer };
+}
 
 const exceptions = () =>
   [
@@ -213,13 +274,11 @@ const READS = {
   admin_finance_credit_summary: tokens,
   admin_finance_costs: costs,
   admin_finance_exceptions: exceptions,
+  admin_finance_fx_rates: rates,
 };
 export const FINANCE_READS = Object.keys(READS);
 
-const refusal = (status, code) => ({
-  status,
-  body: { code, message: "refused", details: null, hint: null },
-});
+const refusal = (status, code) => raise(status, code, "refused");
 
 export function answerFinance(mode, name, args, allowed) {
   if (mode === "missing" || (mode === "no-exceptions" && name === "admin_finance_exceptions"))

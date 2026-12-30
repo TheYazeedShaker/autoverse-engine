@@ -56,6 +56,8 @@ export {
   LEAD_EXPORT_MAX,
   LEAD_NOTE_MAX_LENGTH,
   LEAD_WRITE_RPCS,
+  CAR_SETTINGS_MAX_BYTES,
+  CAR_SETTINGS_WRITE_RPCS,
   MARKET_WRITE_RPCS,
 } from "./database.types";
 
@@ -164,6 +166,12 @@ export type {
   SystemReadFunctions,
   UptimeDailyRow,
 } from "./database.system-reads.types";
+export type { CarSettingsSections } from "./database.types";
+export type {
+  CarSettingsReadFunctions,
+  CarSettingsVersion,
+  CarSettingsVersions,
+} from "./database.car-settings.types";
 export { LINK_CHECKS_MAX, LINK_LENGTHS } from "./database.types";
 export type { StaffLinkAccess, StaffLinkCheck, StaffLinkGroup } from "./database.types";
 export type {

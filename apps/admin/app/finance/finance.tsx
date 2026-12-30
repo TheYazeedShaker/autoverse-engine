@@ -8,9 +8,18 @@ import { Failure } from "../../components/read-failure";
 import type { StaffMember } from "../../lib/auth/decide";
 import { count } from "../../lib/commercial/words";
 import { AsTable, Bars, CELL, FailedLine, HEAD, Line, NUMBER, Panel } from "../analytics/parts";
-import { CurrentAdminLink, LineList, type ListLine } from "../catalogue/view-parts";
+import {
+  CurrentAdminLink,
+  LineList,
+  Panel as ViewPanel,
+  type ListLine,
+} from "../catalogue/view-parts";
 import { AwsAgainstBudget } from "./aws";
 import { financeCopy as copy } from "./copy";
+import { costsCopy } from "./costs/copy";
+import { CostsPanel } from "./costs/costs-panel";
+import { RatesPanel } from "./costs/rates-panel";
+import { rateLines, typedCosts } from "./costs/view";
 import { ContractsTable, ExceptionsTable, InvoicesTable } from "./finance-tables";
 import { Fold } from "./fold";
 import { loadFinance, type FinanceData } from "./load";
@@ -34,25 +43,33 @@ import {
 import { aboutWords, figureWords, isNothing, sumWords } from "./money";
 import type { FinanceQuery } from "./query";
 
-// The Finance page (A22, view only): what needs doing, the figures, then the invoices, the contracts and
-// the exceptions, for the whole company. Invoices, payments and costs are still made and changed in the
-// current admin, which the buttons open.
+// The Finance page (A22): what needs doing, the figures, then the invoices, the contracts and
+// the exceptions, for the whole company. Behind admin_finance_edit, typed costs and exchange
+// rates are changed here (./costs); invoices and payments still in the current admin, which the buttons open.
 
 const QUIET = "text-admin-ink-muted text-dense";
 
-export function Finance({ query, staff }: { query: FinanceQuery; staff: StaffMember }) {
+interface Props {
+  query: FinanceQuery;
+  staff: StaffMember;
+  /** admin_finance_edit: typed costs and rates can be changed here, by who may. */
+  changes: boolean;
+}
+
+export function Finance(props: Props) {
+  const { query } = props;
   return (
     <Suspense
       key={`${query.invoices} ${query.contracts} ${query.exceptions}`}
       fallback={<AreaSkeleton area="finance" label={copy.loading} />}
     >
-      <Loaded query={query} staff={staff} />
+      <Loaded {...props} />
     </Suspense>
   );
 }
 
-async function Loaded({ query, staff }: { query: FinanceQuery; staff: StaffMember }) {
-  const data = await loadFinance(staff);
+async function Loaded({ query, staff, changes }: Props) {
+  const data = await loadFinance(staff, changes);
   const { today, invoices, clients, exceptions, where } = data;
   // Every read refused, missing or down: one line, not ten.
   const reads = [invoices, data.totals, data.revenue, data.tokens, data.costs, clients];
@@ -63,7 +80,7 @@ async function Loaded({ query, staff }: { query: FinanceQuery; staff: StaffMembe
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className={`${QUIET} me-auto flex min-w-0 flex-1 basis-72 flex-col`}>
-          <p>{copy.viewOnly}</p>
+          <p>{data.rates ? costsCopy.viewOnly : copy.viewOnly}</p>
           <p>{copy.currencies}</p>
         </div>
         {where.origin && where.editor ? (
@@ -82,6 +99,7 @@ async function Loaded({ query, staff }: { query: FinanceQuery; staff: StaffMembe
           <Costs data={data} />
         </div>
       </div>
+      <Changes data={data} />
       <section id="invoices" className="scroll-mt-20">
         {invoices.kind === "ok" ? (
           <>
@@ -342,7 +360,7 @@ function Tokens({ data: { tokens, clients, where } }: { data: FinanceData }) {
   );
 }
 
-function Costs({ data: { costs, months, where } }: { data: FinanceData }) {
+function Costs({ data: { costs, months, where, rates } }: { data: FinanceData }) {
   const c = copy.costs;
   const rows = costs.kind === "ok" ? costMonths(costs.data, months) : [];
   const newest = rows[0]?.month;
@@ -402,7 +420,7 @@ function Costs({ data: { costs, months, where } }: { data: FinanceData }) {
           </AsTable>
         </>
       )}
-      {where.origin && where.editor ? (
+      {where.origin && where.editor && !rates ? (
         <div className="border-admin-line border-t px-4 py-2">
           <CurrentAdminLink href={currentFinance(where.origin, "costs")}>
             {c.change}
@@ -410,6 +428,35 @@ function Costs({ data: { costs, months, where } }: { data: FinanceData }) {
         </div>
       ) : null}
     </Panel>
+  );
+}
+
+/** What can be changed here: the typed costs, and beside them the months' exchange rates. */
+function Changes({ data: { costs, rates, months, clients } }: { data: FinanceData }) {
+  if (!rates) return null;
+  const rows = clients.kind === "ok" ? clients.data : [];
+  return (
+    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
+      <ViewPanel title={costsCopy.title}>
+        {costs.kind === "ok" ? (
+          <CostsPanel
+            months={typedCosts(costs.data, months, rows)}
+            clients={rows
+              .map((r) => ({ value: r.org_id, label: r.name }))
+              .sort((a, b) => a.label.localeCompare(b.label, "en"))}
+          />
+        ) : (
+          <FailedLine>{copy.figures.unknownNote}</FailedLine>
+        )}
+      </ViewPanel>
+      <ViewPanel title={costsCopy.rates.title}>
+        {rates.kind === "ok" ? (
+          <RatesPanel lines={rateLines(rates.data, months)} />
+        ) : (
+          <FailedLine>{costsCopy.rates.failed}</FailedLine>
+        )}
+      </ViewPanel>
+    </div>
   );
 }
 

@@ -1,3 +1,7 @@
+- 2026-12-30: editing, step 2: typed costs and the dollar rate on Finance (A22, G-ui), branch `feat/finance-edit`, one PR into `main`. UI only: no migration, no function. Behind the new flag `admin_finance_edit` (default off; off, as before).
+  - **Built** (`apps/admin/app/finance/costs/`): adding, changing and removing a cost somebody typed, and each month's rate, for owner and finance. The amount, the currency and the month are said back before anything is saved. On the shared dialog and page action.
+  - **To know:** a fixed cost removed from this month alone comes back that night from last month's; the question says so.
+  - **Next:** switch it on the day the current admin's cost and rate forms stop.
 - 2026-12-30: fewer questions for each page, second round (all areas, G-ui), branch `perf/admin-fewer-reads`, one PR into `main`. UI only: no migration, no function, no flag; no page shows anything different.
   - **Built:** what one read already answers isn't asked twice. The Overview takes the websites and the protection from one answer of the configurator server, and no longer counts an export it doesn't show; a car's page reads its brochures once; Clients takes a client's users from the plan limits; Leads counts its export from the list's own read when both have the same filters.
   - **Measured** with made-up data, 60 ms a question: Overview 31 to 29 questions, a car 19 to 18, Clients 21 to 20. Every other page asked nothing twice. Nothing is kept from one request to the next.
@@ -19,6 +23,10 @@
   - **Also:** the button on Setup and Interactions reads "Edit in today's admin".
   - **Needs:** `20261231350000_turn_pictures.sql`, and the configurator server's `POST /api/internal/turn-frame`. Until both are there the frames say so.
   - **Next:** editing (steps 3 and 4 of the setup editing plan).
+- 2026-12-30: the versions of a car's Setup and Interactions (A12, G-db + `security-review`), branch `feat/car-settings-versions-db`, one PR into `main`, database, types and `admin-mutate`; **merging applies it to the live project**, so it waits for the owner's yes.
+  - **Built** (migration `20261231370000_car_settings_versions.sql`, test 0077): each save of the coming Edit forms is kept as a version, for each configurator of a car, with what was live before the first one. Save, say it is live, and read them back for "Put back". Two actions in `admin-mutate`.
+  - **Rules:** the Catalogue's area: four roles save, eight read. Nobody saves over somebody else; only the newest version goes live. The history says who saved which version and when, never a setting. The live settings stay the configurator server's own file, and the older versions function is left as it is.
+  - **Next:** the owner runs `docs/runbooks/a12-car-settings-versions-precheck.sql`, merges, deploys `admin-mutate`; then the Edit forms, behind `admin_setup_edit`.
 - 2026-12-30: the export of the older requests (A9, D22, G-db + `security-review`), branch `feat/older-leads-export-db`, one PR into `main`, database, types and `admin-mutate` only; **merging applies it to the live project and is the owner's yes to exporting requests that kept no record of consent.**
   - **Built** (migration `20261231340000_older_leads_export.sql`, test 0074): owner and operations export the requests named, at most 500; five exports in 24 hours over both lists; one audit row with the counts and ids, never a person's details. No row of `ops.leads` changes.
   - **Proof:** local Postgres 17 stand-in, both default-privilege modes: 0074 passes and catches thirteen planted faults.

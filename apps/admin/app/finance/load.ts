@@ -15,11 +15,13 @@ import {
   readExceptions,
   readInvoices,
   readInvoiceTotals,
+  readRates,
   readRevenue,
   readTokens,
   type CostRow,
   type ExceptionRow,
   type Invoices,
+  type RateRow,
   type RevenueRow,
   type TokensRow,
   type TotalsRow,
@@ -44,6 +46,8 @@ export interface FinanceData {
   costs: Read<CostRow[]>;
   exceptions: Read<ExceptionRow[]>;
   clients: Read<ClientRow[]>;
+  /** null: costs and rates can't be changed here, or not by this person. */
+  rates: Read<RateRow[]> | null;
   open: ReadonlySet<StaffArea>;
   where: Where;
 }
@@ -58,13 +62,14 @@ export async function loadWhere(staff: StaffMember): Promise<Where> {
   return { origin: configuratorOrigin(), editor: editor === true, clients: open.has("clients") };
 }
 
-export async function loadFinance(staff: StaffMember): Promise<FinanceData> {
+/** `changes`: admin_finance_edit is on. */
+export async function loadFinance(staff: StaffMember, changes: boolean): Promise<FinanceData> {
   const [supabase, log, now] = [await serverClient(), await requestLogger(), new Date()];
   const today = dateIn("Africa/Cairo", now);
   const months = lastMonths(today, MONTHS);
   const year = { p_from: months.at(-1) ?? today, p_to: today };
   const month = parseAnalyticsQuery({}, now);
-  const [invoices, totals, revenue, tokens, costs, exceptions, clients, open, where] =
+  const [invoices, totals, revenue, tokens, costs, exceptions, clients, open, where, rates] =
     await Promise.all([
       readInvoices(supabase, log),
       readInvoiceTotals(supabase, { p_from: months[0] ?? today, p_to: today }, log),
@@ -75,6 +80,7 @@ export async function loadFinance(staff: StaffMember): Promise<FinanceData> {
       requestClients(),
       openAreas(staff),
       loadWhere(staff),
+      changes ? readRates(supabase, log) : null,
     ]);
   return {
     today,
@@ -88,5 +94,6 @@ export async function loadFinance(staff: StaffMember): Promise<FinanceData> {
     clients,
     open,
     where,
+    rates: where.editor ? rates : null,
   };
 }
