@@ -85,6 +85,8 @@ export const COPY = {
     footerWhatsapp: "WhatsApp us",
     footerSocial: "Social media",
     newTab: "opens in a new tab",
+    partFailed: "This couldn't open. Try again, or reload the page.",
+    tryAgain: "Try again",
     poweredBy: "Powered by Nmesis",
   },
   ar: {
@@ -220,6 +222,8 @@ export const COPY = {
     footerWhatsapp: "راسلنا على واتساب",
     footerSocial: "وسائل التواصل الاجتماعي",
     newTab: "يفتح في نافذة جديدة",
+    partFailed: "تعذّر فتح هذا الجزء. حاول مرة أخرى أو أعد تحميل الصفحة.",
+    tryAgain: "حاول مرة أخرى",
     poweredBy: "بدعم من Nmesis",
   },
 } as const;

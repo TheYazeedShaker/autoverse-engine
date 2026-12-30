@@ -3,17 +3,17 @@
 import { Button, type ButtonProps } from "@autoverse/ui";
 import {
   createContext,
-  lazy,
-  Suspense,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { whenIdle } from "../lib/client-sdks";
 import type { LeadType } from "../lib/lead/capture";
 import type { LeadClientConfig } from "../lib/lead/config";
+import { part, PartFailed, usePart } from "./on-demand";
 
 // Lead capture on the showroom (slice 7, spec §6). One modal for the page, opened by any lead CTA
 // (TopBar, hero, section header, spec drawer) with the lead type of that CTA and the model/trim of
@@ -38,6 +38,9 @@ interface LeadApi {
   preload: () => void;
 }
 
+/** What the form itself is given. */
+export type LeadFormProps = Omit<LeadCaptureProps, "children"> & { call: LeadCall };
+
 /** One press of a lead CTA. `seq` tells two presses of the same CTA apart. */
 export interface LeadCall {
   request: LeadOpenRequest;
@@ -45,10 +48,7 @@ export interface LeadCall {
   seq: number;
 }
 
-const loadForm = () => import("./lead-form");
-const LeadForm = lazy(loadForm);
-/** A failed fetch is tried again by the next press, which renders the form. */
-const preload = () => void loadForm().catch(() => undefined);
+const form = part<LeadFormProps>("lead_form", () => import("./lead-form"));
 
 export const LeadContext = createContext<LeadApi | null>(null);
 
@@ -64,24 +64,30 @@ export interface LeadCaptureProps {
   children: ReactNode;
 }
 
-export function LeadCapture({ children, ...form }: LeadCaptureProps) {
+export function LeadCapture({ children, ...props }: LeadCaptureProps) {
   const [call, setCall] = useState<LeadCall | null>(null);
+  // Counted apart from the call, so a press after a closed notice is a new one.
+  const presses = useRef(0);
   const api = useMemo<LeadApi>(
     () => ({
-      open: (request, trigger) =>
-        setCall((last) => ({ request, trigger, seq: (last?.seq ?? 0) + 1 })),
-      preload,
+      open: (request, trigger) => setCall({ request, trigger, seq: ++presses.current }),
+      preload: form.preload,
     }),
     [],
   );
-  useEffect(() => whenIdle(preload), []);
+  useEffect(() => whenIdle(form.preload), []);
+  const { Component: LeadForm, failed, retry } = usePart(form, call?.seq ?? 0);
   return (
     <LeadContext.Provider value={api}>
       {children}
-      {call ? (
-        <Suspense fallback={null}>
-          <LeadForm {...form} call={call} />
-        </Suspense>
+      {call && LeadForm ? <LeadForm {...props} call={call} /> : null}
+      {failed ? (
+        <PartFailed
+          lang={props.lang}
+          onRetry={retry}
+          onClose={() => setCall(null)}
+          whatsappHref={props.config.whatsappHref}
+        />
       ) : null}
     </LeadContext.Provider>
   );

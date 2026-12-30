@@ -2,8 +2,6 @@
 
 import { ModelCarousel, CompareTray, useReducedMotion, type HeroModel } from "@autoverse/ui";
 import {
-  lazy,
-  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -23,15 +21,15 @@ import { CompareContext, type CompareApi } from "./compare-controls";
 import { COMPARE_LIMIT, COMPARE_MIN, compareHref, toggleCompare } from "../lib/showroom/compare";
 import { LeadContext } from "./lead-capture";
 import { whenIdle } from "../lib/client-sdks";
+import { part, PartFailed, usePart } from "./on-demand";
 
 // The drawer is fetched when it is first opened, and ahead of that once the page is idle, so the
 // press finds it there. A press before it has arrived opens it as soon as it does.
-const loadSpecDrawer = () => import("./spec-drawer.lazy");
-const SpecDrawer = lazy(loadSpecDrawer);
+const specDrawer = part("spec_drawer", () => import("./spec-drawer.lazy"));
 // The dock is hidden until the hero has scrolled away, so it isn't rendered on the server or in the
-// first load: it is fetched once the page is idle, or at the first scroll, whichever comes first.
-const loadModelDock = () => import("./model-dock.lazy");
-const ModelDock = lazy(loadModelDock);
+// first load: it is fetched once the page is idle, or at the first scroll, whichever comes first. If it
+// can't be, it stays away: nobody pressed anything, and the sections are all on the page.
+const modelDock = part("model_dock", () => import("./model-dock.lazy"));
 
 // The showroom's interactive shell (spec §4, §5.3–5.5): the hero carousel, the model dock and the
 // range, sharing ONE active model.
@@ -115,6 +113,7 @@ export function ShowroomExperience({
   const [visibleIds, setVisibleIds] = useState<string[]>(() => dock.map((d) => d.id));
   const [heroPast, setHeroPast] = useState(false);
   const [dockWanted, setDockWanted] = useState(false);
+  const { Component: ModelDock } = usePart(modelDock, dockWanted ? 1 : 0);
   useEffect(() => {
     const want = () => setDockWanted(true);
     const off = whenIdle(want);
@@ -243,19 +242,17 @@ export function ShowroomExperience({
           }}
         />
       </div>
-      {dockWanted && dockModels.length >= 2 ? (
-        <Suspense fallback={null}>
-          <ModelDock
-            models={dockModels}
-            activeId={activeId}
-            onPick={pick}
-            label={t.modelsLabel}
-            shown={heroPast}
-            // Its margin stops the dock before the end of the range, so it never floats over the
-            // footer. The section takes the same space back: nothing moves.
-            className="peer mb-20"
-          />
-        </Suspense>
+      {ModelDock && dockModels.length >= 2 ? (
+        <ModelDock
+          models={dockModels}
+          activeId={activeId}
+          onPick={pick}
+          label={t.modelsLabel}
+          shown={heroPast}
+          // Its margin stops the dock before the end of the range, so it never floats over the
+          // footer. The section takes the same space back: nothing moves.
+          className="peer mb-20"
+        />
       ) : null}
       <section
         aria-labelledby="range-title"
@@ -328,43 +325,56 @@ function SpecDrawerHost({
         setDrawerTrigger(trigger);
         setDrawerTrim(trimId);
         setDrawerOpen(true);
+        setPresses((n) => n + 1);
       },
     }),
     [],
   );
-  // A failed fetch is tried again by the press, which renders the drawer.
-  useEffect(() => whenIdle(() => void loadSpecDrawer().catch(() => undefined)), []);
+  useEffect(() => whenIdle(specDrawer.preload), []);
+  const [presses, setPresses] = useState(0);
+  const { Component: SpecDrawer, failed, retry } = usePart(specDrawer, presses);
   const drawer = drawerTrim ? drawers[drawerTrim] : undefined;
   if (!drawer) return null;
-  return (
-    <Suspense fallback={null}>
-      <SpecDrawer
-        open={drawerOpen}
-        onOpenChange={setDrawerOpen}
-        title={t.modelDetails}
-        {...drawer.content}
-        image={drawer.image}
-        imagePlaceholderLabel={t.imageComingSoon}
-        labels={{ close: t.close, configure: t.configure }}
-        secondaryAction={
-          lead && drawerTrim
-            ? {
-                label: t.bookTestDrive,
-                onClick: (trigger) =>
-                  lead.open(
-                    {
-                      type: "test_drive",
-                      modelId: trimToModel.get(drawerTrim) ?? null,
-                      trimId: drawerTrim,
-                    },
-                    trigger,
-                  ),
-              }
-            : undefined
-        }
-        returnFocusTo={drawerTrigger}
-        dir={lang === "ar" ? "rtl" : "ltr"}
+  if (failed) {
+    return (
+      <PartFailed
+        lang={lang}
+        onRetry={retry}
+        onClose={() => {
+          setDrawerOpen(false);
+          setPresses(0);
+        }}
       />
-    </Suspense>
+    );
+  }
+  if (!SpecDrawer) return null;
+  return (
+    <SpecDrawer
+      open={drawerOpen}
+      onOpenChange={setDrawerOpen}
+      title={t.modelDetails}
+      {...drawer.content}
+      image={drawer.image}
+      imagePlaceholderLabel={t.imageComingSoon}
+      labels={{ close: t.close, configure: t.configure }}
+      secondaryAction={
+        lead && drawerTrim
+          ? {
+              label: t.bookTestDrive,
+              onClick: (trigger) =>
+                lead.open(
+                  {
+                    type: "test_drive",
+                    modelId: trimToModel.get(drawerTrim) ?? null,
+                    trimId: drawerTrim,
+                  },
+                  trigger,
+                ),
+            }
+          : undefined
+      }
+      returnFocusTo={drawerTrigger}
+      dir={lang === "ar" ? "rtl" : "ltr"}
+    />
   );
 }

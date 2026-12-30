@@ -7,8 +7,9 @@ import {
   type FilterGroup,
   type FilterPanelProps,
 } from "@autoverse/ui";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { COPY, type Lang } from "../lib/showroom/copy";
+import { part, PartFailed, usePart } from "./on-demand";
 import type { FacetOption } from "../lib/showroom/loader";
 import {
   activeCount,
@@ -36,10 +37,7 @@ import {
 
 // The phones' filter sheet is fetched when a visitor first reaches for its pill. Until it is here
 // the page shows the same pill, and a press before then opens the sheet as soon as it arrives.
-const loadFilterSheet = () => import("./filter-sheet.lazy");
-const FilterSheet = lazy(loadFilterSheet);
-/** A failed fetch is tried again by the press, which renders the sheet. */
-const preloadFilterSheet = () => void loadFilterSheet().catch(() => undefined);
+const filterSheet = part("filter_sheet", () => import("./filter-sheet.lazy"));
 
 export interface RangeSection {
   facts: ModelFacts;
@@ -88,8 +86,13 @@ export function RangeExplorer({
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortKey>("featured");
-  // The sheet: wanted from the first press on (it stays mounted after), and open or not.
-  const [sheetWanted, setSheetWanted] = useState(false);
+  // The sheet: how often its pill was pressed before it was here, and whether it is open.
+  const [sheetPresses, setSheetPresses] = useState(0);
+  const {
+    Component: FilterSheet,
+    failed: sheetFailed,
+    retry: retrySheet,
+  } = usePart(filterSheet, sheetPresses);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const visible = useMemo(
@@ -155,23 +158,6 @@ export function RangeExplorer({
   const shown = int.format(visible.length);
   const resultText = t.resultCount(shown, int.format(sections.length), sections.length);
   const sheetLabel = active ? t.filtersActive(int.format(active)) : t.filters;
-  // The pill as the sheet's own trigger draws it, shown until the sheet is here.
-  const sheetPill = (opening: boolean) => (
-    <button
-      type="button"
-      aria-haspopup="dialog"
-      aria-expanded={opening}
-      className={cn(FILTER_SHEET_TRIGGER_CLASS, "lg:hidden")}
-      onPointerEnter={preloadFilterSheet}
-      onFocus={preloadFilterSheet}
-      onClick={() => {
-        setSheetWanted(true);
-        setSheetOpen(true);
-      }}
-    >
-      {sheetLabel}
-    </button>
-  );
 
   return (
     <>
@@ -187,22 +173,44 @@ export function RangeExplorer({
           >
             {resultText}
           </p>
-          {sheetWanted ? (
-            <Suspense fallback={sheetPill(true)}>
-              <FilterSheet
-                {...shared}
-                open={sheetOpen}
-                onOpenChange={setSheetOpen}
-                sortOptions={SORT_KEYS.map((k) => ({ value: k, label: t.sortShort[k] }))}
-                triggerLabel={sheetLabel}
-                doneLabel={t.showResults(shown, visible.length)}
-                status={resultText}
-                triggerClassName="lg:hidden"
-              />
-            </Suspense>
+          {FilterSheet ? (
+            <FilterSheet
+              {...shared}
+              open={sheetOpen}
+              onOpenChange={setSheetOpen}
+              sortOptions={SORT_KEYS.map((k) => ({ value: k, label: t.sortShort[k] }))}
+              triggerLabel={sheetLabel}
+              doneLabel={t.showResults(shown, visible.length)}
+              status={resultText}
+              triggerClassName="lg:hidden"
+            />
           ) : (
-            sheetPill(false)
+            // The pill as the sheet's own trigger draws it, until the sheet is here.
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={false}
+              className={cn(FILTER_SHEET_TRIGGER_CLASS, "lg:hidden")}
+              onPointerEnter={filterSheet.preload}
+              onFocus={filterSheet.preload}
+              onClick={() => {
+                setSheetPresses((n) => n + 1);
+                setSheetOpen(true);
+              }}
+            >
+              {sheetLabel}
+            </button>
           )}
+          {sheetFailed ? (
+            <PartFailed
+              lang={lang}
+              onRetry={retrySheet}
+              onClose={() => {
+                setSheetPresses(0);
+                setSheetOpen(false);
+              }}
+            />
+          ) : null}
         </div>
       </div>
       <div className="mt-10 flex items-start gap-6 xl:gap-11">

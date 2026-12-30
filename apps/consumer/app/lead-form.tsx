@@ -13,7 +13,7 @@ import {
   type LeadFormValues,
 } from "../lib/lead/form";
 import { createBotCheck, loadTurnstile, type BotCheck } from "../lib/lead/turnstile";
-import type { LeadCall, LeadCaptureProps, LeadOpenRequest } from "./lead-capture";
+import type { LeadFormProps, LeadOpenRequest } from "./lead-capture";
 
 // The lead form itself: the modal, its validation, the bot check and the submit. It is its own
 // file because the page loads it only when a visitor first asks for the form (lead-capture.tsx),
@@ -40,7 +40,7 @@ export default function LeadForm({
   trimModel,
   modelNames,
   call,
-}: Omit<LeadCaptureProps, "children"> & { call: LeadCall }) {
+}: LeadFormProps) {
   const copy = LEAD_COPY[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
   const trimMap = useMemo(() => new Map(trimModel), [trimModel]);
