@@ -1,6 +1,11 @@
 import type { Line as BrochureLine } from "../../app/brochures/line";
 import { brochuresHref } from "../../app/brochures/query";
 import { carsHref } from "../../app/catalogue/query";
+import { lastsUntil, manyFailed, runningOut } from "../../app/analytics/ngen/figures";
+import { ngenHref } from "../../app/analytics/ngen/query";
+import type { NgenView } from "../../app/analytics/ngen/view";
+import { lastsWords } from "../../app/analytics/ngen/words";
+import { percent } from "../../app/analytics/words";
 import type { CatalogueCar } from "../../app/catalogue/groups";
 import type { ClientRow } from "../../app/clients/read";
 import { byWhatEndsFirst, SHOWS, standing, type Show } from "../../app/clients/words";
@@ -20,6 +25,8 @@ import { overviewCopy as copy } from "./copy";
 // links to the page that lists what it counts. Pure.
 
 export type Todo =
+  | "tokens"
+  | "unfinished"
   | "pictures"
   | "websites"
   | "waiting"
@@ -39,25 +46,40 @@ export const LISTS: Record<Role, readonly Todo[]> = {
     "waiting",
     "broken",
     "invoices",
+    "tokens",
+    "unfinished",
     "openTrial",
     "ending",
     "price",
     "brochures",
     "pictures",
   ],
-  ops: ["waiting", "broken", "openTrial", "ending", "client", "price", "pictures", "websites"],
-  sales: ["waiting", "client", "ending", "price"],
+  ops: [
+    "waiting",
+    "broken",
+    "tokens",
+    "unfinished",
+    "openTrial",
+    "ending",
+    "client",
+    "price",
+    "pictures",
+    "websites",
+  ],
+  sales: ["waiting", "tokens", "client", "ending", "price"],
   marketing: ["waiting", "brochures", "price", "arabic"],
-  finance: ["invoices", "openTrial", "ending"],
-  tech: ["broken", "pictures", "websites"],
+  finance: ["invoices", "tokens", "openTrial", "ending"],
+  tech: ["broken", "unfinished", "pictures", "websites"],
   artist: ["arabic"],
-  advisor: ["openTrial", "ending", "price"],
+  advisor: ["tokens", "openTrial", "ending", "price"],
   hr: [],
   read_only: [],
 };
 
 /** Where a line's facts come from: an area the person can't open leaves its lines out. */
 export const AREA_OF: Record<Todo, StaffArea> = {
+  tokens: "analytics",
+  unfinished: "analytics",
   waiting: "leads",
   broken: "system",
   openTrial: "clients",
@@ -87,6 +109,8 @@ export interface Facts {
   invoices: readonly InvoiceRow[] | null;
   /** The websites on no list, the one that shows our cars most first. */
   newSites: readonly string[] | null;
+  /** N-Gen's last seven days; null where its figures aren't shown. */
+  ngen: Pick<NgenView, "clients" | "failed" | "totals" | "today"> | null;
 }
 
 export interface TodoLine {
@@ -157,6 +181,37 @@ const MAKERS: Record<Todo, (facts: Facts) => Omit<TodoLine, "key" | "title">> = 
   price: ({ cars }) => {
     const { count, href } = carsLine(cars, "price");
     return { count, href, detail: copy.detail.price((cars ?? []).length - count) };
+  },
+  tokens: ({ ngen }) => {
+    const soon = ngen ? runningOut(ngen.clients, ngen.today) : [];
+    const [first] = soon;
+    return {
+      count: soon.length,
+      detail:
+        ngen && first?.client.name
+          ? copy.detail.tokens(
+              first.client.name,
+              lastsWords(lastsUntil(first.client, ngen.today)).until,
+            )
+          : null,
+      href: ngenHref({ client: soon.length === 1 ? first?.client.id : null }),
+    };
+  },
+  unfinished: ({ ngen }) => {
+    const why = new Map<string, number>();
+    for (const f of ngen?.failed ?? []) if (f.why) why.set(f.why, (why.get(f.why) ?? 0) + 1);
+    const [most] = [...why].sort((a, b) => b[1] - a[1]);
+    return {
+      count: ngen && manyFailed(ngen.totals) ? ngen.totals.failed : 0,
+      detail: ngen
+        ? copy.detail.unfinished(
+            percent(ngen.totals.failedShare),
+            ngen.totals.asked,
+            most?.[0] ?? null,
+          )
+        : null,
+      href: ngenHref({ days: 7 }),
+    };
   },
   pictures: ({ cars }) => {
     // Always the filtered list, also for one car: the work is done car by car from there.

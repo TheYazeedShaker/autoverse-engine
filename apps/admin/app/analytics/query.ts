@@ -97,8 +97,8 @@ export function parseAnalyticsQuery(params: SearchParams, now: Date): AnalyticsQ
   };
 }
 
-/** The page's two parts: how the configurators are used, and visits to the brochures and showroom. */
-export const TABS = ["configurators", "visits"] as const;
+/** The page's parts: how the configurators are used, visits to the brochures and showroom, and N-Gen. */
+export const TABS = ["configurators", "visits", "ngen"] as const;
 export type Tab = (typeof TABS)[number];
 
 /** What the page is about: one brand, one car, or everything. */

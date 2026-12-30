@@ -47,6 +47,7 @@ import { adminPriceBook } from "./price-book.mjs";
 import { newLeadsFake } from "./new-leads.mjs";
 import { answerBrochures, OPEN_LIST } from "./brochures.mjs";
 import { answerFinance, FINANCE_READS } from "./finance.mjs";
+import { answerNgen } from "./ngen.mjs";
 import { answerQuery } from "./page-visits.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
 import { staffAdminFake } from "./staff-admin.mjs";
@@ -80,6 +81,8 @@ export function createFakeStack() {
     url: "",
     flagOn: true,
     overviewOn: false, // admin_overview (A6), off by default as on the live project
+    ngenOn: false, // admin_ngen_analytics (A19b), off by default as on the live project
+    ngen: "normal", // what its read answers: normal, empty, busy (much didn't finish), down, slow, none (null) or missing
     analyticsOn: false, // admin_analytics (A19b), off by default as on the live project
     carsOn: false, // admin_cars (A12), off by default as on the live project
     cars: "normal", // what its reads answer: normal, empty, down, slow, or missing (no such function)
@@ -141,6 +144,8 @@ export function createFakeStack() {
   function reset() {
     state.flagOn = true;
     state.overviewOn = false;
+    state.ngenOn = false;
+    state.ngen = "normal";
     state.analyticsOn = false;
     state.clientsOn = false;
     state.clients = "normal";
@@ -449,6 +454,7 @@ export function createFakeStack() {
           admin_distribution: state.distributionOn && b.distinct_id === "admin-portal",
           admin_protection: state.protectionOn && b.distinct_id === "admin-portal",
           admin_clients: state.clientsOn && b.distinct_id === "admin-portal",
+          admin_ngen_analytics: state.ngenOn && b.distinct_id === "admin-portal",
           admin_analytics: state.analyticsOn && b.distinct_id === "admin-portal",
           admin_overview: state.overviewOn && b.distinct_id === "admin-portal",
           admin_plans: state.plansOn && b.distinct_id === "admin-portal",
@@ -494,6 +500,11 @@ export function createFakeStack() {
         if ("protection" in b) state.protectionOn = Boolean(b.protection);
         if ("mode" in b) state.live = b.mode;
         return send(res, 200, { mode: state.live });
+      }
+      if (p === "/__control/ngen") {
+        if ("enabled" in b) state.ngenOn = Boolean(b.enabled);
+        if ("mode" in b) state.ngen = b.mode;
+        return send(res, 200, { ngenOn: state.ngenOn, mode: state.ngen });
       }
       if (p === "/__control/analytics") {
         if ("enabled" in b) state.analyticsOn = Boolean(b.enabled);
@@ -1037,6 +1048,20 @@ export function createFakeStack() {
         mayAccess(matrix, role, "finance", "r");
       if (state.finance === "slow") await new Promise((done) => setTimeout(done, 1500));
       const answer = answerFinance(state.finance, financeRead, await body(req), Boolean(allowed));
+      return send(res, answer.status, answer.body);
+    }
+    // N-Gen's figures (A19b): the analytics area, then cost and names by what else the role may do.
+    if (p === "/rest/v1/rpc/admin_ngen_analytics" && m === "POST") {
+      const role = claims && staffRole(claims);
+      const may = (area, access = "r") => Boolean(role) && mayAccess(matrix, role, area, access);
+      const allowed =
+        grants[roleOf(claims)].canExecute("public.admin_ngen_analytics") && may("analytics");
+      if (state.ngen === "slow") await new Promise((done) => setTimeout(done, 1500));
+      const answer = answerNgen(state.ngen, await body(req), {
+        allowed,
+        money: may("finance", "w"),
+        names: may("clients"),
+      });
       return send(res, answer.status, answer.body);
     }
     // The Clients page's reads (A15's functions): the area first, then the answer for that role.
