@@ -23,6 +23,9 @@ const GROUP = `multiIf(
       isNotNull(properties.deck), 'pitch',
       '')`;
 
+/** Seconds. A tab left open for days counts as half an hour, not as days of reading. */
+const LONGEST_STAY = 1800;
+
 const events = (from: string, w: Window, names: string) => `
   SELECT
     event,
@@ -34,7 +37,7 @@ const events = (from: string, w: Window, names: string) => `
     if(grp = 'pitch', ifNull(properties.deck, ''), ifNull(properties.$pathname, '')) AS page,
     ifNull(properties.brochure_slug, '-') AS slug,
     properties.model AS model,
-    toFloat(properties.$prev_pageview_duration) AS seconds,
+    if(toFloat(properties.$prev_pageview_duration) > ${LONGEST_STAY}, ${LONGEST_STAY}, toFloat(properties.$prev_pageview_duration)) AS seconds,
     ifNull(properties.$device_type, '') AS device,
     ifNull(properties.$geoip_country_code, '') AS country,
     ifNull(properties.$browser_language, '') AS language,

@@ -23,6 +23,8 @@ The last three come from `20261230120000_analytics_gaps.sql`. A database without
 
 The sums are in `apps/admin/app/analytics/figures.ts`. "—" or "Not recorded" is never 0: `seen` began on 18 November 2026.
 
+**What visitors chose**: colours and trims are in the period totals, so they are shown for whatever is chosen. Interiors are in no daily figure: `admin_analytics_interiors` counts one car's visits, at most 93 days, so they are read only when a car is chosen and the page says why otherwise. A database without it (`20261231210000_view_reads.sql`) shows colours and trims alone.
+
 ## Market, brand and car
 
 The top bar's market keeps the cars sold there; the brand or car is in the address:

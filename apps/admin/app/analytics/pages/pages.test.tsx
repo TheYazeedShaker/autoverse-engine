@@ -43,6 +43,8 @@ describe("the queries", () => {
     expect(sql).toMatch(/LIMIT \d+( BY grp)?$/);
     // The name a link can carry, and what else would say who it was.
     expect(sql).not.toMatch(/recipient|person\.properties|distinct_id|\$ip\b|\$geoip_city/);
+    // A tab left open for days is not days of reading.
+    if (sql.includes("AS seconds")) expect(sql).toMatch(/> 1800, 1800,/);
     // Pages are told by their labels: no address of ours is written here.
     expect(sql).not.toMatch(/https?:|\.io\b|\.com\b/);
     expect(() => q({ ...window, from: "x') OR 1=1 --" })).toThrow();

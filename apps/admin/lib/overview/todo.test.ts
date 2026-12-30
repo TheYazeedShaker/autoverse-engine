@@ -73,6 +73,11 @@ const FACTS: Facts = {
     car("b", { needs: ["price", "broken", "unprotected"] }),
     car("c", { needs: ["arabic"] }),
   ],
+  limits: [
+    { org_id: "id-Soon", feature_key: "configurator.cars_max", used: 5, allowed: 3 },
+    { org_id: "id-Soon", feature_key: "studio.seats", used: 3, allowed: 3 },
+    { org_id: "id-Elsewhere", feature_key: "studio.seats", used: 9, allowed: 3 },
+  ],
   brochures: [brochure("Alpha", true), brochure("Beta", false)],
   invoices: [
     invoice("draft"),
@@ -159,6 +164,15 @@ describe("the lists", () => {
       detail: "FXA Alpha, QX",
       href: "/brochures?state=work",
     });
+    expect(by.over).toBeUndefined();
+    // Only the clients of the market shown, and only what is past its limit.
+    expect(linesFor("sales", FACTS).find((l) => l.key === "over")).toEqual({
+      key: "over",
+      count: 1,
+      title: "Client past its plan",
+      detail: "Soon: 5 cars online, plan allows 3",
+      href: "/clients?client=id-Soon",
+    });
     expect(by.invoices).toBeUndefined();
     const theirs = linesFor("finance", FACTS);
     expect(theirs[0]).toEqual({
@@ -186,6 +200,7 @@ describe("the lists", () => {
       today: "2026-12-29",
       leads: null,
       clients: null,
+      limits: null,
       cars: null,
       brochures: null,
       invoices: null,
@@ -195,7 +210,7 @@ describe("the lists", () => {
     for (const role of PLATFORM_ROLES) expect(linesFor(role, nothing)).toEqual([]);
     expect(
       linesFor("sales", { ...FACTS, cars: [], leads: null, ngen: null }).map((l) => l.key),
-    ).toEqual(["ending"]);
+    ).toEqual(["over", "ending"]);
   });
 });
 
