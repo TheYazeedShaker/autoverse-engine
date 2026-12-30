@@ -35,6 +35,8 @@ A car the Catalogue doesn't have counts in its brand's market when that brand se
 
 Finance can't open the Catalogue, so it reads each car's market from `admin_analytics_cars` instead, with no links; its Clients page follows the market the same way. One car's days, and those of a brand sold in two markets, come from `admin_analytics_car_daily`. Both are in `20261231120000_analytics_car_markets.sql`; a database without them says that finance's figures cover every market, and that days are kept by brand.
 
+**A configurator that serves two markets** is one row with both in `markets`. Its opens are recorded once, without a market, so they can be shown for the car and for every market together, and never for one of its markets.
+
 ## Log events
 
 | Event                    | Level | Meaning                                                                                                                                 |

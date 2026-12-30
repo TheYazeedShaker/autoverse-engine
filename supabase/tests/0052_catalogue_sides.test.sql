@@ -209,7 +209,7 @@ begin
     raise exception 'FAIL: the cars of the list: %', j; end if;
   if j::text ~ 'settings' then raise exception 'FAIL: the list carries every car''s settings'; end if;
   select x into c from jsonb_array_elements(j -> 'cars') x where x ->> 'model_id' = '52000000-0000-0000-0001-000000000001';
-  if c -> 'sides' is distinct from '[{"is_main": true, "brand_key": "alpha-52", "model_key": "both-1", "frames_url": "https://f.example.test/a/", "market_code": "QX"}, {"is_main": false, "brand_key": "alpha-52-qy", "model_key": "both-1", "frames_url": "https://f.example.test/b/", "market_code": "QY"}]' then
+  if c -> 'sides' is distinct from '[{"is_main": true, "markets": ["QX"], "brand_key": "alpha-52", "model_key": "both-1", "frames_url": "https://f.example.test/a/", "market_code": "QX"}, {"is_main": false, "markets": ["QY"], "brand_key": "alpha-52-qy", "model_key": "both-1", "frames_url": "https://f.example.test/b/", "market_code": "QY"}]' then
     raise exception 'FAIL: the two sides: %', c; end if;
   if to_regclass('catalog.models') is null and c -> 'showroom' is distinct from 'null' then raise exception 'FAIL: a showroom that isn''t there'; end if;
 
@@ -294,6 +294,8 @@ $$;
 insert into test_helpers.fp select 'sides', test_helpers.fingerprint();
 
 \ir ../migrations/20261231130000_catalogue_sides.sql
+-- A later version replaces what this file makes, so it follows, as it does on the live project.
+\ir ../migrations/20261231200000_car_markets.sql
 
 do $$
 begin

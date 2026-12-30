@@ -397,9 +397,12 @@ create function test_helpers.fingerprint() returns text language sql stable as $
 $$;
 insert into test_helpers.fp select 'catalogue', test_helpers.fingerprint();
 
+-- The later version gives another column, so it goes first.
+drop function public.admin_catalogue_links(uuid);
 \ir ../migrations/20261231110000_catalogue_import.sql
--- Its later version replaces some of these functions, so it follows, as it does on the live project.
+-- Later versions replace some of these functions, so they follow, as they do on the live project.
 \ir ../migrations/20261231130000_catalogue_sides.sql
+\ir ../migrations/20261231200000_car_markets.sql
 
 do $$
 begin

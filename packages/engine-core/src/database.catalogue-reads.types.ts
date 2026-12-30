@@ -143,12 +143,15 @@ export interface CatalogueCar extends CatalogueCarRow, CatalogueStats {
   settings: { version: number; saved_at: string; document: Record<string, unknown> } | null;
 }
 
-/** A car in one market, as today's configurator has it. */
+/** One configurator of a car. It can serve more than one market. */
 export interface CatalogueSide {
   brand_key: string;
   model_key: string;
+  /** The configurator's own market in the current admin. */
   market_code: string | null;
   is_main: boolean;
+  /** Every market it serves; empty when not known. Absent before 20261231200000_car_markets.sql. */
+  markets?: string[];
   frames_url: string | null;
   /** Only when one car was asked for; null when this side has none. */
   settings?: {
