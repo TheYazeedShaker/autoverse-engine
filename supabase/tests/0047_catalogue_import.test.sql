@@ -32,6 +32,8 @@ insert into public.brand_markets (brand_id, market_code, currency, locale, subdo
   ('00000000-0000-0000-0000-000000460001', 'ZZ', 'ZZD', 'en-ZZ', 'already-live', true);
 insert into public.models (id, brand_id, slug, name_en, name_ar, publish_state) values
   ('00000000-0000-0000-0000-000000460002', '00000000-0000-0000-0000-000000460001', 'one', 'One', 'واحد', 'published');
+insert into public.car_markets (brand_id, model_id, market_code) values
+  ('00000000-0000-0000-0000-000000460001', '00000000-0000-0000-0000-000000460002', 'ZZ');
 insert into auth.users (id) values
   ('00000000-0000-0000-0000-0000000046a0'), ('00000000-0000-0000-0000-0000000046a1');
 insert into public.profiles (id, brand_id, brand_role) values

@@ -733,6 +733,8 @@ begin
     ('00000000-0000-0000-0000-0000000037f2', '00000000-0000-0000-0000-0000000037d3', 'EG', 900000);
   update public.brands set status = 'live' where id = '00000000-0000-0000-0000-0000000037f2';
   update public.brand_markets set live = true, subdomain = 'b37-eg' where brand_id = '00000000-0000-0000-0000-0000000037f2';
+  insert into public.car_markets (brand_id, model_id, market_code) values
+    ('00000000-0000-0000-0000-0000000037f2', '00000000-0000-0000-0000-0000000037e3', 'EG');
   update public.models set publish_state = 'published' where id = '00000000-0000-0000-0000-0000000037e3';
   update public.trims set publish_state = 'published' where id = '00000000-0000-0000-0000-0000000037d3';
   perform test_helpers.be('anon');

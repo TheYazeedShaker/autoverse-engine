@@ -127,6 +127,8 @@ insert into public.models (id, brand_id, slug, name_en, name_ar, publish_state) 
   ('50000000-0000-0000-0001-00000000000b', '50000000-0000-0000-0000-00000000000a', 'draft', 'Draft', 'Draft', 'draft');
 insert into public.trims (id, brand_id, model_id, slug, name_en, name_ar, publish_state) values
   ('50000000-0000-0000-0002-00000000000a', '50000000-0000-0000-0000-00000000000a', '50000000-0000-0000-0001-00000000000a', 'one', 'One', 'One', 'published');
+insert into public.car_markets (brand_id, model_id, market_code)
+  select m.brand_id, m.id, 'QX' from public.models m where m.brand_id = '50000000-0000-0000-0000-00000000000a';
 create table test_helpers.public_ as select public.showroom_catalog('live-50') as v;
 
 -- One brand, one car sold in two markets. The plan lies: it says live and published.
@@ -403,6 +405,7 @@ drop function public.admin_catalogue_links(uuid);
 -- Later versions replace some of these functions, so they follow, as they do on the live project.
 \ir ../migrations/20261231130000_catalogue_sides.sql
 \ir ../migrations/20261231200000_car_markets.sql
+\ir ../migrations/20261231300000_showroom_car_markets.sql
 
 do $$
 begin

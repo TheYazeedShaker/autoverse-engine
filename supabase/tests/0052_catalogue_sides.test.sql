@@ -296,6 +296,7 @@ insert into test_helpers.fp select 'sides', test_helpers.fingerprint();
 \ir ../migrations/20261231130000_catalogue_sides.sql
 -- A later version replaces what this file makes, so it follows, as it does on the live project.
 \ir ../migrations/20261231200000_car_markets.sql
+\ir ../migrations/20261231300000_showroom_car_markets.sql
 
 do $$
 begin
