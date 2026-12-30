@@ -4,8 +4,11 @@ import { describe, expect, it } from "vitest";
 import { LEAD_NOTE_MAX_LENGTH as DB_NOTE_MAX } from "../../packages/engine-core/src/database.types.ts";
 import {
   ACTIONS,
+  ALERTS_MARK_MAX,
   ACTION_NAMES,
   LEAD_NOTE_MAX_LENGTH,
+  PROBLEMS_CHANGE_MAX,
+  ALERT_KINDS,
   prepare,
   SOFT_DELETE_AREA,
   type ActionName,
@@ -61,6 +64,137 @@ describe("soft_delete and restore", () => {
   });
 });
 
+describe("unusual activity", () => {
+  it("names its rows, 1 to 200 of them, and logs only which one or how many", () => {
+    expect(ok("solve_problem", { id: 7 }).logIds).toEqual({ id: "7" });
+    expect(issues("solve_problem", { id: "7" })[0]?.path).toBe("input.id");
+    for (const action of ["put_away_problems", "bring_back_problems"] as const) {
+      expect(ok(action, { ids: [3, 4] }).logIds).toEqual({ problems: "2" });
+      for (const ids of [
+        [],
+        Array.from({ length: PROBLEMS_CHANGE_MAX + 1 }, (_, i) => i + 1),
+        "all",
+      ])
+        expect(issues(action, { ids })).toHaveLength(1);
+    }
+  });
+});
+
+describe("alert emails", () => {
+  const seen = { on: true, kinds: ["unusual"] };
+  it("an address is checked, sent in small letters and never logged", () => {
+    const input = { address: " Some@One.test ", on: false, kinds: ["unusual"], expected: seen };
+    const call = ok("save_alert_recipient", input);
+    expect(call.args(TRACE)).toEqual({
+      p_address: "some@one.test",
+      p_on: false,
+      p_kinds: ["unusual"],
+      p_expected: seen,
+      p_trace_id: TRACE,
+    });
+    expect(call.logIds).toEqual({});
+    expect(issues("save_alert_recipient", { ...input, address: "no address" })[0]?.path).toBe(
+      "input.address",
+    );
+    expect(issues("save_alert_recipient", { ...input, kinds: [] })).toHaveLength(1);
+    expect(issues("save_alert_recipient", { ...input, kinds: ["test"] })).toHaveLength(1);
+    // Every key is needed: a missing one never means "all kinds" or "new" by accident.
+    for (const key of ["on", "kinds", "expected"])
+      expect(issues("save_alert_recipient", { ...input, [key]: undefined })).toHaveLength(1);
+    expect(ok("remove_alert_recipient", { address: "a@b.test", expected: seen }).logIds).toEqual(
+      {},
+    );
+    expect(issues("remove_alert_recipient", { address: "a@b.test", expected: null })).toHaveLength(
+      1,
+    );
+  });
+
+  it("a kind and the pause say what the screen showed", () => {
+    expect(issues("set_alert_kind", { kind: "unusual", on: false })).toHaveLength(1);
+    expect(issues("set_alert_kind", { kind: "x", on: false, expected_on: true })).toHaveLength(1);
+    const pause = { paused: true, until: "soon", expected_paused: false, expected_until: null };
+    expect(issues("pause_alert_emails", pause)[0]?.path).toBe("input.until");
+  });
+});
+
+describe("N-Gen's sign-ins", () => {
+  it("names a question by the time the read gave, to the microsecond, its reason and country", () => {
+    const call = ok("mark_ngen_sign_in_fine", { at: SEEN, flag: "no_access", country: null });
+    expect(call.args(TRACE)).toMatchObject({ p_at: SEEN, p_flag: "no_access", p_country: null });
+    expect(call.logIds).toEqual({ flag: "no_access" });
+    for (const wrong of [
+      { at: "today" },
+      { flag: "odd" },
+      { country: "qx" },
+      { country: undefined },
+    ])
+      expect(
+        issues("mark_ngen_sign_in_fine", { at: SEEN, flag: "country", country: "QX", ...wrong }),
+      ).toHaveLength(1);
+  });
+
+  it("a client's countries need the ones on the screen, and may be none", () => {
+    const input = { organisation_id: ORG, countries: [], expected: ["QX"] };
+    expect(ok("set_ngen_countries", input).args(TRACE)).toMatchObject({ p_countries: [] });
+    expect(issues("set_ngen_countries", { ...input, expected: undefined })).toHaveLength(1);
+    expect(issues("set_ngen_countries", { ...input, countries: ["Qx"] })).toHaveLength(1);
+    expect(
+      issues("set_ngen_countries", { ...input, countries: Array(31).fill("QX") }),
+    ).toHaveLength(1);
+  });
+});
+
+describe("costs and exchange rates", () => {
+  const cost = {
+    id: 7,
+    month: "2026-12-01",
+    category: "salaries",
+    amount: 1234.56,
+    currency: "EGP",
+    organisation_id: null,
+    note: " Rent ",
+    recurring: true,
+    expected_updated_at: SEEN,
+  };
+  it("a cost needs every key, a whole month and at most two decimals", () => {
+    const call = ok("save_cost", cost);
+    expect(call.args(TRACE)).toMatchObject({ p_amount: 1234.56, p_note: "Rent" });
+    expect(call.logIds).toEqual({ id: "7", month: "2026-12-01" });
+    for (const key of Object.keys(cost))
+      expect(issues("save_cost", { ...cost, [key]: undefined }).length, key).toBeGreaterThan(0);
+    for (const wrong of [
+      { month: "2026-12-02" },
+      { amount: 1.005 },
+      { amount: -1 },
+      { amount: "5" },
+      { amount: Number.NaN },
+      { category: "aws" },
+      { currency: "EUR" },
+    ])
+      expect(issues("save_cost", { ...cost, ...wrong }).length).toBeGreaterThan(0);
+    for (const amount of [0, 0.1, 1.1, 19.99, 999_999_999_999.99])
+      expect(ok("save_cost", { ...cost, amount }).args(TRACE)).toMatchObject({ p_amount: amount });
+  });
+
+  it("a rate needs the one on the screen, and never logs a figure", () => {
+    const rate = {
+      month: "2026-12-01",
+      usd_to_egp: 50.123456,
+      note: null,
+      expected_usd_to_egp: 50,
+    };
+    expect(ok("set_fx_rate", rate).logIds).toEqual({ month: "2026-12-01" });
+    for (const wrong of [
+      { usd_to_egp: 0 },
+      { usd_to_egp: 10_001 },
+      { usd_to_egp: 1.0000001 },
+      { expected_usd_to_egp: undefined },
+    ])
+      expect(issues("set_fx_rate", { ...rate, ...wrong })).toHaveLength(1);
+    expect(issues("remove_cost", { id: 7 })).toHaveLength(1);
+  });
+});
+
 describe("a car's and a brand's markets", () => {
   it("needs every key, so a missing one never takes a configurator off", () => {
     expect(issues("add_car_market", { model_id: ID, market: "QX" })[0]?.path).toBe(
@@ -98,6 +232,43 @@ describe("a car's and a brand's markets", () => {
     });
     expect(call.args(TRACE)).toMatchObject({ p_expected_updated_at: SEEN });
     expect(call.logIds).toEqual({ brand_id: ORG });
+  });
+});
+
+describe("the older requests and the alerts", () => {
+  it("a status names the one on the screen, in the leads' words", () => {
+    const input = { id: 7, status: "scheduled", expected_status: "new" };
+    const call = ok("set_legacy_lead_status", input);
+    expect(call.args(TRACE)).toEqual({
+      p_id: 7,
+      p_status: "scheduled",
+      p_expected_status: "new",
+      p_trace_id: TRACE,
+    });
+    expect(call.logIds).toEqual({ id: "7", lead_status: "scheduled" });
+    expect(issues("set_legacy_lead_status", { id: 7, status: "scheduled" })).toHaveLength(1);
+    expect(issues("set_legacy_lead_status", { ...input, status: "booked" })[0]?.path).toBe(
+      "input.status",
+    );
+  });
+
+  it("a reveal and a note take one request, and a note's words are never logged", () => {
+    for (const id of ["7", 0, 1.5, null])
+      expect(issues("reveal_legacy_lead_contact", { id, field: "phone" })[0]?.path).toBe(
+        "input.id",
+      );
+    expect(issues("reveal_legacy_lead_contact", { id: 7, field: "name" })).toHaveLength(1);
+    const note = ok("add_legacy_lead_note", { id: 7, note: "  Rang twice " });
+    expect(note.args(TRACE)).toMatchObject({ p_note: "Rang twice" });
+    expect(note.logIds).toEqual({ id: "7" });
+    expect(issues("add_legacy_lead_note", { id: 7, note: " " })).toHaveLength(1);
+  });
+
+  it("alerts are named, 1 to 50 of them, and only how many is logged", () => {
+    expect(ok("mark_alerts_read", { ids: [3, 4] }).logIds).toEqual({ alerts: "2" });
+    for (const ids of [[], Array.from({ length: ALERTS_MARK_MAX + 1 }, (_, i) => i + 1), "all"])
+      expect(issues("mark_alerts_read", { ids })).toHaveLength(1);
+    expect(issues("mark_alerts_read", {})).toHaveLength(1);
   });
 });
 
@@ -247,6 +418,37 @@ describe("contract with the migrations", () => {
     export_leads: { market: null, type: null, status: null, from: null, to: null },
     set_lead_status: { id: ID, status: "won" },
     add_lead_note: { id: ID, note: "n" },
+    reveal_legacy_lead_contact: { id: 7, field: "phone" },
+    set_legacy_lead_status: { id: 7, status: "closed", expected_status: "new" },
+    add_legacy_lead_note: { id: 7, note: "n" },
+    mark_alerts_read: { ids: [7] },
+    solve_problem: { id: 7 },
+    put_away_problems: { ids: [7] },
+    bring_back_problems: { ids: [7] },
+    save_alert_recipient: { address: "x@y.test", on: true, kinds: null, expected: null },
+    remove_alert_recipient: { address: "x@y.test", expected: { on: true, kinds: null } },
+    set_alert_kind: { kind: "unusual", on: false, expected_on: true },
+    pause_alert_emails: {
+      paused: true,
+      until: "2026-12-31",
+      expected_paused: false,
+      expected_until: null,
+    },
+    mark_ngen_sign_in_fine: { at: SEEN, flag: "country", country: "QX" },
+    set_ngen_countries: { organisation_id: ORG, countries: ["QX"], expected: [] },
+    save_cost: {
+      id: null,
+      month: "2026-12-01",
+      category: "other",
+      amount: 12.34,
+      currency: "USD",
+      organisation_id: null,
+      note: null,
+      recurring: false,
+      expected_updated_at: null,
+    },
+    remove_cost: { id: 7, expected_updated_at: SEEN },
+    set_fx_rate: { month: "2026-12-01", usd_to_egp: 50.5, note: null, expected_usd_to_egp: null },
     add_car_market: { model_id: ID, market: "QX", configurator_id: null },
     set_car_market_configurator: {
       model_id: ID,
@@ -288,6 +490,29 @@ describe("contract with the migrations", () => {
       expect(body, rpc).toContain("app_auth.take_staff_write()");
       expect(ok(rpc, sample[rpc])).toMatchObject({ area: "leads", access: "w" });
     }
+    for (const [action, area, needs] of [
+      ["reveal_legacy_lead_contact", "leads", "r"],
+      ["set_legacy_lead_status", "leads", "w"],
+      ["add_legacy_lead_note", "leads", "w"],
+      ["mark_alerts_read", "system", "w"],
+      ["solve_problem", "overview", "w"],
+      ["put_away_problems", "overview", "w"],
+      ["bring_back_problems", "overview", "w"],
+      ["save_alert_recipient", "system", "w"],
+      ["remove_alert_recipient", "system", "w"],
+      ["set_alert_kind", "system", "w"],
+      ["pause_alert_emails", "system", "w"],
+      ["mark_ngen_sign_in_fine", "system", "w"],
+      ["set_ngen_countries", "system", "w"],
+      ["save_cost", "finance", "w"],
+      ["remove_cost", "finance", "w"],
+      ["set_fx_rate", "finance", "w"],
+    ] as const) {
+      const body = sql.split(`function public.${ACTIONS[action].rpc}(`)[1]?.split("$fn$;")[0];
+      expect(body, action).toContain(`app_auth.require_staff('${area}', '${needs}')`);
+      expect(body, action).toContain("app_auth.take_staff_write()");
+      expect(ok(action, sample[action])).toMatchObject({ area, access: "w" });
+    }
     for (const action of MARKET_ACTIONS) {
       const body = sql.split(`function public.${ACTIONS[action].rpc}(`)[1]?.split("$fn$;")[0];
       expect(body, action).toContain("app_auth.require_staff('catalogue', 'w')");
@@ -299,6 +524,14 @@ describe("contract with the migrations", () => {
     );
   });
 
+  it("knows the database's alert kinds", () => {
+    const at = sql.lastIndexOf("create or replace function app_auth.alert_kinds()");
+    const kinds = [...sql.slice(at, sql.indexOf("$fn$;", at)).matchAll(/'(\w+)'/g)].map(
+      (m) => m[1],
+    );
+    expect(kinds).toEqual([...ALERT_KINDS]);
+  });
+
   it("has one entry per RPC, and nothing else", () => {
     expect(
       Object.values(ACTIONS)
@@ -308,16 +541,32 @@ describe("contract with the migrations", () => {
       "admin_add_brand_market",
       "admin_add_car_market",
       "admin_add_lead_note",
+      "admin_add_legacy_lead_note",
+      "admin_bring_back_problems",
       "admin_export_leads",
+      "admin_mark_alerts_read",
+      "admin_mark_ngen_sign_in_fine",
+      "admin_pause_alert_emails",
+      "admin_put_away_problems",
       "admin_recycle_bin",
+      "admin_remove_alert_recipient",
       "admin_remove_brand_market",
       "admin_remove_car_market",
+      "admin_remove_cost",
       "admin_restore",
       "admin_reveal_lead_contact",
+      "admin_reveal_legacy_lead_contact",
+      "admin_save_alert_recipient",
+      "admin_save_cost",
+      "admin_set_alert_kind",
       "admin_set_brand_link_market",
       "admin_set_car_market_configurator",
+      "admin_set_fx_rate",
       "admin_set_lead_status",
+      "admin_set_legacy_lead_status",
+      "admin_set_ngen_countries",
       "admin_soft_delete",
+      "admin_solve_problem",
     ]);
   });
 });
