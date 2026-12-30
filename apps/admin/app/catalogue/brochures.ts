@@ -6,6 +6,7 @@ import { carsHref } from "./query";
 import type { CarLink, ListedCar } from "./read";
 
 export interface Brochure {
+  market: string | null;
   /** null when no market is known. */
   marketName: string | null;
   state: "published" | "work" | "down" | "none";
@@ -17,7 +18,7 @@ export interface Brochure {
 
 /** One car's brochures, as the Brochures page works them out, so the two never disagree. */
 export function brochuresOf(
-  car: ListedCar | undefined,
+  car: Pick<ListedCar, "id" | "name_en" | "brand_slug" | "brand_name"> | undefined,
   rows: readonly BrochureRow[],
   open: readonly OpenBrochure[] | "not_connected" | null,
   links: readonly CarLink[],
@@ -50,6 +51,7 @@ export function brochuresOf(
   })
     .filter((l) => l.carHref === href)
     .map((l) => ({
+      market: l.market,
       marketName: l.market && l.marketName,
       state: l.state,
       newVersion: l.state === "published" && l.work,

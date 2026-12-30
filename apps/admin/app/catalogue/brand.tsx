@@ -1,4 +1,5 @@
 import { KpiCard } from "@autoverse/ui";
+import type { ReactNode } from "react";
 import { marketName } from "../../lib/shell/markets";
 import { currentAdmin } from "./configurator";
 import { carsCopy as copy } from "./copy";
@@ -12,7 +13,16 @@ import { list, monogram, num } from "./words";
 
 // One brand: its figures, its cars, what they still need, and where to go next.
 
-export function Brand({ cars, catalogue }: { cars: CatalogueCar[]; catalogue: Catalogue }) {
+export function Brand({
+  cars,
+  catalogue,
+  editMarkets,
+}: {
+  cars: CatalogueCar[];
+  catalogue: Catalogue;
+  /** Its markets, to change (markets/on-page.tsx). */
+  editMarkets: ReactNode;
+}) {
   const { origin, editor, linker, open } = catalogue;
   const hasUsage = cars.some((c) => c.used !== null);
   const [group] = groupByBrand(cars, hasUsage ? "used" : "name");
@@ -80,13 +90,14 @@ export function Brand({ cars, catalogue }: { cars: CatalogueCar[]; catalogue: Ca
       </FigureRow>
       <LeftOutLine cars={cars} />
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-        <div className="min-w-0 lg:flex-[3]">
+        <div className="flex min-w-0 flex-col gap-4 lg:flex-[3]">
           <BrandCars
             later={catalogue.pictures}
             title={hasUsage ? copy.brands.carsOf : copy.brands.carsByName}
             cars={group.cars}
             hasUsage={hasUsage}
           />
+          {editMarkets}
         </div>
         <aside className="flex min-w-0 flex-col gap-4 lg:flex-1">
           <BrandNeeds name={group.name} cars={cars} later={catalogue.pictures} />

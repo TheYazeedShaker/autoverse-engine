@@ -59,31 +59,34 @@ function loaded<T>(rows: T[] | "missing" | null): Loaded<T[]> {
   return rows ? { state: "ok", data: rows } : { state: "failed" };
 }
 
+/** The alerts themselves; the database refuses a person who may not read the area system. */
+export const readAlerts = async (supabase: SupabaseClient, log: Logger): Promise<Loaded<Alert[]>> =>
+  loaded(
+    await rowsOf(
+      "alerts",
+      Alerts,
+      log,
+      async () =>
+        await supabase
+          .rpc("admin_ops_alerts", { p_limit: ALERTS_READ })
+          .retry(false)
+          .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
+      "missing" as const,
+    ),
+  );
+
 export async function readSections(
   supabase: SupabaseClient,
   staff: StaffMember,
   log: Logger,
+  alertsOnce: () => Promise<Loaded<Alert[]>> = () => readAlerts(supabase, log),
 ): Promise<OverviewSections> {
   const [system, changesArea] = await Promise.all([
     mayRead(supabase, staff, "system", log),
     mayRead(supabase, staff, "changes", log),
   ]);
   const [alerts, changes] = await Promise.all([
-    ifAllowed(system, async () =>
-      loaded(
-        await rowsOf(
-          "alerts",
-          Alerts,
-          log,
-          async () =>
-            await supabase
-              .rpc("admin_ops_alerts", { p_limit: ALERTS_READ })
-              .retry(false)
-              .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
-          "missing" as const,
-        ),
-      ),
-    ),
+    ifAllowed(system, alertsOnce),
     ifAllowed(changesArea, async () =>
       loaded(
         await rowsOf(

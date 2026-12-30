@@ -4,7 +4,7 @@ import type { ClientRow } from "../clients/read";
 import { endOf, isDue, standing, type ContractDates } from "../clients/words";
 import { financeCopy as copy } from "./copy";
 import { CURRENCIES, isNothing, sumOf, sumWords, type Sum } from "./money";
-import { financeHref, type ContractFilter, type InvoiceFilter } from "./query";
+import { financeHref, invoiceHref, type ContractFilter, type InvoiceFilter } from "./query";
 import type {
   CostCategory,
   CostRow,
@@ -24,8 +24,10 @@ const UNPAID = new Set<InvoiceRow["status"]>(["sent", "partly_paid", "overdue"])
 export interface InvoiceLine {
   id: string;
   number: string;
-  /** To read or print, in the current admin. */
-  href: string | null;
+  /** Its own page here: its lines and payments. */
+  href: string;
+  /** To print, in the current admin. */
+  print: string | null;
   client: string;
   clientHref: string | null;
   issued: string;
@@ -63,15 +65,19 @@ const clientHref = (id: string, { clients }: Where) =>
 export const currentFinance = (origin: string, tab?: "invoices" | "costs") =>
   `${origin}/admin/finance${tab ? `#${tab}` : ""}`;
 
-const isUnpaid = (r: InvoiceRow) => UNPAID.has(r.status) && r.outstanding > 0;
-const daysLate = (r: InvoiceRow, today: string) =>
+const isUnpaid = (r: Pick<InvoiceRow, "status" | "outstanding">) =>
+  UNPAID.has(r.status) && r.outstanding > 0;
+const daysLate = (r: Pick<InvoiceRow, "status" | "outstanding" | "due_date">, today: string) =>
   isUnpaid(r) && r.due_date ? Math.max(0, daysBetween(r.due_date, today)) : 0;
 
 /** Somebody has to act on it: check and send it, or ask for the money. */
-export const needsWork = (r: InvoiceRow, today: string) =>
-  r.status === "draft" || daysLate(r, today) > 0;
+export const needsWork = (
+  r: Pick<InvoiceRow, "status" | "outstanding" | "due_date">,
+  today: string,
+) => r.status === "draft" || daysLate(r, today) > 0;
 
-export function invoiceLine(r: InvoiceRow, today: string, where: Where): InvoiceLine {
+type LineOf = Omit<InvoiceRow, "auto_drafted" | "total_count">;
+export function invoiceLine(r: LineOf, today: string, where: Where): InvoiceLine {
   const { origin, editor } = where;
   const late = daysLate(r, today);
   const unpaid = isUnpaid(r);
@@ -87,7 +93,8 @@ export function invoiceLine(r: InvoiceRow, today: string, where: Where): Invoice
   return {
     id: r.id,
     number: r.number,
-    href: origin && `${origin}/admin/finance/invoice/${encodeURIComponent(r.id)}`,
+    href: invoiceHref(r.id),
+    print: origin && `${origin}/admin/finance/invoice/${encodeURIComponent(r.id)}`,
     client: r.org_name,
     clientHref: clientHref(r.org_id, where),
     issued: copy.invoices.issued(dayWords(r.issue_date)),

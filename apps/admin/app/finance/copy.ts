@@ -1,4 +1,4 @@
-import type { CostCategory, LineKind } from "./read";
+import type { CostCategory, LineKind, PaymentMethod } from "./read";
 import type { ContractFilter, InvoiceFilter } from "./query";
 
 const n = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
@@ -22,8 +22,7 @@ export const financeCopy = {
     pay: "Record a payment ↗",
     of: (what: string, number: string) =>
       `${what.replace(" ↗", "")}, ${number}. Opens the current admin in a new tab`,
-    invoice: (number: string) =>
-      `Invoice ${number}, to read or print. Opens the current admin in a new tab`,
+    print: "Print ↗",
   },
   todo: {
     title: "What needs doing",
@@ -142,6 +141,7 @@ export const financeCopy = {
     issued: (day: string) => `Issued ${day}`,
     late: (days: number) => `${n(days, "day")} late`,
     noDue: "No due day",
+    open: (number: string) => `Invoice ${number}, its lines and payments`,
     limit: (shown: number, all: number) =>
       `The newest ${shown} of ${all} invoices are here. The rest are in the current admin.`,
     states: {
@@ -152,6 +152,49 @@ export const financeCopy = {
       overdue: "Late",
       void: "Void",
     },
+  },
+  invoice: {
+    loading: "Loading the invoice…",
+    back: "← All invoices",
+    failures: {
+      missing: "An invoice can't be shown yet: the database is waiting for an update.",
+      refused: "Your role can't read finance.",
+      not_found: "There is no such invoice.",
+      failed: "The invoice couldn't be loaded.",
+    },
+    seeAll: "See all invoices",
+    details: "Details",
+    client: "Client",
+    issued: "Issued",
+    due: "Due",
+    period: "For",
+    noPeriod: "No period",
+    made: "Made",
+    auto: "By the system",
+    byHand: "By hand",
+    voided: "Why it is void",
+    notes: "Notes",
+    lines: "What it is for",
+    noLines: "Nothing is on it yet.",
+    columns: { what: "What", kind: "Kind", quantity: "How many", each: "Each", amount: "Amount" },
+    subtotal: "Before tax",
+    tax: (rate: string) => `Tax, ${rate}%`,
+    noTax: "Tax",
+    total: "Total",
+    paid: "Paid",
+    owed: "Still owed",
+    payments: "Payments",
+    noPayments: "No payment is recorded.",
+    paymentColumns: { on: "Paid on", how: "How", note: "Reference", amount: "Amount" },
+    methods: {
+      "bank transfer": "Bank transfer",
+      cash: "Cash",
+      cheque: "Cheque",
+      card: "Card",
+      other: "Another way",
+    } satisfies Record<PaymentMethod, string>,
+    voidPayment: (why: string | null) => `Void, not counted${why ? `: ${why}` : ""}`,
+    viewOnly: "View only. An invoice and its payments are still changed in the current admin.",
   },
   contracts: {
     title: "Contracts",

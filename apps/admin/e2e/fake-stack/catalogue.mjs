@@ -301,6 +301,15 @@ export const LINKS = [
   model_name,
 }));
 
+/** The markets a car has a price in, for what keeps them (markets.mjs). */
+export const pricedMarkets = (model) => [
+  ...new Set(
+    (cars().find((c) => c.id === model)?.trims ?? []).flatMap((t) =>
+      t.prices.map((p) => p.market_code),
+    ),
+  ),
+];
+
 /** "shared": K 9's one configurator serves both markets; Vela 3 still has one for each. */
 const linksOf = (mode) =>
   mode === "shared"

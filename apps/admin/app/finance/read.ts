@@ -31,6 +31,55 @@ const Invoices = z.array(
 );
 export type InvoiceRow = z.output<typeof Invoices>[number];
 
+const METHODS = ["bank transfer", "cash", "cheque", "card", "other"] as const;
+const text = z.string().nullable();
+const One = z.object({
+  id: z.uuid(),
+  number: z.string(),
+  currency,
+  status: Invoices.element.shape.status,
+  issue_date: day,
+  due_date: day.nullable(),
+  period_from: day.nullable(),
+  period_to: day.nullable(),
+  subtotal: amount,
+  tax_rate: amount,
+  tax: amount,
+  total: amount,
+  paid: amount,
+  outstanding: amount.nonnegative(),
+  notes: text,
+  auto_drafted: z.boolean(),
+  void_reason: text,
+  client: z.object({ id: z.string(), name: z.string() }),
+  lines: z.array(
+    z.object({
+      id: z.number(),
+      description: z.string(),
+      description_ar: text,
+      kind: z.enum(["plan", "configurator", "addon", "production", "credits", "other"]),
+      quantity: amount,
+      unit_price: amount,
+      amount,
+    }),
+  ),
+  payments: z.array(
+    z.object({
+      id: z.number(),
+      paid_on: day,
+      amount,
+      currency,
+      method: z.enum(METHODS),
+      reference: text,
+      note: text,
+      voided_at: text,
+      void_reason: text,
+    }),
+  ),
+});
+export type OneInvoice = z.output<typeof One>;
+export type PaymentMethod = (typeof METHODS)[number];
+
 const Totals = z.array(
   z.object({
     org_id: z.string(),
@@ -136,6 +185,16 @@ export async function readInvoices(supabase: SupabaseClient, log: Logger): Promi
   }
   return { kind: "ok", data: { rows, all } };
 }
+
+/** One invoice, with its lines and its payments, the voided ones too. */
+export const readInvoice = (supabase: SupabaseClient, id: string, log: Logger) =>
+  readCommercial(
+    "admin_invoice",
+    One,
+    log,
+    async (deadline) =>
+      await supabase.rpc("admin_invoice", { p_id: id }).retry(false).abortSignal(deadline),
+  );
 
 export const readInvoiceTotals = (supabase: SupabaseClient, period: Period, log: Logger) =>
   readCommercial(

@@ -48,13 +48,23 @@ export interface FinanceData {
   where: Where;
 }
 
+/** Where this person can go from an invoice or a contract, and what they may change there. */
+export async function loadWhere(staff: StaffMember): Promise<Where> {
+  const [supabase, log] = [await serverClient(), await requestLogger()];
+  const [open, editor] = await Promise.all([
+    openAreas(staff),
+    mayRead(supabase, staff, "finance", log, "overview", "w"),
+  ]);
+  return { origin: configuratorOrigin(), editor: editor === true, clients: open.has("clients") };
+}
+
 export async function loadFinance(staff: StaffMember): Promise<FinanceData> {
   const [supabase, log, now] = [await serverClient(), await requestLogger(), new Date()];
   const today = dateIn("Africa/Cairo", now);
   const months = lastMonths(today, MONTHS);
   const year = { p_from: months.at(-1) ?? today, p_to: today };
   const month = parseAnalyticsQuery({}, now);
-  const [invoices, totals, revenue, tokens, costs, exceptions, clients, open, editor] =
+  const [invoices, totals, revenue, tokens, costs, exceptions, clients, open, where] =
     await Promise.all([
       readInvoices(supabase, log),
       readInvoiceTotals(supabase, { p_from: months[0] ?? today, p_to: today }, log),
@@ -64,7 +74,7 @@ export async function loadFinance(staff: StaffMember): Promise<FinanceData> {
       readExceptions(supabase, SOON_DAYS, log),
       requestClients(),
       openAreas(staff),
-      mayRead(supabase, staff, "finance", log, "overview", "w"),
+      loadWhere(staff),
     ]);
   return {
     today,
@@ -77,10 +87,6 @@ export async function loadFinance(staff: StaffMember): Promise<FinanceData> {
     exceptions,
     clients,
     open,
-    where: {
-      origin: configuratorOrigin(),
-      editor: editor === true,
-      clients: open.has("clients"),
-    },
+    where,
   };
 }
