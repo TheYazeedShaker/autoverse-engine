@@ -14,6 +14,7 @@ import { STAFF_ROUTES } from "../../lib/routes";
 import { checkAll } from "./check";
 import { HideLink, SaveLink } from "./contract";
 import { linksFailure as words } from "./copy";
+import { DAILY_MS, isDue } from "./model";
 import { readStaffLinks } from "./read";
 
 // What the Links page changes. lib/page-action.ts checks the switch, the person and the request; then
@@ -75,8 +76,20 @@ export async function hideLink(input: unknown): Promise<ActionResult> {
 /** Pressing again at once asks nobody again. */
 const FRESH_MS = 30_000;
 
-/** Asks each link this person sees once, from here, and keeps what came back. Never by itself. */
+/** "Check now": asks each link this person sees once, from here, and keeps what came back. */
 export async function checkLinks(): Promise<ActionResult> {
+  return check(FRESH_MS);
+}
+
+/**
+ * The same, by itself when somebody opens the page: only the links whose last check is more than a day old, or
+ * that were never checked. The list is read again here, so what a colleague has just checked isn't asked again.
+ */
+export async function checkLinksDaily(): Promise<ActionResult> {
+  return check(DAILY_MS);
+}
+
+async function check(olderThan: number): Promise<ActionResult> {
   const result = await runPageAction(
     page("overview", "r"),
     schema.strictObject({}),
@@ -85,9 +98,8 @@ export async function checkLinks(): Promise<ActionResult> {
       const read = await readStaffLinks(await serverClient(), log);
       if (read === "missing" || read === "failed")
         return { kind: "refused", message: words.notChecked };
-      const due = read.links.filter(
-        (l) => !l.offline && !(Date.now() - Date.parse(l.checked_at ?? "") < FRESH_MS),
-      );
+      const now = Date.now();
+      const due = read.links.filter((l) => isDue(l.offline, l.checked_at, olderThan, now));
       if (due.length === 0) return { kind: "done" };
       const results = (await checkAll(due)).map(({ link, ok }) => ({
         id: link.id,
@@ -95,6 +107,7 @@ export async function checkLinks(): Promise<ActionResult> {
         ok,
       }));
       log("info", "staff_links_checked", {
+        daily: olderThan === DAILY_MS,
         asked: results.length,
         failed: results.filter((r) => !r.ok).length,
       });

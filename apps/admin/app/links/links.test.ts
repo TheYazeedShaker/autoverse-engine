@@ -9,7 +9,16 @@ import * as session from "../../e2e/fake-stack/session";
 import { menuEntries } from "../../lib/areas";
 import type { SaveLink } from "./contract";
 import { linksFailure as words } from "./copy";
-import { emailHref, matches, maySend, stateOf, whatsAppHref, type StaffLink } from "./model";
+import {
+  DAILY_MS,
+  emailHref,
+  isDue,
+  matches,
+  maySend,
+  stateOf,
+  whatsAppHref,
+  type StaffLink,
+} from "./model";
 import type { LinksAnswer } from "./read";
 
 const next = vi.hoisted(() => ({ jar: new Map<string, string>(), flag: true }));
@@ -37,7 +46,7 @@ vi.mock("./check", () => ({
       return { link, ok: !link.url.includes("dealer") };
     }),
 }));
-const { checkLinks, hideLink, saveLink } = await import("./actions");
+const { checkLinks, checkLinksDaily, hideLink, saveLink } = await import("./actions");
 const { loadLinks } = await import("./load");
 
 const CHANGES = ["superadmin", "ops", "marketing"];
@@ -243,6 +252,50 @@ describe("a link for the owner only", () => {
     ).toMatchObject({ kind: "refused", message: expect.stringMatching(/your own role/i) });
     await signIn("superadmin");
     expect(await named("Pitch, in full")).toEqual(owners);
+  });
+});
+
+describe("the check when the page opens", () => {
+  it("is due after a day, or when there never was one, and not for one taken down", () => {
+    const now = Date.parse("2026-12-30T12:00:00Z");
+    const due = (at: string | null, offline = false) => isDue(offline, at, DAILY_MS, now);
+    expect([
+      due("2026-12-29T12:00:01.123456+00:00"),
+      due("2026-12-29T11:59:59.123456+00:00"),
+      due(null),
+      due(null, true),
+    ]).toEqual([false, true, true, false]);
+  });
+
+  it("asks what was never checked, or days ago, once for everybody that day", async () => {
+    for (const when of ["never", "old"]) {
+      asked.length = 0;
+      await session.control(url, "links", { checked: when });
+      await signIn("artist");
+      expect(await checkLinksDaily()).toEqual({ kind: "done" });
+      expect(asked, when).toHaveLength(7);
+      // A colleague who sees the same links opens the page next: nobody is asked again.
+      await signIn("hr");
+      expect(await checkLinksDaily()).toEqual({ kind: "done" });
+      expect(asked, when).toHaveLength(7);
+    }
+    expect(stateOf(await named("Demo dealer website"))).toBe("failing");
+  });
+
+  it("leaves alone what was checked today, which Check now asks again", async () => {
+    await signIn("artist");
+    expect(await checkLinksDaily()).toEqual({ kind: "done" });
+    expect(asked).toHaveLength(0);
+    await checkLinks();
+    expect(asked).toHaveLength(7);
+  });
+
+  it("nobody while the page is off", async () => {
+    await session.control(url, "links", { checked: "never" });
+    await signIn("artist");
+    next.flag = false;
+    expect(await checkLinksDaily()).toEqual({ kind: "refused", message: words.pageOff });
+    expect(asked).toHaveLength(0);
   });
 });
 
