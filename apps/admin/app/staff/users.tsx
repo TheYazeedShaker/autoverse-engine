@@ -1,4 +1,6 @@
 import type { StaffMember } from "../../lib/auth/decide";
+import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
+import { mayRead } from "../../lib/overview/read";
 import { requestLogger, requireConfig, serverClient } from "../../lib/auth/server";
 import { usersCopy as copy } from "./copy";
 import { readUsers } from "./read-users";
@@ -17,10 +19,13 @@ export async function Users({
 }) {
   const log = await requestLogger();
   const canManage = staff.role === "superadmin";
-  const [list, access, ready] = await Promise.all([
-    readUsers(await serverClient(), staff.userId, log),
+  const supabase = await serverClient();
+  const [list, access, ready, names, writes] = await Promise.all([
+    readUsers(supabase, staff.userId, log),
     matrix,
     canManage ? staffAdminReady(requireConfig(), log) : Promise.resolve(false),
+    isFlagEnabled(FLAGS.adminProfile, ADMIN_DISTINCT_ID),
+    mayRead(supabase, staff, "staff", log, "w"),
   ]);
   if (!list) {
     return (
@@ -36,6 +41,7 @@ export async function Users({
       areas={access && roleAreas(access)}
       canManage={canManage}
       ready={ready}
+      canName={names && writes === true}
     />
   );
 }

@@ -56,6 +56,8 @@ export interface StaffUser {
   id: string;
   /** Null when no name is saved. */
   name: string | null;
+  /** The name exactly as it is saved, to send back with a change of it. */
+  saved: string | null;
   role: PlatformRole;
   active: boolean;
   you: boolean;

@@ -97,7 +97,7 @@ describe("decide: the area, for each of the ten roles", () => {
     });
     expect(outcome).toEqual({
       kind: "allow",
-      staff: { userId: USER, role, name: "person@staff.example.test" },
+      staff: { userId: USER, role, name: "person@staff.example.test", nameMissing: true },
     });
   });
 

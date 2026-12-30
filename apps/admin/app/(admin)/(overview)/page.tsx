@@ -8,6 +8,7 @@ import { requireStaff } from "../../../lib/auth/guard";
 import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../lib/flags";
 import { TRACE_HEADER } from "../../../lib/log";
 import { STAFF_ROUTES } from "../../../lib/routes";
+import { AskName } from "../../profile/ask-name";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -29,6 +30,7 @@ export default async function HomePage({
   return (
     <>
       <AlertBell staff={staff} />
+      <AskName staff={staff} />
       {second ? (
         <OverviewV2 staff={staff} as={as} />
       ) : first ? (
