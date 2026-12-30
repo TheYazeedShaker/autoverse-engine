@@ -1,7 +1,7 @@
 "use client";
 
-import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
+import { withSentry } from "../lib/client-sdks";
 
 // Root error boundary: reports React render errors to Sentry and shows a minimal fallback.
 // It renders its own <html>/<body> because it replaces the root layout when the layout itself errors,
@@ -13,7 +13,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    Sentry.captureException(error);
+    withSentry((sentry) => sentry.captureException(error));
   }, [error]);
 
   return (

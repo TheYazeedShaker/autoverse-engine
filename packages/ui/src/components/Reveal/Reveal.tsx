@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
+import { useTween } from "../../lazy-motion";
 import { prefersReducedMotionNow } from "../../use-reduced-motion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../cn";
@@ -64,18 +65,42 @@ export interface RevealProps {
 
 /** Fades its content in (opacity only) when it scrolls into view. */
 export function Reveal({ children, level = 0, className }: RevealProps) {
-  const { ref, waiting } = useSeenOnce<HTMLDivElement>(0.18);
-  const { duration, ease, stagger } = semanticMotion.sectionReveal;
+  const { ref, waiting, animate } = useSeenOnce<HTMLDivElement>(0.18);
+  const tween = useTween();
+  // True between hiding the element (it starts below the fold) and showing it again.
+  const hidden = useRef(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (waiting) {
+      hidden.current = true;
+      el.style.opacity = "0";
+      return;
+    }
+    if (!hidden.current) return;
+    hidden.current = false;
+    if (!animate || !tween) {
+      // Reduced motion, or the engine isn't here yet: it is simply there.
+      el.style.opacity = "1";
+      return;
+    }
+    const { duration, ease, stagger } = semanticMotion.sectionReveal;
+    const controls = tween(el, { opacity: [0, 1] }, { duration, ease, delay: level * stagger });
+    let done = false;
+    void controls.then(() => {
+      done = true;
+    });
+    // Cut short (React's strict mode runs an effect twice): back to hidden, so the next run fades it in.
+    return () => {
+      if (done) return;
+      controls.cancel();
+      hidden.current = true;
+      el.style.opacity = "0";
+    };
+  }, [ref, waiting, animate, tween, level]);
   return (
-    <motion.div
-      ref={ref}
-      data-reveal={level}
-      initial={false}
-      animate={{ opacity: waiting ? 0 : 1 }}
-      transition={waiting ? { duration: 0 } : { duration, ease, delay: level * stagger }}
-      className={cn(className)}
-    >
+    <div ref={ref} data-reveal={level} className={cn(className)}>
       {children}
-    </motion.div>
+    </div>
   );
 }

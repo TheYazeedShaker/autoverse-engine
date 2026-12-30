@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { FacetOption } from "../lib/showroom/loader";
 import type { FacetKey, ModelFacts } from "../lib/showroom/range";
 import { RangeExplorer } from "./range-explorer";
@@ -9,7 +9,26 @@ import { RangeExplorer } from "./range-explorer";
 // The client wiring: state → which server-rendered sections show, in what order, and the counts.
 // The rules themselves are unit tested in lib/showroom/range.test.ts.
 
-afterEach(cleanup);
+// The sheet is fetched on its first press. Fetched here, so no test waits for a file to load.
+beforeAll(async () => {
+  await import("./filter-sheet.lazy");
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+/** The visitor asks for less motion: the sheet opens and closes at once, whatever the machine's pace. */
+function stillMotion() {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("prefers-reduced-motion"),
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+  }));
+}
 
 const facts = (id: string, over: Partial<ModelFacts>): ModelFacts => ({
   id,
@@ -95,15 +114,17 @@ describe("RangeExplorer", () => {
   });
 
   it("the mobile sheet's done label and status track the count", async () => {
+    stillMotion();
     explorer();
     await userEvent.click(screen.getByRole("button", { name: "Filters" }));
-    const sheet = within(screen.getByRole("dialog", { name: "Filters" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Filters" }));
     await userEvent.click(sheet.getByRole("button", { name: /^EV/ }));
     expect(sheet.getByRole("button", { name: "Show 2 models" })).toBeTruthy();
     expect(sheet.getByRole("status").textContent).toBe("2 of 3 models");
     await userEvent.click(sheet.getByRole("button", { name: "Show 2 models" }));
-    // The sheet stays mounted (the page behind it hidden) until its exit motion ends (slice 8).
-    await waitFor(() => expect(screen.getByRole("button", { name: "Filters · 1" })).toBeTruthy());
+    // While the sheet is there the page behind it is hidden: once it has gone, the page is back.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("button", { name: "Filters · 1" })).toBeTruthy();
     expect(order()).toEqual(["Zeta", "Mid"]);
   });
 

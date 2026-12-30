@@ -10,7 +10,7 @@ import { CompareCheckbox } from "./compare-controls";
 // The shared shell: the dock shows only the models the filters leave visible, in their order, and
 // disappears below 2; the hero and the dock share one active model.
 
-beforeAll(() => {
+beforeAll(async () => {
   // jsdom has no layout observers or media queries (Embla and motion need them to mount).
   class Inert {
     observe() {}
@@ -34,6 +34,8 @@ beforeAll(() => {
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
   Element.prototype.scrollIntoView ??= function () {};
+  // The drawer and the dock are fetched when needed. Fetched here, so no test waits for a file to load.
+  await Promise.all([import("./spec-drawer.lazy"), import("./model-dock.lazy")]);
 });
 afterEach(cleanup);
 
@@ -139,12 +141,14 @@ const dockLinks = () => {
   const nav = document.querySelector('nav[aria-label="Models"]');
   return nav ? [...nav.querySelectorAll("a")].map((a) => a.textContent) : null;
 };
+/** The dock is fetched once the page is idle (it only shows past the hero). */
+const dockHere = () => waitFor(() => expect(dockLinks()).toEqual(["Zeta", "Alpha", "Mid"]));
 const sidebar = () => within(screen.getByRole("complementary", { name: "Filters" }));
 
 describe("ShowroomExperience", () => {
-  it("the dock lists every model at first, linked to its section", () => {
+  it("the dock lists every model at first, linked to its section", async () => {
     shell();
-    expect(dockLinks()).toEqual(["Zeta", "Alpha", "Mid"]);
+    await dockHere();
     expect(document.querySelector('nav[aria-label="Models"] a')?.getAttribute("href")).toBe(
       "#zeta",
     );
@@ -152,6 +156,7 @@ describe("ShowroomExperience", () => {
 
   it("the dock shows only the visible models, in their order", async () => {
     shell();
+    await dockHere();
     await userEvent.click(sidebar().getByRole("button", { name: /^EV/ }));
     expect(dockLinks()).toEqual(["Zeta", "Mid"]);
     await userEvent.selectOptions(sidebar().getByRole("combobox", { name: "Sort by" }), "name");
@@ -160,12 +165,14 @@ describe("ShowroomExperience", () => {
 
   it("the dock disappears below 2 visible models", async () => {
     shell();
+    await dockHere();
     await userEvent.click(sidebar().getByRole("button", { name: /^Petrol/ }));
     expect(dockLinks()).toBeNull();
   });
 
   it("a dock pick makes that model the hero's active one", async () => {
     shell();
+    await dockHere();
     const nav = document.querySelector('nav[aria-label="Models"]')!;
     await userEvent.click(within(nav as HTMLElement).getByRole("link", { name: "Mid" }));
     const hero = screen.getByRole("region", { name: "Models" });
@@ -181,7 +188,7 @@ describe("ShowroomExperience: the spec drawer", () => {
     shell();
     const trigger = screen.getByRole("button", { name: /Technical data Mid/ });
     await userEvent.click(trigger);
-    const dialog = screen.getByRole("dialog", { name: "Model details" });
+    const dialog = await screen.findByRole("dialog", { name: "Model details" });
     expect(within(dialog).getByRole("heading", { name: "Mid" })).toBeTruthy();
     expect(within(dialog).getByText("350 hp")).toBeTruthy();
     await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));

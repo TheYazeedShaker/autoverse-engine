@@ -1,4 +1,5 @@
-import { z } from "zod";
+// The namespace, not `{ z }`: this runs in the browser, and `z` brings every language's messages with it.
+import * as z from "zod";
 
 // The page's side of the lead boundary (CLAUDE.md: every cross-boundary payload is Zod-validated on
 // both sides). capture-lead validates the same body with its publicLeadSchema

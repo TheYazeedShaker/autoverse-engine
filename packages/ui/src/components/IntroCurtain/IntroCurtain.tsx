@@ -1,8 +1,9 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
+import { loadTween } from "../../lazy-motion";
 import { prefersReducedMotionNow } from "../../use-reduced-motion";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { semanticMotion } from "../../motion";
 
 // IntroCurtain — the showroom's once-per-session opening (spec §5.1), rebuilt from the approved
@@ -127,27 +128,48 @@ export function IntroCurtain({
     };
   }, [readySelector, reduced]);
 
+  // The lift itself: the transform property, with matching units, so it runs on the compositor. The
+  // engine is fetched after the page has rendered, long before the hold ends; if it can't be had,
+  // the curtain just goes.
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (phase !== "lifting") return;
+    let live = true;
+    let stop: (() => void) | undefined;
+    void loadTween().then((tween) => {
+      const el = ref.current;
+      if (!live) return;
+      if (!tween || !el) {
+        setPhase("gone");
+        return;
+      }
+      const controls = tween(
+        el,
+        { transform: [semanticMotion.curtainLift.onstage, semanticMotion.curtainLift.offstage] },
+        fast ? semanticMotion.curtainSkip : semanticMotion.curtainLift,
+      );
+      stop = () => controls.cancel();
+      void controls.then(() => {
+        if (live) setPhase("gone");
+      });
+    });
+    return () => {
+      live = false;
+      stop?.();
+    };
+  }, [phase, fast]);
+
   if (phase === "gone") return null;
   return (
-    <motion.div
+    <div
+      ref={ref}
       data-intro-curtain
       aria-hidden="true"
-      initial={false}
-      animate={{
-        transform:
-          phase === "lifting"
-            ? semanticMotion.curtainLift.offstage
-            : semanticMotion.curtainLift.onstage,
-      }}
-      transition={fast ? semanticMotion.curtainSkip : semanticMotion.curtainLift}
-      onAnimationComplete={() => {
-        if (phase === "lifting") setPhase("gone");
-      }}
       className="av-curtain-failsafe bg-surface-onyx text-on-onyx fixed inset-0 z-60 flex items-center justify-center motion-reduce:hidden [html[data-intro-seen]_&]:hidden"
     >
       <span className="flex items-center text-2xl font-semibold tracking-tight rtl:tracking-normal">
         {logo ?? brandName}
       </span>
-    </motion.div>
+    </div>
   );
 }
