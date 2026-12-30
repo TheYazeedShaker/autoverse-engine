@@ -173,7 +173,9 @@ begin
     raise exception 'CRITICAL: the bucket isn''t private, WebP only and 200 KB'; end if;
 end $$;
 
+-- And 20261231350000, which replaced one of its functions (0075).
 \ir ../migrations/20261231150000_car_pictures.sql
+\ir ../migrations/20261231350000_turn_pictures.sql
 
 do $$
 begin
