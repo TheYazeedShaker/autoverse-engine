@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { callAdminMutate, type MutateResult } from "../../../lib/admin-mutate";
+import type { StaffAccess } from "../../../lib/auth/roles";
 import { requestLogger, requireConfig, serverClient } from "../../../lib/auth/server";
 import { evaluateStaff } from "../../../lib/auth/staff";
 import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../lib/flags";
@@ -17,9 +18,10 @@ import type { ExportResult, Failed, RevealResult, SaveResult } from "./types";
 
 // Everything the inbox does to a lead: reveal, export, status, note. A server action is a POST anyone
 // can send, so each one checks everything itself, in this order: the page's flag (the kill path), the
-// full staff guard for changing the leads area, the request's shape. Then admin-mutate runs it with the
-// person's own access token. The database checks again and is what protects the leads: owner and
-// operations only, one audit entry for each reveal and export, and a cap on both.
+// full staff guard (reading leads is enough to reveal, everything else changes the leads area), the
+// request's shape. Then admin-mutate runs it with the person's own access token. The database checks
+// again and is what protects the leads: owner and operations, and for a reveal sales and marketing too;
+// one audit entry for each reveal and export, and a cap on both.
 //
 // Nothing here logs an input or an answer.
 
@@ -47,6 +49,7 @@ async function run(
   action: string,
   schema: z.ZodType<Record<string, unknown>>,
   input: unknown,
+  access: StaffAccess = "w",
 ): Promise<{ ok: true; data: unknown; log: Logger } | Failed> {
   const log = await requestLogger();
   const refuse = (reason: string, message: string) => {
@@ -57,7 +60,7 @@ async function run(
     return refuse("flag_off", failureCopy.pageOff);
 
   const supabase = await serverClient();
-  const guard = await evaluateStaff(supabase, "leads", "w", log);
+  const guard = await evaluateStaff(supabase, "leads", access, log);
   switch (guard.kind) {
     case "allow":
       break;
@@ -107,7 +110,7 @@ function unreadable(log: Logger, action: string): Failed {
 }
 
 export async function revealLeadContact(leadId: string, field: string): Promise<RevealResult> {
-  const result = await run("reveal_lead_contact", Reveal, { id: leadId, field });
+  const result = await run("reveal_lead_contact", Reveal, { id: leadId, field }, "r");
   if (!result.ok) return result;
   const answer = RevealAnswer.safeParse(result.data);
   if (!answer.success || answer.data.field !== field)

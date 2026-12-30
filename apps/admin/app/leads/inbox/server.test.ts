@@ -109,6 +109,7 @@ describe("the reads", () => {
     const allowed = ["superadmin", "ops", "sales", "marketing"].includes(role);
     expect([list.kind, lead.kind]).toEqual(allowed ? ["ok", "ok"] : ["refused", "refused"]);
     if (list.kind === "ok") expect(list.data.can_work).toBe(["superadmin", "ops"].includes(role));
+    if (lead.kind === "ok") expect(lead.data.can_reveal).toBe(true);
     expectNoContact(JSON.stringify([list, lead, log.mock.calls]));
   });
 
@@ -127,6 +128,8 @@ describe("the reads", () => {
       await session.control(url, "new-leads", { mode });
       expect(await read(), mode).toEqual({ kind });
     }
+    await session.control(url, "new-leads", { mode: "no-reveal" });
+    expect(await readLead(client(), ID, vi.fn())).toMatchObject({ data: { can_reveal: false } });
     await session.control(url, "new-leads", { mode: "ok" });
     const none = "00000000-0000-4000-8000-00000000ffff";
     expect(await readLead(client(), none, vi.fn())).toEqual({ kind: "not_found" });
@@ -143,12 +146,16 @@ describe("who may act", () => {
 
   it.each(ROLE_ORDER)("%s", async (role) => {
     await signIn(role);
-    const allowed = ["superadmin", "ops"].includes(role);
+    const works = ["superadmin", "ops"].includes(role);
+    const reveals = works || ["sales", "marketing"].includes(role);
     const results = await everything();
-    expect(results.map((r) => r.ok)).toEqual(Array(4).fill(allowed));
-    if (!allowed)
-      for (const r of results) expect(r).toEqual({ ok: false, reason: failureCopy.notAllowed });
-    expect(acts()).toHaveLength(allowed ? 2 : 0);
+    expect(results.map((r) => r.ok)).toEqual([reveals, works, works, works]);
+    for (const r of results)
+      if (!r.ok) expect(r).toEqual({ ok: false, reason: failureCopy.notAllowed });
+    expect(acts().map((r) => r.action)).toEqual([
+      ...(reveals ? ["lead.reveal_phone"] : []),
+      ...(works ? ["lead.export"] : []),
+    ]);
   });
 
   it("nobody while the page is off", async () => {

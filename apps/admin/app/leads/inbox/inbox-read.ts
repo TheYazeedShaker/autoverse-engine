@@ -72,6 +72,8 @@ export const LeadDetailRow = LeadListRow.extend({
   consent_text_version: z.string(),
   consent_at: z.string(),
   can_work: z.boolean(),
+  // Not in the answer until 20261231220000_lead_reveal_readers.sql is live: then nobody new may reveal.
+  can_reveal: z.boolean().default(false),
   timeline: z.array(TimelineRow),
 });
 export type LeadDetailRow = z.output<typeof LeadDetailRow>;

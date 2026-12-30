@@ -327,12 +327,26 @@ test("the export says how many people first, and the file holds them", async ({ 
   await expect(page.getByRole("button", { name: "Export new leads" })).toHaveCount(0);
 });
 
-test("sales has nothing to press on a lead", async ({ page }) => {
+test("sales reveals a phone or email on a lead, and can do nothing else to it", async ({
+  page,
+}) => {
+  await signInFully(page, SALES);
+  await page.goto(`/leads?lead=${NEW[1]!.id}`);
+  await expect(page.getByText("A note was added. Your role can't read it.")).toBeVisible();
+  const buttons = page.getByRole("main").getByRole("button");
+  await expect(buttons).toHaveText(["Reveal", "Reveal"]);
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Reveal phone/ }).click();
+  await expect(page.getByText(NEW[1]!.phone)).toBeVisible();
+});
+
+test("until the database lets sales reveal, there is nothing to press", async ({ page }) => {
+  await control("new-leads", { mode: "no-reveal" });
   await signInFully(page, SALES);
   await page.goto(`/leads?lead=${NEW[1]!.id}`);
   await expect(page.getByText("A note was added. Your role can't read it.")).toBeVisible();
   await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
-  await expect(page.getByRole("textbox")).toHaveCount(0);
 });
 
 test("admin-mutate not deployed: the lead reads, and a change says it wasn't saved", async ({
