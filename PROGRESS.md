@@ -1,3 +1,7 @@
+- 2026-12-30: Plans, Prices, Changes and Staff lead on to who and what they are about (A7b, A20, G-ui), branch `feat/plans-prices-changes`, one PR into `main`. UI only: no migration, no function, no flag.
+  - **Built:** each plan's clients; what each price is used for and the clients it is about now; every client's exceptions beside what its plan says; the audit trail's cars, brands, clients and people by name, each a link, and stored codes in words; what each person's role lets them see, on their row.
+  - **Limit:** exceptions are read one client at a time, sixty at most, and the page says how many it left out. One read for all of them would need a database PR.
+  - **Next:** the writes, for every page together.
 - 2026-12-30: "Invoices in draft or late" and "Brochures to finish" on the Overview's list (A6, G-ui), branch `feat/overview-brochures-to-finish`, one PR into `main`. UI only: no migration, no function, no flag.
   - **Invoices** for owner and finance, while the Finance page is on: how many are in draft and how many late, never an amount, opening that page's new filter "Draft or late". Invoices have no market, so the line says it covers every market.
   - **Brochures** for owner and marketing, while the Brochures page is on: that page's "In progress" for the market in the top bar, new versions of live ones included, opening that filter.

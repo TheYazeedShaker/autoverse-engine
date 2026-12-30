@@ -246,8 +246,25 @@ export const SECTION_READS = {
           before: { active: true, platform_role: "ops" },
           after: { active: true, platform_role: "sales", _changed: ["display_name"] },
         }),
-        ...Array.from({ length: 80 }, (_, i) =>
-          change(43 - i, 6000 + i * 60, "catalogue", {
+        change(43, 5500, "clients", {
+          actor_id: "u2",
+          action: "insert",
+          entity_type: "accounts.organisation_brands",
+          entity_id: "46000000-0000-4000-8000-000000000001:fixture-two", // clients.mjs, Fixture Motors
+          after: { market: "eg", added_at: "2026-01-01T00:00:00Z" },
+        }),
+        change(42, 5600, "catalogue", {
+          action: "insert",
+          entity_type: "public.configurator_cars",
+          entity_id: "y",
+          after: {
+            model_id: "ca400000-0000-4000-8000-000000000912",
+            market_code: "QX",
+            is_main: true,
+          },
+        }),
+        ...Array.from({ length: 78 }, (_, i) =>
+          change(41 - i, 6000 + i * 60, "catalogue", {
             actor_id: "u1",
             entity_type: "public.models",
             entity_label: `Fixture One · M${80 - i}`,
