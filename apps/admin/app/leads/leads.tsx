@@ -1,7 +1,9 @@
+import { AreaSkeleton } from "../../components/shell/area-skeleton";
 import { LEAD_TYPES } from "@autoverse/types";
 import { Button, KpiCard } from "@autoverse/ui";
 import Form from "next/form";
-import Link from "next/link";
+import { FormGoing } from "../../components/form-going";
+import Link from "../../components/link";
 import { Suspense } from "react";
 import type { StaffMember } from "../../lib/auth/decide";
 import { count } from "../../lib/commercial/words";
@@ -30,14 +32,7 @@ export function Leads({ staff, query }: { staff: StaffMember; query: LeadsQuery 
   return (
     <Suspense
       key={leadsHref(query, query.page)}
-      fallback={
-        <p
-          role="status"
-          className={`admin-card border-admin-line rounded-lg border px-4 py-4 ${MUTED}`}
-        >
-          {copy.loading}
-        </p>
-      }
+      fallback={<AreaSkeleton area="leads" label={copy.loading} />}
     >
       <List staff={staff} query={query} />
     </Suspense>
@@ -192,6 +187,7 @@ function Filters({ query, options }: { query: LeadsQuery; options: LeadsData["op
   ];
   return (
     <Form action="/leads" className="flex flex-wrap items-center gap-2">
+      <FormGoing />
       {selects.map((s) => (
         <NativeSelect
           key={s.name}

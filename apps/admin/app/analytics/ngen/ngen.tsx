@@ -1,6 +1,8 @@
+import { AreaSkeleton } from "../../../components/shell/area-skeleton";
 import { Button } from "@autoverse/ui";
 import Form from "next/form";
-import Link from "next/link";
+import { FormGoing } from "../../../components/form-going";
+import Link from "../../../components/link";
 import { Suspense } from "react";
 import type { StaffMember } from "../../../lib/auth/decide";
 import { marketName } from "../../../lib/shell/markets";
@@ -22,11 +24,7 @@ export function Ngen({ staff, query }: { staff: StaffMember; query: NgenQuery })
   return (
     <Suspense
       key={ngenHref(query)}
-      fallback={
-        <p role="status" className={`${PANEL} text-admin-ink-muted py-12 text-center`}>
-          {copy.loading}
-        </p>
-      }
+      fallback={<AreaSkeleton area="analytics" label={copy.loading} />}
     >
       <Loaded staff={staff} query={query} />
     </Suspense>
@@ -61,6 +59,7 @@ function Filters({ view, query }: { view: NgenView; query: NgenQuery }) {
   const named = view.answer.names;
   return (
     <Form action="/analytics" className="flex flex-wrap items-end gap-2">
+      <FormGoing />
       <input type="hidden" name="tab" value="ngen" />
       <NativeSelect
         label={copy.period}

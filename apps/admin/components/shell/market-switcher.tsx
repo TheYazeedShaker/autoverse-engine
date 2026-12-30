@@ -9,6 +9,7 @@ import { chooseMarket } from "../../app/actions/market";
 import { shellCopy } from "../../lib/copy";
 import { ALL_MARKETS } from "../../lib/shell/market-choice";
 import type { Market } from "../../lib/shell/markets";
+import { useGoing } from "./going";
 
 // The market switcher (D32): one choice for the whole admin, in the top bar. A Radix DropdownMenu
 // with one radio group (the menu semantics, keyboard and focus are Radix's), not modal: the page is
@@ -21,6 +22,7 @@ import type { Market } from "../../lib/shell/markets";
 // down.
 export function MarketSwitcher({ markets, value }: { markets: readonly Market[]; value: string }) {
   const [pending, startTransition] = useTransition();
+  useGoing(pending, null);
   const [shown, setShown] = useOptimistic(value);
   const [notSaved, setNotSaved] = useState(false);
   const options = [{ code: ALL_MARKETS, name: shellCopy.allMarkets }, ...markets];

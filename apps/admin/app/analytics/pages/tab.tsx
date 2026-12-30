@@ -1,5 +1,6 @@
-import Link from "next/link";
 import { Suspense } from "react";
+import { AreaSkeleton } from "../../../components/shell/area-skeleton";
+import Link from "../../../components/link";
 import type { StaffMember } from "../../../lib/auth/decide";
 import { requestLogger, serverClient } from "../../../lib/auth/server";
 import { readOpenList } from "../../../lib/brochures/open-list";
@@ -66,9 +67,7 @@ export function OurPagesTab({
       <Suspense
         key={pagesHref(query, query, chosen)}
         fallback={
-          <p role="status" className={`${PANEL} text-admin-ink-muted py-12 text-center`}>
-            {copy.loading}
-          </p>
+          <AreaSkeleton area="analytics" label={copy.loading} parts={["figures", "panels"]} />
         }
       >
         <Loaded staff={staff} query={query} chosen={chosen} />
@@ -250,7 +249,6 @@ async function Loaded({
             <span>{copy.filters.marketUnsaid}</span>
             <Link
               href={pagesHref(query, { ...query, market: EVERY_MARKET }, chosen)}
-              prefetch={false}
               className="admin-link inline-flex min-h-11 items-center"
             >
               {copy.filters.showEveryMarket}

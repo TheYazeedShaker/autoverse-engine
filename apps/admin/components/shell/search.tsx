@@ -3,7 +3,7 @@
 import { Icon } from "@autoverse/ui";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Search as Glass } from "lucide-react";
-import Link from "next/link";
+import Link from "../link";
 import { unstable_rethrow } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { readPlaces } from "../../app/actions/search";

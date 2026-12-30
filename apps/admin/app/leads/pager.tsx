@@ -1,5 +1,5 @@
 import { Button } from "@autoverse/ui";
-import Link from "next/link";
+import Link from "../../components/link";
 
 /** Newer and older pages of a list that is paged on the server. Nothing when there is one page. */
 export function Pager({

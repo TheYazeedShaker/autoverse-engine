@@ -1,9 +1,10 @@
+import { AreaSkeleton } from "../../components/shell/area-skeleton";
 import { KpiCard } from "@autoverse/ui";
 import { Suspense, type ReactNode } from "react";
 import { NameLink } from "../../components/name-link";
 import { Panel as ListPanel, PanelLine } from "../../components/overview/panel";
 import { TodoList } from "../../components/overview/todo-list";
-import { Failure, Loading } from "../../components/read-failure";
+import { Failure } from "../../components/read-failure";
 import type { StaffMember } from "../../lib/auth/decide";
 import { count } from "../../lib/commercial/words";
 import { AsTable, Bars, CELL, FailedLine, HEAD, Line, NUMBER, Panel } from "../analytics/parts";
@@ -43,7 +44,7 @@ export function Finance({ query, staff }: { query: FinanceQuery; staff: StaffMem
   return (
     <Suspense
       key={`${query.invoices} ${query.contracts} ${query.exceptions}`}
-      fallback={<Loading>{copy.loading}</Loading>}
+      fallback={<AreaSkeleton area="finance" label={copy.loading} />}
     >
       <Loaded query={query} staff={staff} />
     </Suspense>

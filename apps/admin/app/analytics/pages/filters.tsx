@@ -1,5 +1,6 @@
 import { Button } from "@autoverse/ui";
 import Form from "next/form";
+import { FormGoing } from "../../../components/form-going";
 import { NativeSelect } from "../../leads/inbox/native-select";
 import { pagesHref, type AnalyticsQuery } from "../query";
 import { pagesCopy } from "./copy";
@@ -35,6 +36,7 @@ export function Filters({
       key={`${pagesHref(query, query, pages)} ${market}`}
       className="flex flex-wrap items-end gap-3"
     >
+      <FormGoing />
       {Object.entries(kept).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}

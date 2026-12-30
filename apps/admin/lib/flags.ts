@@ -1,4 +1,5 @@
 import { PostHog } from "posthog-node";
+import { cache } from "react";
 import { logger } from "./log";
 
 // Server-side feature flags (CLAUDE.md: flags default off, enforced server-side, with a verified
@@ -7,14 +8,13 @@ import { logger } from "./log";
 
 /** The subset of the PostHog client this module needs (lets tests pass a fake). */
 export interface FlagClient {
-  isFeatureEnabled(
-    key: string,
+  getAllFlags(
     distinctId: string,
-    options?: { sendFeatureFlagEvents?: boolean; disableGeoip?: boolean },
-  ): Promise<boolean | undefined>;
+    options?: { disableGeoip?: boolean },
+  ): Promise<Record<string, unknown>>;
 }
 
-export const EVAL_OPTIONS = { sendFeatureFlagEvents: false, disableGeoip: true } as const;
+export const EVAL_OPTIONS = { disableGeoip: true } as const;
 
 export const FLAGS = {
   /**
@@ -101,36 +101,45 @@ function logFlagFailure(flag: string, reason: string, traceId?: string): void {
   logger("admin", traceId ?? crypto.randomUUID())("warn", "flag_eval_failed", { flag, reason });
 }
 
+type Flags = { flags: Record<string, unknown> } | { failed: string };
+
+/** Every flag for a distinct id in one question, or why it couldn't be answered in time. */
+export async function readFlags(
+  client: FlagClient | null,
+  distinctId: string,
+  timeoutMs: number = FLAG_TIMEOUT_MS,
+): Promise<Flags> {
+  if (!client) return { failed: "no_posthog_key" };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<Flags>((resolve) => {
+    timer = setTimeout(() => resolve({ failed: "timeout" }), timeoutMs);
+  });
+  try {
+    return await Promise.race([
+      client.getAllFlags(distinctId, EVAL_OPTIONS).then((flags) => ({ flags })),
+      timeout,
+    ]);
+  } catch (err) {
+    return { failed: err instanceof Error ? err.name : "unknown" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Asked once while a page renders, however many flags it looks at. Never kept past the request. */
+const requestFlags = cache((distinctId: string) => readFlags(defaultClient(), distinctId));
+
 /** True only when PostHog explicitly says the flag is on. */
 export async function isFlagEnabled(
   flag: string,
   distinctId: string,
-  client: FlagClient | null = defaultClient(),
-  timeoutMs: number = FLAG_TIMEOUT_MS,
   traceId?: string,
+  ask: (distinctId: string) => Promise<Flags> = requestFlags,
 ): Promise<boolean> {
-  if (!client) {
-    logFlagFailure(flag, "no_posthog_key", traceId);
+  const answer = await ask(distinctId);
+  if ("failed" in answer) {
+    logFlagFailure(flag, answer.failed, traceId);
     return false;
   }
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<"timeout">((resolve) => {
-    timer = setTimeout(() => resolve("timeout"), timeoutMs);
-  });
-  try {
-    const result = await Promise.race([
-      client.isFeatureEnabled(flag, distinctId, EVAL_OPTIONS),
-      timeout,
-    ]);
-    if (result === "timeout") {
-      logFlagFailure(flag, "timeout", traceId);
-      return false;
-    }
-    return result === true;
-  } catch (err) {
-    logFlagFailure(flag, err instanceof Error ? err.name : "unknown", traceId);
-    return false;
-  } finally {
-    clearTimeout(timer);
-  }
+  return answer.flags[flag] === true;
 }

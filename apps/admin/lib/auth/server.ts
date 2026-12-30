@@ -2,6 +2,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies, headers } from "next/headers";
+import { cache } from "react";
 import { logger, TRACE_HEADER, traceIdFrom, type Logger } from "../log";
 import { sessionCookieOptions, supabaseConfig, timedFetch, type SupabaseConfig } from "./config";
 import { errorCode } from "./errors";
@@ -10,6 +11,10 @@ import { errorCode } from "./errors";
 // session from the SSR cookies, nothing else. The proxy has already refreshed an expired session on
 // this request (Supabase SSR's own refresh, on requests only: no timers), so a server component
 // that can't write cookies loses nothing.
+//
+// One client for each request while a page renders (React's cache, which never outlives the request or is
+// shared with another), so what it has verified and read is known to every part of the page. In a server
+// action or a route handler each call still makes its own.
 
 export class AdminNotConfiguredError extends Error {
   constructor() {
@@ -25,7 +30,7 @@ export function requireConfig(): SupabaseConfig {
   return config;
 }
 
-export async function serverClient(): Promise<SupabaseClient> {
+export const serverClient = cache(async (): Promise<SupabaseClient> => {
   const config = requireConfig();
   const store = await cookies();
   const h = await headers();
@@ -46,7 +51,7 @@ export async function serverClient(): Promise<SupabaseClient> {
     auth: { autoRefreshToken: false, detectSessionInUrl: false },
     global: { fetch: timedFetch() },
   });
-}
+});
 
 /**
  * Ends this browser's session at Auth (its refresh token stops working) and clears the cookies.
@@ -64,7 +69,7 @@ export async function signOutHere(supabase: SupabaseClient, log: Logger): Promis
 }
 
 /** A logger under the request's trace id (set by the proxy). */
-export async function requestLogger(): Promise<Logger> {
+export const requestLogger = cache(async (): Promise<Logger> => {
   const h = await headers();
   return logger("admin", h.get(TRACE_HEADER) ?? traceIdFrom(h));
-}
+});

@@ -1,9 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
-import { AUTH_TIMEOUT_MS } from "../auth/config";
+import { allows, readAccess } from "../auth/access";
 import type { StaffMember } from "../auth/decide";
 import type { StaffAccess, StaffArea } from "../auth/roles";
-import { AreaRole } from "../auth/staff";
 import type { Logger } from "../log";
 
 // What the Overview's and the Analytics page's reads share (A6, A19b): one answer, checked and logged, and whether the person may read
@@ -53,28 +52,16 @@ export async function rowsOf<T, M = never>(
   }
 }
 
-/** Whether the person may read an area (or change it), asked of the database; null when it couldn't answer. */
+/** Whether the person may read an area (or change it), as the database says; null when it couldn't answer. */
 export async function mayRead(
   supabase: SupabaseClient,
   staff: StaffMember,
   area: StaffArea,
   log: Logger,
-  page: Page = "overview",
   access: StaffAccess = "r",
 ): Promise<boolean | null> {
-  const role = await rowsOf<{ value: string | null }>(
-    `area_${area}`,
-    AreaRole.transform((value) => ({ value })),
-    log,
-    async () =>
-      await supabase
-        .rpc("staff_role_for", { p_area: area, p_access: access })
-        .retry(false)
-        .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
-    undefined,
-    page,
-  );
-  return role && role.value === staff.role;
+  const answer = await readAccess(supabase, log);
+  return "failed" in answer ? null : allows(answer.cells, staff, area, access);
 }
 
 export async function ifAllowed<T>(
