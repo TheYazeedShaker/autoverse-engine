@@ -53,6 +53,8 @@ export {
   NGEN_SIGN_IN_WRITE_RPCS,
   COST_WRITE_RPCS,
   NOTIFICATION_WRITE_RPCS,
+  STAFF_NAME_MAX,
+  STAFF_NAME_WRITE_RPCS,
   LEAD_EXPORT_MAX,
   LEAD_NOTE_MAX_LENGTH,
   LEAD_WRITE_RPCS,
@@ -194,6 +196,7 @@ export type {
   SystemReadFunctions,
   UptimeDailyRow,
 } from "./database.system-reads.types";
+export type { OwnProfile, OwnProfileReadFunctions } from "./database.staff-names.types";
 export type { CarSettingsSections } from "./database.types";
 export type {
   CarSettingsReadFunctions,
