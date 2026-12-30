@@ -1,5 +1,5 @@
 import { Button, CarImageFrame, CopyButton } from "@autoverse/ui";
-import { CarPicture } from "../../components/car-picture";
+import { CarPicture, PictureFrame } from "../../components/car-picture";
 import type { ReactNode } from "react";
 import { marketName } from "../../lib/shell/markets";
 import type { Brochure } from "./brochures";
@@ -105,6 +105,13 @@ function Figure({ value, children }: { value: string; children: string }) {
   );
 }
 
+/**
+ * Beside the facts, two fifths of the card up to 30rem and set into it, so facts that are taller leave no
+ * strip under it; above them, edge to edge, while the card is too narrow for both. The card's own width
+ * decides (a container query), because the sidebar takes part of the screen's.
+ */
+const HERO_PICTURE = "@2xl:m-4 @2xl:w-2/5 @2xl:max-w-120 @2xl:self-start @2xl:rounded-md";
+
 function Hero({ record, car, catalogue: { origin, editor } }: Props) {
   const colours = record.options.filter((x) => x.kind === "exterior_color").length;
   const interiors = record.options.filter((x) => x.kind === "interior_color").length;
@@ -118,83 +125,84 @@ function Hero({ record, car, catalogue: { origin, editor } }: Props) {
   return (
     <section
       aria-labelledby="car-name"
-      className="admin-card border-admin-line text-dense flex flex-col overflow-hidden rounded-lg border lg:flex-row"
+      className="admin-card border-admin-line text-dense @container overflow-hidden rounded-lg border"
     >
-      {picture === undefined ? (
-        <div className="bg-admin-well flex items-center justify-center px-8 py-8 lg:flex-1">
-          <CarImageFrame
-            view="side"
-            image={null}
-            placeholder="shape"
-            placeholderLabel={copy.car.side(car.name)}
-            className="max-w-md"
+      <div className="flex flex-col @2xl:flex-row">
+        {picture === undefined ? (
+          <PictureFrame className={HERO_PICTURE}>
+            <CarImageFrame
+              view="side"
+              image={null}
+              placeholder="shape"
+              placeholderLabel={copy.car.side(car.name)}
+            />
+          </PictureFrame>
+        ) : (
+          <CarPicture
+            src={picture}
+            cars={car.sides}
+            label={copy.car.side(car.name)}
+            className={HERO_PICTURE}
           />
-        </div>
-      ) : (
-        <CarPicture
-          src={picture}
-          cars={car.sides}
-          label={copy.car.side(car.name)}
-          className="lg:aspect-auto lg:w-auto lg:flex-1"
-        />
-      )}
-      <div className="flex min-w-0 flex-col gap-4 px-5 py-5 lg:flex-1">
-        <div className="flex flex-col gap-1">
-          <h2 id="car-name" className="text-2xl leading-tight font-semibold break-words">
-            {car.name}
-          </h2>
-          <p className="text-admin-ink-muted">
-            {[
-              car.brandName,
-              markets.length > 0 ? o.sold(list(markets)) : null,
-              copy.trims.count(car.trims),
-              copy.colours(colours),
-              copy.interiors(interiors),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          <CarBadges car={car} />
-        </div>
-        {car.used !== null || checks > 0 ? (
-          <dl className="border-admin-line grid grid-cols-3 gap-3 border-t pt-4">
-            {car.used === null ? null : <Figure value={num(car.used)}>{o.usedMeta}</Figure>}
-            {car.opens === null ? null : <Figure value={num(car.opens)}>{o.opens}</Figure>}
-            {checks > 0 ? (
-              // Rounded down: "100%" is only ever every check.
-              <Figure value={`${Math.floor((1000 * ok) / checks) / 10}%`}>{o.working}</Figure>
-            ) : null}
-          </dl>
-        ) : null}
-        {car.used !== null && together.length > 0 ? (
-          <p className="text-admin-ink-muted">{o.together(list(together))}</p>
-        ) : null}
-        <div className="flex flex-wrap gap-2">
-          {editor && origin
-            ? brands.map((s, i) => (
-                <CurrentAdminLink
-                  key={s.brandKey}
-                  primary={i === 0}
-                  href={currentAdmin.cars(origin, s.brandKey)}
-                >
-                  {copy.current.edit(brands.length > 1 ? s.marketName : null)}
-                </CurrentAdminLink>
-              ))
-            : null}
-          {car.sides.map((s) =>
-            s.href ? (
-              <Button key={s.key} asChild size="sm" variant="secondary" className="min-h-11">
-                <a
-                  href={s.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={copy.openOf(car.name, several ? s.marketName : null)}
-                >
-                  {`${several ? o.configurator(s.marketName) : copy.car.configurator} ↗`}
-                </a>
-              </Button>
-            ) : null,
-          )}
+        )}
+        <div className="flex min-w-0 flex-1 flex-col gap-4 px-5 py-5">
+          <div className="flex flex-col gap-1">
+            <h2 id="car-name" className="text-2xl leading-tight font-semibold break-words">
+              {car.name}
+            </h2>
+            <p className="text-admin-ink-muted">
+              {[
+                car.brandName,
+                markets.length > 0 ? o.sold(list(markets)) : null,
+                copy.trims.count(car.trims),
+                copy.colours(colours),
+                copy.interiors(interiors),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            <CarBadges car={car} />
+          </div>
+          {car.used !== null || checks > 0 ? (
+            <dl className="border-admin-line grid grid-cols-3 gap-3 border-t pt-4">
+              {car.used === null ? null : <Figure value={num(car.used)}>{o.usedMeta}</Figure>}
+              {car.opens === null ? null : <Figure value={num(car.opens)}>{o.opens}</Figure>}
+              {checks > 0 ? (
+                // Rounded down: "100%" is only ever every check.
+                <Figure value={`${Math.floor((1000 * ok) / checks) / 10}%`}>{o.working}</Figure>
+              ) : null}
+            </dl>
+          ) : null}
+          {car.used !== null && together.length > 0 ? (
+            <p className="text-admin-ink-muted">{o.together(list(together))}</p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {editor && origin
+              ? brands.map((s, i) => (
+                  <CurrentAdminLink
+                    key={s.brandKey}
+                    primary={i === 0}
+                    href={currentAdmin.cars(origin, s.brandKey)}
+                  >
+                    {copy.current.edit(brands.length > 1 ? s.marketName : null)}
+                  </CurrentAdminLink>
+                ))
+              : null}
+            {car.sides.map((s) =>
+              s.href ? (
+                <Button key={s.key} asChild size="sm" variant="secondary" className="min-h-11">
+                  <a
+                    href={s.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={copy.openOf(car.name, several ? s.marketName : null)}
+                  >
+                    {`${several ? o.configurator(s.marketName) : copy.car.configurator} ↗`}
+                  </a>
+                </Button>
+              ) : null,
+            )}
+          </div>
         </div>
       </div>
     </section>
