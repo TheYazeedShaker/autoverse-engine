@@ -103,3 +103,18 @@ Every failure shows less, never more.
   browser, or after clearing cookies: the choice is per person and per browser. If it happens to
   markets that do exist, look for `shell_markets_truncated`.
 - **The whole admin answers 404.** The `admin_portal` flag (see the sign-in runbook).
+
+## Each role's notifications in the bell
+
+Behind `admin_role_notifications`, on top of `admin_top_bar` (both evaluated for `admin-portal`). Off, the bell
+has only the system's alerts, for who reads System, and no notification is read.
+
+- **Who is told of what** is the database's choice (`public.admin_notifications`,
+  `20261231320000_role_notifications.sql`): sales a new or waiting lead, finance a late invoice, operations a
+  client's tokens, marketing a brochure to check, the owner all of them. A lead's never has a name, phone or email.
+- **Read with the page, never on a timer.** A notification goes by itself when its cause has.
+- **Read is one person's.** Opening one, or "Mark all as read", goes through `admin-mutate`
+  (`mark_notifications_read`), so that has to be deployed first; until then the bell says it isn't switched on.
+- **The emails** for the two urgent ones are sent by the configurator server's own alert check, not from here.
+- Log events: `overview_read_failed` and `overview_read_missing` with `source: "notifications"`,
+  `notification_action_refused`, and `admin_mutate_call`. None has a key, a car or a client.

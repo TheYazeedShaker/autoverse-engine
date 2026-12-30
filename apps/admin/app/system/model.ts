@@ -4,7 +4,7 @@ import { marketName } from "../../lib/shell/markets";
 import { list } from "../catalogue/words";
 import { countryName, nameOf, shiftDays } from "./words";
 import { systemCopy as copy } from "./copy";
-import type { CheckRow, CheckState, ClientRow, SignInRow } from "./rows";
+import type { CheckRow, CheckState, ClientRow, ProblemLine, QuestionLine, SignInRow } from "./rows";
 import type { Place } from "./query";
 import type { AlertRow, DailyRow, FailingRow, OpenRow, SignInsAnswer } from "./read";
 import { when } from "./words";
@@ -55,6 +55,21 @@ export interface NowLine {
   place: Place;
 }
 
+const carIn = (names: Names) => (r: { brand_id: string | null; model_id: string | null }) => {
+  if (r.brand_id === null || r.model_id === null) return copy.now.aCar;
+  const { name, under } = names.of(r.brand_id, r.model_id);
+  const [brand, market] = under.split(" · ");
+  return [`${brand} ${name}`, market].filter(Boolean).join(", ");
+};
+
+/** Each open problem, to be answered. */
+export const problemLines = (rows: readonly OpenRow[], names: Names, now: Date): ProblemLine[] =>
+  rows.map((r) => ({
+    id: r.id,
+    label: copy.now.kinds[r.kind](carIn(names)(r)),
+    since: when(r.at, now),
+  }));
+
 /** What is wrong now: what doesn't work, then the server, then what looks unusual. */
 export function wrongNow(
   failing: readonly FailingRow[],
@@ -63,12 +78,7 @@ export function wrongNow(
   now: Date,
 ): NowLine[] {
   const c = copy.now;
-  const nameOfCar = (r: { brand_id: string | null; model_id: string | null }) => {
-    if (r.brand_id === null || r.model_id === null) return c.aCar;
-    const { name, under } = names.of(r.brand_id, r.model_id);
-    const [brand, market] = under.split(" · ");
-    return [`${brand} ${name}`, market].filter(Boolean).join(", ");
-  };
+  const nameOfCar = carIn(names);
   const same = (r: OpenRow, f: FailingRow) =>
     r.kind === "pictures" && r.brand_id === f.brand_id && r.model_id === f.model_id;
   const down = failing.map((f): NowLine => {
@@ -158,9 +168,10 @@ const who = (p: Person) => p.email ?? (p.staff ? c.staff : p.known ? c.known : c
 const place = (p: Person) =>
   [p.city, p.country && countryName(p.country)].filter(Boolean).join(", ") || c.noPlace;
 
-export function questionLines(answer: SignInsAnswer, now: Date) {
+export function questionLines(answer: SignInsAnswer, now: Date): QuestionLine[] {
   return answer.questions.map((q, i) => ({
     key: `${i}`,
+    ask: { at: q.at, flag: q.flag, country: q.country },
     label: q.flag === "country" ? c.flags.country(who(q), place(q)) : c.flags[q.flag](who(q)),
     note: [
       q.org,
@@ -202,6 +213,7 @@ export const clientRows = (answer: SignInsAnswer, clients: boolean): ClientRow[]
             name: o.name,
             href: clients ? `/clients?client=${o.id}` : null,
             countries: o.countries.map(countryName),
+            codes: o.countries,
           },
         ],
   );
