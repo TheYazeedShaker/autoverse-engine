@@ -1,5 +1,5 @@
 -- 0061_lead_reveal_readers.test.sql
--- Migration 20261231220000_lead_reveal_readers.sql (sales and marketing may show a lead's phone or email).
+-- Migration 20261231230000_lead_reveal_readers.sql (sales and marketing may show a lead's phone or email).
 -- Proves:
 --   1. for each of the ten roles, aal1, a switched-off profile, no profile, a brand user, anon and the
 --      service role: the reveal answers owner, ops, sales and marketing, and everyone else gets 42501;
@@ -137,7 +137,7 @@ create view test_helpers.functions as
     from pg_proc p where p.pronamespace in ('public'::regnamespace, 'app_auth'::regnamespace) and p.prokind = 'f';
 create table test_helpers.fp as select * from test_helpers.functions;
 
-\ir ../migrations/20261231220000_lead_reveal_readers.sql
+\ir ../migrations/20261231230000_lead_reveal_readers.sql
 
 do $$
 begin

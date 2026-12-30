@@ -1,6 +1,6 @@
 -- 0042_leads_inbox.test.sql
 -- Migration 20261229100000_leads_inbox.sql (A9: the new leads' list, detail, reveal, export, status and
--- note), with 20261231220000_lead_reveal_readers.sql (sales and marketing may reveal; 0061 is its own test). Runs with either default privileges: as a Data API role it reads only through the six.
+-- note), with 20261231230000_lead_reveal_readers.sql (sales and marketing may reveal; 0062 is its own test). Runs with either default privileges: as a Data API role it reads only through the six.
 -- Proves:
 --   1. each of the six refuses with 42501: aal1, no aal, a switched-off profile, no profile, a brand user,
 --      a non-user token, no sub, empty claims, anon and the service role; and each of the ten roles is
@@ -424,7 +424,7 @@ insert into test_helpers.fp select 'catalogue', test_helpers.fingerprint();
 
 \ir ../migrations/20261229100000_leads_inbox.sql
 -- It puts its own reveal and detail back, so the later one follows, as in a fresh database.
-\ir ../migrations/20261231220000_lead_reveal_readers.sql
+\ir ../migrations/20261231230000_lead_reveal_readers.sql
 
 do $$
 begin

@@ -34,7 +34,7 @@ lead is read. Switching it off takes effect on the next page load.
 - Names, cities and preferred dates are shown as stored, to all four roles.
 - The address bar holds dates, a brand, a car, a type, a status, a lead's id and a page number, never
   anything about a person.
-- **Reveal:** all four roles (sales and marketing since `20261231220000_lead_reveal_readers.sql`; until it
+- **Reveal:** all four roles (sales and marketing since `20261231230000_lead_reveal_readers.sql`; until it
   is live they have no button). **Export:** owner and operations. The full value is only ever the answer to that press, and
   the database writes one audit entry with it (Changes, area Leads). For each person: 30 reveals an hour
   and 100 in 24 hours; 5 exports in 24 hours, 500 leads each. Over a cap, the page shows the

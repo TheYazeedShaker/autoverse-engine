@@ -474,7 +474,7 @@ export interface LeadDetail extends LeadListRow {
   consent_text_version: string;
   consent_at: string;
   can_work: boolean;
-  /** Whether the caller may reveal the phone and email (20261231220000_lead_reveal_readers.sql). */
+  /** Whether the caller may reveal the phone and email (20261231230000_lead_reveal_readers.sql). */
   can_reveal: boolean;
   /** The newest 200 entries, oldest first. */
   timeline: LeadTimelineRow[];

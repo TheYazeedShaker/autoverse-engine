@@ -1,4 +1,4 @@
--- Before merging supabase/migrations/20261231220000_lead_reveal_readers.sql (sales and marketing may show a
+-- Before merging supabase/migrations/20261231230000_lead_reveal_readers.sql (sales and marketing may show a
 -- lead's phone or email): what it expects of the live project. Read only: run it in the SQL editor. Every
 -- row must say ok = true. It returns roles, counts and names of database objects, never a person's details.
 begin transaction read only;

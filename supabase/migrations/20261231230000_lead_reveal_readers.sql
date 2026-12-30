@@ -1,4 +1,4 @@
--- 20261231220000_lead_reveal_readers.sql
+-- 20261231230000_lead_reveal_readers.sql
 -- Sales and marketing may show a lead requester's phone or email in the new admin, as they can in the
 -- current one (owner, 2026-12-30; D7 rule 3, ADR 0032).
 --
@@ -7,7 +7,7 @@
 --
 -- WHO. The owner's role table is not changed: owner and ops read and write leads, sales and marketing
 -- read them, the other six roles neither. So the reveal opens to exactly sales and marketing. A role
--- given the leads area's read later could reveal too: supabase/tests/0042 and 0061 name the four, and
+-- given the leads area's read later could reveal too: supabase/tests/0042 and 0062 name the four, and
 -- fail on a fifth.
 --
 -- WHAT STAYS. The export, a status change, a note and a note's words still ask for write: owner and ops.
@@ -15,7 +15,7 @@
 -- 30 in an hour and 100 in 24 hours for each person, under the same lock. The lists stay masked for all.
 --
 -- Two functions with their other lines as 20261229100000_leads_inbox.sql wrote them. No table, column,
--- policy, trigger, grant or argument changes. Safe to run twice (supabase/tests/0061).
+-- policy, trigger, grant or argument changes. Safe to run twice (supabase/tests/0062).
 
 -- =================================================================================================
 -- 0. Settings for this file.
