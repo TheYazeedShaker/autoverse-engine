@@ -131,7 +131,8 @@ export function Figures({
   );
 }
 
-function Pages({
+/** The brochures' or the showroom's own pages, each linked to its car. "Our pages" shows it too. */
+export function Pages({
   kind,
   data,
   carOf,

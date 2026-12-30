@@ -227,3 +227,52 @@ for (const [width, height] of [
         }
       });
     });
+
+for (const colorScheme of ["light", "dark"] as const)
+  test.describe(`a car's page, ${colorScheme}`, () => {
+    test.use({ colorScheme });
+    test("shows the whole car at every width: the frame keeps the picture's 16:9", async ({
+      page,
+    }) => {
+      await control("cars", { enabled: true, mode: "normal" });
+      await signInFully(page, staffEmail("ops"));
+      expect((await make(page, { brand: "lumora", model: "car-2" })).result).toBe("made");
+      await page.context().clearCookies();
+      await signInFully(page, staffEmail("read_only"));
+      // The picture, the drawn car of one without, and the drawn car with pictures switched off.
+      for (const [kind, address, enabled] of [
+        ["picture", VELA, true],
+        ["drawn", "/catalogue?car=ca400000-0000-4000-8000-000000000001", true],
+        ["off", VELA, false],
+      ] as const) {
+        await control("car-pictures", { enabled });
+        await page.goto(address);
+        const hero = page.getByRole("region").filter({ has: page.locator("#car-name") });
+        const frame = hero.locator("[data-picture-frame]");
+        for (const [width, height] of [
+          [390, 844],
+          [768, 1024],
+          [1024, 768],
+          [1440, 900],
+          [2560, 1440],
+        ] as const) {
+          await page.setViewportSize({ width, height });
+          await expect(frame).toBeVisible();
+          const at = await frame.boundingBox();
+          const facts = await hero.locator("#car-name").locator("xpath=../..").boundingBox();
+          const where = `${kind}, ${width} px`;
+          expect.soft((at?.width ?? 0) / (at?.height ?? 1), where).toBeCloseTo(16 / 9, 1);
+          // Its height stays sensible, and the facts keep room to be read.
+          expect.soft(at?.height, where).toBeLessThan(400);
+          expect.soft(facts?.width, where).toBeGreaterThan(300);
+          expect
+            .soft(
+              await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth),
+              where,
+            )
+            .toBe(false);
+          await proof(page, `hero-${kind}-${width}-${colorScheme}`);
+        }
+      }
+    });
+  });

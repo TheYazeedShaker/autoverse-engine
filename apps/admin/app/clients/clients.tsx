@@ -11,6 +11,7 @@ import { CurrentAdminLink, FigureRow } from "../catalogue/view-parts";
 import { marketsWords } from "./brands";
 import { ClientsTable, UnlinkedTable } from "./clients-table";
 import { clientsCopy as copy } from "./copy";
+import { OpenToSupport } from "./limits-parts";
 import { loadClients } from "./load";
 import { byWhatEndsFirst, SHOWS, toItem, type Show } from "./words";
 
@@ -30,9 +31,14 @@ async function List({ staff, show }: { staff: StaffMember; show: Show | null }) 
   const read = await loadClients(staff);
   if (read.kind !== "ok")
     return <Failure kind={read.kind} words={copy.failures} retry="/clients" />;
-  const { today, market, cars, clients, left, shared, unlinked, origin } = read.data;
+  const { today, market, cars, clients, left, shared, unlinked, origin, limitsFailed } = read.data;
   const items = byWhatEndsFirst(
-    clients.filter((c) => !show || (c.row.kind === "client" && SHOWS[show](c.row, today))),
+    clients.filter(
+      (c) =>
+        !show ||
+        (c.row.kind === "client" &&
+          (show === "over" ? c.over !== null : SHOWS[show](c.row, today))),
+    ),
     today,
   ).map((c) => toItem(c, today));
   const theirs = clients.filter((c) => c.row.kind === "client");
@@ -79,15 +85,18 @@ async function List({ staff, show }: { staff: StaffMember; show: Show | null }) 
           </CurrentAdminLink>
         ) : null}
       </div>
+      <OpenToSupport clients={clients.map((c) => ({ id: c.row.org_id, name: c.row.name }))} />
       {shared ? <p className={line}>{leftOutWords(shared)}</p> : null}
       <ClientsTable
         clients={items}
         empty={
-          show
-            ? copy.noneOfThem
-            : left > 0 && market
-              ? copy.noneInMarket(marketName(market))
-              : copy.empty
+          show === "over" && limitsFailed
+            ? copy.overFailed
+            : show
+              ? copy.noneOfThem
+              : left > 0 && market
+                ? copy.noneInMarket(marketName(market))
+                : copy.empty
         }
       />
       {unlinked ? (
