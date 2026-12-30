@@ -8,6 +8,7 @@ import { listPictures } from "../../lib/car-pictures/store";
 import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
 import { readOpenList } from "../../lib/brochures/open-list";
 import { readBrochures } from "../../lib/brochures/read";
+import { askFailing } from "../../lib/cars/answers";
 import type { Logger } from "../../lib/log";
 import { dateIn } from "../../lib/overview/figures";
 import { mayRead, rowsOf } from "../../lib/overview/read";
@@ -93,11 +94,7 @@ async function readHealth(supabase: SupabaseClient, log: Logger): Promise<Health
       "failing",
       Failing,
       log,
-      async () =>
-        await supabase
-          .rpc("admin_ops_failing_streaks", { p_min_fails: 1 })
-          .retry(false)
-          .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS)),
+      () => askFailing(supabase),
       undefined,
       "catalogue",
     ),

@@ -183,7 +183,7 @@ async function brandDays(
  */
 export async function readCarDays(
   supabase: SupabaseClient,
-  query: AnalyticsQuery,
+  query: Pick<AnalyticsQuery, "from" | "to" | "previousFrom" | "previousTo">,
   calls: readonly HourCall[],
   log: Logger,
 ): Promise<CarDayRow[] | "missing" | null> {

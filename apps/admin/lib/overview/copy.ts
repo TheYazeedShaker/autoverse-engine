@@ -49,6 +49,9 @@ export const overviewCopy = {
     arabic: ["Car with no Arabic name", "Cars with no Arabic name"],
     pictures: ["Car with unprotected pictures", "Cars with unprotected pictures"],
     websites: ["Website to check", "Websites to check"],
+    unofficial: ["Car with prices to confirm", "Cars with prices to confirm"],
+    noBrochure: ["Car with no brochure", "Cars with no brochure"],
+    unused: ["Client not using N-Gen", "Clients not using N-Gen"],
   } satisfies Record<Todo, [one: string, many: string]>,
   detail: {
     since: (what: string, when: string) => `${what}, since ${when}`,
@@ -62,6 +65,7 @@ export const overviewCopy = {
     tokens: (name: string, until: string) => `First: ${name}. ${until}`,
     unfinished: (share: string, asked: number, why: string | null) =>
       `${share} of ${asked} in the last 7 days${why ? `. Most often: ${why}` : ""}`,
+    unofficial: "Found online, not official",
     client: "Link the brand to the company that sells it",
     price: (withPrice: number) => `${withPrice} have a price`,
     and: (names: readonly string[], more: number) =>

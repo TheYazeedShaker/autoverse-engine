@@ -25,6 +25,8 @@ export const FLAGS = {
   adminPortal: "admin_portal",
   /** The Overview page (A6). Off, the home is the shell with its one line. */
   adminOverview: "admin_overview",
+  /** The new Overview (A6), in the place of the first one. Off, the first one, by its own flag. */
+  adminOverviewV2: "admin_overview_v2",
   /**
    * The Leads page (A9). Off, /leads is the shell with its one line and no lead is read. Evaluated
    * for the same fixed distinct id: one switch for everyone, on top of the area guard.

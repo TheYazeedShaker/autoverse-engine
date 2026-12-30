@@ -6,6 +6,7 @@ import {
   scopeOf,
   type CarSide,
 } from "../../lib/cars/directory";
+import { dateIn } from "../../lib/overview/figures";
 import { nameOf } from "../analytics/words";
 import { carsHref } from "../catalogue/query";
 import type { LeadListRow } from "./inbox/inbox-read";
@@ -210,6 +211,9 @@ export interface LeadFigures {
   lastWeekTestDrives: number;
   /** The last 30 days. */
   lastMonth: number;
+  /** This month in Cairo so far, and the whole one before. */
+  thisMonth: number;
+  monthBefore: number;
   all: number;
   /** When the first of them came. */
   since: string | null;
@@ -218,6 +222,10 @@ export interface LeadFigures {
 export function figuresOf(rows: readonly LeadRow[], now: number): LeadFigures {
   const waiting = newestFirst(rows).filter((r) => r.status === "new");
   const longest = waiting.at(-1) ?? null;
+  const monthOf = (at: number) => dateIn("Africa/Cairo", new Date(at)).slice(0, 7);
+  const month = monthOf(now);
+  const before = new Date(Date.parse(`${month}-01T00:00:00Z`) - DAY_MS).toISOString().slice(0, 7);
+  const inMonth = (m: string) => rows.filter((r) => monthOf(Date.parse(r.at)) === m).length;
   const week = rows.filter((r) => now - Date.parse(r.at) < 7 * DAY_MS);
   return {
     waiting: waiting.length,
@@ -226,6 +234,8 @@ export function figuresOf(rows: readonly LeadRow[], now: number): LeadFigures {
     lastWeek: week.length,
     lastWeekTestDrives: week.filter((r) => r.type === "test_drive").length,
     lastMonth: rows.filter((r) => now - Date.parse(r.at) < 30 * DAY_MS).length,
+    thisMonth: inMonth(month),
+    monthBefore: inMonth(before),
     all: rows.length,
     since: newestFirst(rows).at(-1)?.at ?? null,
   };
