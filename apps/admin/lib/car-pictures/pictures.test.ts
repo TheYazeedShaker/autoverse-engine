@@ -8,7 +8,6 @@ import { ROLE_ORDER, staffEmail } from "../../e2e/fake-stack/fixtures.mjs";
 import { mayAccess, readRoleMatrix } from "../../e2e/fake-stack/role-matrix.mjs";
 import { createFakeStack, type FakeStack } from "../../e2e/fake-stack/server.mjs";
 import * as session from "../../e2e/fake-stack/session";
-import { picturesCopy } from "./copy";
 import { fetchFrame, toPicture } from "./make";
 import { pictureName, pictureUrl } from "./names";
 import { listPictures, readPicture, savePicture } from "./store";
@@ -106,12 +105,4 @@ describe("the bucket", () => {
     expect(await savePicture(owner, "nobody.x.webp", picture)).not.toBeNull();
     expect(await readPicture(owner, "../fxa", "alpha-01")).toBeNull();
   });
-});
-
-it("says how it went in words", () => {
-  const none = { made: 0, none: 0, busy: 0, not_connected: 0, failed: 0 };
-  expect(picturesCopy.done({ ...none, made: 1, failed: 2 })).toBe(
-    "1 picture made. 2 pictures failed. Try again.",
-  );
-  expect(picturesCopy.done(none)).toBe("Stopped.");
 });

@@ -7,26 +7,28 @@ One picture of each car for the admin's own pages, 640 px wide, WebP. It is the 
 1. `20261231150000_car_pictures.sql` is applied: the private bucket `car-pictures`.
 2. The configurator server answers `POST /api/internal/car-frame`, and `ADMIN_SERVER_SECRET` (24 characters or more) is the same there and in the admin's Vercel project (Production, Sensitive). `ADMIN_CONFIGURATOR_URL` is set in the admin.
 3. `admin_car_pictures` in PostHog, for the distinct id `admin-portal`.
-4. Somebody who may change the Catalogue (owner, operations, artist, tech) presses "Make … missing pictures" on the Catalogue and keeps the page open.
+4. Nothing else: open the Catalogue as somebody who may change it (owner, operations, artist, tech), and the missing pictures make themselves.
 
 Off, missing or unreachable, the flag means drawn cars, and both addresses below answer 404.
 
 ## Where they are
 
-On the Catalogue's cards and rows, a brand's rows, and the car's page, for the market in the top bar. A car in two markets shows its main side's picture, or the other's when only that one is there; choosing a market shows that side's. A car without one is drawn in the same frame. If the bucket can't be listed, every car is drawn and nothing is offered to be made.
+On the Catalogue's cards and rows, a brand's rows, and the car's page, for the market in the top bar. A car in two markets shows its main side's picture, or the other's when only that one is there; choosing a market shows that side's. A car without one is drawn in the same frame. If the bucket can't be listed, every car is drawn and none is made.
 
-"Make … missing pictures" is on the Cars tab for that market. The car's page makes its own missing one, or makes it again. Both are there only for somebody who may change the Catalogue. A car whose configurator has no first view stays "missing".
+**They make themselves.** When somebody who may change the Catalogue opens a page of it, the cars listed there without a picture are made in the background, one after another, and each appears when it is ready. It goes on while the person moves through the admin, and stops when the tab is closed. A new car gets its picture the first time such a page lists it: today's cars come in through an import that runs outside the admin, so there is no earlier moment. No timer and no job does it.
+
+**When one can't be made**, the car stays drawn and nobody is told, because there is nothing to do in the admin; the log has the reason. It isn't asked for again until the tab is closed. If the configurator is busy or not connected, the rest wait for the next page.
 
 ## How it works
 
-| Address                        | Who                      | What                                                                                                                               |
-| ------------------------------ | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /catalogue/picture/make` | may change the Catalogue | asks the configurator server for one car's first view, makes it small, saves it. One car a request, 20 seconds, no retry, no timer |
-| `GET /catalogue/picture`       | may open the Catalogue   | the picture from the private bucket. The person's own browser keeps it for an hour; a picture made again has a new address         |
+| Address                        | Who                      | What                                                                                                                       |
+| ------------------------------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `POST /catalogue/picture/make` | may change the Catalogue | asks the configurator server for one car's first view, makes it small, saves it. One car a request, 20 seconds, no retry   |
+| `GET /catalogue/picture`       | may open the Catalogue   | the picture from the private bucket. The person's own browser keeps it for an hour; a picture made again has a new address |
 
 Both read and write the bucket with the person's own token: the admin holds no service key. A protected car is opened on the configurator server, so its key never comes here.
 
-When a car's first view changes in the configurator, make its picture again: nothing does it by itself.
+**A first view that changes later isn't noticed.** The admin's copy of a car's settings is from the import, not live, so comparing with it would say nothing. To have a picture made again, delete its file (`<brand>.<car>.webp`) from the bucket in Supabase Storage; the next open makes it.
 
 ## Log events
 

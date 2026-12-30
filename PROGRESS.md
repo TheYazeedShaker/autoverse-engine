@@ -14,6 +14,9 @@
   - **Cost:** no call reads all the visits: one car for at most 93 days, or the last 24 hours, each by an index that exists.
   - **Left out:** a client's websites against its plan (that list is a file on the configurator server).
   - **Next:** the owner runs `docs/runbooks/a6-view-reads-precheck.sql`, then merges; then the pages.
+- 2026-12-30: the cars' pictures make themselves (A12, G-ui), branch `feat/car-pictures-automatic`, one PR into `main`. UI only: no migration, no flag of its own (`admin_car_pictures`).
+  - **Built:** the "Make … pictures" buttons are gone. A Catalogue page opened by somebody who may change it has its cars' missing pictures made in the background, one at a time (`apps/admin/lib/car-pictures/queue.ts`); one that can't be made isn't asked for again in that session.
+  - **Limit:** a first view that changes later isn't noticed: the admin has no live copy of a car's settings.
 - 2026-12-29: one small picture of each car (A12, G-ui + `security-review`), branch `feat/car-pictures-ui`, one PR into `main`. UI only. Behind the new flag `admin_car_pictures` (default off; off, every car is drawn and no picture is served or made).
   - **Built:** making one (the first view the car's configurator opens with, from the configurator server, as a 640 px WebP in the private bucket), one car at a time and only when somebody who may change the Catalogue presses a button; serving it after the staff check, kept for an hour by the person's own browser; `CarPicture`, which fills its frame and falls back to the drawn car. Each market side has its own. On the Catalogue's cards, rows and car page, with "Make … missing pictures" for who may change it. `docs/runbooks/admin-car-pictures.md`.
   - **Next:** the owner sets `ADMIN_SERVER_SECRET` in both places, switches the flag on, and presses "Make … missing pictures" on the Catalogue.

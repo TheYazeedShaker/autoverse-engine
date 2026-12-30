@@ -300,7 +300,12 @@ function CarCard({ car }: { car: CatalogueCar }) {
           />
         </div>
       ) : (
-        <CarPicture src={picture} label={c.side(car.name)} className="rounded-t-lg" />
+        <CarPicture
+          src={picture}
+          cars={car.sides}
+          label={c.side(car.name)}
+          className="rounded-t-lg"
+        />
       )}
       <div className="flex flex-1 flex-col gap-2 px-4 py-3">
         <div className="flex items-baseline justify-between gap-2">
@@ -390,7 +395,7 @@ export function CarsTable({
 }) {
   const c = copy.car.columns;
   const most = Math.max(1, ...cars.map((x) => x.used ?? 0));
-  const pictured = cars.some((x) => x.picture);
+  const pictured = cars.some((x) => x.picture !== undefined);
   const columns: DenseColumn<CatalogueCar>[] = [
     {
       key: "car",
@@ -404,7 +409,7 @@ export function CarsTable({
           {pictured ? (
             // The name beside it says which car it is.
             <span aria-hidden="true" className="w-16 shrink-0">
-              <CarPicture src={r.picture ?? null} label="" className="rounded-md" />
+              <CarPicture src={r.picture ?? null} cars={r.sides} label="" className="rounded-md" />
             </span>
           ) : null}
           {r.name}
