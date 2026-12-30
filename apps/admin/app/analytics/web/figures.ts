@@ -28,7 +28,7 @@ const short = (text: string) => (text.length > 80 ? `${text.slice(0, 80)}…` : 
 const NOTHING = { visits: 0, visitors: 0, configurator: 0, gallery: 0, buttons: 0 };
 
 /** A brand's address: a word of up to three letters is an acronym ("fxa-qx" → "FXA QX"). */
-const brandName = (id: string) =>
+export const brandName = (id: string) =>
   id
     .split("-")
     .map((word) => (word.length <= 3 ? word.toUpperCase() : nameOf(word, "model")))

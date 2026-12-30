@@ -33,7 +33,7 @@ The top bar's market keeps the cars sold there; the brand or car is in the addre
 - `/analytics?car=<id>`: the Catalogue's car, every side of it;
 - add `&tab=visits` for the brochures and showroom, `&period=today`, `7d`, `30d`, `month` or `lastmonth`, or `&from=2026-12-01&to=2026-12-10`.
 
-A car the Catalogue doesn't have counts in its brand's market when that brand sells in only one. What can't be split says so beside itself: page speed (the whole server), and on the second tab everything but the lists of pages. Those pages are matched to cars by the names in their addresses. Models and brands are ranked by use, not by opens.
+A car the Catalogue doesn't have counts in its brand's market when that brand sells in only one. What can't be split says so beside itself: page speed (the whole server), and, without `admin_our_pages`, everything on the second tab but the lists of pages. Those pages are matched to cars by the names in their addresses. Models and brands are ranked by use, not by opens.
 
 Finance can't open the Catalogue, so it reads each car's market from `admin_analytics_cars` instead, with no links; its Clients page follows the market the same way. One car's days, and those of a brand sold in two markets, come from `admin_analytics_car_daily`. Both are in `20261231120000_analytics_car_markets.sql`; a database without them says that finance's figures cover every market, and that days are kept by brand.
 
@@ -67,7 +67,11 @@ With this flag on as well as `admin_page_visits`, the second tab is all our own 
 - **Latest visits** (pitch and profile): the newest ten, for people whose role reads leads. For anyone else the query isn't made. It holds a time, a country, a device, how long and how far; never a name. The `recipient` a link can carry is never read, here or in any other query.
 - **Clicks that did nothing** are recorded only by the pitch and the pricing page.
 
-Seven fixed queries, two at a time, and one more for the latest visits. Failures are logged as `web_visits_read_failed`, with the query's name in `source`.
+- **Brand and market** (brochures and showroom): `&brand=…&market=…` in the address, `market` a code, `all` or `none` (not recorded). Without it the top bar's market is the start. Every figure, day and list follows, and so does a car's link. A visit to two brands counts once in each and once in all.
+  - Whose page it is comes from what the page sent: the brand id in a brochure's address, the `brand` label on a page about a car, or the showroom's `page_type` (`<brand>_showcase`) on its other pages. A `market` label wins; else the market is the brochure's own, or the end of the brand id. A plain brand has "Market not recorded", even if the Catalogue sells it in one market. Code: `pages/owners.ts`.
+  - The choices are those with visits in the period or the one before, or with a published brochure.
+
+Eight fixed queries, two at a time, five more for a chosen brand, market or car, and one more for the latest visits. Failures are logged as `web_visits_read_failed`, with the query's name in `source`.
 
 ## Brochures and showroom: the second tab
 
