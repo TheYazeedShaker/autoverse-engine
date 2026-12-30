@@ -3,22 +3,47 @@
 import { Icon } from "@autoverse/ui";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Bell, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
 import { shellCopy } from "../../lib/copy";
 
 const copy = shellCopy.bell;
 
-/** The bell and its panel: a Radix Dialog that isn't modal, so the page stays usable while it is open. */
-export function BellButton({
-  count,
-  urgent,
-  children,
-}: {
+// The bell is the shell's, which stays while a person moves between pages; what it says comes with each
+// page (alert-bell.tsx), so it is as new as the page, and nothing asks for it on its own.
+
+interface Said {
   /** Not read yet, in words ("3", "50+"); null when there are none. */
   count: string | null;
   urgent: boolean;
   children: ReactNode;
-}) {
+}
+const Say = createContext<(said: Said) => void>(() => {});
+const Heard = createContext<Said | null>(null);
+
+export function BellProvider({ children }: { children: ReactNode }) {
+  const [said, say] = useState<Said | null>(null);
+  return (
+    <Say value={say}>
+      <Heard value={said}>{children}</Heard>
+    </Say>
+  );
+}
+
+/** In a page: hands the shell's bell what this page read. Draws nothing. */
+export function BellSays({ count, urgent, children }: Said) {
+  const say = useContext(Say);
+  useLayoutEffect(() => say({ count, urgent, children }), [say, count, urgent, children]);
+  return null;
+}
+
+/** The bell's place in the top bar, kept free until a page has said something. */
+export function AlertBellPlace() {
+  const said = useContext(Heard);
+  return said ? <BellButton {...said} /> : <span className="size-11 shrink-0" />;
+}
+
+/** The bell and its panel: a Radix Dialog that isn't modal, so the page stays usable while it is open. */
+function BellButton({ count, urgent, children }: Said) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog.Root modal={false} open={open} onOpenChange={setOpen}>
@@ -37,8 +62,9 @@ export function BellButton({
       <Dialog.Portal>
         <Dialog.Content
           aria-describedby={undefined}
-          onClickCapture={(e) => {
-            // A link inside the admin leads to another page; the panel isn't part of it.
+          onClick={(e) => {
+            // A link inside the admin leads to another page; the panel isn't part of it. On the way up, after
+            // the link's own handler: closed before it, the browser would load the whole page instead.
             if ((e.target as Element).closest("a:not([target])")) setOpen(false);
           }}
           className="border-admin-line bg-admin-panel text-admin-ink text-dense fixed end-3 top-[calc(var(--av-admin-topbar-height)+0.25rem)] z-40 flex max-h-[calc(100dvh-var(--av-admin-topbar-height)-1rem)] w-96 max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-lg border shadow-md md:end-6"

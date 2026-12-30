@@ -111,3 +111,13 @@ html {
   border-color: currentColor;
   background: light-dark(currentColor, transparent);
 }
+
+/* A link that was pressed, until its page is here (components/link.tsx): marked at once, without moving. */
+a:has(> [data-going]) {
+  cursor: progress;
+  background-color: var(--av-admin-well);
+}
+/* The sidebar is dark in both themes and marks its own (data-next). */
+nav a[data-next]:has(> [data-going]) {
+  background-color: var(--av-admin-sidebar-active);
+}

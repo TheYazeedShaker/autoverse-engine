@@ -1,8 +1,9 @@
+import { AreaSkeleton } from "../../components/shell/area-skeleton";
 import { Suspense } from "react";
 import { ClientLinks, type NamedClient } from "../../components/client-links";
 import { MarketNote } from "../../components/market-note";
 import { NameLink } from "../../components/name-link";
-import { Failure, Loading } from "../../components/read-failure";
+import { Failure } from "../../components/read-failure";
 import type { StaffMember } from "../../lib/auth/decide";
 import { requestLogger, serverClient } from "../../lib/auth/server";
 import { readPlans, type PlansDocument } from "../../lib/commercial/plans-read";
@@ -26,7 +27,7 @@ export function Plans({ staff }: { staff: StaffMember }) {
       <Suspense>
         <MarketNote staff={staff}>{copy.everyMarket}</MarketNote>
       </Suspense>
-      <Suspense fallback={<Loading>{copy.loading}</Loading>}>
+      <Suspense fallback={<AreaSkeleton area="plans" label={copy.loading} />}>
         <Document staff={staff} />
       </Suspense>
     </>

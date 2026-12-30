@@ -5,7 +5,7 @@ import { sessionCookieOptions, supabaseConfig, timedFetch } from "./lib/auth/con
 import { errorCode } from "./lib/auth/errors";
 import { contentSecurityPolicy, CSP_HEADER, newNonce } from "./lib/csp";
 import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "./lib/flags";
-import { logger, TRACE_HEADER, traceIdFrom } from "./lib/log";
+import { logger, PATH_HEADER, TRACE_HEADER, traceIdFrom } from "./lib/log";
 import { isPublicPath, withNext } from "./lib/routes";
 
 // Runs before every page and auth route of the admin:
@@ -22,13 +22,7 @@ import { isPublicPath, withNext } from "./lib/routes";
 export async function proxy(request: NextRequest) {
   const traceId = traceIdFrom(request.headers);
   const log = logger("admin", traceId);
-  const enabled = await isFlagEnabled(
-    FLAGS.adminPortal,
-    ADMIN_DISTINCT_ID,
-    undefined,
-    undefined,
-    traceId,
-  );
+  const enabled = await isFlagEnabled(FLAGS.adminPortal, ADMIN_DISTINCT_ID, traceId);
   if (!enabled) return new NextResponse(null, { status: 404 });
 
   const path = request.nextUrl.pathname;
@@ -48,6 +42,7 @@ export async function proxy(request: NextRequest) {
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set(TRACE_HEADER, traceId);
+  requestHeaders.set(PATH_HEADER, path);
   requestHeaders.set(CSP_HEADER, csp);
   const pass = () => NextResponse.next({ request: { headers: requestHeaders } });
   let response = pass();

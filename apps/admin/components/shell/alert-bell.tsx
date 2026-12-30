@@ -1,13 +1,16 @@
-import Link from "next/link";
+import { Suspense } from "react";
+import Link from "../link";
 import { configuratorOrigin } from "../../app/catalogue/configurator";
 import { systemHref } from "../../app/system/query";
+import type { StaffMember } from "../../lib/auth/decide";
 import { shellCopy } from "../../lib/copy";
 import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
 import { requestAlerts } from "../../lib/overview/request";
 import { ALERTS_READ } from "../../lib/overview/sections";
+import { shellAreas } from "../../lib/shell/context";
 import { PanelLine } from "../overview/panel";
 import { AlertList } from "../overview/sections";
-import { BellButton } from "./bell-button";
+import { BellSays } from "./bell-button";
 
 const copy = shellCopy.bell;
 const SHOWN = 5;
@@ -15,8 +18,22 @@ const SHOWN = 5;
 /**
  * The alerts, on every page, for who may read the System area: read with the page and never on a timer. They
  * are marked as read in the current admin, as everywhere (D14).
+ * Every page has this once (routes.test.ts).
  */
-export async function AlertBell() {
+export function AlertBell({ staff }: { staff: StaffMember }) {
+  return (
+    <Suspense>
+      <Alerts staff={staff} />
+    </Suspense>
+  );
+}
+
+async function Alerts({ staff }: { staff: StaffMember }) {
+  const [{ areas }, on] = await Promise.all([
+    shellAreas(staff),
+    isFlagEnabled(FLAGS.adminTopBar, ADMIN_DISTINCT_ID),
+  ]);
+  if (!on || !areas.includes("system")) return null;
   const [alerts, system] = await Promise.all([
     requestAlerts(),
     isFlagEnabled(FLAGS.adminSystem, ADMIN_DISTINCT_ID),
@@ -26,7 +43,7 @@ export async function AlertBell() {
   const unread = rows.filter((a) => !a.read);
   const origin = configuratorOrigin();
   return (
-    <BellButton
+    <BellSays
       count={
         unread.length === 0
           ? null
@@ -69,6 +86,6 @@ export async function AlertBell() {
           ) : null}
         </div>
       ) : null}
-    </BellButton>
+    </BellSays>
   );
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { z } from "zod";
 import { configuratorOrigin } from "../../app/catalogue/configurator";
 import type { Logger } from "../log";
@@ -79,7 +80,7 @@ const PARTS = { sites: Sites, protection: Protection };
 type Part = keyof typeof PARTS;
 export type Live<T> = { kind: "ok"; data: T } | { kind: "not_connected" | "failed" };
 
-export async function readLive<P extends Part>(
+async function ask<P extends Part>(
   part: P,
   log: Logger,
   config: LiveConfig | null = liveConfig(),
@@ -110,3 +111,6 @@ export async function readLive<P extends Part>(
     return failed(err instanceof Error ? err.name : "unknown");
   }
 }
+
+/** Asked once for each request, however many parts of the page look at the answer. */
+export const readLive = cache(ask) as typeof ask;

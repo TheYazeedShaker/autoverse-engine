@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../link";
 import { Lines, niceTop } from "../../app/analytics/lines";
 import { AsTable, CELL, HEAD, NUMBER } from "../../app/analytics/parts";
 import type { StaffMember } from "../../lib/auth/decide";
@@ -8,6 +8,7 @@ import { EVERYTHING, scopeOf } from "../../lib/cars/directory";
 import { count } from "../../lib/commercial/words";
 import { overviewCopy } from "../../lib/overview/copy";
 import { liveView, readLiveOpens } from "../../lib/overview/live";
+import { AreaSkeleton } from "../shell/area-skeleton";
 import { Panel, PanelLine } from "./panel";
 
 // "Right now": opens in the last hour and the last 24, by car. It loads apart from the list and the
@@ -23,7 +24,9 @@ const at = (moment: string) => clock.format(new Date(moment));
 
 export const LiveWaiting = () => (
   <Panel id="overview-live" title={copy.title}>
-    <PanelLine>{copy.loading}</PanelLine>
+    <div className="px-4 py-4">
+      <AreaSkeleton area="overview" label={copy.loading} parts={["line", "line", "line"]} />
+    </div>
   </Panel>
 );
 

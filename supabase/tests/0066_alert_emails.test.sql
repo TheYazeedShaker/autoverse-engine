@@ -196,6 +196,8 @@ end $$;
 create view test_helpers.now_is as
   select p.oid::regprocedure::text as k, md5(pg_get_functiondef(p.oid)) || coalesce(p.proacl::text, '') || p.proowner as v
     from pg_proc p where p.pronamespace in ('public'::regnamespace, 'app_auth'::regnamespace) and p.prokind = 'f'
+     -- 20261231320000_role_notifications.sql adds two kinds to this one's list.
+     and p.oid <> 'app_auth.alert_kinds()'::regprocedure
   union all
   select 'rows', (select count(*) from ops.audit_log) || ' ' || (select count(*) from ops.alert_recipients) || (select value from ops.settings where key = 'alerts');
 create table test_helpers.was as select * from test_helpers.now_is;

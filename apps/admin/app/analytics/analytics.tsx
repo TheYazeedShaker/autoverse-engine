@@ -1,3 +1,4 @@
+import { AreaSkeleton } from "../../components/shell/area-skeleton";
 import { Suspense } from "react";
 import type { StaffMember } from "../../lib/auth/decide";
 import { requestLogger, serverClient } from "../../lib/auth/server";
@@ -58,12 +59,7 @@ export function Analytics({ staff, query }: { staff: StaffMember; query: Analyti
       <Suspense
         key={`visits ${here}`}
         fallback={
-          <p
-            role="status"
-            className="admin-card border-admin-line text-admin-ink-muted text-dense rounded-lg border px-4 py-12 text-center"
-          >
-            {copy.loading}
-          </p>
+          <AreaSkeleton area="analytics" label={copy.loading} parts={["figures", "panels"]} />
         }
       >
         <Visits staff={staff} query={query} />
@@ -78,9 +74,9 @@ export function Analytics({ staff, query }: { staff: StaffMember; query: Analyti
           <Suspense
             key={`hours ${here}`}
             fallback={
-              <p role="status" className="text-admin-ink-muted px-4 py-3">
-                {copy.loadingHours}
-              </p>
+              <div className="px-4 py-4">
+                <AreaSkeleton area="analytics" label={copy.loadingHours} parts={["line"]} />
+              </div>
             }
           >
             <WhenTheyCome staff={staff} query={query} />
@@ -102,11 +98,15 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
   const log = await requestLogger();
   const supabase = await serverClient();
   const at = new Date();
-  const { scope, directory, names, sides } = await analyticsView(staff, query);
-  const [data, carDays, uptime, leads] = await Promise.all([
+  // Which cars the page is about is a question of its own; what doesn't depend on it doesn't wait for it.
+  const about = analyticsView(staff, query);
+  const [{ scope, directory, names }, data, carDays, uptime, leads] = await Promise.all([
+    about,
     readVisits(supabase, query, log),
-    readCarDays(supabase, query, dayCalls(scope, sides), log),
-    readUptime(supabase, staff, (b, m) => scope.has(b, m) || scope.shared(b, m), at, log),
+    about.then((v) => readCarDays(supabase, query, dayCalls(v.scope, v.sides), log)),
+    about.then(({ scope: s }) =>
+      readUptime(supabase, staff, (b, m) => s.has(b, m) || s.shared(b, m), at, log),
+    ),
     readLeadCounts(supabase, query, log),
   ]);
   log("info", "analytics_read", {

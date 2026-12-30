@@ -14,7 +14,9 @@ const figures = (page: Page) => region(page, "Summary");
 const terms = (page: Page) => figures(page).getByRole("term");
 const alerts = (page: Page) => region(page, "Alerts");
 const changed = (page: Page) => region(page, "What changed");
-const calls = async () => (await requestLog()).filter((r) => r.path.includes("/rpc/admin_"));
+/** The menu's own question (admin_role_matrix) is every page's. */
+const calls = async () =>
+  (await requestLog()).filter((r) => /\/rpc\/admin_(?!role_matrix$)/.test(r.path));
 const WAITING = [...newLeads(), ...legacyLeads()].filter((l) => l.status === "new").length;
 const inList = (page: Page, title: string) => list(page).getByRole("link", { name: title });
 

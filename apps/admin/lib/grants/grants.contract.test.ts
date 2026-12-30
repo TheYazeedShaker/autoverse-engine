@@ -109,7 +109,7 @@ describe("the admin reads only what the migrations grant authenticated by name",
     ).toBe(true);
     const rpcs = reads.filter((r) => r.kind === "rpc").map((r) => `${r.file} ${r.fn}`);
     expect(rpcs).toContain("apps/admin/lib/auth/staff.ts public.staff_role_for");
-    expect(rpcs).toContain("apps/admin/lib/shell/nav.ts public.staff_role_for");
+    expect(rpcs).toContain("apps/admin/lib/auth/access.ts public.admin_role_matrix");
   });
 
   it("reads every query it finds (nothing built at run time, no unknown method, no write)", () => {

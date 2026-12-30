@@ -1,10 +1,11 @@
+import { AreaSkeleton } from "../../components/shell/area-skeleton";
 import { Button, KpiCard, Tabs } from "@autoverse/ui";
-import Link from "next/link";
+import Link from "../../components/link";
 import { Suspense, type ReactNode } from "react";
 import type { StaffMember } from "../../lib/auth/decide";
 import { requestLogger, serverClient } from "../../lib/auth/server";
 import { requestCars } from "../../lib/cars/car-map";
-import { Notice, PANEL } from "../../lib/live/parts";
+import { Notice } from "../../lib/live/parts";
 import { dayWords, num } from "../../lib/live/words";
 import { dateIn } from "../../lib/overview/figures";
 import { mayRead } from "../../lib/overview/read";
@@ -44,13 +45,7 @@ import { AlertsTable, ChecksTable, CountriesTable, RecipientsTable, SignInsTable
 
 export function System({ staff, tab }: { staff: StaffMember; tab: SystemTab }) {
   return (
-    <Suspense
-      fallback={
-        <p role="status" className={`${PANEL} text-admin-ink-muted`}>
-          {copy.loading}
-        </p>
-      }
-    >
+    <Suspense fallback={<AreaSkeleton area="system" label={copy.loading} />}>
       <Loaded staff={staff} tab={tab} />
     </Suspense>
   );
@@ -65,7 +60,7 @@ async function Loaded({ staff, tab }: { staff: StaffMember; tab: SystemTab }) {
     requestCars(staff),
     openAreas(staff),
     shellAreas(staff),
-    mayRead(supabase, staff, "system", log, "system", "w"),
+    mayRead(supabase, staff, "system", log, "w"),
   ]);
   const origin = configuratorOrigin();
   const current = (path: string) => (changes === true && origin ? `${origin}${path}` : null);

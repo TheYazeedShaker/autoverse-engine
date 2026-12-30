@@ -39,7 +39,9 @@ export function NavDrawer({ children }: { children: ReactNode }) {
         <Dialog.Overlay className="fixed inset-0 z-40 bg-[var(--av-glass-dark)] md:hidden" />
         <Dialog.Content
           aria-describedby={undefined}
-          onClickCapture={(event) => {
+          // On the way up, after the link's own handler: closed before it, the browser would load the whole
+          // page instead of moving to it.
+          onClick={(event) => {
             if ((event.target as Element).closest("a")) setOpen(false);
           }}
           className="admin-brand-panel fixed inset-y-0 left-0 z-50 flex w-(--av-admin-sidebar-width) max-w-[85vw] flex-col md:hidden"

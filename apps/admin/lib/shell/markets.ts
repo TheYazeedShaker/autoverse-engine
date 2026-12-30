@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { cache } from "react";
 import { z } from "zod";
 import { AUTH_TIMEOUT_MS } from "../auth/config";
 import type { Logger } from "../log";
@@ -32,32 +33,34 @@ export function marketName(code: string): string {
 }
 
 /** The distinct markets, by name; null when they can't be read (the switcher then says so). */
-export async function readMarkets(supabase: SupabaseClient, log: Logger): Promise<Market[] | null> {
-  try {
-    const { data, error } = await supabase
-      .from("brand_markets")
-      .select("market_code")
-      .limit(MARKET_ROW_LIMIT)
-      .retry(false)
-      .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
-    if (error) {
-      log("error", "shell_markets_failed", { reason: "markets_lookup_failed" });
+export const readMarkets = cache(
+  async (supabase: SupabaseClient, log: Logger): Promise<Market[] | null> => {
+    try {
+      const { data, error } = await supabase
+        .from("brand_markets")
+        .select("market_code")
+        .limit(MARKET_ROW_LIMIT)
+        .retry(false)
+        .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
+      if (error) {
+        log("error", "shell_markets_failed", { reason: "markets_lookup_failed" });
+        return null;
+      }
+      const rows = MarketRows.safeParse(data);
+      if (!rows.success) {
+        log("error", "shell_markets_failed", { reason: "markets_shape" });
+        return null;
+      }
+      if (rows.data.length === MARKET_ROW_LIMIT) {
+        log("error", "shell_markets_truncated", { rows: rows.data.length });
+      }
+      const codes = [...new Set(rows.data.map((r) => r.market_code))];
+      return codes
+        .map((code) => ({ code, name: marketName(code) }))
+        .sort((a, b) => a.name.localeCompare(b.name, "en"));
+    } catch (err) {
+      log("error", "shell_markets_failed", { reason: err instanceof Error ? err.name : "unknown" });
       return null;
     }
-    const rows = MarketRows.safeParse(data);
-    if (!rows.success) {
-      log("error", "shell_markets_failed", { reason: "markets_shape" });
-      return null;
-    }
-    if (rows.data.length === MARKET_ROW_LIMIT) {
-      log("error", "shell_markets_truncated", { rows: rows.data.length });
-    }
-    const codes = [...new Set(rows.data.map((r) => r.market_code))];
-    return codes
-      .map((code) => ({ code, name: marketName(code) }))
-      .sort((a, b) => a.name.localeCompare(b.name, "en"));
-  } catch (err) {
-    log("error", "shell_markets_failed", { reason: err instanceof Error ? err.name : "unknown" });
-    return null;
-  }
-}
+  },
+);

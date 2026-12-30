@@ -1,6 +1,9 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../flags";
 import { withNext, type StaffRoute } from "../routes";
+import { readMarkets } from "../shell/markets";
+import { readAccess } from "./access";
 import type { StaffMember } from "./decide";
 import { requestLogger, serverClient } from "./server";
 import { evaluateStaff } from "./staff";
@@ -23,7 +26,14 @@ export class StaffGuardError extends Error {
 
 export async function requireStaff(route: StaffRoute): Promise<StaffMember> {
   const log = await requestLogger();
-  const result = await evaluateStaff(await serverClient(), route.area, route.access, log);
+  const supabase = await serverClient();
+  // The flags name nobody, so they are asked for at once; the rest once the session is a person's at aal2.
+  // Each is kept for this request and read again by nobody; none of them decides anything here.
+  void isFlagEnabled(FLAGS.adminPortal, ADMIN_DISTINCT_ID);
+  const result = await evaluateStaff(supabase, route.area, route.access, log, () => {
+    void readAccess(supabase, log);
+    void readMarkets(supabase, log);
+  });
   switch (result.kind) {
     case "allow":
       return result.staff;

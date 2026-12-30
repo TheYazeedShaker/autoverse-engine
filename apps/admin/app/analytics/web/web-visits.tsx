@@ -1,3 +1,4 @@
+import { AreaSkeleton } from "../../../components/shell/area-skeleton";
 import { KpiCard } from "@autoverse/ui";
 import { Suspense } from "react";
 import { NameLink } from "../../../components/name-link";
@@ -34,9 +35,7 @@ export function WebVisits({ staff, query }: { staff: StaffMember; query: Analyti
     <Suspense
       key={`web ${analyticsHref(query, query)}`}
       fallback={
-        <p role="status" className={`${PANEL} text-admin-ink-muted py-12 text-center`}>
-          {copy.loading}
-        </p>
+        <AreaSkeleton area="analytics" label={copy.loading} parts={["figures", "panels"]} />
       }
     >
       <Loaded staff={staff} query={query} />

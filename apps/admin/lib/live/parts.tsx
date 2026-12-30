@@ -29,8 +29,8 @@ export async function readDoors(
   const trace = (await headers()).get(TRACE_HEADER) ?? undefined;
   const [{ areas }, carsOn, editor] = await Promise.all([
     shellAreas(staff),
-    isFlagEnabled(FLAGS.adminCars, ADMIN_DISTINCT_ID, undefined, undefined, trace),
-    mayRead(supabase, staff, "distribution", log, "distribution", "w"),
+    isFlagEnabled(FLAGS.adminCars, ADMIN_DISTINCT_ID, trace),
+    mayRead(supabase, staff, "distribution", log, "w"),
   ]);
   const origin = configuratorOrigin();
   return {

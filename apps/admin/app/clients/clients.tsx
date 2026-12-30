@@ -1,7 +1,8 @@
+import { AreaSkeleton } from "../../components/shell/area-skeleton";
 import { KpiCard } from "@autoverse/ui";
-import Link from "next/link";
+import Link from "../../components/link";
 import { Suspense } from "react";
-import { Failure, Loading } from "../../components/read-failure";
+import { Failure } from "../../components/read-failure";
 import type { StaffMember } from "../../lib/auth/decide";
 import { count } from "../../lib/commercial/words";
 import { leftOutWords } from "../../lib/cars/directory";
@@ -21,7 +22,7 @@ import { byWhatEndsFirst, SHOWS, toItem, type Show } from "./words";
 
 export function Clients({ staff, show }: { staff: StaffMember; show: Show | null }) {
   return (
-    <Suspense fallback={<Loading>{copy.loading}</Loading>}>
+    <Suspense fallback={<AreaSkeleton area="clients" label={copy.loading} />}>
       <List staff={staff} show={show} />
     </Suspense>
   );
