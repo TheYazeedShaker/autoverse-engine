@@ -160,10 +160,13 @@ test("a company-wide page ignores the market and says All markets", async ({ pag
   await expectMarket(page, "QZ");
 });
 
-test("a superadmin sees all fifteen areas, each with its one line", async ({ page }) => {
+test("a superadmin sees every area with a page of its own, each with its one line", async ({
+  page,
+}) => {
   await signInFully(page, SUPER);
   const links = nav(page).getByRole("link");
-  await expect(links).toHaveCount(15);
+  // Fifteen areas; protection is inside the Catalogue.
+  await expect(links).toHaveCount(14);
   const paths = await links.evaluateAll((els) => els.map((el) => el.getAttribute("href")));
   for (const path of paths) {
     await page.goto(path!);
@@ -259,7 +262,7 @@ test.describe("phone, 390 px", () => {
     await page.getByRole("button", { name: "Menu" }).click();
     const drawer = page.getByRole("dialog");
     await expect(drawer).toBeVisible();
-    await expect(drawer.getByRole("link")).toHaveCount(15);
+    await expect(drawer.getByRole("link")).toHaveCount(14);
     expect(await smallTargets(page, "[role=dialog]")).toEqual([]);
     await proof(page, "shell-390-drawer");
     await drawer.getByRole("link", { name: "Analytics" }).click();
@@ -299,7 +302,7 @@ test.describe("tablet, 768 px", () => {
 
   test("the sidebar is its icons, each link still named", async ({ page }) => {
     await signInFully(page, SUPER, "/leads");
-    await expect(nav(page).getByRole("link")).toHaveCount(15);
+    await expect(nav(page).getByRole("link")).toHaveCount(14);
     await expect(nav(page).getByRole("link", { name: "Leads" })).toHaveAttribute(
       "aria-current",
       "page",

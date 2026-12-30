@@ -7,8 +7,6 @@ import { TYPE_WORDS } from "../../app/leads/lead-words";
 import { shortDay } from "../../app/leads/inbox/when";
 import { leadsHref } from "../../app/leads/query";
 import type { LeadFigures } from "../../app/leads/rows";
-import type { PictureRow } from "../../app/protection/model";
-import { protectionHref } from "../../app/protection/query";
 import { PLATFORM_ROLES, type StaffArea } from "../auth/roles";
 import { overviewCopy as copy } from "./copy";
 
@@ -70,7 +68,6 @@ export interface Facts {
   leads: LeadFigures | null;
   clients: readonly ClientRow[] | null;
   cars: readonly CatalogueCar[] | null;
-  pictures: readonly PictureRow[] | null;
   /** The websites on no list, the one that shows our cars most first. */
   newSites: readonly string[] | null;
 }
@@ -87,7 +84,10 @@ const NAMED = 3;
 const named = (names: readonly string[]) =>
   copy.detail.and(names.slice(0, NAMED), Math.max(0, names.length - NAMED));
 
-function carsLine(cars: Facts["cars"], need: "price" | "client" | "arabic" | "broken") {
+function carsLine(
+  cars: Facts["cars"],
+  need: "price" | "client" | "arabic" | "broken" | "unprotected",
+) {
   const mine = (cars ?? []).filter((c) => c.needs.includes(need));
   const names = mine.map((c) => `${c.brandName} ${c.name}`);
   const [only] = mine;
@@ -141,14 +141,10 @@ const MAKERS: Record<Todo, (facts: Facts) => Omit<TodoLine, "key" | "title">> = 
     const { count, href } = carsLine(cars, "price");
     return { count, href, detail: copy.detail.price((cars ?? []).length - count) };
   },
-  pictures: ({ pictures }) => {
-    const left = (pictures ?? []).filter((p) => p.state === "not");
-    const brands = [...new Set(left.map((p) => p.brandName))];
-    return {
-      count: left.length,
-      detail: named(brands),
-      href: protectionHref({ view: "cars", show: "no" }),
-    };
+  pictures: ({ cars }) => {
+    // Always the filtered list, also for one car: the work is done car by car from there.
+    const { names, count } = carsLine(cars, "unprotected");
+    return { count, detail: names, href: carsHref({ need: "unprotected" }) };
   },
   websites: ({ newSites }) => ({
     count: newSites?.length ?? 0,

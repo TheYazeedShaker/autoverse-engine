@@ -50,7 +50,7 @@ async function Loaded({ query, staff }: { query: WhereQuery; staff: StaffMember 
     readSides(supabase, market, log),
     readOpens(supabase, log),
     readLive("sites", log),
-    readDoors(staff, "distribution", CURRENT_PATH, supabase, log),
+    readDoors(staff, CURRENT_PATH, supabase, log),
   ]);
   if (cars.kind !== "ok")
     return (

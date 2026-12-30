@@ -2,17 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { answerLive, LIVE_SECRET } from "../../e2e/fake-stack/live-facts.mjs";
 import { buildLists, buildWhere, stateOf, type OpensRow } from "../../app/distribution/model";
 import { parseWhereQuery, whereHref } from "../../app/distribution/query";
-import { buildPictures, byBrand } from "../../app/protection/model";
-import { parseProtectionQuery, protectionHref } from "../../app/protection/query";
 import type { CarLink, ListedCar } from "../../app/catalogue/read";
-import { liveConfig, readLive, type LiveProtection, type LiveSites } from "./read";
+import { liveConfig, readLive, type LiveSites } from "./read";
 import { buildSides } from "./sides";
 
 vi.mock("server-only", () => ({}));
 
 const AUTH = `Bearer ${LIVE_SECRET}`;
 const lists = answerLive("normal", AUTH, "sites").body.sites as LiveSites;
-const pictures = answerLive("normal", AUTH, "protection").body.protection as LiveProtection;
 
 const car = (id: string, name_en: string, brand_slug: string) =>
   ({ id, name_en, brand_slug, brand_name: brand_slug.toUpperCase() }) as ListedCar;
@@ -95,27 +92,6 @@ describe("where it's shown", () => {
   });
 });
 
-describe("protection", () => {
-  it("keeps each market's pictures apart", () => {
-    const rows = buildPictures(all, pictures);
-    expect(rows.map((r) => [r.key, r.state, r.reason, r.keyVersion])).toEqual([
-      ["kestrane/car-1", "protected", null, 1],
-      ["lumora/car-2", "protected", null, 2],
-      ["lumora-qy/car-2", "not", "failed", 1],
-    ]);
-    expect(byBrand(rows).map((b) => [b.name, b.marketName, b.protected, b.all, b.since])).toEqual([
-      ["LUMORA", expect.any(String), 0, 1, null],
-      ["KESTRANE", expect.any(String), 1, 1, "2026-11-30T10:00:00.000Z"],
-      ["LUMORA", expect.any(String), 1, 1, "2026-11-30T10:00:00.000Z"],
-    ]);
-  });
-
-  it("never calls a car that server doesn't have unprotected", () => {
-    const [first] = buildPictures(all, { ...pictures, cars: [] });
-    expect(first).toMatchObject({ state: "unknown", keyVersion: null });
-  });
-});
-
 describe("the addresses", () => {
   it("keep what they know and drop the rest", () => {
     expect(parseWhereQuery({ view: "x", show: "y", brand: "A B", car: "1" })).toEqual({
@@ -129,12 +105,6 @@ describe("the addresses", () => {
     expect(whereHref({ view: "cars", brand: "lumora" })).toBe(
       "/distribution?view=cars&brand=lumora",
     );
-    expect(parseProtectionQuery({ view: "cars", show: "no", brand: "lumora" })).toEqual({
-      view: "cars",
-      show: "no",
-      brand: "lumora",
-    });
-    expect(protectionHref({})).toBe("/protection");
   });
 });
 
