@@ -15,10 +15,12 @@ import type {
   ClientRole,
   CarSettingsSections,
   DatabaseFunctions,
+  InvoiceLineToSave,
   LeadContactField,
   LeadStatus,
   LeadType,
   LegacyLeadStatus,
+  PaymentMethodToSave,
   SoftDeleteEntity,
   StaffLinkAccess,
   StaffLinkGroup,
@@ -256,6 +258,52 @@ const carSettings = (name: string): z.ZodType<CarSettingsSections> =>
 const timeSeen = z.iso.datetime({
   offset: true,
   error: "expected_updated_at must be the time the read gave",
+});
+const invoiceId = z.guid({ error: "id must be a UUID" });
+const invoiceNumber = z
+  .string({ error: "typed_number is required" })
+  .trim()
+  .regex(/^NM-[0-9]{4}-[0-9]{4,}$/, "typed_number must be the invoice's number");
+const neededWords = (name: string, max: number) =>
+  z
+    .string({ error: `${name} is required` })
+    .trim()
+    .min(1, `${name} is required`)
+    .max(max, `${name} must be at most ${max} characters`);
+const optionalWords = (name: string, max: number) =>
+  z
+    .string({ error: `${name} must be a string or null` })
+    .trim()
+    .max(max, `${name} must be at most ${max} characters`)
+    .nullable();
+const PAYMENT_METHODS = [
+  "bank transfer",
+  "cash",
+  "cheque",
+  "card",
+  "other",
+] as const satisfies readonly PaymentMethodToSave[];
+const INVOICE_LINE_KINDS = [
+  "plan",
+  "configurator",
+  "addon",
+  "production",
+  "credits",
+  "other",
+] as const satisfies readonly InvoiceLineToSave["kind"][];
+/** What a line bills stays with its id; it can't be sent. */
+const invoiceLine = z.strictObject({
+  id: rowId("id").nullable(),
+  description: neededWords("description", 300),
+  description_ar: optionalWords("description_ar", 300),
+  kind: z.enum(INVOICE_LINE_KINDS, { error: "kind is not a kind of line" }),
+  quantity: decimals("quantity", 3, 100_000)
+    .min(-100_000, "quantity must be at least -100000")
+    .refine((n) => n !== 0, { error: "quantity must not be 0" }),
+  unit_price: decimals("unit_price", 2, 100_000_000).min(
+    -100_000_000,
+    "unit_price must be at least -100000000",
+  ),
 });
 
 /** A client's texts, as long as the database takes them (registry.test.ts compares them). */
@@ -1102,6 +1150,153 @@ export const ACTIONS = {
       p_trace_id: traceId,
     }),
     logIds: (input) => ({ month: input.month }),
+  }),
+  // Invoices and payments. Every key is required, null where it says so. No amount, address, reason or note is ever
+  // logged. Sending only claims it: the admin's server then hands send_id to the configurator server.
+  save_invoice: defineAction({
+    rpc: "admin_save_invoice",
+    access: "w",
+    input: z.strictObject({
+      id: invoiceId.nullable(),
+      organisation_id: z.guid({ error: "organisation_id must be a UUID" }),
+      currency: z.enum(["USD", "EGP"], { error: "currency must be USD or EGP" }),
+      issue_date: day("issue_date"),
+      due_date: day("due_date"),
+      period_from: day("period_from").nullable(),
+      period_to: day("period_to").nullable(),
+      tax_rate: decimals("tax_rate", 4, 1).min(0, "tax_rate must be from 0 to 1"),
+      notes: optionalWords("notes", 2000),
+      lines: z
+        .array(invoiceLine, { error: "lines must be a list" })
+        .min(1, "lines must hold 1 to 60 lines")
+        .max(60, "lines must hold 1 to 60 lines"),
+      expected_updated_at: timeSeen.nullable(),
+    }),
+    area: () => "finance",
+    args: (input, traceId) => ({
+      p_id: input.id,
+      p_org_id: input.organisation_id,
+      p_currency: input.currency,
+      p_issue_date: input.issue_date,
+      p_due_date: input.due_date,
+      p_period_from: input.period_from,
+      p_period_to: input.period_to,
+      p_tax_rate: input.tax_rate,
+      p_notes: input.notes,
+      p_lines: input.lines,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ id: input.id ?? "new", lines: String(input.lines.length) }),
+  }),
+  void_invoice: defineAction({
+    rpc: "admin_void_invoice",
+    access: "w",
+    input: z.strictObject({
+      id: invoiceId,
+      typed_number: invoiceNumber.nullable(),
+      reason: neededWords("reason", 2000),
+      expected_updated_at: timeSeen,
+    }),
+    area: () => "finance",
+    args: (input, traceId) => ({
+      p_id: input.id,
+      p_typed_number: input.typed_number,
+      p_reason: input.reason,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ id: input.id }),
+  }),
+  record_payment: defineAction({
+    rpc: "admin_record_payment",
+    access: "w",
+    input: z.strictObject({
+      invoice_id: z.guid({ error: "invoice_id must be a UUID" }),
+      amount: decimals("amount", 2, 999_999_999_999.99).positive("amount must be more than 0"),
+      paid_on: day("paid_on"),
+      method: z.enum(PAYMENT_METHODS, {
+        error: "method must be bank transfer, cash, cheque, card or other",
+      }),
+      reference: optionalWords("reference", 200),
+      note: optionalWords("note", 2000),
+      expected_updated_at: timeSeen,
+    }),
+    area: () => "finance",
+    args: (input, traceId) => ({
+      p_invoice_id: input.invoice_id,
+      p_amount: input.amount,
+      p_paid_on: input.paid_on,
+      p_method: input.method,
+      p_reference: input.reference,
+      p_note: input.note,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ invoice: input.invoice_id }),
+  }),
+  void_payment: defineAction({
+    rpc: "admin_void_payment",
+    access: "w",
+    input: z.strictObject({
+      id: rowId("id"),
+      reason: neededWords("reason", 2000),
+      expected_updated_at: timeSeen,
+    }),
+    area: () => "finance",
+    args: (input, traceId) => ({
+      p_id: input.id,
+      p_reason: input.reason,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ id: String(input.id) }),
+  }),
+  send_invoice: defineAction({
+    rpc: "admin_send_invoice",
+    access: "w",
+    input: z.strictObject({
+      id: invoiceId,
+      typed_number: invoiceNumber,
+      send_to: z
+        .string({ error: "send_to is required" })
+        .trim()
+        .min(3, "send_to must be the address shown")
+        .max(320, "send_to must be the address shown"),
+      expected_updated_at: timeSeen,
+    }),
+    area: () => "finance",
+    args: (input, traceId) => ({
+      p_id: input.id,
+      p_typed_number: input.typed_number,
+      p_send_to: input.send_to,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ id: input.id }),
+  }),
+  settle_invoice_send: defineAction({
+    rpc: "admin_settle_invoice_send",
+    access: "w",
+    input: z.strictObject({
+      send_id: z.guid({ error: "send_id must be a UUID" }),
+      arrived: yesNo("arrived"),
+    }),
+    area: () => "finance",
+    args: (input, traceId) => ({
+      p_send_id: input.send_id,
+      p_arrived: input.arrived,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ send: input.send_id, arrived: String(input.arrived) }),
+  }),
+  ask_money_run: defineAction({
+    rpc: "admin_ask_money_run",
+    access: "w",
+    input: z.strictObject({}),
+    area: () => "finance",
+    args: (_input, traceId) => ({ p_trace_id: traceId }),
+    logIds: () => ({}),
   }),
 };
 
