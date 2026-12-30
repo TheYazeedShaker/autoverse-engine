@@ -2,6 +2,10 @@
   - **Built** (`apps/admin/app/system/`): what is wrong now and four figures on top; under them a tab each for the configurators (checks by day, the server's speed), the alerts (the newest, who gets emails, what sends one) and N-Gen access. A line of "Wrong now" opens its tab. Runbook: `docs/runbooks/admin-system.md`.
   - **To know:** addresses and cities are for the owner only, stricter than the current admin. Every change is still made there.
   - **Next:** the owner switches the flag on.
+- 2026-12-30: A22, the first part: the Finance page, view only (G-ui), branch `feat/finance-page`, one PR into `main`. UI only: no migration, no function, no timer. Behind the new flag `admin_finance` (default off; off, `/finance` is the shell with its one line and no amount is read).
+  - **Built** (`apps/admin/app/finance/`): what needs doing, each line opening the list it counts; revenue a month, what clients owe, invoiced and paid, hosting and AI; 12 months invoiced, N-Gen tokens, costs; then invoices, contracts and exceptions, each linked to its client. Owner, finance and advisor only. No approved design (D10): made of the system's own pieces.
+  - **To know:** dollars and pounds are never added together, so a total can differ from the current admin's converted one. Runbook, with what is left out and why: `docs/runbooks/admin-finance.md`.
+  - **Next:** the owner switches the flag on; then "Invoices in draft or late" on the Overview's list.
 - 2026-12-30: the Finance page's one missing read (A22, G-db), branch `feat/finance-exceptions`, one PR into `main`, database and types only; **merging applies it to the live project**, so it waits for the owner's yes.
   - **Built** (migration `20261231180000_finance_exceptions.sql`, test 0057): `public.admin_finance_exceptions`, the clients' exceptions that run out within some days, for owner, finance and advisor. Until now they could be read only one client at a time. One function: nothing existing changes and nothing writes. Everything else the page needs is A15's.
   - **Next:** the owner runs `docs/runbooks/a22-finance-exceptions-precheck.sql`, then merges; then the page, behind `admin_finance`.

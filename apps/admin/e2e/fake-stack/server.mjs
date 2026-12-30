@@ -45,6 +45,7 @@ import { adminLegacyLeads, legacyLeads } from "./legacy-leads.mjs";
 import { adminPriceBook } from "./price-book.mjs";
 import { newLeadsFake } from "./new-leads.mjs";
 import { answerBrochures, OPEN_LIST } from "./brochures.mjs";
+import { answerFinance, FINANCE_READS } from "./finance.mjs";
 import { answerQuery } from "./page-visits.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
 import { staffAdminFake } from "./staff-admin.mjs";
@@ -88,6 +89,8 @@ export function createFakeStack() {
     brochures: "normal", // what admin_brochures answers: normal, empty, down, missing or slow
     systemOn: false, // admin_system (A7b), off as on the live project
     system: "normal", // what its own four reads answer: normal, empty, down, missing, slow or many
+    financeOn: false, // admin_finance (A22), off by default as on the live project
+    finance: "normal", // what its reads answer: normal, empty, down, missing, slow, or no-exceptions
     pageVisitsOn: false, // admin_page_visits, its second tab's own flag, off as on the live project
     pageVisits: "normal", // what PostHog's query API answers: normal, empty or down
     clientsOn: false, // admin_clients (A16), off by default as on the live project
@@ -148,6 +151,8 @@ export function createFakeStack() {
     state.brochures = "normal";
     state.systemOn = false;
     state.system = "normal";
+    state.financeOn = false;
+    state.finance = "normal";
     state.pageVisitsOn = false;
     state.pageVisits = "normal";
     state.sections = "normal";
@@ -429,6 +434,7 @@ export function createFakeStack() {
           admin_portal: state.flagOn && b.distinct_id === "admin-portal",
           admin_system: state.systemOn && b.distinct_id === "admin-portal",
           admin_brochures: state.brochuresOn && b.distinct_id === "admin-portal",
+          admin_finance: state.financeOn && b.distinct_id === "admin-portal",
           admin_page_visits: state.pageVisitsOn && b.distinct_id === "admin-portal",
           admin_cars: state.carsOn && b.distinct_id === "admin-portal",
           admin_distribution: state.distributionOn && b.distinct_id === "admin-portal",
@@ -491,6 +497,11 @@ export function createFakeStack() {
         if ("enabled" in b) state.brochuresOn = Boolean(b.enabled);
         if ("mode" in b) state.brochures = b.mode;
         return send(res, 200, { brochuresOn: state.brochuresOn, mode: state.brochures });
+      }
+      if (p === "/__control/finance") {
+        if ("enabled" in b) state.financeOn = Boolean(b.enabled);
+        if ("mode" in b) state.finance = b.mode;
+        return send(res, 200, { financeOn: state.financeOn, mode: state.finance });
       }
       if (p === "/__control/page-visits") {
         if ("enabled" in b) state.pageVisitsOn = Boolean(b.enabled);
@@ -992,6 +1003,17 @@ export function createFakeStack() {
       if (state.cars === "slow") await new Promise((done) => setTimeout(done, 1500));
       const args = await body(req);
       const answer = answerCatalogue(state.cars, catalogueRead, args, allowed ? role : null);
+      return send(res, answer.status, answer.body);
+    }
+    // The Finance page's reads (A22): the finance area's roles, which are the money roles.
+    const financeRead = FINANCE_READS.find((n) => p === `/rest/v1/rpc/${n}`);
+    if (financeRead && m === "POST") {
+      const role = claims && staffRole(claims);
+      const allowed =
+        grants[roleOf(claims)].canExecute(`public.${financeRead}`) &&
+        mayAccess(matrix, role, "finance", "r");
+      if (state.finance === "slow") await new Promise((done) => setTimeout(done, 1500));
+      const answer = answerFinance(state.finance, financeRead, await body(req), Boolean(allowed));
       return send(res, answer.status, answer.body);
     }
     // The Clients page's reads (A15's functions): the area first, then the answer for that role.
