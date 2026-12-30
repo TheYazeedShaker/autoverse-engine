@@ -17,7 +17,7 @@ export interface StaffLinkRow {
   offline: boolean;
   /** True only in the answer to somebody who may change links. */
   hidden: boolean;
-  /** Who sees it besides those who may change links; null: everybody, or the reader isn't told. */
+  /** Who sees it, with the owner; null: everybody, or the reader isn't told. */
   roles: string[] | null;
   /** The pages of Analytics' "Our pages" that count it: "profile", "pitch intro". */
   counted_as: string | null;

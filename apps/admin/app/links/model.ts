@@ -24,7 +24,7 @@ export interface StaffLink {
   /** Taken down by us. */
   offline: boolean;
   hidden: boolean;
-  /** Who sees it besides those who may change links; null: everybody, or this person isn't told. */
+  /** Who sees it, with the owner; null: everybody, or this person isn't told. */
   roles: string[] | null;
   countedAs: string | null;
   /** To send back with a change, exactly as it came. */

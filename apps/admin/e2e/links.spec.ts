@@ -93,12 +93,41 @@ test("marketing adds, changes and hides a link, and isn't saved over", async ({ 
   await dialog.getByRole("button", { name: "Cancel" }).click();
 
   await page.getByRole("button", { name: "Edit: Case study" }).click();
-  await dialog.getByRole("checkbox", { name: "Only for some roles" }).check();
+  // Their own role is always in it, and "Only the owner" is the owner's to choose.
+  const who = dialog.getByRole("combobox", { name: "Who sees it" });
+  await expect(who.getByRole("option")).toHaveText(["Everybody", "Only some roles"]);
+  await who.selectOption("Only some roles");
+  await dialog.getByRole("checkbox", { name: "Sales" }).check();
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByText("Choose at least one role.")).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(row(page, "Case study")).toContainText(
+    "Only the owner, Marketing and Sales see it.",
+  );
+  await page.getByRole("button", { name: "Edit: Case study" }).click();
   await dialog.getByRole("button", { name: "Hide this link" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(row(page, "Case study")).toContainText("Hidden");
+});
+
+test("the owner keeps a link to themselves, and marketing doesn't see it", async ({ page }) => {
+  await signInFully(page, staffEmail("superadmin"));
+  await page.goto("/links");
+  await expect(row(page, "Pitch, in full")).toContainText("Only the owner sees it.");
+  await page.getByRole("button", { name: "Edit: Company profile" }).click();
+  const dialog = page.getByRole("dialog");
+  const who = dialog.getByRole("combobox", { name: "Who sees it" });
+  await who.selectOption("Only some roles");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByText("Choose at least one role.")).toBeVisible();
+  await who.selectOption("Only the owner");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(row(page, "Company profile")).toContainText("Only the owner sees it.");
+  await page.context().clearCookies();
+  await signInFully(page, MARKETING);
+  await page.goto("/links");
+  await expect(row(page, "Website")).toBeVisible();
+  await expect(page.getByText(/Company profile|Pitch, in full/)).toHaveCount(0);
 });
 
 test("brochures, configurators and visits, for who can open those pages", async ({ page }) => {

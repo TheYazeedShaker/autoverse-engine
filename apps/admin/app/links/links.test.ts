@@ -157,7 +157,8 @@ describe("who sees and does what", () => {
     const names = links.map((l) => l.name);
     expect(canChange).toBe(may);
     expect(names.includes("Old demo")).toBe(may);
-    expect(names.includes("Money sheet")).toBe(may || ["finance", "sales"].includes(role));
+    expect(names.includes("Money sheet")).toBe(["superadmin", "finance", "sales"].includes(role));
+    expect(names.includes("Pitch, in full")).toBe(role === "superadmin");
     const website = links[0]!;
     const refused = { kind: "refused", message: words.notAllowed };
     const save = await saveLink(input(website, { name: "Our website" }));
@@ -222,6 +223,26 @@ describe("a change", () => {
     ])
       expect(await saveLink(bad)).toEqual({ kind: "refused", message: words.invalid });
     expect(stack.state.functionLog).toEqual([]);
+  });
+});
+
+describe("a link for the owner only", () => {
+  it.each(["ops", "marketing"])("isn't there for %s, also by its id and address", async (role) => {
+    await signIn("superadmin");
+    const owners = await named("Pitch, in full");
+    expect(owners.roles).toEqual(["superadmin"]);
+    await signIn(role);
+    const { id, updatedAt } = owners;
+    const gone = { kind: "refused", message: expect.stringMatching(/no such link/i) };
+    expect(await saveLink(input(owners))).toEqual(gone);
+    expect(await hideLink({ id, hidden: true, expected_updated_at: updatedAt })).toEqual(gone);
+    const mine = { id: null, expected_updated_at: null, name: "Mine" };
+    expect(await saveLink(input(owners, mine))).toEqual({ kind: "done" });
+    expect(
+      await saveLink(input(owners, { ...mine, url: "https://b.example", roles: ["superadmin"] })),
+    ).toMatchObject({ kind: "refused", message: expect.stringMatching(/your own role/i) });
+    await signIn("superadmin");
+    expect(await named("Pitch, in full")).toEqual(owners);
   });
 });
 

@@ -8,7 +8,7 @@
 
 ## Who does what
 
-- **Sees:** everybody (area overview, read). A link for some roles goes only to those; a hidden one only to who may change links. The database decides, in `public.admin_staff_links`.
+- **Sees:** everybody (area overview, read). A link for some roles is seen by those and the owner only, also when somebody may change links; "Only the owner" is the owner's to choose. To anybody else it isn't there, and adding its address again isn't refused, so the owner can find one address twice. A hidden link is seen only by who may change it. The database decides, in `public.admin_staff_links`.
 - **Changes, hides, puts in order:** owner, operations and marketing (area brochures, write), through `admin-mutate`. If somebody else saved first, nothing is written and the form keeps what was typed.
 - **Presses "Check now":** everybody.
 

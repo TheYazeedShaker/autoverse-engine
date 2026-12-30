@@ -81,6 +81,14 @@ const FIRST = [
     { roles: ["finance", "sales"] },
   ],
   [
+    "send",
+    "Pitch, in full",
+    "With the figures inside.",
+    "An investor",
+    "https://deck.studio.example/",
+    { roles: ["superadmin"] },
+  ],
+  [
     "demos",
     "Old demo",
     "Kept for later.",
@@ -123,7 +131,8 @@ export function linksFake({ state, access, canExecute, roleOf }) {
   const seen = (claims) =>
     links.filter(
       (l) =>
-        changes(claims) || (!l.hidden && (l.roles === null || l.roles.includes(roleOf(claims)))),
+        (changes(claims) || !l.hidden) &&
+        (l.roles === null || ["superadmin", ...l.roles].includes(roleOf(claims))),
     );
 
   const rpcs = {
@@ -139,11 +148,19 @@ export function linksFake({ state, access, canExecute, roleOf }) {
     ],
     admin_save_staff_link: [
       ["brochures", "w"],
-      (_claims, a) => {
-        const old = links.find((l) => l.id === a.p_id);
+      (claims, a) => {
+        const role = roleOf(claims);
+        if (a.p_roles && role !== "superadmin" && !a.p_roles.includes(role))
+          return raise(
+            400,
+            "22023",
+            "choose your own role too, or you wouldn't see this link again",
+          );
+        const mine = seen(claims);
+        const old = mine.find((l) => l.id === a.p_id);
         if (a.p_id && !old) return raise(404, "PT404", "no such link");
         if (old && old.updated_at !== a.p_expected_updated_at) return raise(409, "PT409", CHANGED);
-        if (links.some((l) => l.url === a.p_url && l !== old))
+        if (old?.url !== a.p_url && mine.some((l) => l.url === a.p_url))
           return raise(409, "PT409", "this address is already in the list");
         const link = {
           ...(old ?? { id: uuid(100 + links.length), hidden: false }),
@@ -177,8 +194,8 @@ export function linksFake({ state, access, canExecute, roleOf }) {
     ],
     admin_hide_staff_link: [
       ["brochures", "w"],
-      (_claims, a) => {
-        const link = links.find((l) => l.id === a.p_id);
+      (claims, a) => {
+        const link = seen(claims).find((l) => l.id === a.p_id);
         if (!link) return raise(404, "PT404", "no such link");
         if (link.updated_at !== a.p_expected_updated_at) return raise(409, "PT409", CHANGED);
         Object.assign(link, { hidden: a.p_hidden, updated_at: now() });

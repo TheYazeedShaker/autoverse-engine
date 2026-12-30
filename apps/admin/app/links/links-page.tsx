@@ -1,9 +1,11 @@
 "use client";
 
+import type { PlatformRole } from "@autoverse/types";
 import { Button } from "@autoverse/ui";
 import { useState } from "react";
 import { useAction } from "../../components/use-action";
 import type { ActionResult } from "../../lib/action-result";
+
 import { linksCopy as copy, linksFailure } from "./copy";
 import { LinkForm, type LinkChanges } from "./link-form";
 import { LinkList } from "./link-list";
@@ -20,12 +22,14 @@ const time = new Intl.DateTimeFormat("en-GB", {
 /** The page: what doesn't work, the search, the groups, and the form for who may change the links. */
 export function LinksPage({
   links,
+  role,
   own,
   visits,
   check,
   changes,
 }: {
   links: readonly StaffLink[];
+  role: PlatformRole;
   own: Promise<OwnLinks[]>;
   visits: Promise<Visits | null>;
   check: () => Promise<ActionResult>;
@@ -88,6 +92,7 @@ export function LinksPage({
         <LinkForm
           link={open.link}
           links={links}
+          role={role}
           changes={changes}
           opener={open.opener}
           onClose={() => setOpen(null)}

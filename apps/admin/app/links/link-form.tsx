@@ -1,5 +1,6 @@
 "use client";
 
+import type { PlatformRole } from "@autoverse/types";
 import { Button, Checkbox, TextField } from "@autoverse/ui";
 import { useState, type FormEvent } from "react";
 import { ActionDialog, ActionFooter } from "../../components/action-dialog";
@@ -14,9 +15,9 @@ import { ACCESS, COUNTED, GROUPS, WEBSITE, type StaffLink } from "./model";
 const copy = linksCopy.form;
 const LANGUAGES = ["en", "ar", "zh", "de", "es", "fr", "it"];
 const names = new Intl.DisplayNames("en", { type: "language" });
-/** Those who may change links see every one, so they aren't a choice. */
-const ALWAYS = ["superadmin", "ops", "marketing"];
-const ROLES = Object.entries(ROLE_LABELS).filter(([role]) => !ALWAYS.includes(role));
+const OWNER = "superadmin";
+const WHO = ["all", "some", "owner"] as const;
+type Who = (typeof WHO)[number];
 const LONGEST = { name: 80, url: 500, purpose: 200, audience: 80 };
 type Field = keyof typeof LONGEST;
 
@@ -32,6 +33,7 @@ const toggled = (all: readonly string[], one: string, on: boolean) =>
 export function LinkForm({
   link,
   links,
+  role,
   changes,
   opener,
   onClose,
@@ -39,6 +41,8 @@ export function LinkForm({
   link: StaffLink | null;
   /** All of them, for its place in the group. */
   links: readonly StaffLink[];
+  /** This person's: only the owner may keep a link from themselves. */
+  role: PlatformRole;
   changes: LinkChanges;
   opener: HTMLElement | null;
   onClose: () => void;
@@ -46,8 +50,13 @@ export function LinkForm({
   const [group, setGroup] = useState(link?.group ?? "send");
   const [languages, setLanguages] = useState(link?.languages ?? ["en"]);
   const [offline, setOffline] = useState(link?.offline ?? false);
-  const [some, setSome] = useState(Boolean(link?.roles));
-  const [roles, setRoles] = useState<string[]>(link?.roles ?? []);
+  // The owner and this person always see it, so they aren't choices.
+  const always = [OWNER, role];
+  const chosen = (link?.roles ?? []).filter((r) => !always.includes(r));
+  const [roles, setRoles] = useState<string[]>(chosen);
+  const [who, setWho] = useState<Who>(
+    !link?.roles ? "all" : link.roles.every((r) => r === OWNER) ? "owner" : "some",
+  );
   const [errors, setErrors] = useState<Partial<Record<Field | "roles", string>>>({});
   const { busy, error, settled, run } = useAction({
     onDone: onClose,
@@ -66,7 +75,7 @@ export function LinkForm({
       if (!text(name)) found[name] = copy.required;
       else if (text(name).length > most) found[name] = copy.tooLong;
     if (!found.url && !WEBSITE.test(text("url"))) found.url = copy.urlInvalid;
-    if (some && roles.length === 0) found.roles = copy.rolesRequired;
+    if (who === "some" && role === OWNER && roles.length === 0) found.roles = copy.rolesRequired;
     setErrors(found);
     const first = Object.keys(found)[0];
     if (first) {
@@ -85,7 +94,12 @@ export function LinkForm({
         url: text("url"),
         access: ACCESS.find((a) => a === text("access")) ?? "open",
         offline,
-        roles: some ? (roles as SaveLink["roles"]) : null,
+        roles:
+          who === "all"
+            ? null
+            : who === "owner"
+              ? [OWNER]
+              : ([...new Set([...(role === OWNER ? [] : [role]), ...roles])] as SaveLink["roles"]),
         counted_as: COUNTED.find((c) => c === text("counted")) ?? null,
         after: text("after") || null,
         expected_updated_at: link?.updatedAt ?? null,
@@ -162,11 +176,20 @@ export function LinkForm({
           onChange={setLanguages}
         />
         <Checkbox label={copy.offline} checked={offline} onCheckedChange={setOffline} />
-        <Checkbox label={copy.roles} checked={some} onCheckedChange={setSome} />
-        {some ? (
+        <NativeSelect
+          showLabel
+          label={copy.who}
+          value={who}
+          onChange={(e) => setWho(WHO.find((w) => w === e.target.value) ?? who)}
+          options={WHO.filter((w) => w !== "owner" || role === OWNER).map((w) => ({
+            value: w,
+            label: copy.whoOptions[w],
+          }))}
+        />
+        {who === "some" ? (
           <Choices
-            legend={copy.rolesNote}
-            options={ROLES}
+            legend={role === OWNER ? copy.rolesNote : copy.rolesNoteMine(ROLE_LABELS[role])}
+            options={Object.entries(ROLE_LABELS).filter(([r]) => !always.includes(r))}
             chosen={roles}
             onChange={setRoles}
             error={errors.roles}

@@ -61,6 +61,7 @@ async function Loaded({ staff }: { staff: StaffMember }) {
   return (
     <LinksPage
       links={read.links}
+      role={staff.role}
       own={own}
       visits={visits}
       check={checkLinks}

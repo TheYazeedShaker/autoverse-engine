@@ -3,6 +3,7 @@
 import { Button, CopyButton } from "@autoverse/ui";
 import Link from "next/link";
 import { Suspense, use, useId, useState, type ReactNode } from "react";
+import { ROLE_LABELS } from "../../lib/auth/roles";
 import { Badge } from "../leads/badge";
 import type { BadgeTone } from "../leads/lead-words";
 import { linksCopy as copy } from "./copy";
@@ -36,6 +37,15 @@ const TONES: Record<State, BadgeTone> = {
 };
 const language = new Intl.DisplayNames("en", { type: "language" });
 const number = new Intl.NumberFormat("en");
+const roleNames = new Intl.ListFormat("en-GB");
+const labels: Record<string, string> = ROLE_LABELS;
+/** Said only to who may change links: nobody else is told that a link is for some. */
+const seenBy = (roles: readonly string[]) => {
+  const others = roles.filter((r) => r !== "superadmin").map((r) => labels[r] ?? r);
+  return others.length > 0
+    ? copy.onlyRoles(roleNames.format([copy.owner, ...others]))
+    : copy.onlyOwner;
+};
 const BUTTON = "min-h-11 max-md:w-full";
 
 export function LinkList({
@@ -226,6 +236,7 @@ function Row({
         {held ? (
           <p className="text-admin-warning text-xs font-semibold">{copy.hold[held]}</p>
         ) : null}
+        {l.roles ? <p className="text-admin-ink-muted text-xs">{seenBy(l.roles)}</p> : null}
         {maySend(l) && l.access === "password" ? (
           <p className="text-admin-ink-muted text-xs">{copy.password}</p>
         ) : null}
