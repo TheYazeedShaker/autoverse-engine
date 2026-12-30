@@ -44,6 +44,16 @@
         "trigger ops.new_admin_cars.new_admin_cars_audit",
         "rls ops.new_admin_cars"
       ]
+    },
+    {
+      "migration": "20261231240000_daily_work.sql",
+      "objects": [
+        "table ops.lead_activities",
+        "constraint ops.lead_activities.lead_activities_pkey",
+        "constraint ops.lead_activities.lead_activities_lead_id_fkey",
+        "index ops.lead_activities_lead_idx",
+        "rls ops.lead_activities"
+      ]
     }
   ]
 }
