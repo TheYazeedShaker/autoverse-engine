@@ -62,6 +62,7 @@ import { answerNgen } from "./ngen.mjs";
 import { answerQuery } from "./page-visits.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
 import { staffAdminFake } from "./staff-admin.mjs";
+import { clientEditFake } from "./client-edit.mjs";
 import { answerSystem, SYSTEM_READS, systemWritesFake } from "./system.mjs";
 import { answerViewRead, VIEW_READS } from "./view-reads.mjs";
 import { randomSecret, verifyTotp } from "./totp.mjs";
@@ -90,6 +91,7 @@ export function createFakeStack() {
 
   let staffLinks = null; // likewise
   let systemWrites = null; // likewise
+  let clientEdit = null; // likewise
   let markets = null; // set below, with it
   let carSettings = null; // likewise
   let recycleBin = null; // set below, with it
@@ -118,6 +120,8 @@ export function createFakeStack() {
     topBarOn: false, // admin_top_bar: the search and the bell, off as on the live project
     staffLinks: "normal", // what its functions answer: normal, missing or down
     linksOn: false, // admin_links, off as on the live project
+    clientsEditOn: false, // admin_clients_edit: the Clients page's forms, off as it ships
+    clientEdit: "normal", // what their functions answer: normal, missing or down
     systemOn: false, // admin_system (A7b), off as on the live project
     systemEditOn: false, // admin_system_edit: its forms, off as it ships
     system: "normal", // what its own four reads answer: normal, empty, down, missing, slow or many
@@ -220,6 +224,9 @@ export function createFakeStack() {
     state.systemOn = false;
     state.systemEditOn = false;
     systemWrites?.reset();
+    state.clientsEditOn = false;
+    state.clientEdit = "normal";
+    clientEdit?.reset();
     state.linksOn = false;
     state.staffLinks = "normal";
     staffLinks?.reset();
@@ -446,6 +453,11 @@ export function createFakeStack() {
     canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
     nameOf: (id) => state.accounts.get(id)?.displayName ?? "Fixture Person",
   });
+  clientEdit = clientEditFake({
+    state,
+    access: (claims, area, action) => mayAccess(matrix, staffRole(claims), area, action),
+    canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
+  });
   markets = marketsFake({
     state,
     access: (claims, action) => mayAccess(matrix, staffRole(claims), "catalogue", action),
@@ -569,6 +581,7 @@ export function createFakeStack() {
           admin_cars: state.carsOn && b.distinct_id === "admin-portal",
           admin_distribution: state.distributionOn && b.distinct_id === "admin-portal",
           admin_protection: state.protectionOn && b.distinct_id === "admin-portal",
+          admin_clients_edit: state.clientsEditOn && b.distinct_id === "admin-portal",
           admin_clients: state.clientsOn && b.distinct_id === "admin-portal",
           admin_ngen_analytics: state.ngenOn && b.distinct_id === "admin-portal",
           admin_analytics: state.analyticsOn && b.distinct_id === "admin-portal",
@@ -700,6 +713,10 @@ export function createFakeStack() {
       if (p === "/__control/clients") {
         if ("enabled" in b) state.clientsOn = Boolean(b.enabled);
         if ("mode" in b) state.clients = b.mode;
+        if ("edit" in b) state.clientsEditOn = Boolean(b.edit);
+        if ("editMode" in b) state.clientEdit = b.editMode;
+        if (b.touch) clientEdit.touch();
+        if (b.fresh) clientEdit.reset();
         return send(res, 200, { clientsOn: state.clientsOn, mode: state.clients });
       }
       if (p === "/__control/overview") {
@@ -956,10 +973,15 @@ export function createFakeStack() {
     }
 
     // ---- staff-admin (A7a): the function itself, and the Auth admin calls only it makes
-    if (p === "/functions/v1/staff-admin" || p === "/functions/v1/admin-mutate") {
+    const functions = {
+      "staff-admin": staffAdmin,
+      "admin-mutate": newLeads,
+      "client-people": clientEdit,
+    };
+    if (p.startsWith("/functions/v1/") && Object.hasOwn(functions, p.slice(14))) {
       const chunks = [];
       for await (const c of req) chunks.push(c);
-      const answer = await (p.endsWith("staff-admin") ? staffAdmin : newLeads).serve(
+      const answer = await functions[p.slice(14)].serve(
         new Request(url, {
           method: m,
           headers: Object.entries(req.headers).filter(([, v]) => typeof v === "string"),
@@ -1169,6 +1191,11 @@ export function createFakeStack() {
       const answer = systemWrites.rpc(p.slice(13), claims, await body(req));
       return send(res, answer.status, answer.body);
     }
+    // What the Clients page changes (A16), through admin-mutate and client-people, and what its forms read.
+    if (p.startsWith("/rest/v1/rpc/") && m === "POST" && clientEdit.handles(p.slice(13))) {
+      const answer = clientEdit.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
+    }
     // The links we hand out, read directly and changed through admin-mutate.
     if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && staffLinks.handles(p.slice(13))) {
       const answer = staffLinks.rpc(p.slice(13), claims, await body(req));
@@ -1304,8 +1331,11 @@ export function createFakeStack() {
     }
     // The Clients page's reads (A15's functions): the area first, then the answer for that role.
     const commercial = {
-      admin_clients: ["clients", (role) => (state.clients === "empty" ? [] : adminClients(role))],
-      admin_client: ["clients", (role, args) => adminClient(role, args.p_org_id)],
+      admin_clients: [
+        "clients",
+        (role) => (state.clients === "empty" ? [] : adminClients(role, clientEdit.now())),
+      ],
+      admin_client: ["clients", (role, args) => adminClient(role, args.p_org_id, clientEdit.now())],
       admin_plans: ["plans", (role) => adminPlans(role)],
     }[/^\/rest\/v1\/rpc\/(admin_\w+)$/.exec(p)?.[1] ?? ""];
     if (m === "POST" && commercial) {

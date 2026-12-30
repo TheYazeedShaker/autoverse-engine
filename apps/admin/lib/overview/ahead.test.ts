@@ -9,6 +9,7 @@ const client = (org_id: string, over: Partial<ClientRow> = {}): ClientRow => ({
   org_id,
   name: `Client ${org_id}`,
   kind: "client",
+  status: "active",
   brand_ids: [],
   plan_id: "p",
   plan_name: "Growth",

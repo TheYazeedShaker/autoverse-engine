@@ -3,6 +3,7 @@ import type { BadgeTone } from "../leads/lead-words";
 import { marketsWords } from "./brands";
 import type { ClientItem } from "./clients-table";
 import { clientsCopy as copy, STATUS } from "./copy";
+import { editCopy } from "./edit-copy";
 import type { ClientsData } from "./load";
 import type { ClientRecord, ClientRow, ContractStatus } from "./read";
 
@@ -140,7 +141,7 @@ export function seatWords({ allowed, used, active, invited }: ClientRecord["seat
 
 /** null is every market: the Studio's "global". */
 export const marketWords = (market: string | null) =>
-  market === null ? "Global (no market)" : market.toUpperCase();
+  market === null ? editCopy.brand.noMarket : market.toUpperCase();
 
 /** Within this many days, or already past, a contract's date is something to act on. */
 const DUE_DAYS = 60;
@@ -167,10 +168,12 @@ export const SHOWS = {
     r.subscription_status === "trial" && !r.trial_ends_on,
   ending: (r: ClientRow, today: string) => isDue(datesOf(r), today),
 } as const;
-/** "over": past the plan, which isn't in the client's row (limits.ts). */
-export type Show = keyof typeof SHOWS | "over";
+/** "over": past the plan, which isn't in the client's row (limits.ts). "archived": put away. */
+export type Show = keyof typeof SHOWS | "over" | "archived";
 export const parseShow = (value: unknown): Show | null =>
-  value === "open-trial" || value === "ending" || value === "over" ? value : null;
+  value === "open-trial" || value === "ending" || value === "over" || value === "archived"
+    ? value
+    : null;
 
 /** Contracts ending soon first, the nearest (or longest past) on top; then everyone by name. */
 export function byWhatEndsFirst<T extends { row: ClientRow }>(
