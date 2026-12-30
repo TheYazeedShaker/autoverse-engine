@@ -118,6 +118,8 @@ export const systemCopy = {
       trial_ended: "A trial ends",
       invoice_overdue: "An invoice is late",
       invoice_past_due: "A contract goes past due",
+      lead_waiting: "A lead waits more than a day",
+      tokens_out: "A client has no tokens left",
     } as Record<string, string>,
   },
   nGen: {
