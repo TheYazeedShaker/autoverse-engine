@@ -1,5 +1,6 @@
+import { AreaSkeleton } from "../../../components/shell/area-skeleton";
 import { KpiCard } from "@autoverse/ui";
-import Link from "next/link";
+import Link from "../../../components/link";
 import { Suspense } from "react";
 import type { StaffMember } from "../../../lib/auth/decide";
 import type { CarMap } from "../../../lib/cars/car-map";
@@ -28,13 +29,7 @@ interface Props {
 export async function NgenOnClient(props: Props) {
   if (!(await ngenIsOpen(props.staff))) return null;
   return (
-    <Suspense
-      fallback={
-        <p role="status" className="text-admin-ink-muted text-dense">
-          {copy.loading}
-        </p>
-      }
-    >
+    <Suspense fallback={<AreaSkeleton area="analytics" label={copy.loading} parts={["panels"]} />}>
       <Loaded {...props} />
     </Suspense>
   );

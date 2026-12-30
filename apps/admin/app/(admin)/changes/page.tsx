@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { AdminShell, ArrivesIn } from "../../components/shell/admin-shell";
-import { requireStaff } from "../../lib/auth/guard";
-import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
-import { STAFF_ROUTES } from "../../lib/routes";
-import { parseChangesQuery, type SearchParams } from "./query";
-import { AuditTrail } from "./trail";
+import { AlertBell } from "../../../components/shell/alert-bell";
+import { ArrivesIn } from "../../../components/shell/arrives-in";
+import { requireStaff } from "../../../lib/auth/guard";
+import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../lib/flags";
+import { STAFF_ROUTES } from "../../../lib/routes";
+import { parseChangesQuery, type SearchParams } from "../../changes/query";
+import { AuditTrail } from "../../changes/trail";
 
 export const metadata: Metadata = { title: "Changes" };
 
@@ -18,12 +19,13 @@ export default async function ChangesPage({
   const staff = await requireStaff(STAFF_ROUTES.changes);
   const enabled = await isFlagEnabled(FLAGS.adminChanges, ADMIN_DISTINCT_ID);
   return (
-    <AdminShell staff={staff} area="changes">
+    <>
+      <AlertBell staff={staff} />
       {enabled ? (
         <AuditTrail query={parseChangesQuery(await searchParams, new Date())} staff={staff} />
       ) : (
         <ArrivesIn area="changes" />
       )}
-    </AdminShell>
+    </>
   );
 }

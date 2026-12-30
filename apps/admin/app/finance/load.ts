@@ -53,7 +53,7 @@ export async function loadWhere(staff: StaffMember): Promise<Where> {
   const [supabase, log] = [await serverClient(), await requestLogger()];
   const [open, editor] = await Promise.all([
     openAreas(staff),
-    mayRead(supabase, staff, "finance", log, "overview", "w"),
+    mayRead(supabase, staff, "finance", log, "w"),
   ]);
   return { origin: configuratorOrigin(), editor: editor === true, clients: open.has("clients") };
 }

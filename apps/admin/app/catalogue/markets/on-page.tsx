@@ -51,7 +51,7 @@ async function OfCar({ staff, car }: { staff: StaffMember; car: Car }) {
   const [read, site, editor] = await Promise.all([
     readCarMarkets(supabase, car.id, log),
     brochuresOnSite(supabase, car, log),
-    mayRead(supabase, staff, "catalogue", log, "catalogue", "w"),
+    mayRead(supabase, staff, "catalogue", log, "w"),
   ]);
   // A database without the functions yet is a page without this.
   if (read.kind === "missing") return null;
@@ -94,7 +94,7 @@ async function OfBrand({
   const [supabase, log] = [await serverClient(), await requestLogger()];
   const [car, editor] = await Promise.all([
     readCarMarkets(supabase, carId, log),
-    mayRead(supabase, staff, "catalogue", log, "catalogue", "w"),
+    mayRead(supabase, staff, "catalogue", log, "w"),
   ]);
   if (car.kind === "missing") return null;
   const read = car.kind === "ok" ? await readBrandMarkets(supabase, car.data.brand_id, log) : car;

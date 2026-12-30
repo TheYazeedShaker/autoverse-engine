@@ -1,3 +1,4 @@
+import { AreaSkeleton } from "../shell/area-skeleton";
 import { Suspense } from "react";
 import type { StaffMember } from "../../lib/auth/decide";
 import { requestCars } from "../../lib/cars/car-map";
@@ -28,12 +29,6 @@ const loadedAt = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
 });
 
-const Waiting = ({ children }: { children: string }) => (
-  <p role="status" className="text-admin-ink-muted text-dense">
-    {children}
-  </p>
-);
-
 export function Overview({ staff, as }: { staff: StaffMember; as: unknown }) {
   return (
     <>
@@ -41,10 +36,17 @@ export function Overview({ staff, as }: { staff: StaffMember; as: unknown }) {
         <p className="text-admin-ink-muted text-xs">{copy.loadedAt(loadedAt.format(new Date()))}</p>
         <RefreshButton />
       </div>
-      <Suspense key={String(as)} fallback={<Waiting>{copy.loading}</Waiting>}>
+      <Suspense
+        key={String(as)}
+        fallback={
+          <AreaSkeleton area="overview" label={copy.loading} parts={["panel", "figures"]} />
+        }
+      >
         <Main staff={staff} as={as} />
       </Suspense>
-      <Suspense fallback={<Waiting>{copy.loadingSections}</Waiting>}>
+      <Suspense
+        fallback={<AreaSkeleton area="overview" label={copy.loadingSections} parts={["panels"]} />}
+      >
         <Activity staff={staff} />
       </Suspense>
     </>

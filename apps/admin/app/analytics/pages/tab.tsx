@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { AreaSkeleton } from "../../../components/shell/area-skeleton";
 import type { StaffMember } from "../../../lib/auth/decide";
 import { requestLogger } from "../../../lib/auth/server";
 import { EVERYTHING, scopeOf } from "../../../lib/cars/directory";
@@ -52,9 +53,7 @@ export function OurPagesTab({
       <Suspense
         key={pagesHref(query, query, chosen)}
         fallback={
-          <p role="status" className={`${PANEL} text-admin-ink-muted py-12 text-center`}>
-            {copy.loading}
-          </p>
+          <AreaSkeleton area="analytics" label={copy.loading} parts={["figures", "panels"]} />
         }
       >
         <Loaded staff={staff} query={query} chosen={chosen} />

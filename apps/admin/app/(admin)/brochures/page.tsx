@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { AdminShell, ArrivesIn } from "../../components/shell/admin-shell";
-import { requireStaff } from "../../lib/auth/guard";
-import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
-import { TRACE_HEADER } from "../../lib/log";
-import { STAFF_ROUTES } from "../../lib/routes";
-import { Brochures } from "./brochures";
-import { parseBrochuresQuery, type SearchParams } from "./query";
+import { AlertBell } from "../../../components/shell/alert-bell";
+import { ArrivesIn } from "../../../components/shell/arrives-in";
+import { requireStaff } from "../../../lib/auth/guard";
+import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../lib/flags";
+import { TRACE_HEADER } from "../../../lib/log";
+import { STAFF_ROUTES } from "../../../lib/routes";
+import { Brochures } from "../../brochures/brochures";
+import { parseBrochuresQuery, type SearchParams } from "../../brochures/query";
 
 export const metadata: Metadata = { title: "Brochures" };
 
@@ -21,17 +22,16 @@ export default async function BrochuresPage({
   const enabled = await isFlagEnabled(
     FLAGS.adminBrochures,
     ADMIN_DISTINCT_ID,
-    undefined,
-    undefined,
     (await headers()).get(TRACE_HEADER) ?? undefined,
   );
   return (
-    <AdminShell staff={staff} area="brochures">
+    <>
+      <AlertBell staff={staff} />
       {enabled ? (
         <Brochures query={parseBrochuresQuery(await searchParams)} staff={staff} />
       ) : (
         <ArrivesIn area="brochures" />
       )}
-    </AdminShell>
+    </>
   );
 }

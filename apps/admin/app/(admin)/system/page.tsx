@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { AdminShell, ArrivesIn } from "../../components/shell/admin-shell";
-import { requireStaff } from "../../lib/auth/guard";
-import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
-import { TRACE_HEADER } from "../../lib/log";
-import { STAFF_ROUTES } from "../../lib/routes";
-import { parseTab, type SearchParams } from "./query";
-import { System } from "./system";
+import { AlertBell } from "../../../components/shell/alert-bell";
+import { ArrivesIn } from "../../../components/shell/arrives-in";
+import { requireStaff } from "../../../lib/auth/guard";
+import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../lib/flags";
+import { TRACE_HEADER } from "../../../lib/log";
+import { STAFF_ROUTES } from "../../../lib/routes";
+import { parseTab, type SearchParams } from "../../system/query";
+import { System } from "../../system/system";
 
 export const metadata: Metadata = { title: "System" };
 
@@ -21,17 +22,16 @@ export default async function SystemPage({
   const enabled = await isFlagEnabled(
     FLAGS.adminSystem,
     ADMIN_DISTINCT_ID,
-    undefined,
-    undefined,
     (await headers()).get(TRACE_HEADER) ?? undefined,
   );
   return (
-    <AdminShell staff={staff} area="system">
+    <>
+      <AlertBell staff={staff} />
       {enabled ? (
         <System staff={staff} tab={parseTab(await searchParams)} />
       ) : (
         <ArrivesIn area="system" />
       )}
-    </AdminShell>
+    </>
   );
 }

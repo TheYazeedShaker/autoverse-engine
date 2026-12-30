@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { cache } from "react";
 import { z } from "zod";
 import { AUTH_TIMEOUT_MS } from "../../lib/auth/config";
+import { askCars, askLinks } from "../../lib/cars/answers";
 import type { Logger } from "../../lib/log";
 
 // Read but not shown, because today it is the showroom's display data and not a fact about the car: whether
@@ -251,19 +253,18 @@ function threw(read: string, err: unknown, log: Logger): ReadFailure {
   return { kind: "failed" };
 }
 
-export async function readCars(supabase: SupabaseClient, log: Logger): Promise<Read<CarsAnswer>> {
-  try {
-    const answer = await supabase
-      .rpc("admin_catalogue_cars")
-      .retry(false)
-      .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
-    const read = settle("cars", CarsAnswer, answer, log);
-    if (read.kind === "ok") log("info", "catalogue_read", { cars: read.data.cars.length });
-    return read;
-  } catch (err) {
-    return threw("cars", err, log);
-  }
-}
+export const readCars = cache(
+  async (supabase: SupabaseClient, log: Logger): Promise<Read<CarsAnswer>> => {
+    try {
+      const answer = await askCars(supabase);
+      const read = settle("cars", CarsAnswer, answer, log);
+      if (read.kind === "ok") log("info", "catalogue_read", { cars: read.data.cars.length });
+      return read;
+    } catch (err) {
+      return threw("cars", err, log);
+    }
+  },
+);
 
 export async function readCar(
   supabase: SupabaseClient,
@@ -282,39 +283,37 @@ export async function readCar(
 }
 
 /** Where the cars are in today's configurator, and so which markets each is in: all of them, or one. */
-export async function readLinks(
-  supabase: SupabaseClient,
-  id: string | null,
-  log: Logger,
-): Promise<Read<CarLink[]>> {
-  try {
-    const answer = await supabase
-      .rpc("admin_catalogue_links", id ? { p_model_id: id } : {})
-      .retry(false)
-      .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
-    return settle("links", CarLinks, answer, log);
-  } catch (err) {
-    return threw("links", err, log);
-  }
-}
+export const readLinks = cache(
+  async (supabase: SupabaseClient, id: string | null, log: Logger): Promise<Read<CarLink[]>> => {
+    try {
+      const answer = id
+        ? await supabase
+            .rpc("admin_catalogue_links", { p_model_id: id })
+            .retry(false)
+            .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS))
+        : await askLinks(supabase);
+      return settle("links", CarLinks, answer, log);
+    } catch (err) {
+      return threw("links", err, log);
+    }
+  },
+);
 
 /** Each car's market sides and whether the showroom has it: all of them, or one with its settings. */
-export async function readSides(
-  supabase: SupabaseClient,
-  id: string | null,
-  log: Logger,
-): Promise<Read<CarSides[]>> {
-  try {
-    const answer = await supabase
-      .rpc("admin_catalogue_sides", id ? { p_model_id: id } : {})
-      .retry(false)
-      .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
-    const read = settle("sides", CarSides, answer, log);
-    return read.kind === "ok" ? { kind: "ok", data: read.data.cars } : read;
-  } catch (err) {
-    return threw("sides", err, log);
-  }
-}
+export const readSides = cache(
+  async (supabase: SupabaseClient, id: string | null, log: Logger): Promise<Read<CarSides[]>> => {
+    try {
+      const answer = await supabase
+        .rpc("admin_catalogue_sides", id ? { p_model_id: id } : {})
+        .retry(false)
+        .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
+      const read = settle("sides", CarSides, answer, log);
+      return read.kind === "ok" ? { kind: "ok", data: read.data.cars } : read;
+    } catch (err) {
+      return threw("sides", err, log);
+    }
+  },
+);
 
 /** Why a car's market stays, and a brand's, as the database says it (packages/engine-core names them too). */
 export const CAR_MARKET_KEEPERS = ["own_market", "prices", "brochure"] as const;

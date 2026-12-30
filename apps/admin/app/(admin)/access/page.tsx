@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AdminShell, ArrivesIn } from "../../components/shell/admin-shell";
-import { requireStaff } from "../../lib/auth/guard";
-import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
-import { STAFF_ROUTES } from "../../lib/routes";
-import { requestLogger, serverClient } from "../../lib/auth/server";
-import { RoleAccess } from "../staff/role-access";
-import { readRoleMatrix } from "../staff/role-access-data";
+import { AlertBell } from "../../../components/shell/alert-bell";
+import { ArrivesIn } from "../../../components/shell/arrives-in";
+import { requireStaff } from "../../../lib/auth/guard";
+import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../lib/flags";
+import { STAFF_ROUTES } from "../../../lib/routes";
+import { requestLogger, serverClient } from "../../../lib/auth/server";
+import { RoleAccess } from "../../staff/role-access";
+import { readRoleMatrix } from "../../staff/role-access-data";
 
 export const metadata: Metadata = { title: "Access" };
 
@@ -15,7 +16,8 @@ export default async function AccessPage() {
   const staff = await requireStaff(STAFF_ROUTES.access);
   const enabled = await isFlagEnabled(FLAGS.adminUsers, ADMIN_DISTINCT_ID);
   return (
-    <AdminShell staff={staff} area="access">
+    <>
+      <AlertBell staff={staff} />
       {enabled ? (
         <Suspense>
           <RoleAccess matrix={readRoleMatrix(await serverClient(), await requestLogger())} />
@@ -23,6 +25,6 @@ export default async function AccessPage() {
       ) : (
         <ArrivesIn area="access" />
       )}
-    </AdminShell>
+    </>
   );
 }

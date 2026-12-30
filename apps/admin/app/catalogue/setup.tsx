@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../../components/link";
 import type { ReactNode } from "react";
 import { marketsOf } from "../../lib/cars/directory";
 import { marketName } from "../../lib/shell/markets";

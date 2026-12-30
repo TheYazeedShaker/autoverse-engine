@@ -1,5 +1,5 @@
 import { KpiCard } from "@autoverse/ui";
-import Link from "next/link";
+import Link from "../link";
 import { Suspense } from "react";
 import { Bar } from "../../app/analytics/parts";
 import { carsHref } from "../../app/catalogue/query";

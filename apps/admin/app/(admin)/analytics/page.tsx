@@ -1,23 +1,24 @@
 import { pickTab, Tabs } from "@autoverse/ui";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Link from "next/link";
-import { AdminShell, ArrivesIn } from "../../components/shell/admin-shell";
-import { requireStaff } from "../../lib/auth/guard";
-import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
-import { TRACE_HEADER } from "../../lib/log";
-import { STAFF_ROUTES } from "../../lib/routes";
-import { Analytics } from "./analytics";
-import { ngenCopy } from "./ngen/copy";
-import { Ngen } from "./ngen/ngen";
-import { ngenHref, parseNgenQuery } from "./ngen/query";
-import { pagesCopy } from "./pages/copy";
-import { OurPagesTab } from "./pages/tab";
-import { PeriodPicker } from "./period-picker";
-import { analyticsHref, parseAnalyticsQuery, TABS, type SearchParams } from "./query";
-import { webCopy } from "./web/copy";
-import { WebVisits } from "./web/web-visits";
-import { rangeWords } from "./words";
+import Link from "../../../components/link";
+import { AlertBell } from "../../../components/shell/alert-bell";
+import { ArrivesIn } from "../../../components/shell/arrives-in";
+import { requireStaff } from "../../../lib/auth/guard";
+import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../lib/flags";
+import { TRACE_HEADER } from "../../../lib/log";
+import { STAFF_ROUTES } from "../../../lib/routes";
+import { Analytics } from "../../analytics/analytics";
+import { ngenCopy } from "../../analytics/ngen/copy";
+import { Ngen } from "../../analytics/ngen/ngen";
+import { ngenHref, parseNgenQuery } from "../../analytics/ngen/query";
+import { pagesCopy } from "../../analytics/pages/copy";
+import { OurPagesTab } from "../../analytics/pages/tab";
+import { PeriodPicker } from "../../analytics/period-picker";
+import { analyticsHref, parseAnalyticsQuery, TABS, type SearchParams } from "../../analytics/query";
+import { webCopy } from "../../analytics/web/copy";
+import { WebVisits } from "../../analytics/web/web-visits";
+import { rangeWords } from "../../analytics/words";
 
 export const metadata: Metadata = { title: "Analytics" };
 
@@ -31,8 +32,7 @@ export default async function AnalyticsPage({
 }) {
   const staff = await requireStaff(STAFF_ROUTES.analytics);
   const trace = (await headers()).get(TRACE_HEADER) ?? undefined;
-  const isOn = (flag: string) =>
-    isFlagEnabled(flag, ADMIN_DISTINCT_ID, undefined, undefined, trace);
+  const isOn = (flag: string) => isFlagEnabled(flag, ADMIN_DISTINCT_ID, trace);
   const [enabled, visits, ourPages, ngen] = await Promise.all([
     isOn(FLAGS.adminAnalytics),
     isOn(FLAGS.adminPageVisits),
@@ -41,9 +41,10 @@ export default async function AnalyticsPage({
   ]);
   if (!enabled) {
     return (
-      <AdminShell staff={staff} area="analytics">
+      <>
+        <AlertBell staff={staff} />
         <ArrivesIn area="analytics" />
-      </AdminShell>
+      </>
     );
   }
   const params = await searchParams;
@@ -51,7 +52,8 @@ export default async function AnalyticsPage({
   const tabs = TABS.filter((t) => (t === "visits" ? visits : t === "ngen" ? ngen : true));
   const tab = pickTab(params.tab, tabs);
   return (
-    <AdminShell staff={staff} area="analytics">
+    <>
+      <AlertBell staff={staff} />
       {tabs.length > 1 ? (
         <Tabs
           label={webCopy.tabs.label}
@@ -82,6 +84,6 @@ export default async function AnalyticsPage({
       ) : (
         <Analytics staff={staff} query={query} />
       )}
-    </AdminShell>
+    </>
   );
 }

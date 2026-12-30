@@ -1,14 +1,15 @@
 import { pickTab } from "@autoverse/ui";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { AdminShell, ArrivesIn } from "../../components/shell/admin-shell";
-import { requireStaff } from "../../lib/auth/guard";
-import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
-import { TRACE_HEADER } from "../../lib/log";
-import { STAFF_ROUTES } from "../../lib/routes";
-import { Client, CLIENT_TABS } from "./client";
-import { Clients } from "./clients";
-import { parseShow } from "./words";
+import { AlertBell } from "../../../components/shell/alert-bell";
+import { ArrivesIn } from "../../../components/shell/arrives-in";
+import { requireStaff } from "../../../lib/auth/guard";
+import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../lib/flags";
+import { TRACE_HEADER } from "../../../lib/log";
+import { STAFF_ROUTES } from "../../../lib/routes";
+import { Client, CLIENT_TABS } from "../../clients/client";
+import { Clients } from "../../clients/clients";
+import { parseShow } from "../../clients/words";
 
 export const metadata: Metadata = { title: "Clients" };
 
@@ -25,13 +26,12 @@ export default async function ClientsPage({
   const enabled = await isFlagEnabled(
     FLAGS.adminClients,
     ADMIN_DISTINCT_ID,
-    undefined,
-    undefined,
     (await headers()).get(TRACE_HEADER) ?? undefined,
   );
   const { client, tab, show } = await searchParams;
   return (
-    <AdminShell staff={staff} area="clients">
+    <>
+      <AlertBell staff={staff} />
       {!enabled ? (
         <ArrivesIn area="clients" />
       ) : typeof client === "string" && UUID.test(client) ? (
@@ -39,6 +39,6 @@ export default async function ClientsPage({
       ) : (
         <Clients staff={staff} show={parseShow(show)} />
       )}
-    </AdminShell>
+    </>
   );
 }

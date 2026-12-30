@@ -1,9 +1,10 @@
+import { AreaSkeleton } from "../../components/shell/area-skeleton";
 import { KpiCard, Tabs } from "@autoverse/ui";
-import Link from "next/link";
+import Link from "../../components/link";
 import { Suspense } from "react";
 import type { StaffMember } from "../../lib/auth/decide";
 import { requestLogger, serverClient } from "../../lib/auth/server";
-import { Notice, PANEL, readDoors } from "../../lib/live/parts";
+import { Notice, readDoors } from "../../lib/live/parts";
 import { readLive, type LiveSites } from "../../lib/live/read";
 import { readSides, sideKey, type CarSide } from "../../lib/live/sides";
 import { dayWords, num } from "../../lib/live/words";
@@ -30,11 +31,7 @@ export function WhereShown({ query, staff }: { query: WhereQuery; staff: StaffMe
   return (
     <Suspense
       key={whereHref(query)}
-      fallback={
-        <p role="status" className={`${PANEL} text-admin-ink-muted`}>
-          {copy.loading}
-        </p>
-      }
+      fallback={<AreaSkeleton area="distribution" label={copy.loading} />}
     >
       <Loaded query={query} staff={staff} />
     </Suspense>

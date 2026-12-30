@@ -105,6 +105,8 @@ export type { DisclosureCardProps } from "./components/DisclosureCard";
 export { CopyButton } from "./components/CopyButton";
 export type { CopyButtonProps } from "./components/CopyButton";
 export { KpiCard } from "./components/KpiCard";
+export { Skeleton } from "./components/Skeleton";
+export type { SkeletonPart, SkeletonProps } from "./components/Skeleton";
 export type { KpiCardProps, KpiTone } from "./components/KpiCard";
 export { Stepper, STEPPER_LABELS } from "./components/Stepper";
 export type { Step, StepperLabels, StepperProps, StepStatus } from "./components/Stepper";
