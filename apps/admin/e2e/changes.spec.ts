@@ -47,6 +47,33 @@ test("the owner reads the trail, filters it and pages through it", async ({ page
   await expect(page.getByLabel("Area", { exact: true })).toHaveValue("");
 });
 
+test("a change names its car, client or person, and opens the page of each", async ({ page }) => {
+  await control("cars", { enabled: true, mode: "figures" });
+  await control("clients", { enabled: true });
+  await control("users-flag", { enabled: true });
+  await signInFully(page, OWNER, "/changes");
+  await expect(rows(page).filter({ hasText: "Viewer · Leads" })).toHaveCount(1);
+  await expect(trail(page)).not.toContainText("fixture-one");
+  const brand = rows(page).filter({ hasText: "Added a client's brand" });
+  await expect(brand).toContainText("Fixture Motors · Fixture Two");
+  await expect(brand).toContainText("Market: Egypt");
+  await expect(brand.getByRole("link", { name: "Fixture Motors" })).toHaveAttribute(
+    "href",
+    /^\/clients\?client=/,
+  );
+  await expect(
+    rows(page)
+      .filter({ hasText: "link to the configurator" })
+      .getByRole("link", { name: "Fixture One · M1" }),
+  ).toHaveAttribute("href", /^\/catalogue\?car=/);
+  await rows(page)
+    .filter({ hasText: "Changed a person's role" })
+    .getByRole("link", { name: "Fixture sales" })
+    .click();
+  await expect(page).toHaveURL(/\/staff#/);
+  await expect(page.locator("[data-person]:focus")).toContainText("Fixture sales");
+});
+
 test("another role sees only its areas, and never the older rows with none", async ({ page }) => {
   await signInFully(page, staffEmail("artist"), "/changes");
   await expect(rows(page).first()).toBeVisible();
@@ -85,6 +112,9 @@ for (const [width, height] of WIDTHS) {
   test(`${width} wide: no sideways scroll, 44 px targets, axe in both themes`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: "reduce" });
+    await control("cars", { enabled: true, mode: "figures" });
+    await control("clients", { enabled: true });
+    await control("users-flag", { enabled: true });
     await signInFully(page, OWNER, "/changes");
     await expect(rows(page)).toHaveCount(50);
     const problems = await page.evaluate(() => {

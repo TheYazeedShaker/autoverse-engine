@@ -20,4 +20,10 @@ export const plansCopy = {
   trialNote:
     "A client on trial gets the trial's own tokens, set in the price book, not the plan's.",
   exceptionNote: "One client can have an exception to any of these.",
+  seeExceptions: "See who has one",
+  clients: "Clients: ",
+  noClients: "No client is on it now.",
+  noneHere: "No client in this market is on it.",
+  elsewhere: (n: number) => `${n} more in other markets.`,
+  clientsFailed: "Which clients are on each plan couldn't be loaded.",
 } as const;

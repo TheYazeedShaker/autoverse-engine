@@ -20,7 +20,7 @@ export default async function ChangesPage({
   return (
     <AdminShell staff={staff} area="changes">
       {enabled ? (
-        <AuditTrail query={parseChangesQuery(await searchParams, new Date())} />
+        <AuditTrail query={parseChangesQuery(await searchParams, new Date())} staff={staff} />
       ) : (
         <ArrivesIn area="changes" />
       )}

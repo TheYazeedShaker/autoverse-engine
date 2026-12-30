@@ -24,7 +24,7 @@ const FEATURES = [
 
 const PLANS = [
   ["starter", "Starter", "One car to begin with", 577.7, 5777, 1, [2, false, false, 2, 0, "2k"]],
-  ["growth", "Growth", null, 1777.1, 17771, 3, [10, true, true, 5, 5000, "4k"]],
+  ["growth", "Growth", null, 1777.1, 17771, 4, [10, true, true, 5, 5000, "4k"]],
   ["enterprise", "Enterprise", null, null, null, 0, [null, true, true, null, 20000, "4k"]],
 ];
 

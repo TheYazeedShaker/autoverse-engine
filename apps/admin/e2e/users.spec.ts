@@ -38,6 +38,14 @@ test.beforeEach(async () => {
   await control("users-flag", { enabled: true });
 });
 
+test("beside each person, what their role lets them see", async ({ page }) => {
+  await signInFully(page, OWNER, "/staff");
+  await expect(row(page, "Fixture finance")).toContainText(/Changes \d+, views \d+ areas/);
+  await row(page, "Fixture finance").locator("summary").click();
+  await expect(row(page, "Fixture finance")).toContainText(/Change: .*Finance/);
+  await expect(row(page, "Fixture finance")).toContainText(/View: .*Clients|Change: .*Clients/);
+});
+
 test("the critical flow: invite, switch off, reset two-step, switch on, each in the audit trail", async ({
   page,
 }) => {

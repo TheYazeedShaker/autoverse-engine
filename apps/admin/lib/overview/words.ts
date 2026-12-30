@@ -1,3 +1,4 @@
+import { AREA_LABELS, isPlatformRole, ROLE_LABELS, STAFF_AREAS } from "../auth/roles";
 import type { Change } from "./sections";
 
 // The change log in plain words. An Nmesis row already is a sentence; an Engine row is a table, an
@@ -12,6 +13,9 @@ const THINGS: Record<string, string> = {
   "public.profiles": "person's profile",
   "accounts.staff": "staff record",
   "app_auth.role_area_access": "role's access",
+  "public.catalogue_imports": "copy of today's cars",
+  "public.configurator_cars": "car's link to the configurator",
+  "public.car_markets": "car's market",
 };
 const VERBS: Record<string, string> = { insert: "Added", update: "Changed", delete: "Removed" };
 
@@ -40,6 +44,17 @@ export interface ChangeLine {
   where: string | null;
 }
 
+/** "ops:leads" as "Operations · Leads". */
+function roleAndArea(key: string | null): string | null {
+  const [role = "", id = ""] = key?.split(":") ?? [];
+  const area = STAFF_AREAS.find((a) => a === id);
+  return (
+    [isPlatformRole(role) ? ROLE_LABELS[role] : role, area ? AREA_LABELS[area] : id]
+      .filter(Boolean)
+      .join(" · ") || null
+  );
+}
+
 export function changeLine(c: Change): ChangeLine {
   // A row with no area is an Nmesis one: its own words.
   if (c.area === null) return { who: c.actor ?? "Unknown", what: c.action, where: c.target };
@@ -63,7 +78,7 @@ export function changeLine(c: Change): ChangeLine {
   // Two keys that are words themselves: "ops:leads", "<client id>:<brand>".
   const key =
     c.entity_type === "app_auth.role_area_access"
-      ? (c.entity_id?.replace(":", " · ").replaceAll("_", " ") ?? null)
+      ? roleAndArea(c.entity_id)
       : c.entity_type === "accounts.organisation_brands"
         ? (c.entity_id?.split(":")[1] ?? null)
         : null;
