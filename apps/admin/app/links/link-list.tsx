@@ -53,6 +53,7 @@ export function LinkList({
   own,
   visits,
   top,
+  checking,
   onEdit,
 }: {
   links: readonly StaffLink[];
@@ -62,6 +63,8 @@ export function LinkList({
   visits: Promise<Visits | null>;
   /** Beside the search: when they were checked, and Add for who may. */
   top: ReactNode;
+  /** A check is running: a link that has no answer yet says so. */
+  checking: boolean;
   onEdit?: (link: StaffLink, opener: HTMLElement) => void;
 }) {
   const [text, setText] = useState("");
@@ -97,7 +100,7 @@ export function LinkList({
           return (
             <GroupPanel key={group} group={group}>
               {mine.map((l) => (
-                <Row key={l.id} link={l} visits={visits} onEdit={onEdit} />
+                <Row key={l.id} link={l} visits={visits} checking={checking} onEdit={onEdit} />
               ))}
               {text ? null : (
                 <Suspense>
@@ -185,10 +188,12 @@ function GroupPanel({ group, children }: { group: Group; children: ReactNode }) 
 function Row({
   link: l,
   visits,
+  checking,
   onEdit,
 }: {
   link: StaffLink;
   visits: Promise<Visits | null>;
+  checking: boolean;
   onEdit?: (link: StaffLink, opener: HTMLElement) => void;
 }) {
   const state = stateOf(l);
@@ -224,7 +229,9 @@ function Row({
             </a>
           )}
           {l.offline ? null : <b className="max-md:hidden">{l.name}</b>}
-          <Badge tone={TONES[state]}>{copy.states[state]}</Badge>
+          <Badge tone={TONES[state]}>
+            {state === "unchecked" && checking ? copy.checking : copy.states[state]}
+          </Badge>
         </p>
         <p>{l.purpose}</p>
         <p className="text-admin-ink-muted text-xs wrap-anywhere">
