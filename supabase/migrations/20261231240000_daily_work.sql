@@ -43,7 +43,7 @@ select pg_catalog.set_config('search_path', '', false);
 -- =================================================================================================
 create table if not exists ops.lead_activities (
   id          uuid primary key default pg_catalog.gen_random_uuid(),
-  lead_id     bigint not null references ops.leads (id) on delete cascade,
+  lead_id     bigint not null constraint lead_activities_lead_id_fkey references ops.leads (id) on delete cascade,
   at          timestamptz not null default pg_catalog.clock_timestamp(),
   actor_id    uuid not null,
   kind        text not null,
