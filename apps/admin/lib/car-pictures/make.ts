@@ -2,8 +2,10 @@ import "server-only";
 import sharp from "sharp";
 import type { LiveConfig } from "../live/read";
 import type { MakeResult } from "./names";
+import type { TurnBase } from "./turn";
 
-// One small picture of a car, from the first view its configurator opens with. The configurator server
+// One small picture of a car, from the first view its configurator opens with, or from one picture of the
+// turn its interaction buttons sit on. The configurator server
 // answers with that one frame, opened if the car is protected, so no key and no address of a frame ever
 // comes here (its docs/new-admin.md). Asked once for a car without a picture (queue.ts), with no retry.
 
@@ -16,19 +18,41 @@ const MOST_PIXELS = 40_000_000;
 
 type Frame = { frame: Buffer } | { result: Exclude<MakeResult, "made">; reason: string };
 
-export async function fetchFrame(source: LiveConfig, brand: string, model: string): Promise<Frame> {
+/** The code of a refusal; null for an answer that isn't one of the configurator server's own. */
+async function codeOf(response: Response): Promise<string | null> {
+  const said: unknown = await response.json().catch(() => null);
+  return typeof said === "object" && said && "error" in said && typeof said.error === "string"
+    ? said.error
+    : null;
+}
+
+export async function fetchFrame(
+  source: LiveConfig,
+  brand: string,
+  model: string,
+  turn?: TurnBase & { frame: number },
+): Promise<Frame> {
   const failed = (reason: string): Frame => ({ result: "failed", reason });
   try {
-    const response = await fetch(`${source.origin}/api/internal/car-frame`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${source.secret}`, "content-type": "application/json" },
-      body: JSON.stringify({ brand, model }),
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+    const response = await fetch(
+      `${source.origin}/api/internal/${turn ? "turn-frame" : "car-frame"}`,
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${source.secret}`, "content-type": "application/json" },
+        body: JSON.stringify({ brand, model, ...turn }),
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      },
+    );
     const reason = `http_${response.status}`;
+    if (turn && (response.status === 404 || response.status === 405)) {
+      // A server that doesn't know the address yet says nothing about the car.
+      const known = /^no_(car|frame)$/.test((await codeOf(response)) ?? "");
+      return { result: known ? "none" : "not_connected", reason };
+    }
     if (response.status === 404) return { result: "none", reason };
+    if (turn && response.status === 409) return { result: "changed", reason };
     if (response.status === 429) return { result: "busy", reason };
     if (response.status === 401 || response.status === 503)
       return { result: "not_connected", reason };

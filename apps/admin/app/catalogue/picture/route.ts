@@ -5,7 +5,7 @@ import { readPicture } from "../../../lib/car-pictures/store";
 import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../../lib/flags";
 import { STAFF_ROUTES } from "../../../lib/routes";
 
-// One car's small picture, for the <img> of the Catalogue's pages: after the staff check, from the
+// One car's small picture, or one of its turn, for the <img> of the Catalogue's pages: after the staff check, from the
 // private bucket, with the person's own token. The person's own browser may keep it for an hour; nothing
 // between it and here may.
 
@@ -16,10 +16,12 @@ export async function GET(request: NextRequest) {
   if (!(await isFlagEnabled(FLAGS.adminCarPictures, ADMIN_DISTINCT_ID)))
     return new Response(null, NONE);
   const { searchParams } = request.nextUrl;
+  const look = searchParams.get("look");
   const picture = await readPicture(
     await serverClient(),
     searchParams.get("brand") ?? "",
     searchParams.get("model") ?? "",
+    look === null ? undefined : { look, frame: Number(searchParams.get("frame")) },
   );
   if (!picture) {
     (await requestLogger())("warn", "car_picture_missing");

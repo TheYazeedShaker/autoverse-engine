@@ -19,6 +19,12 @@ On the Catalogue's cards and rows, a brand's rows, and the car's page, for the m
 
 **When one can't be made**, the car stays drawn and nobody is told, because there is nothing to do in the admin; the log has the reason. It isn't asked for again until the tab is closed. If the configurator is busy or not connected, the rest wait for the next page.
 
+## The pictures behind an interaction's button
+
+The Interactions tab of a car shows each button on two pictures of the car's turn, A and B: the numbers its settings name (`interactions[].positions[].frame`), in the colour and trim the configurator turns it in (`interactionBase`). They are asked for at `POST /api/internal/turn-frame`, one number at a time, made small the same way and kept in the same bucket as `turn/<brand>.<car>.<look>.<number>.webp`. The look is eight hex characters for the colour and trim, so another choice is another file. They need `20261231350000_turn_pictures.sql`.
+
+Unlike a list, the tab says why a picture isn't there. "Another colour or trim than here" means the live settings changed after the admin's copy was taken: take the copy again. "Can't be fetched from the configurator yet" means the server is away, has another secret, or doesn't have the address yet. "Couldn't be made or read" with `StorageApiError` in the log means the migration isn't applied.
+
 ## How it works
 
 | Address                        | Who                      | What                                                                                                                       |
@@ -32,11 +38,11 @@ Both read and write the bucket with the person's own token: the admin holds no s
 
 ## Log events
 
-| Event                   | Level        | Meaning                                                                                                                                          |
-| ----------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `car_picture_asked`     | info / error | one request: `result` is `made`, `none` (no first view), `busy`, `not_connected` or `failed`; `reason` is a code, `ms` how long. Never which car |
-| `car_picture_missing`   | warn         | a page asked for a picture that isn't in the bucket                                                                                              |
-| `car_pictures_unlisted` | warn         | the bucket couldn't be listed: every car is drawn                                                                                                |
+| Event                   | Level        | Meaning                                                                                                                                                                                                                       |
+| ----------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `car_picture_asked`     | info / error | one request: `of` is `first_view` or `turn`; `result` is `made`, `none` (no such picture), `changed` (another colour or trim by now), `busy`, `not_connected` or `failed`; `reason` is a code, `ms` how long. Never which car |
+| `car_picture_missing`   | warn         | a page asked for a picture that isn't in the bucket                                                                                                                                                                           |
+| `car_pictures_unlisted` | warn         | the bucket couldn't be listed: every car is drawn                                                                                                                                                                             |
 
 Alert on `car_picture_asked` with `failed` more than five times in ten minutes. `not_connected` with `http_401` means the two secrets differ; with `http_503`, the configurator server has none.
 
