@@ -155,6 +155,12 @@ describe("asking today's server", () => {
     ).toEqual(config);
   });
 
+  it("the fake answers both parts when none is named, as the real one does", () => {
+    const both = answerLive("normal", AUTH, null).body;
+    expect(Object.keys(both).sort()).toEqual(["at", "protection", "sites", "version"]);
+    expect(Object.keys(answerLive("normal", AUTH, "sites").body)).not.toContain("protection");
+  });
+
   it("asks for one part, with the secret in the header only", async () => {
     const fetcher = answers(200, answerLive("normal", AUTH, "sites").body);
     expect(await readLive("sites", vi.fn(), config)).toEqual({

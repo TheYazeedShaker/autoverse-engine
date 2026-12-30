@@ -17,7 +17,7 @@ export const leadsCopy = {
       "Phone and email stay hidden here. If your role can reveal them, the button is on a new lead's own page. Each time is recorded.",
   },
   olderOpenNote:
-    "Older leads came from the older configurator form, which kept no record of consent, so they can't be exported.",
+    "Older leads came from the older configurator form, which kept no record of consent. An export says so beside each.",
   olderNote:
     "Older leads came from the older configurator form, which kept no record of consent. They are read-only and can't be exported.",
   waitingLink: (n: number) => `See the ${n} waiting for a call`,
@@ -90,8 +90,12 @@ export const leadsCopy = {
   olderForm: "Older form",
   /** Beside the grey button: why it is grey. */
   exportOnlyOlder:
-    "Nothing to export: these are all older requests, and Export covers only the new leads.",
+    "Nothing to export: these are all older requests, which can only be read right now.",
+  exportLeftOut: "The older requests in the list aren't in it: they can only be read right now.",
   exportNone: "Nothing to export: no lead matches.",
-  exportNarrowed: "The export can't follow a brand or a car. Clear them to export.",
+  /** Only when the list has new leads: an older request is exported by its number. */
+  exportNarrowed: "For new leads, the export can't follow a brand or a car. Clear them to export.",
+  exportTooMany: (most: number) =>
+    `More than ${most} leads match, and a file holds at most ${most} of each kind. Choose fewer with the filters or the dates.`,
   none: "—",
 } as const;

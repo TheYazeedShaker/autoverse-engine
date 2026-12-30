@@ -72,13 +72,14 @@ export function answerLive(mode, authorization, part) {
     return { status: 401, body: { error: "Not allowed." } };
   if (mode === "down") return { status: 503, body: { error: "down" } };
   const answer = { version: 1, at: new Date().toISOString() };
-  if (part === "sites") {
+  // Both when none is named, as the real one answers.
+  if (part === "sites" || part === null) {
     answer.sites = sites();
     if (mode === "not-enforced") Object.assign(answer.sites, { enforced: false, attempts: [] });
     if (mode === "empty")
       Object.assign(answer.sites, { ours: [], allowed: [], blocked: [], attempts: [] });
   }
-  if (part === "protection")
+  if (part === "protection" || part === null)
     answer.protection =
       mode === "starting" ? { known: false, keyDates: false, cars: [] } : protection();
   return { status: 200, body: answer };

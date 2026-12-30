@@ -1,6 +1,8 @@
 import Link from "../../components/link";
 import type { ReactNode } from "react";
 import { marketsOf } from "../../lib/cars/directory";
+import { loadTurn } from "../../lib/car-pictures/turn";
+import { sideKey } from "../../lib/live/sides";
 import { marketName } from "../../lib/shell/markets";
 import { currentAdmin } from "./configurator";
 import { carsCopy as copy } from "./copy";
@@ -17,6 +19,7 @@ import {
   type Interaction,
   type SettingsView,
 } from "./settings";
+import { TurnPictures, TurnProtection, type Spot as Marked } from "./turn-pictures";
 import { CurrentAdminLink, Fact, Facts, Panel, Quiet } from "./view-parts";
 import { day, idWords, list } from "./words";
 
@@ -42,11 +45,14 @@ interface Shown {
   others: string[];
   marketName: string;
   brandKey: string | undefined;
+  modelKey: string | undefined;
   settings: Pick<SideSettings, "saved_at" | "document"> | null;
   /** null: not read. */
   more: Pick<SideSettings, "turns" | "ambient"> | null;
   folder: string | null;
 }
+
+const onlyOne = <T,>(of: readonly T[]) => (of.length === 1 ? of[0] : undefined);
 
 /** The sides that can be shown, the one asked for first. */
 function shownSides({ record, car, catalogue, side }: Props): Shown[] {
@@ -58,6 +64,7 @@ function shownSides({ record, car, catalogue, side }: Props): Shown[] {
         others: [],
         marketName: main?.marketName ?? "",
         brandKey: main?.brandKey,
+        modelKey: main?.modelKey,
         settings: record.settings,
         more: null,
         folder: record.asset_base_path,
@@ -73,6 +80,7 @@ function shownSides({ record, car, catalogue, side }: Props): Shown[] {
       others: markets.filter((m) => m !== market).map(marketName),
       marketName: market ? marketName(market) : copy.noMarket,
       brandKey: s.brand_key,
+      modelKey: onlyOne(car.everywhere.filter((e) => e.brandKey === s.brand_key))?.modelKey,
       settings: s.settings ?? null,
       more: s.settings ?? null,
       folder: s.frames_url,
@@ -352,7 +360,7 @@ const TEXTS = [
 export function Interactions(props: Props) {
   return (
     <Tab {...props} tab="interactions" tell={(s) => tellInteractions(props.record, s)}>
-      {(s) => (
+      {(s, one) => (
         <>
           <Panel title={c.behind} note={c.behindNote}>
             <Facts>
@@ -367,11 +375,7 @@ export function Interactions(props: Props) {
               {c.noInteractions}
             </p>
           ) : (
-            <div className="grid gap-4 xl:grid-cols-2">
-              {s.interactions.map((i) => (
-                <OneInteraction key={i.id} of={i} />
-              ))}
-            </div>
+            <AllInteractions of={s} shown={one} catalogue={props.catalogue} />
           )}
         </>
       )}
@@ -379,26 +383,79 @@ export function Interactions(props: Props) {
   );
 }
 
-function OneInteraction({ of: i }: { of: Interaction }) {
+/** The ends of a button's way that name a picture and a place on it. */
+const marked = (i: Interaction): Marked[] =>
+  i.positions
+    .slice(0, ENDS.length)
+    .flatMap(({ frame, x, y }, n) =>
+      frame === undefined || x === undefined || y === undefined
+        ? []
+        : [{ end: ENDS[n] ?? "", frame, x, y }],
+    );
+const ENDS = ["A", "B"];
+
+function AllInteractions({
+  of: { interactions, interactionBase },
+  shown: { brandKey = "", modelKey = "" },
+  catalogue,
+}: {
+  of: SettingsView;
+  shown: Shown;
+  catalogue: Catalogue;
+}) {
+  const car = {
+    brandKey,
+    modelKey,
+    colour: interactionBase.exteriorColorId ?? null,
+    trim: interactionBase.gradeId ?? null,
+  };
+  // Asked once for the whole tab, and not waited for: the page is sent without it.
+  const later = loadTurn(
+    car,
+    interactions.flatMap((i) => marked(i).map((m) => m.frame)),
+  );
+  return (
+    <>
+      <div className="text-dense">
+        <TurnProtection later={catalogue.pictures} side={sideKey(brandKey, modelKey)} />
+      </div>
+      <div className="grid gap-4 xl:grid-cols-2">
+        {interactions.map((i) => (
+          <OneInteraction
+            key={i.id}
+            of={i}
+            pictures={
+              <TurnPictures
+                later={later}
+                car={car}
+                spots={marked(i)}
+                name={i.label}
+                maker={catalogue.editor}
+              />
+            }
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function OneInteraction({ of: i, pictures }: { of: Interaction; pictures: ReactNode }) {
   const [a, b] = i.positions;
   return (
     <Panel title={i.label} note={i.visibleRange ? c.showsOn(...i.visibleRange) : undefined}>
-      <div className="flex flex-col gap-4 sm:flex-row">
-        <div className="sm:flex-1">
-          <Spots spots={[a, b]} />
-          <p className="text-admin-ink-muted pt-1 text-xs">{c.moves}</p>
-        </div>
-        <dl className="grid grid-cols-2 content-start gap-x-6 gap-y-3 sm:flex-1">
-          <Fact label={c.filmFolder}>{i.folder}</Fact>
-          <Fact label={c.filmStart}>{i.startFrame}</Fact>
-          <Fact label={c.filmPictures}>{i.totalFrames}</Fact>
-          <Fact label={c.filmSpeed}>{i.framesPerSecond}</Fact>
-          <Fact label={c.position("A")}>{spotWords(a)}</Fact>
-          <Fact label={c.position("B")}>{spotWords(b)}</Fact>
-          <Fact label={c.back}>{i.reverse === false ? c.skip : c.reverse}</Fact>
-          <Fact label={c.returns}>{i.returnToBaseOnComplete ? c.yes : c.no}</Fact>
-        </dl>
-      </div>
+      {pictures}
+      <p className="text-admin-ink-muted text-xs">{c.moves}</p>
+      <dl className="grid grid-cols-2 content-start gap-x-6 gap-y-3">
+        <Fact label={c.position("A")}>{spotWords(a)}</Fact>
+        <Fact label={c.position("B")}>{spotWords(b)}</Fact>
+        <Fact label={c.filmFolder}>{i.folder}</Fact>
+        <Fact label={c.filmStart}>{i.startFrame}</Fact>
+        <Fact label={c.filmPictures}>{i.totalFrames}</Fact>
+        <Fact label={c.filmSpeed}>{i.framesPerSecond}</Fact>
+        <Fact label={c.back}>{i.reverse === false ? c.skip : c.reverse}</Fact>
+        <Fact label={c.returns}>{i.returnToBaseOnComplete ? c.yes : c.no}</Fact>
+      </dl>
     </Panel>
   );
 }
@@ -407,25 +464,3 @@ type Spot = Interaction["positions"][number] | undefined;
 
 const spotWords = (s: Spot) =>
   s ? c.spot(s.frame ?? copy.none, s.x ?? copy.none, s.y ?? copy.none) : null;
-
-/** Where the button is on the picture, at both ends. No car is drawn: a made-up one would sit wrong. */
-function Spots({ spots }: { spots: readonly Spot[] }) {
-  return (
-    <div
-      aria-hidden="true"
-      className="bg-admin-well border-admin-line relative aspect-video overflow-hidden rounded-md border"
-    >
-      {spots.map((s, n) =>
-        s?.x === undefined || s.y === undefined ? null : (
-          <span
-            key={n}
-            className="border-admin-ink-muted bg-admin-panel absolute flex size-7 -translate-1/2 items-center justify-center rounded-full border-2 border-dashed text-xs font-bold"
-            style={{ left: `${s.x}%`, top: `${s.y}%` }}
-          >
-            {n === 0 ? "A" : "B"}
-          </span>
-        ),
-      )}
-    </div>
-  );
-}

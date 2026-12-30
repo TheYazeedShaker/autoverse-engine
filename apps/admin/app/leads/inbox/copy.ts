@@ -1,16 +1,29 @@
 const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+const leadsOf = (n: number) => `${n} ${n === 1 ? "lead" : "leads"}`;
 
 // The words of one lead's page and of the export (A9), as the approved design writes them where it has them.
 
 export const inboxCopy = {
   export: {
-    open: "Export new leads",
-    ask: (n: number, leads: number) =>
-      `The file will hold the full contact details of ${people(n)}, in ${leads} ${leads === 1 ? "lead" : "leads"}. The export is recorded in the audit trail.`,
-    confirm: (n: number) => `Export ${people(n)}`,
+    open: "Export leads",
+    /** How many people the older ones are is known only once they are exported: at most one each. */
+    ask: (n: number, leads: number, older: number) =>
+      [
+        `The file will hold the full contact details of ${older > 0 && leads > 1 ? "up to " : ""}${people(n)}, in ${leadsOf(leads)}.`,
+        older > 0
+          ? `${older === leads ? (leads === 1 ? "It" : "All of them") : `${older} of them`} came from the older form, which kept no record of consent. The file says so beside each.`
+          : null,
+        "The export is recorded in the audit trail.",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    confirm: (leads: number) => `Export ${leadsOf(leads)}`,
     cancel: "Cancel",
     done: (n: number) => `Exported ${people(n)}. Delete the file when you're done with it.`,
     failed: "Nothing was exported.",
+    newMissing: (why: string) => `The new leads aren't in the file. ${why}`,
+    noConsent: "Not recorded (older form)",
+    noConsentAt: "No",
   },
 } as const;
 
@@ -98,6 +111,8 @@ export const exportColumns = [
   "Source",
   "Consent text",
   "Consent recorded",
+  "Colour",
+  "Their answers",
 ] as const;
 
 export const NOTE_MAX_LENGTH = 2000;

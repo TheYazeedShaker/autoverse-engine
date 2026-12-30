@@ -369,7 +369,7 @@ export const carsCopy = {
     onlyMain: (main: string, others: string) =>
       `These are ${main}'s settings. ${others} has settings of its own, which can't be shown here yet.`,
     copied: (day: string) => `As copied on ${day}`,
-    edit: "Edit ↗",
+    edit: "Edit in today's admin ↗",
     empty: "No configurator settings are recorded for this car yet.",
     standard: "Standard",
     turning: "Turning the car",
@@ -431,6 +431,27 @@ export const carsCopy = {
     noInteractions: "This car has no interactions.",
     showsOn: (from: number, to: number) => `Button shows on pictures ${from} to ${to}`,
     moves: "The button moves from A to B as the car turns.",
+    turn: {
+      picture: (frame: number) => `Picture ${frame}`,
+      alt: (name: string, end: string, frame: number) =>
+        `${name}, position ${end}: the car on picture ${frame} of its turn`,
+      asking: "Looking for the picture",
+      making: "Making the picture",
+      notMade:
+        "This picture hasn't been made yet. It is made the first time somebody who may change the Catalogue opens this page.",
+      staffOnly: "Only signed-in staff can see these pictures.",
+      protected: "This car's pictures are protected; these were opened for this page only.",
+      unknown: "Whether this car's pictures are protected can't be told right now.",
+      problems: {
+        off: "The cars' pictures are switched off.",
+        none: "The configurator has no picture with this number.",
+        changed:
+          "In the configurator the car behind the buttons has another colour or trim than here, so no picture is shown.",
+        busy: "The configurator is busy. Open this page again in a minute.",
+        not_connected: "This picture can't be fetched from the configurator yet.",
+        failed: "This picture couldn't be made or read.",
+      },
+    },
     filmFolder: "Folder",
     filmStart: "Starts at picture",
     filmPictures: "Pictures",
