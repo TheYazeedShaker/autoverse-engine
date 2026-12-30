@@ -24,7 +24,10 @@ export const usersCopy = {
     everything: "Sees and changes everything",
     nothing: "Sees nothing while switched off",
     summary: (change: number, view: number) =>
-      [change > 0 ? `Changes ${change}` : null, view > 0 ? `views ${view}` : null]
+      [
+        change > 0 ? `Changes ${change}` : null,
+        view > 0 ? `${change > 0 ? "views" : "Views"} ${view}` : null,
+      ]
         .filter(Boolean)
         .join(", ") + (change + view === 1 ? " area" : " areas"),
     change: "Change",
