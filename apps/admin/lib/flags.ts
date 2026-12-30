@@ -81,6 +81,11 @@ export const FLAGS = {
   adminTopBar: "admin_top_bar",
   /** The Brochures page by what to do: finish, published, start next, by brand. Off, the table of before. */
   adminBrochuresV2: "admin_brochures_v2",
+  /**
+   * Each role's notifications in the bell (A6), on top of admin_top_bar. Off, the bell has only the system's
+   * alerts, for who reads System, and no notification is read.
+   */
+  adminRoleNotifications: "admin_role_notifications",
   /** The System page, view only (A7b). Off, the shell with its one line, and nothing is read. */
   adminSystem: "admin_system",
   /** The Links page and its place in the menu. Off, neither is there and no link is read. */

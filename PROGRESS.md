@@ -1,3 +1,8 @@
+- 2026-12-30: each role's notifications in the bell (A6), branch `feat/bell-notifications`, one PR into `main` after the database part, behind `admin_role_notifications`, off by default.
+  - **Built:** the bell for sales, finance, operations, marketing and the owner: "For you" on top, the system's alerts under it for who reads System. Opening one, or "Mark all as read", marks it for that person alone.
+  - **Fixed on the way:** a link in the bell loaded the whole page, because the panel closed before the link's own click.
+  - **Visual note:** the bell's panel as it is, with two headings and a dot for each one not read: red for urgent, blue for the rest. Checked at 390, 768 and 1440 in light and dark, with axe.
+  - **Next:** switch it on after `admin-mutate` is deployed.
 - 2026-12-30: the new Overview (A6, G-ui), branch `feat/overview-v2`, one PR into `main`. UI only, behind the new flag `admin_overview_v2` (default off; off, the first Overview is as it was): no migration, no function.
   - **Built:** what is working, the last 7 full days against the 7 before, what needs the person, this month against the last, our products, the biggest changes, by market, the clients' tokens and what is coming up. Each role has its own parts; an area somebody can't read is never asked for.
   - **Left out, no read has it:** when the last check ran, whether the brochures, N-Gen and the website are up, and last month's number of clients.

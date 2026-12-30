@@ -47,6 +47,7 @@ import { readGrants } from "./grants.mjs";
 import { adminLegacyLeads, olderLeadsFake } from "./legacy-leads.mjs";
 import { adminPriceBook } from "./price-book.mjs";
 import { newLeadsFake } from "./new-leads.mjs";
+import { notificationsFake } from "./notifications.mjs";
 import { answerBrochures, OPEN_LIST } from "./brochures.mjs";
 import { answerFinance, FINANCE_READS } from "./finance.mjs";
 import { answerNgen } from "./ngen.mjs";
@@ -84,6 +85,7 @@ export function createFakeStack() {
   let newLeads = null; // set below, once the grants' helpers exist
 
   let olderLeads = null; // set below, once the grants' helpers exist
+  let notifications = null; // likewise
   const state = {
     url: "",
     flagOn: true,
@@ -100,6 +102,8 @@ export function createFakeStack() {
     brochuresOn: false, // admin_brochures, off as on the live project
     brochuresV2: false, // admin_brochures_v2, off as on the live project
     brochures: "normal", // what admin_brochures answers: normal, empty, down, missing or slow
+    notificationsOn: false, // admin_role_notifications, off as on the live project
+    notifications: "normal", // what the bell's own read answers: normal, empty, down or missing
     topBarOn: false, // admin_top_bar: the search and the bell, off as on the live project
     staffLinks: "normal", // what its functions answer: normal, missing or down
     linksOn: false, // admin_links, off as on the live project
@@ -186,6 +190,9 @@ export function createFakeStack() {
     state.brochuresOn = false;
     state.brochuresV2 = false;
     state.brochures = "normal";
+    state.notificationsOn = false;
+    state.notifications = "normal";
+    notifications?.reset();
     state.topBarOn = false;
     state.systemOn = false;
     state.linksOn = false;
@@ -415,6 +422,7 @@ export function createFakeStack() {
     state,
     access: (claims, action) => mayAccess(matrix, staffRole(claims), "leads", action),
   });
+  notifications = notificationsFake({ state, role: (claims) => staffRole(claims) });
 
   // ---------------------------------------------------------------- http
   function send(res, status, body, headers = {}) {
@@ -493,6 +501,7 @@ export function createFakeStack() {
       return send(res, 200, {
         featureFlags: {
           admin_portal: state.flagOn && b.distinct_id === "admin-portal",
+          admin_role_notifications: state.notificationsOn && b.distinct_id === "admin-portal",
           admin_top_bar: state.topBarOn && b.distinct_id === "admin-portal",
           admin_links: state.linksOn && b.distinct_id === "admin-portal",
           admin_system: state.systemOn && b.distinct_id === "admin-portal",
@@ -579,6 +588,11 @@ export function createFakeStack() {
         if ("late" in b) state.lateReads = b.late;
         if ("cars" in b) state.carReads = b.cars;
         return send(res, 200, { analyticsOn: state.analyticsOn, mode: state.analytics });
+      }
+      if (p === "/__control/notifications") {
+        if ("enabled" in b) state.notificationsOn = Boolean(b.enabled);
+        if ("mode" in b) state.notifications = b.mode;
+        return send(res, 200, { enabled: state.notificationsOn, mode: state.notifications });
       }
       if (p === "/__control/top-bar") {
         if ("enabled" in b) state.topBarOn = Boolean(b.enabled);
@@ -1095,6 +1109,12 @@ export function createFakeStack() {
     if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && olderLeads.handles(p.slice(13))) {
       const granted = grants[roleOf(claims)].canExecute(`public.${p.slice(13)}`);
       const answer = olderLeads.rpc(p.slice(13), granted ? claims : null, await body(req));
+      return send(res, answer.status, answer.body);
+    }
+    // Each role's notifications, read with the page and marked through admin-mutate.
+    if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && notifications.handles(p.slice(13))) {
+      const granted = grants[roleOf(claims)].canExecute(`public.${p.slice(13)}`);
+      const answer = notifications.rpc(p.slice(13), granted ? claims : null, await body(req));
       return send(res, answer.status, answer.body);
     }
     // The cars' small pictures (A12): the private bucket, and the frame they are made from.
