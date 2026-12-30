@@ -150,6 +150,8 @@ test("a brand nobody has is given to a client from the list", async ({ page }) =
   await signInFully(page, SALES, "/clients");
   const free = region(page, "Brands with no client");
   const rows = free.getByRole("table").getByRole("row");
+  // The list comes after the page: counted too early it is 0.
+  await expect(free.getByRole("button").first()).toBeVisible();
   const before = await rows.count();
   await free.getByRole("button").first().click();
   await dialog(page).getByRole("combobox", { name: "Client" }).selectOption({ label: "New Cars" });

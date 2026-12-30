@@ -106,6 +106,8 @@ export const FLAGS = {
   adminLinks: "admin_links",
   /** Changing clients, their brands and their people (A16). Off, the page is view only and every change is refused. */
   adminClientsEdit: "admin_clients_edit",
+  /** Changing a client's contract, charges, exceptions and top-ups (A15). Off, they are view only and every change is refused. */
+  adminContractsEdit: "admin_contracts_edit",
   /** The Finance page, view only (A22). Off, the shell with its one line, and no amount is read. */
   adminFinance: "admin_finance",
   /**
@@ -113,6 +115,11 @@ export const FLAGS = {
    * there, no rate is read, and every action is refused.
    */
   adminFinanceEdit: "admin_finance_edit",
+  /**
+   * Making, changing, sending and voiding invoices, and payments, on the Finance page (A22, editing step 5). Off, the
+   * page opens the current admin for them, nothing more is read, and every action is refused.
+   */
+  adminInvoicesEdit: "admin_invoices_edit",
 } as const;
 
 export const ADMIN_DISTINCT_ID = "admin-portal";

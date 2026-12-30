@@ -3,6 +3,7 @@ import type { BadgeTone } from "../leads/lead-words";
 import type { ClientRow } from "../clients/read";
 import { endOf, isDue, standing, type ContractDates } from "../clients/words";
 import { financeCopy as copy } from "./copy";
+import { invoicesCopy } from "./invoices/copy";
 import { CURRENCIES, isNothing, sumOf, sumWords, type Sum } from "./money";
 import { financeHref, invoiceHref, type ContractFilter, type InvoiceFilter } from "./query";
 import type {
@@ -39,7 +40,8 @@ export interface InvoiceLine {
   state: InvoiceRow["status"];
   tone: BadgeTone;
   filters: InvoiceFilter[];
-  action: { label: string; href: string } | null;
+  /** here: on this admin's own page of the invoice. */
+  action: { label: string; href: string; here: boolean } | null;
 }
 
 const TONES: Record<InvoiceRow["status"], BadgeTone> = {
@@ -56,6 +58,8 @@ export interface Where {
   origin: string | null;
   /** May change finance, there. */
   editor: boolean;
+  /** admin_invoices_edit: invoices and payments are changed here. */
+  here?: boolean;
   /** The person can open the Clients page. */
   clients: boolean;
 }
@@ -78,11 +82,12 @@ export const needsWork = (
 
 type LineOf = Omit<InvoiceRow, "auto_drafted" | "total_count">;
 export function invoiceLine(r: LineOf, today: string, where: Where): InvoiceLine {
-  const { origin, editor } = where;
+  const { origin, editor, here = false } = where;
   const late = daysLate(r, today);
   const unpaid = isUnpaid(r);
   const state = late > 0 && r.status === "sent" ? "overdue" : r.status;
-  const label = r.status === "draft" ? copy.current.check : unpaid ? copy.current.pay : null;
+  const said = here ? invoicesCopy : copy.current;
+  const label = r.status === "draft" ? said.check : unpaid ? said.pay : null;
   const filters: InvoiceFilter[] = [
     ...(needsWork(r, today) ? (["todo"] as const) : []),
     ...(late > 0 ? (["overdue"] as const) : []),
@@ -105,7 +110,14 @@ export function invoiceLine(r: LineOf, today: string, where: Where): InvoiceLine
     state,
     tone: TONES[state],
     filters,
-    action: origin && editor && label ? { label, href: currentFinance(origin, "invoices") } : null,
+    action:
+      !editor || !label
+        ? null
+        : here
+          ? { label, href: invoiceHref(r.id), here }
+          : origin
+            ? { label, href: currentFinance(origin, "invoices"), here }
+            : null,
   };
 }
 

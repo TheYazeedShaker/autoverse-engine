@@ -52,11 +52,14 @@ import { adminPriceBook } from "./price-book.mjs";
 import { newLeadsFake } from "./new-leads.mjs";
 import { notificationsFake } from "./notifications.mjs";
 import { answerBrochures, OPEN_LIST } from "./brochures.mjs";
+import { LIVE_SECRET } from "./live-facts.mjs";
 import {
   answerFinance,
+  answerMoneyServer,
   FINANCE_READS,
   FINANCE_WRITES,
   resetFinance,
+  setMoneyServer,
   writeFinance,
 } from "./finance.mjs";
 import { answerNgen } from "./ngen.mjs";
@@ -64,6 +67,7 @@ import { answerQuery } from "./page-visits.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
 import { staffAdminFake } from "./staff-admin.mjs";
 import { clientEditFake } from "./client-edit.mjs";
+import { contractEditFake } from "./contract-edit.mjs";
 import { answerSystem, SYSTEM_READS, systemWritesFake } from "./system.mjs";
 import { answerViewRead, VIEW_READS } from "./view-reads.mjs";
 import { randomSecret, verifyTotp } from "./totp.mjs";
@@ -93,6 +97,7 @@ export function createFakeStack() {
   let staffLinks = null; // likewise
   let systemWrites = null; // likewise
   let clientEdit = null; // likewise
+  let contractEdit = null; // likewise
   let markets = null; // set below, with it
   let carSettings = null; // likewise
   let recycleBin = null; // set below, with it
@@ -124,10 +129,13 @@ export function createFakeStack() {
     linksOn: false, // admin_links, off as on the live project
     clientsEditOn: false, // admin_clients_edit: the Clients page's forms, off as it ships
     clientEdit: "normal", // what their functions answer: normal, missing or down
+    contractsEditOn: false, // admin_contracts_edit: the forms for a client's contract, off as it ships
+    contractEdit: "normal", // what their functions answer: normal, missing or down
     systemOn: false, // admin_system (A7b), off as on the live project
     systemEditOn: false, // admin_system_edit: its forms, off as it ships
     system: "normal", // what its own four reads answer: normal, empty, down, missing, slow or many
     financeEditOn: false, // admin_finance_edit, off as on the live project
+    invoicesEditOn: false, // admin_invoices_edit, off as on the live project
     financeOn: false, // admin_finance (A22), off by default as on the live project
     viewReads: "normal", // the reads of 20261231210000_view_reads.sql: normal, empty, down or missing
     finance: "normal", // what its reads answer: normal, empty, down, missing, slow, or no-exceptions
@@ -235,11 +243,14 @@ export function createFakeStack() {
     state.clientsEditOn = false;
     state.clientEdit = "normal";
     clientEdit?.reset();
+    state.contractsEditOn = false;
+    state.contractEdit = "normal";
     state.linksOn = false;
     state.staffLinks = "normal";
     staffLinks?.reset();
     state.system = "normal";
     state.financeEditOn = false;
+    state.invoicesEditOn = false;
     resetFinance();
     state.financeOn = false;
     state.finance = "normal";
@@ -471,6 +482,13 @@ export function createFakeStack() {
     access: (claims, area, action) => mayAccess(matrix, staffRole(claims), area, action),
     canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
   });
+  contractEdit = contractEditFake({
+    state,
+    raw: (id) => clientEdit.raw(id),
+    access: (claims, area, action) => mayAccess(matrix, staffRole(claims), area, action),
+    owner: (claims) => staffRole(claims) === "superadmin",
+    canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
+  });
   markets = marketsFake({
     state,
     access: (claims, action) => mayAccess(matrix, staffRole(claims), "catalogue", action),
@@ -569,6 +587,12 @@ export function createFakeStack() {
       const answer = carSettings.server(p, req.headers.authorization, await body(req));
       return answer ? send(res, answer.status, answer.body) : res.destroy();
     }
+    if ((p === "/api/internal/invoice-send" || p === "/api/internal/money-run") && m === "POST") {
+      if (req.headers.authorization !== `Bearer ${LIVE_SECRET}`)
+        return send(res, 401, { error: "unauthorised" });
+      const answer = answerMoneyServer(p, await body(req));
+      return answer ? send(res, answer.status, answer.body) : res.destroy();
+    }
 
     // ---- PostHog (posthog-node: POST /flags/?v=2)
     if (p === "/flags/" && m === "POST") {
@@ -584,6 +608,7 @@ export function createFakeStack() {
           admin_brochures_v2: state.brochuresV2 && b.distinct_id === "admin-portal",
           admin_brochures: state.brochuresOn && b.distinct_id === "admin-portal",
           admin_finance_edit: state.financeEditOn && b.distinct_id === "admin-portal",
+          admin_invoices_edit: state.invoicesEditOn && b.distinct_id === "admin-portal",
           admin_finance: state.financeOn && b.distinct_id === "admin-portal",
           admin_our_pages: state.ourPagesOn && b.distinct_id === "admin-portal",
           admin_page_visits: state.pageVisitsOn && b.distinct_id === "admin-portal",
@@ -595,6 +620,7 @@ export function createFakeStack() {
           admin_cars: state.carsOn && b.distinct_id === "admin-portal",
           admin_distribution: state.distributionOn && b.distinct_id === "admin-portal",
           admin_protection: state.protectionOn && b.distinct_id === "admin-portal",
+          admin_contracts_edit: state.contractsEditOn && b.distinct_id === "admin-portal",
           admin_clients_edit: state.clientsEditOn && b.distinct_id === "admin-portal",
           admin_clients: state.clientsOn && b.distinct_id === "admin-portal",
           admin_ngen_analytics: state.ngenOn && b.distinct_id === "admin-portal",
@@ -720,6 +746,8 @@ export function createFakeStack() {
       if (p === "/__control/finance") {
         if ("enabled" in b) state.financeOn = Boolean(b.enabled);
         if ("edit" in b) state.financeEditOn = Boolean(b.edit);
+        if ("invoices" in b) state.invoicesEditOn = Boolean(b.invoices);
+        if (b.server) setMoneyServer(b.server);
         // Somebody else's change, for the tests.
         if (b.other) writeFinance(b.other.name, b.other.args, true);
         if ("mode" in b) state.finance = b.mode;
@@ -737,6 +765,9 @@ export function createFakeStack() {
         if ("edit" in b) state.clientsEditOn = Boolean(b.edit);
         if ("editMode" in b) state.clientEdit = b.editMode;
         if (b.touch) clientEdit.touch();
+        if ("contracts" in b) state.contractsEditOn = Boolean(b.contracts);
+        if ("contractMode" in b) state.contractEdit = b.contractMode;
+        if (b.touchContract) contractEdit.touch(b.touchContract);
         if (b.fresh) clientEdit.reset();
         return send(res, 200, { clientsOn: state.clientsOn, mode: state.clients });
       }
@@ -1217,6 +1248,11 @@ export function createFakeStack() {
       const answer = clientEdit.rpc(p.slice(13), claims, await body(req));
       return send(res, answer.status, answer.body);
     }
+    // A client's contract, charges, exceptions and top-ups (A15), through admin-mutate, and what its forms read.
+    if (p.startsWith("/rest/v1/rpc/") && m === "POST" && contractEdit.handles(p.slice(13))) {
+      const answer = contractEdit.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
+    }
     // The links we hand out, read directly and changed through admin-mutate.
     if (p.startsWith("/rest/v1/rpc/admin_") && m === "POST" && staffLinks.handles(p.slice(13))) {
       const answer = staffLinks.rpc(p.slice(13), claims, await body(req));
@@ -1336,7 +1372,7 @@ export function createFakeStack() {
       const role = claims && staffRole(claims);
       const allowed =
         grants[roleOf(claims)].canExecute(`public.${financeRead}`) &&
-        mayAccess(matrix, role, "finance", "r");
+        mayAccess(matrix, role, "finance", financeRead === "admin_invoice_form" ? "w" : "r");
       if (state.finance === "slow") await new Promise((done) => setTimeout(done, 1500));
       const answer = answerFinance(state.finance, financeRead, await body(req), Boolean(allowed));
       return send(res, answer.status, answer.body);

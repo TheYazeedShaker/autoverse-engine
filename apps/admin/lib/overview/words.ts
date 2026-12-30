@@ -52,6 +52,17 @@ const CLIENT_ACTIONS: Record<string, string> = {
   "client.person_asked_again": "Sent a client's person the invitation again",
   "client.person_role": "Changed the role of a client's person",
   "client.person_removed": "Removed a client's person",
+  "contract.added": "Added a client's contract",
+  "contract.changed": "Changed a client's contract",
+  "contract.ended": "Ended a client's contract",
+  "charge.added": "Added a charge for a client",
+  "charge.changed": "Changed a client's charge",
+  "charge.removed": "Removed a client's charge",
+  "exception.added": "Gave a client an exception to its plan",
+  "exception.changed": "Changed a client's exception to its plan",
+  "exception.ended": "Ended a client's exception to its plan",
+  "topup.added": "Added a client's top-up",
+  "topup.corrected": "Took back a client's wrong top-up",
 };
 
 export interface ChangeLine {

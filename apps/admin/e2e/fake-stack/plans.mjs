@@ -56,3 +56,10 @@ export function adminPlans(role, empty = false) {
     features: empty ? [] : FEATURES,
   };
 }
+
+/** What a plan gives, by feature; {} for none. */
+export const planGives = (plan) => {
+  const values = PLANS.find(([id]) => id === plan)?.[6];
+  return values ? Object.fromEntries(FEATURES.map((f, j) => [f.key, values[j]])) : {};
+};
+export const PLAN_FEATURES = FEATURES;

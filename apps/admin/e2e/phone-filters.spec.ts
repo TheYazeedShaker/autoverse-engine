@@ -17,7 +17,7 @@ test.beforeEach(async () => {
   ])
     await control(page, { enabled: true });
   await control("overview", { enabled: true, v2: true });
-  await control("clients", { edit: true });
+  await control("clients", { edit: true, contracts: true });
   await control("leads-flag", { enabled: true });
   await control("system", { enabled: true, edit: true });
   await control("brochures", { enabled: true, v2: true });
@@ -39,6 +39,8 @@ const PATHS: (string | [string, string])[] = [
   ["/system?tab=n-gen", "Change the countries of Fixture Motors"],
   ["/clients", "Add a client"],
   ["/clients?client=46000000-0000-4000-8000-000000000001&tab=studio", "Invite a person"],
+  ["/clients?client=46000000-0000-4000-8000-000000000001&tab=plan", "Change the contract"],
+  ["/clients?client=46000000-0000-4000-8000-000000000001&tab=studio", "Add a top-up"],
 ];
 
 for (const [path, button] of PATHS.map((p) => (typeof p === "string" ? [p] : p)))

@@ -239,6 +239,8 @@ export function clientEditFake({ state, access, canExecute }) {
     handles: (name) => Object.hasOwn(rpcs, name),
     /** The fixtures as they are after the changes, for the page's own reads. */
     now: () => clients.map((o) => (o.people.length > 0 ? { ...o, seats: seats(o) } : o)),
+    /** One client's own fixture, for the fake that changes its contract (contract-edit.mjs). */
+    raw: find,
     /** Somebody else's change, behind the page's back. */
     touch: () => void put(clients[0], { country: "Elsewhere" }),
     rpc(name, claims, args) {

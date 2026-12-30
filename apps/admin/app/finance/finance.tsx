@@ -1,5 +1,6 @@
 import { AreaSkeleton } from "../../components/shell/area-skeleton";
-import { KpiCard } from "@autoverse/ui";
+import { Button, KpiCard } from "@autoverse/ui";
+import Link from "../../components/link";
 import { Suspense, type ReactNode } from "react";
 import { NameLink } from "../../components/name-link";
 import { Panel as ListPanel, PanelLine } from "../../components/overview/panel";
@@ -41,11 +42,14 @@ import {
   totalOf,
 } from "./model";
 import { aboutWords, figureWords, isNothing, sumWords } from "./money";
-import type { FinanceQuery } from "./query";
+import { invoicesCopy } from "./invoices/copy";
+import { RunNow } from "./invoices/run-now";
+import { invoiceHref, NEW, type FinanceQuery } from "./query";
 
 // The Finance page (A22): what needs doing, the figures, then the invoices, the contracts and
 // the exceptions, for the whole company. Behind admin_finance_edit, typed costs and exchange
-// rates are changed here (./costs); invoices and payments still in the current admin, which the buttons open.
+// rates are changed here (./costs), and behind admin_invoices_edit invoices and payments (./invoices); otherwise in
+// the current admin, which the buttons open.
 
 const QUIET = "text-admin-ink-muted text-dense";
 
@@ -54,6 +58,8 @@ interface Props {
   staff: StaffMember;
   /** admin_finance_edit: typed costs and rates can be changed here, by who may. */
   changes: boolean;
+  /** admin_invoices_edit: invoices and payments can be changed here, by who may. */
+  invoices: boolean;
 }
 
 export function Finance(props: Props) {
@@ -68,8 +74,8 @@ export function Finance(props: Props) {
   );
 }
 
-async function Loaded({ query, staff, changes }: Props) {
-  const data = await loadFinance(staff, changes);
+async function Loaded({ query, staff, changes, invoices: here }: Props) {
+  const data = await loadFinance(staff, changes, here);
   const { today, invoices, clients, exceptions, where } = data;
   // Every read refused, missing or down: one line, not ten.
   const reads = [invoices, data.totals, data.revenue, data.tokens, data.costs, clients];
@@ -80,10 +86,25 @@ async function Loaded({ query, staff, changes }: Props) {
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className={`${QUIET} me-auto flex min-w-0 flex-1 basis-72 flex-col`}>
-          <p>{data.rates ? costsCopy.viewOnly : copy.viewOnly}</p>
+          <p>
+            {where.here && where.editor
+              ? invoicesCopy.viewOnly(data.rates !== null)
+              : data.rates
+                ? costsCopy.viewOnly
+                : copy.viewOnly}
+          </p>
           <p>{copy.currencies}</p>
         </div>
-        {where.origin && where.editor ? (
+        {where.here && where.editor ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <RunNow />
+            <Button asChild size="sm" className="min-h-11">
+              <Link href={invoiceHref(NEW)} prefetch={false}>
+                {invoicesCopy.new}
+              </Link>
+            </Button>
+          </div>
+        ) : where.origin && where.editor ? (
           <CurrentAdminLink primary href={currentFinance(where.origin, "invoices")}>
             {copy.current.new}
           </CurrentAdminLink>

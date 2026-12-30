@@ -94,8 +94,9 @@ export const ClientRecord = z.object({
   packs: z.array(
     z.object({
       id: count,
-      credits: amount,
-      price: amount,
+      // Below 0 for the entry that takes a wrong top-up back.
+      credits: z.number().nullable(),
+      price: z.number().nullable(),
       currency: currency.nullable(),
       bought_on: z.iso.date(),
       expires_on: z.iso.date(),
