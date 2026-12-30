@@ -5,7 +5,7 @@ import { AUTH_TIMEOUT_MS } from "../../../lib/auth/config";
 import type { Logger } from "../../../lib/log";
 import { LEAD_STATUSES, OLDER_STATUSES } from "../lead-words";
 import { MASKED_EMAIL, MASKED_PHONE, OlderLeadRow } from "../older-read";
-import type { ExportRequest } from "./types";
+import type { NewLeadsRequest } from "./types";
 
 // The new leads (public.admin_leads and public.admin_lead), read as the signed-in person. The
 // database checks the person's role, masks every phone and email for every role, and says whether
@@ -117,7 +117,7 @@ function threw(read: string, err: unknown, log: Logger): ReadFailure {
 
 export async function readNewLeads(
   supabase: SupabaseClient,
-  query: ExportRequest,
+  query: NewLeadsRequest,
   { limit = NEW_READ_SIZE, offset = 0 }: { limit?: number; offset?: number },
   log: Logger,
 ): Promise<Read<LeadsPage>> {

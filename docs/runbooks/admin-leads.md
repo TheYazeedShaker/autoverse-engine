@@ -6,9 +6,9 @@ at the top. It is made of two reads:
 
 - **New leads** (`public.leads`), through the functions of `20261229100000_leads_inbox.sql`. Each opens
   its own page, where all four can reveal a phone or email, and the owner and operations can change a
-  status and add a note, through `admin-mutate`. Those two can also export the new leads. If the database doesn't have the
+  status and add a note, through `admin-mutate`. Those two can also export. If the database doesn't have the
   functions, the page says new leads aren't shown yet and lists the older ones.
-- **Older leads** (`ops.leads`, D22 = B): they stay where they are, masked, and are never exported. Behind
+- **Older leads** (`ops.leads`, D22 = B): they stay where they are, and are masked. Behind
   `admin_older_leads` each opens its own page, through the functions of `20261231240000_daily_work.sql`:
   all four roles can reveal a phone or email, counted with the new leads' reveals; the owner and operations
   can change its status and add a note, and read what else the visitor wrote. If somebody else changed the
@@ -20,8 +20,8 @@ counted. If that line becomes usual, the list needs one database read of both.
 
 **Market, brand, car.** A new lead carries its market; an older one takes its car's, from the Catalogue.
 A lead whose market isn't known is always listed and says so. A new lead carries names, not ids, so it
-is linked to a brand or car only when exactly one has that name. The export can't follow a brand or a
-car, so it isn't offered for one. The two old tabs' addresses still work.
+is linked to a brand or car only when exactly one has that name. For new leads the export can't follow a brand or
+a car, so it isn't offered for a list that has any; older requests are exported by their numbers, so it is. The two old tabs' addresses still work.
 
 ## The flag
 
@@ -44,7 +44,11 @@ back, and nothing saved is lost, because both write the same row.
 - The address bar holds dates, a brand, a car, a type, a status, a lead's id and a page number, never
   anything about a person.
 - **Reveal:** all four roles (sales and marketing since `20261231230000_lead_reveal_readers.sql`; until it
-  is live they have no button). **Export:** owner and operations. The full value is only ever the answer to that press, and
+  is live they have no button). **Export:** owner and operations, one file with what the
+  list shows, new and older (the older ones only while `admin_older_leads` is on). Before it, the page says how many people
+  at most, how many kept no record of consent, and that it is recorded; the file says "Not recorded (older form)" beside each
+  of those (D22, the owner's yes of 2026-12-30). A list with both kinds uses two of the day's five exports and leaves two
+  audit entries; if only one is left, the file has the older ones and the page says the new ones aren't in it. The full value is only ever the answer to that press, and
   the database writes one audit entry with it (Changes, area Leads). For each person: 30 reveals an hour
   and 100 in 24 hours; 5 exports in 24 hours, 500 leads each. Over a cap, the page shows the
   database's sentence. The caps are in the migration, so changing one is a database PR.

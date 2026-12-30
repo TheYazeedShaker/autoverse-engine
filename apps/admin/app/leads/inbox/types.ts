@@ -49,11 +49,26 @@ export type Failed = { ok: false; reason: string; unconfirmed?: boolean };
 export type SaveResult = { ok: true } | Failed;
 export type RevealResult = { ok: true; value: string } | Failed;
 export type ExportResult =
-  { ok: true; csv: string; people: number; leads: number; fileName: string } | Failed;
+  | {
+      ok: true;
+      csv: string;
+      people: number;
+      leads: number;
+      fileName: string;
+      /** One of the two lists isn't in the file, and why. */
+      missing: string | null;
+    }
+  | Failed;
 
-/** What an export is asked for: the filters on the screen it can follow, and the top bar's market. */
-export interface ExportRequest extends Pick<LeadFilters, "type" | "status" | "from" | "to"> {
+/** The new leads to export, by the filters their export has; the market is the top bar's. */
+export interface NewLeadsRequest extends Pick<LeadFilters, "type" | "status" | "from" | "to"> {
   market: string | null;
+}
+/** What an export is asked for: what the list shows. Null or none: that list has nothing in it. */
+export interface ExportRequest {
+  fresh: NewLeadsRequest | null;
+  /** The older requests, by their numbers. */
+  older: number[];
 }
 
 export type Reveal = (leadId: string, field: ContactField) => Promise<RevealResult>;

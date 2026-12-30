@@ -40,7 +40,7 @@ export interface CatalogueCar extends Pick<
   /** Its main side's picture, else another's; null and undefined as for a side. */
   picture: string | null | undefined;
   /** Every market it is in, whichever is chosen: the main side, whose settings are read, comes first. */
-  everywhere: { marketName: string; brandKey: string }[];
+  everywhere: { marketName: string; brandKey: string; modelKey: string }[];
   prices: ShownPrice[];
   /** The names of the markets whose showroom has it, all of them; null when that isn't known. */
   showroom: string[] | null;

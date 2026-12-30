@@ -26,6 +26,7 @@ import { requestClients } from "./request";
 
 /** Each client's users are in its own record, one read each: past this many clients they aren't read. */
 const USERS_FOR = 12;
+const SEATS = "studio.seats";
 
 export interface ClientsData {
   today: string;
@@ -52,13 +53,21 @@ export interface ClientsData {
 
 export async function loadClients(staff: StaffMember): Promise<Read<ClientsData>> {
   const [supabase, log] = [await serverClient(), await requestLogger()];
-  const list = Promise.all([requestClients(), requestCars(staff)]).then(
-    async ([read, { map, market, linked }]) => {
+  const limitsRead = requestLimits();
+  const list = Promise.all([requestClients(), requestCars(staff), limitsRead]).then(
+    async ([read, { map, market, linked }, limits]) => {
       if (read.kind !== "ok") return read;
       const all = read.data.map((row) => ({ row, brands: brandsOf(row.brand_ids, map, linked) }));
       const shown = all.filter((c) => inMarket(c.brands, market));
       const users = await Promise.all(
         shown.map(async (c) => {
+          // The plan limits already count a client's users (active and invited, as its record does), for
+          // every client held to a number of them: its whole record is read only where they don't.
+          const seats =
+            limits.kind === "ok"
+              ? limits.data.find((l) => l.org_id === c.row.org_id && l.feature_key === SEATS)
+              : undefined;
+          if (seats) return seats.used;
           if (shown.length > USERS_FOR) return null;
           const record = await readClient(supabase, c.row.org_id, log);
           return record.kind === "ok" ? record.data.seats.used : null;
@@ -74,7 +83,7 @@ export async function loadClients(staff: StaffMember): Promise<Read<ClientsData>
       open.has("analytics") ? requestUsage() : null,
     ),
     mayRead(supabase, staff, "clients", log, "w"),
-    requestLimits(),
+    limitsRead,
   ]);
   if (read.kind !== "ok") return read;
   const { rows, everyone, map, market, linked } = read;

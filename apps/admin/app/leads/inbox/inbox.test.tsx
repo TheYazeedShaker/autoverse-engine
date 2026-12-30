@@ -20,11 +20,13 @@ const press = (name: string | RegExp) =>
   act(async () => void fireEvent.click(screen.getByRole("button", { name })));
 
 const exporting = (onExport: () => Promise<ExportResult>) =>
-  render(<ExportButton people={31} leads={32} none="Nobody." onExport={onExport} />);
+  render(<ExportButton people={31} leads={32} older={0} why={null} onExport={onExport} />);
 
 describe("ExportButton", () => {
   it("says why it can't be pressed", () => {
-    render(<ExportButton people={0} leads={0} none="Only older ones." onExport={vi.fn()} />);
+    render(
+      <ExportButton people={0} leads={0} older={0} why="Only older ones." onExport={vi.fn()} />,
+    );
     expect(screen.getByRole("button", { name: inboxCopy.export.open })).toBeDisabled();
     expect(screen.getByRole("status")).toHaveTextContent("Only older ones.");
   });
@@ -36,25 +38,38 @@ describe("ExportButton", () => {
       people: 31,
       leads: 32,
       fileName: "leads.csv",
+      missing: null,
     }));
     URL.createObjectURL = vi.fn(() => "blob:fixture");
     URL.revokeObjectURL = vi.fn();
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     exporting(onExport);
     await press(inboxCopy.export.open);
-    expect(screen.getByText(inboxCopy.export.ask(31, 32))).toBeInTheDocument();
+    expect(screen.getByText(inboxCopy.export.ask(31, 32, 0))).toBeInTheDocument();
     expect(onExport).not.toHaveBeenCalled();
-    await press("Export 31 people");
+    await press("Export 32 leads");
     expect(onExport).toHaveBeenCalledTimes(1);
     expect(click).toHaveBeenCalledTimes(1);
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:fixture");
     expect(screen.getByRole("status")).toHaveTextContent(inboxCopy.export.done(31));
   });
 
+  it("says which of them recorded no consent, and how many people at most", () => {
+    const { ask } = inboxCopy.export;
+    expect(ask(31, 32, 0)).not.toMatch(/consent|up to/);
+    expect(ask(5, 6, 2)).toMatch(
+      /details of up to 5 people, in 6 leads\. 2 of them came from the older/,
+    );
+    expect(ask(3, 3, 3)).toMatch(
+      /All of them came from the older form, which kept no record of consent/,
+    );
+    expect(ask(1, 1, 1)).toMatch(/details of 1 person, in 1 lead\. It came from/);
+  });
+
   it("says nothing was exported when it wasn't", async () => {
     exporting(async () => ({ ok: false, reason: "Your role can't export leads." }));
     await press(inboxCopy.export.open);
-    await press("Export 31 people");
+    await press("Export 32 leads");
     expect(screen.getByRole("status")).toHaveTextContent(
       "Nothing was exported. Your role can't export leads.",
     );
