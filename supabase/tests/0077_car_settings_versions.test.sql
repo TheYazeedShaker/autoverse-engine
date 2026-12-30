@@ -126,10 +126,10 @@ begin
   v := test_helpers.call('ops', test_helpers.save(0, 'print-0003', test_helpers.doc('y'), test_helpers.doc('y before'), 'fx77-y'));
   if v ->> 'version' <> '2' or test_helpers.history('fx77-y') <> '2 admin, 1 found print-0003' or test_helpers.history() !~ '^6 ' then raise exception 'FAIL: the second configurator: %', v; end if;
 
-  -- A name goes only to somebody who may read the staff.
+  -- Who saved it is said to every staff member since 20261231420000 (0082).
   if test_helpers.call('superadmin', 'admin_car_settings_versions(''fx77'', ''one'')') -> 'versions' -> 0 ->> 'created_by' is distinct from 'Staff artist' then raise exception 'FAIL: who saved it isn''t said'; end if;
   v := test_helpers.call('sales', 'admin_car_settings_versions(''fx77'', ''one'')');
-  if not app_auth.can_read('staff') and v::text ~ 'Staff artist' and not exists (select 1 from app_auth.role_area_access a where a.area = 'staff' and a.role = 'sales' and a.access in ('r', 'rw')) then raise exception 'CRITICAL: a name to somebody who may not read it'; end if;
+  if v -> 'versions' -> 0 ->> 'created_by' is distinct from 'Staff artist' then raise exception 'FAIL: who saved it isn''t said to sales'; end if;
   if v -> 'sections' <> 'null' then raise exception 'FAIL: the settings came unasked'; end if;
   raise notice 'PASS: every version and what was live before are kept; nobody saves over somebody else';
 end $$;
