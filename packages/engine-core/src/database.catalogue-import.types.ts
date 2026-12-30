@@ -29,18 +29,20 @@ export interface CatalogueImport {
 }
 
 /**
- * Where a car is in today's configurator: a row for each market side, the main one first. Its live address
+ * Where a car is in today's configurator: a row for each configurator, the main one first. Its live address
  * is made from these names, never from the Engine's brand and car names.
  */
 export interface CatalogueLinkRow {
   model_id: string;
-  /** Null when nobody has said which market this side is for. */
+  /** The configurator's own market there. Null when nobody has said which. */
   market_code: string | null;
   is_main: boolean;
   brand_key: string;
   model_key: string;
   brand_name: string;
   model_name: string;
+  /** Every market it serves; empty when not known. Absent before 20261231200000_car_markets.sql. */
+  markets?: string[];
 }
 
 export interface CatalogueImportStaffFunctions {

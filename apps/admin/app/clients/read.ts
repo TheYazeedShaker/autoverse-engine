@@ -26,6 +26,7 @@ export const ClientRows = z.array(
     plan_name: text,
     subscription_status: contractStatus.nullable(),
     contract_currency: currency.nullable(),
+    billing_cycle: cycle.nullable(),
     renews_on: day,
     ends_on: day,
     trial_ends_on: day,

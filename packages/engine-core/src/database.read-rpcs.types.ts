@@ -149,7 +149,7 @@ export interface CarNamesRow {
   model_name_ar: string | null;
 }
 
-/** One car of the configurator, by its ids there (admin_analytics_cars). Sold in two markets: two rows. */
+/** One car of the configurator, by its ids there (admin_analytics_cars). One row, also when it serves two markets. */
 export interface AnalyticsCarRow {
   brand_key: string;
   model_key: string;
@@ -159,6 +159,8 @@ export interface AnalyticsCarRow {
   car_name: string;
   brand_slug: string;
   brand_name: string;
+  /** Every market it serves; its opens can't be split by them. Absent before 20261231200000_car_markets.sql. */
+  markets?: string[];
 }
 
 /** One car on one UTC day (admin_analytics_car_daily). Not opened that day: no row. */

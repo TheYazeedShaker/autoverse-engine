@@ -54,6 +54,8 @@ What the data files don't say goes in `import/answers.json` in the private data 
 
 **One brand in several markets.** The tables can't hold two versions of a car's trims, colours, names, frames address or settings. `configurator_cars` keeps each side as it is today, the second side with its whole settings document, and the report lists every difference. The live configurator's address is made from today's names, so the admin builds each side's link from `admin_catalogue_links`, not from the Engine's brand name.
 
+**One configurator in several markets.** `car_markets` says which markets a car is sold in and which configurator serves each; two markets can name the same one. The import never reads or writes it: a trigger on `configurator_cars` adds the market the import gives a configurator, follows it when it changes, and never removes a market somebody added. It never fails the import: a market it can't add is left out and shows as not known. That happens when another configurator already serves the car in that market. A second market is a fact about real cars, so it is set once on the live project, outside this repository. Before the merge: `a12-car-markets-precheck.sql`.
+
 ## The rules it follows
 
 - **Ids.** Every key of today's data goes into `legacy_ids` exactly as it is written now, `ops.frame_keys` names included. The Engine's slug is the same word where it is valid; a trim, colour or interior id is turned into one (`Pearl_White` is `ext-pearl-white`; an interior starts with `int-`).
