@@ -17,6 +17,9 @@ export interface Side {
   /** One market is chosen and it serves others too: its visits are in no total. */
   shared: boolean;
   brandKey: string;
+  modelKey: string;
+  /** Where its small picture is; null without one, undefined while pictures are off or can't be listed. */
+  picture: string | null | undefined;
   href: string | null;
   code: string | null;
   used: number | null;
@@ -34,6 +37,8 @@ export interface CatalogueCar extends Pick<
   brand: string;
   brandName: string;
   sides: Side[];
+  /** Its main side's picture, else another's; null and undefined as for a side. */
+  picture: string | null | undefined;
   /** Every market it is in, whichever is chosen: the main side, whose settings are read, comes first. */
   everywhere: { marketName: string; brandKey: string }[];
   prices: ShownPrice[];
@@ -67,6 +72,13 @@ export function leftOut(cars: readonly Pick<CatalogueCar, "sides">[]): LeftOut |
 
 export const marketCodes = (car: CatalogueCar) =>
   [...new Set(car.sides.flatMap((s) => s.markets))].join(" · ");
+
+/** The sides that have no picture yet, or every side to make them again. */
+export const picturesToMake = (cars: readonly CatalogueCar[], again = false) =>
+  cars
+    .flatMap((c) => c.sides)
+    .filter((s) => (again ? s.picture : s.picture === null))
+    .map(({ brandKey, modelKey }) => ({ brandKey, modelKey }));
 
 /** The configurators that were checked, and how many of them work; null when that isn't known. */
 export function healthOf(sides: readonly Side[]) {

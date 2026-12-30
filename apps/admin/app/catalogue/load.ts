@@ -4,6 +4,8 @@ import { AUTH_TIMEOUT_MS } from "../../lib/auth/config";
 import type { StaffMember } from "../../lib/auth/decide";
 import type { StaffArea } from "../../lib/auth/roles";
 import { requestLogger, serverClient } from "../../lib/auth/server";
+import { listPictures } from "../../lib/car-pictures/store";
+import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
 import { readOpenList } from "../../lib/brochures/open-list";
 import { readBrochures } from "../../lib/brochures/read";
 import type { Logger } from "../../lib/log";
@@ -157,7 +159,7 @@ async function load(
     ]);
     return { open, usage, health, clients, brochures, pictures };
   });
-  const [cars, links, sides, market, more, editor, linker] = await Promise.all([
+  const [cars, links, sides, market, more, editor, linker, smallPictures] = await Promise.all([
     readTheCars(supabase, log),
     readLinks(supabase, id, log),
     readSides(supabase, id, log),
@@ -165,6 +167,9 @@ async function load(
     extras,
     mayRead(supabase, staff, "catalogue", log, "catalogue", "w"),
     mayRead(supabase, staff, "clients", log, "catalogue", "w"),
+    isFlagEnabled(FLAGS.adminCarPictures, ADMIN_DISTINCT_ID).then((on) =>
+      on ? listPictures(supabase, log) : null,
+    ),
   ]);
   if (cars.kind !== "ok") return cars;
   const { open, usage, health, clients, brochures, pictures } = more;
@@ -191,6 +196,7 @@ async function load(
         usage,
         health,
         clients,
+        pictures: smallPictures,
       }),
       market,
       unfiltered: known === null,

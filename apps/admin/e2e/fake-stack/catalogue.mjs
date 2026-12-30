@@ -285,7 +285,7 @@ const refusal = (status, code, message) => ({
 });
 
 /** Where each car is in today's configurator. Vela 3 is sold in two markets, under two brands there. */
-const LINKS = [
+export const LINKS = [
   [1, "QX", "Kestrane", "K 9"],
   [2, "QX", "Lumora", "Vela 3"],
   [2, "QY", "Lumora qy", "Vela_3"],
@@ -427,7 +427,7 @@ export function answerCatalogue(mode, name, args, role) {
   if (!role) return refusal(403, "42501", "not allowed");
   if (mode === "down") return refusal(500, "XX000", "down");
   if (name === "admin_catalogue_sides") {
-    const some = ["empty", "figures"].includes(mode) ? [] : carsOf(mode);
+    const some = ["empty", "figures", "figures-shared"].includes(mode) ? [] : carsOf(mode);
     const asked = some.filter((c) => !args.p_model_id || c.id === args.p_model_id);
     return {
       status: 200,
@@ -440,13 +440,18 @@ export function answerCatalogue(mode, name, args, role) {
       },
     };
   }
-  if (mode === "figures" && name !== "admin_catalogue_car") {
+  // "figures-shared": the first one's configurator serves both markets.
+  if (["figures", "figures-shared"].includes(mode) && name !== "admin_catalogue_car") {
+    const links =
+      mode === "figures"
+        ? FIGURE_CARS
+        : FIGURE_CARS.map((c, i) => (i === 0 ? { ...c, markets: ["QX", "QY"] } : c));
     const cars = FIGURE_CARS.map((c, i) =>
       car(900 + i, c.brand_key, i, c.model_name, { brand_name: c.brand_name }),
     );
     return {
       status: 200,
-      body: name === "admin_catalogue_links" ? FIGURE_CARS : { cars: cars.map(listed) },
+      body: name === "admin_catalogue_links" ? links : { cars: cars.map(listed) },
     };
   }
   const all = mode === "empty" ? [] : carsOf(mode);

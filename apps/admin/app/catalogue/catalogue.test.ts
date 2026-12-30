@@ -5,7 +5,7 @@ import type { StaffArea } from "../../lib/auth/roles";
 import type { BrochureRow } from "../../lib/brochures/read";
 import { brochuresOf } from "./brochures";
 import { configuratorOrigin, configuratorUrl, currentAdmin, websiteCode } from "./configurator";
-import { countedUse, groupByBrand, healthOf, leftOut, type Sort } from "./groups";
+import { countedUse, groupByBrand, healthOf, leftOut, picturesToMake, type Sort } from "./groups";
 import {
   asListed,
   buildCatalogue,
@@ -140,6 +140,7 @@ describe("the market in the top bar", () => {
       failing: (CARS_ELSEWHERE.admin_ops_failing_streaks ?? []) as unknown as Health["failing"],
     },
     clients: [{ id: "c1", name: "Fixture Motors", brandKeys: ["kestrane"] }],
+    pictures: null,
   };
   const one = (sources: Partial<Sources>, name = "Vela 3") => {
     const car = buildCatalogue({ ...from, ...sources }).find((c) => c.name === name);
@@ -163,6 +164,22 @@ describe("the market in the top bar", () => {
     ]);
     expect([countedUse(qy), leftOut(qy)]).toEqual([12, { cars: 1, visits: 40 }]);
     expect(groupByBrand(qy, "name").map((g) => g.used)).toEqual([null, 12]);
+  });
+
+  it("finds each side's picture, and says what is missing only when it knows", () => {
+    expect([one({}).picture, picturesToMake([one({})])]).toEqual([undefined, []]);
+    const pictures = new Map([["lumora-qy.car-2.webp", "v1"]]);
+    const car = one({ pictures });
+    // The main side has none, so the other's stands for the car.
+    expect(car.picture).toBe("/catalogue/picture?brand=lumora-qy&model=car-2&v=v1");
+    expect(picturesToMake([car])).toEqual([{ brandKey: "lumora", modelKey: "car-2" }]);
+    expect(picturesToMake([car], true)).toEqual([{ brandKey: "lumora-qy", modelKey: "car-2" }]);
+    expect(one({ pictures, market: "QX" }).picture).toBeNull();
+    // In no configurator: nothing to make, and the frame the others have.
+    expect([
+      one({ pictures }, "Orin Electric").picture,
+      picturesToMake([one({ pictures }, "Orin Electric")]),
+    ]).toEqual([null, []]);
   });
 
   it("filters the cars, their prices, links and figures together", () => {

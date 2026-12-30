@@ -1,3 +1,5 @@
+import { ngenIsOpen } from "../../app/analytics/ngen/request";
+import { ngenView } from "../../app/analytics/ngen/load";
 import { requestUsage } from "../../app/analytics/request";
 import { loadBrochures } from "../../app/brochures/load";
 import { healthOf } from "../../app/catalogue/groups";
@@ -57,19 +59,26 @@ async function loadNewSites(market: string | null): Promise<string[] | null> {
 const loadInvoices = async () => readInvoices(await serverClient(), await requestLogger());
 
 export async function loadHome(staff: StaffMember): Promise<Home> {
-  const [open, { map, market, linked }] = await Promise.all([openAreas(staff), requestCars(staff)]);
+  const [open, { map, market, linked }, ngenOpen] = await Promise.all([
+    openAreas(staff),
+    requestCars(staff),
+    ngenIsOpen(staff),
+  ]);
   // Two lines have a read of their own: made only for a role whose list has the line.
   const reads = (line: "brochures" | "invoices") =>
     open.has(AREA_OF[line]) && LISTS[staff.role].includes(line);
-  const [leads, clients, catalogue, usage, brochures, invoices, newSites] = await Promise.all([
-    open.has("leads") ? loadLeads(staff, parseLeadsQuery({})) : null,
-    open.has("clients") ? requestClients() : null,
-    open.has("catalogue") ? loadCatalogue(staff) : null,
-    open.has("analytics") ? requestUsage() : null,
-    reads("brochures") ? loadBrochures(staff, { figures: false }) : null,
-    reads("invoices") ? loadInvoices() : null,
-    open.has("distribution") ? loadNewSites(market) : null,
-  ]);
+  const [leads, clients, catalogue, usage, brochures, invoices, newSites, ngen] = await Promise.all(
+    [
+      open.has("leads") ? loadLeads(staff, parseLeadsQuery({})) : null,
+      open.has("clients") ? requestClients() : null,
+      open.has("catalogue") ? loadCatalogue(staff) : null,
+      open.has("analytics") ? requestUsage() : null,
+      reads("brochures") ? loadBrochures(staff, { figures: false }) : null,
+      reads("invoices") ? loadInvoices() : null,
+      open.has("distribution") ? loadNewSites(market) : null,
+      ngenOpen ? ngenView(staff, 7, null) : null,
+    ],
+  );
   const pictures = catalogue?.kind === "ok" ? await catalogue.data.pictures : null;
   const cars = catalogue?.kind === "ok" ? withPictures(catalogue.data.cars, pictures) : null;
   const failed: StaffArea[] = [];
@@ -77,7 +86,8 @@ export async function loadHome(staff: StaffMember): Promise<Home> {
   if (leads && (leads.kind !== "ok" || sources.includes("failed"))) failed.push("leads");
   if (clients && clients.kind !== "ok") failed.push("clients");
   if (catalogue && !cars) failed.push("catalogue");
-  if (open.has("analytics") && !usage) failed.push("analytics");
+  // Of this area the list has only N-Gen's lines. The usage's own figure says when it couldn't be read.
+  if (ngenOpen && !ngen) failed.push("analytics");
   if (catalogue?.kind === "ok" && catalogue.data.failed.includes("health")) failed.push("system");
   const lines = typeof brochures === "object" ? (brochures?.lines ?? null) : null;
   if (brochures && !lines) failed.push("brochures");
@@ -104,6 +114,7 @@ export async function loadHome(staff: StaffMember): Promise<Home> {
       brochures: lines,
       invoices: invoices?.kind === "ok" ? invoices.data.rows : null,
       newSites,
+      ngen: ngen === "missing" ? null : ngen,
     },
     used: usage && usage.reduce((n, r) => n + (scope.has(r.brand_id, r.model_id) ? r.used : 0), 0),
     shared: usage && sharedUse(usage, scope),

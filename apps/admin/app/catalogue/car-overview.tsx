@@ -1,9 +1,11 @@
 import { Button, CarImageFrame, CopyButton } from "@autoverse/ui";
+import { CarPicture } from "../../components/car-picture";
+import { MakePictures } from "../../components/make-pictures";
 import { marketName } from "../../lib/shell/markets";
 import type { Brochure } from "./brochures";
 import { currentAdmin } from "./configurator";
 import { carsCopy as copy } from "./copy";
-import { brandSides, type CatalogueCar } from "./groups";
+import { brandSides, picturesToMake, type CatalogueCar } from "./groups";
 import type { Catalogue } from "./load";
 import { goTo } from "./model";
 import { CarNeeds, Protection } from "./pictures-parts";
@@ -103,20 +105,30 @@ function Hero({ record, car, catalogue: { origin, editor } }: Props) {
   const several = car.sides.length > 1;
   const together = car.sides.flatMap((s) => (s.shared ? [s.marketName] : []));
   const brands = brandSides([car]);
+  const picture = car.picture;
+  const missing = picturesToMake([car]);
   return (
     <section
       aria-labelledby="car-name"
       className="admin-card border-admin-line text-dense flex flex-col overflow-hidden rounded-lg border lg:flex-row"
     >
-      <div className="bg-admin-well flex items-center justify-center px-8 py-8 lg:flex-1">
-        <CarImageFrame
-          view="side"
-          image={null}
-          placeholder="shape"
-          placeholderLabel={copy.car.side(car.name)}
-          className="max-w-md"
+      {picture === undefined ? (
+        <div className="bg-admin-well flex items-center justify-center px-8 py-8 lg:flex-1">
+          <CarImageFrame
+            view="side"
+            image={null}
+            placeholder="shape"
+            placeholderLabel={copy.car.side(car.name)}
+            className="max-w-md"
+          />
+        </div>
+      ) : (
+        <CarPicture
+          src={picture}
+          label={copy.car.side(car.name)}
+          className="lg:aspect-auto lg:w-auto lg:flex-1"
         />
-      </div>
+      )}
       <div className="flex min-w-0 flex-col gap-4 px-5 py-5 lg:flex-1">
         <div className="flex flex-col gap-1">
           <h2 id="car-name" className="text-2xl leading-tight font-semibold break-words">
@@ -175,6 +187,12 @@ function Hero({ record, car, catalogue: { origin, editor } }: Props) {
             ) : null,
           )}
         </div>
+        {editor && picture !== undefined ? (
+          <MakePictures
+            cars={missing.length > 0 ? missing : picturesToMake([car], true)}
+            again={missing.length === 0}
+          />
+        ) : null}
       </div>
     </section>
   );

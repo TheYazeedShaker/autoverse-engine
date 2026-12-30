@@ -1,4 +1,5 @@
 import type { StaffArea } from "../../lib/auth/roles";
+import { pictureUrl } from "../../lib/car-pictures/names";
 import { marketsOf } from "../../lib/cars/directory";
 import { marketName } from "../../lib/shell/markets";
 import { configuratorUrl, websiteCode } from "./configurator";
@@ -44,6 +45,8 @@ export interface Sources {
   usage: readonly UsageRow[] | null;
   health: Health | null;
   clients: readonly ClientOf[] | null;
+  /** The small pictures there are; null while they are off, or can't be listed. */
+  pictures: ReadonlyMap<string, string> | null;
 }
 
 export function buildCatalogue(from: Sources): CatalogueCar[] {
@@ -88,6 +91,8 @@ export function buildCatalogue(from: Sources): CatalogueCar[] {
         colours: car.colours,
         interiors: car.interiors,
         sides,
+        // A car with no side has none either: its frame is still the others'.
+        picture: from.pictures ? (sides.find((s) => s.picture)?.picture ?? null) : undefined,
         everywhere: (from.links ?? [])
           .filter((l) => l.model_id === car.id)
           .map((l) => ({ marketName: nameOfMarket(l), brandKey: l.brand_key })),
@@ -104,7 +109,11 @@ export function buildCatalogue(from: Sources): CatalogueCar[] {
 
 const nameOfMarket = (l: CarLink) => list(marketsOf(l).map(marketName)) || copy.noMarket;
 
-function sideOf(link: CarLink, { origin, usage, health }: Sources, market: string | null): Side {
+function sideOf(
+  link: CarLink,
+  { origin, usage, health, pictures }: Sources,
+  market: string | null,
+): Side {
   const same = (r: { brand_id: string; model_id: string }) =>
     r.brand_id === link.brand_key && r.model_id === link.model_key;
   // No row is a car nobody opened in the period: the read has every car that was.
@@ -116,6 +125,8 @@ function sideOf(link: CarLink, { origin, usage, health }: Sources, market: strin
     shared: market !== null && marketsOf(link).length > 1,
     marketName: nameOfMarket(link),
     brandKey: link.brand_key,
+    modelKey: link.model_key,
+    picture: pictures ? pictureUrl(pictures, link.brand_key, link.model_key) : undefined,
     href: origin && configuratorUrl(link, origin),
     code: origin && websiteCode(link, origin),
     used: use && use.used,
