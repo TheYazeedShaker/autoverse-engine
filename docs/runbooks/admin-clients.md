@@ -47,7 +47,7 @@ Archived clients leave the list and are at `/clients?show=archived`.
 
 `admin_contracts_edit`, a flag of its own, off as it ships; it doesn't need `admin_clients_edit`. Off: Plan & Billing and the top-ups are view only, nothing more is read, and every change is refused.
 
-Before it is switched on: `20261231390000_contracts_edit.sql` is live and `admin-mutate` is deployed. Before the first top-up is taken back, the configurator server also has the change that drafts a corrected top-up at what is left of it.
+Before it is switched on: `20261231390000_contracts_edit.sql` is live, `admin-mutate` is deployed, and the configurator server has the change that drafts a corrected top-up at what is left of it. Without that last one, the nightly draft bills a top-up that was taken back in full.
 
 | Change                              | Who                                         | Asked first                                           |
 | ----------------------------------- | ------------------------------------------- | ----------------------------------------------------- |

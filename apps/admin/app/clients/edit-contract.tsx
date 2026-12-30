@@ -17,6 +17,7 @@ import {
 import type { ContractToEdit } from "./contract-read";
 import type { ContractRequest } from "./contract-request";
 import { addDays, readNumber } from "./contract-rules";
+import { cycleLead } from "./contract-view";
 import { STATUS } from "./copy";
 import { changed, Notes, textsOf } from "./edit-parts";
 
@@ -115,7 +116,7 @@ function ContractForm({ edit, ...dialog }: FormProps) {
       question: (was ? copy.question : copy.addQuestion)(client.name),
       lead:
         changes.price === undefined
-          ? undefined
+          ? cycleLead(changes.billing_cycle, was, may.amount)
           : changes.price === null
             ? copy.listPrice
             : copy.newPrice(`${money(changes.price, currency)} ${per}`),

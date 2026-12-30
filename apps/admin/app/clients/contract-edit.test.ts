@@ -18,7 +18,7 @@ import { effectWords, type Effect, type Use } from "./contract-effect";
 
 import type { ContractRequest } from "./contract-request";
 import { addMonths, readNumber, SIZES } from "./contract-rules";
-import { paidLeft, type Topup } from "./contract-view";
+import { cycleLead, paidLeft, type Topup } from "./contract-view";
 
 const next = vi.hoisted(() => ({
   jar: new Map<string, string>(),
@@ -390,12 +390,25 @@ describe("the small rules", () => {
       null,
     ]);
     expect(readNumber("12.5", 0)).toBeNull();
+    // A comma for the decimals isn't a comma for the thousands.
+    for (const t of ["99,50", "1,5", "1,2345", "12,34,567", ",100"])
+      expect(readNumber(t, 2), t).toBeNull();
+    expect(readNumber("1,234,567", 0)).toBe(1234567);
     expect(addMonths("2026-08-31", 6)).toBe("2027-02-28");
     expect(addMonths("2026-12-15", 1)).toBe("2027-01-15");
     const t = (id: number, price: number | null, corrects: number | null = null) =>
       ({ id, price, corrects }) as Topup;
     const all = [t(1, 777.77), t(2, -300.07, 1), t(3, -100, 1), t(4, 50)];
     expect(all.map((x) => paidLeft(x, all))).toEqual([377.7, -300.07, -100, 50]);
+  });
+
+  it("another cycle says that the agreed number stays, and to whoever can't see it too", () => {
+    const was = { price: 1000, currency: "USD" as const };
+    expect(cycleLead("yearly", was, true)).toMatch(/1,000.* a year/);
+    expect(cycleLead("yearly", { ...was, price: null }, false)).toContain("now a year");
+    expect(cycleLead("yearly", { ...was, price: null }, true)).toBeUndefined();
+    expect(cycleLead(undefined, was, true)).toBeUndefined();
+    expect(cycleLead("yearly", null, true)).toBeUndefined();
   });
 
   it("the history has a sentence for each, and names the client", () => {

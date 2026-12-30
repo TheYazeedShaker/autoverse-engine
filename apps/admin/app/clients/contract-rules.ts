@@ -9,9 +9,13 @@ export const SIZES = {
   tokens: 100_000_000,
 } as const;
 
+/** A comma that groups thousands goes; "99,50" keeps its own, so it is never read as 9950. */
+export const withoutGroups = (text: string) =>
+  /^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(text.trim()) ? text.trim().replaceAll(",", "") : text.trim();
+
 /** "1,234.50" as a number with at most so many decimals; null for anything else. */
 export function readNumber(text: string, places: number): number | null {
-  const plain = text.trim().replaceAll(",", "");
+  const plain = withoutGroups(text);
   const right = places > 0 ? new RegExp(`^\\d{1,10}(\\.\\d{1,${places}})?$`) : /^\d{1,10}$/;
   return right.test(plain) ? Number(plain) : null;
 }

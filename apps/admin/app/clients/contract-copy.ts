@@ -83,6 +83,10 @@ export const contractCopy = {
     question: (client: string) => `Save these changes for ${client}?`,
     newPrice: (price: string) => `The agreed price becomes ${price}.`,
     listPrice: "The plan's list price applies again.",
+    samePrice: (price: string, per: string) =>
+      `The agreed price stays ${price}, and is now ${per}.`,
+    samePriceHidden: (per: string) =>
+      `If a price was agreed, it keeps its number and is now ${per}. Only the owner can change it.`,
     done: { added: "The contract was added.", saved: "The contract was changed." },
   },
   end: {

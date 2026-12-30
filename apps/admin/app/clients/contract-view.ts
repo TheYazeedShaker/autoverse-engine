@@ -1,3 +1,5 @@
+import { money } from "../../lib/commercial/words";
+import { contractCopy } from "./contract-copy";
 import type { ContractToEdit } from "./contract-read";
 
 // What each form needs of a client's contract, and no more: it goes to the browser. Apart from the forms, because the
@@ -39,3 +41,16 @@ export const paidLeft = (t: Topup, all: readonly Topup[]) =>
     (sum, x) => sum + Math.round((x.price ?? 0) * 100),
     0,
   ) / 100;
+
+/** The same number for another cycle is another price: said before it is saved. undefined: nothing to say. */
+export function cycleLead(
+  cycle: "monthly" | "yearly" | undefined,
+  was: Pick<NonNullable<ContractToEdit["contract"]>, "price" | "currency"> | null,
+  seen: boolean,
+): string | undefined {
+  if (!was || !cycle) return undefined;
+  const { aMonth, aYear, samePrice, samePriceHidden } = contractCopy.contract;
+  const per = cycle === "yearly" ? aYear : aMonth;
+  if (!seen) return samePriceHidden(per);
+  return was.price === null ? undefined : samePrice(money(was.price, was.currency), per);
+}
