@@ -8,6 +8,7 @@ import { requestSections } from "../../lib/overview/request";
 import { AREA_OF, linesFor, LISTS, listFor } from "../../lib/overview/todo";
 import { marketName } from "../../lib/shell/markets";
 import { RefreshButton } from "./refresh-button";
+import { LiveNow, LiveWaiting } from "./live";
 import { Alerts, Changes } from "./sections";
 import { Figures, MostUsed } from "./summary";
 import { YourList } from "./your-list";
@@ -69,8 +70,15 @@ async function Main({ staff, as }: { staff: StaffMember; as: unknown }) {
         </p>
       ) : null}
       <Figures home={home} staff={staff} />
-      {open.has("analytics") && open.has("catalogue") && !home.failed.includes("catalogue") ? (
-        <MostUsed top={home.top} />
+      {open.has("analytics") ? (
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] items-start gap-3">
+          <Suspense fallback={<LiveWaiting />}>
+            <LiveNow staff={staff} />
+          </Suspense>
+          {open.has("catalogue") && !home.failed.includes("catalogue") ? (
+            <MostUsed top={home.top} />
+          ) : null}
+        </div>
       ) : null}
     </>
   );

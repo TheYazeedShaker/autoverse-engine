@@ -124,7 +124,7 @@ describe("the list", () => {
   const rows = (role: string) => ClientRows.parse(adminClients(role));
   it("shows an amount only when it was given, and a gap as a gap", () => {
     const plans = (role: string) =>
-      rows(role).map((row) => toItem({ row, brands: [], users: null, used: 0 }, TODAY));
+      rows(role).map((row) => toItem({ row, brands: [], users: null, used: 0, over: null }, TODAY));
     expect(plans("finance").map((i) => i.plan)).toContain("Growth · $950.84 a month");
     expect(plans("sales").some((i) => /\$|EGP|a month/.test(i.plan))).toBe(false);
     expect(plans("sales")[0]).toMatchObject({ users: "—", used: "0" });

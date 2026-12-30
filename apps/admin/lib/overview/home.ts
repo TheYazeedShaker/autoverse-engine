@@ -6,6 +6,7 @@ import { healthOf } from "../../app/catalogue/groups";
 import { loadCatalogue } from "../../app/catalogue/load";
 import { withPictures } from "../../app/catalogue/pictures";
 import { brandsOf, inMarket } from "../../app/clients/brands";
+import { requestLimits } from "../../app/clients/limits-read";
 import { requestClients } from "../../app/clients/request";
 import { buildWhere } from "../../app/distribution/model";
 import { readOpens } from "../../app/distribution/read";
@@ -62,11 +63,11 @@ export async function loadHome(staff: StaffMember): Promise<Home> {
     requestCars(staff),
     ngenIsOpen(staff),
   ]);
-  // Two lines have a read of their own: made only for a role whose list has the line.
-  const reads = (line: "brochures" | "invoices") =>
+  // These lines have a read of their own: made only for a role whose list has the line.
+  const reads = (line: "brochures" | "invoices" | "over") =>
     open.has(AREA_OF[line]) && LISTS[staff.role].includes(line);
-  const [leads, clients, catalogue, usage, brochures, invoices, newSites, ngen] = await Promise.all(
-    [
+  const [leads, clients, catalogue, usage, brochures, invoices, newSites, ngen, limits] =
+    await Promise.all([
       open.has("leads") ? loadLeads(staff, parseLeadsQuery({})) : null,
       open.has("clients") ? requestClients() : null,
       open.has("catalogue") ? loadCatalogue(staff) : null,
@@ -75,14 +76,18 @@ export async function loadHome(staff: StaffMember): Promise<Home> {
       reads("invoices") ? loadInvoices() : null,
       open.has("distribution") ? loadNewSites(market) : null,
       ngenOpen ? ngenView(staff, 7, null) : null,
-    ],
-  );
+      reads("over") ? requestLimits() : null,
+    ]);
   const pictures = catalogue?.kind === "ok" ? await catalogue.data.pictures : null;
   const cars = catalogue?.kind === "ok" ? withPictures(catalogue.data.cars, pictures) : null;
   const failed: StaffArea[] = [];
   const sources = leads?.kind === "ok" ? Object.values(leads.data.sources) : [];
   if (leads && (leads.kind !== "ok" || sources.includes("failed"))) failed.push("leads");
-  if (clients && clients.kind !== "ok") failed.push("clients");
+  if (
+    (clients && clients.kind !== "ok") ||
+    (limits && limits.kind !== "ok" && limits.kind !== "missing")
+  )
+    failed.push("clients");
   if (catalogue && !cars) failed.push("catalogue");
   // Of this area the list has only N-Gen's lines. The usage's own figure says when it couldn't be read.
   if (ngenOpen && !ngen) failed.push("analytics");
@@ -108,6 +113,7 @@ export async function loadHome(staff: StaffMember): Promise<Home> {
               (c) => c.kind === "client" && inMarket(brandsOf(c.brand_ids, map, linked), market),
             )
           : null,
+      limits: limits?.kind === "ok" ? limits.data : null,
       cars,
       brochures: lines,
       invoices: invoices?.kind === "ok" ? invoices.data.rows : null,

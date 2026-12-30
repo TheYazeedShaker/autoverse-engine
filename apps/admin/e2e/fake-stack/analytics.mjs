@@ -76,6 +76,9 @@ export const ANALYTICS_READS = {
             avg_seconds: 48.5,
             used_avg_seconds: used > 0 ? 84 : null,
             used_timed_sessions: used,
+            // Two spellings of one colour, and a car nobody changed.
+            colours: used > 0 ? { Pearl_White: used * 2, "pearl-white": used, dusk: used } : null,
+            trims: used > 0 ? { top_line: used, base: used * 3 } : null,
             devices: { phone: sessions, tablet: Math.round(sessions / 10), desktop: used },
             countries: { EG: sessions, SA: used },
             cities: {

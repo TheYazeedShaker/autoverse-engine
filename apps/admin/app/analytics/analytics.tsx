@@ -14,6 +14,7 @@ import {
   UptimeCard,
   Where,
 } from "./cards";
+import { Choices } from "./choices";
 import { analyticsCopy as copy } from "./copy";
 import { DailyChart } from "./daily-chart";
 import { changeOf, daysOf, testDrivesOf, totalsOf } from "./figures";
@@ -258,6 +259,7 @@ async function Visits({ staff, query }: { staff: StaffMember; query: AnalyticsQu
             <Where now={now} />
             <Devices now={now} />
           </div>
+          <Choices now={now} staff={staff} query={query} />
         </>
       )}
     </>

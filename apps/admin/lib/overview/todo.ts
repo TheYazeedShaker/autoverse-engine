@@ -8,6 +8,7 @@ import { lastsWords } from "../../app/analytics/ngen/words";
 import { percent } from "../../app/analytics/words";
 import type { CatalogueCar } from "../../app/catalogue/groups";
 import type { ClientRow } from "../../app/clients/read";
+import { isOver, overWords, type ClientLimit } from "../../app/clients/limits";
 import { byWhatEndsFirst, SHOWS, standing, type Show } from "../../app/clients/words";
 import { needsWork } from "../../app/finance/model";
 import { financeHref } from "../../app/finance/query";
@@ -31,6 +32,7 @@ export type Todo =
   | "websites"
   | "waiting"
   | "broken"
+  | "over"
   | "openTrial"
   | "ending"
   | "client"
@@ -48,6 +50,7 @@ export const LISTS: Record<Role, readonly Todo[]> = {
     "invoices",
     "tokens",
     "unfinished",
+    "over",
     "openTrial",
     "ending",
     "price",
@@ -66,12 +69,12 @@ export const LISTS: Record<Role, readonly Todo[]> = {
     "pictures",
     "websites",
   ],
-  sales: ["waiting", "tokens", "client", "ending", "price"],
+  sales: ["waiting", "tokens", "over", "client", "ending", "price"],
   marketing: ["waiting", "brochures", "price", "arabic"],
   finance: ["invoices", "tokens", "openTrial", "ending"],
   tech: ["broken", "unfinished", "pictures", "websites"],
   artist: ["arabic"],
-  advisor: ["tokens", "openTrial", "ending", "price"],
+  advisor: ["tokens", "over", "openTrial", "ending", "price"],
   hr: [],
   read_only: [],
 };
@@ -82,6 +85,7 @@ export const AREA_OF: Record<Todo, StaffArea> = {
   unfinished: "analytics",
   waiting: "leads",
   broken: "system",
+  over: "clients",
   openTrial: "clients",
   ending: "clients",
   client: "clients",
@@ -104,6 +108,8 @@ export interface Facts {
   today: string;
   leads: LeadFigures | null;
   clients: readonly ClientRow[] | null;
+  /** What each client uses against its plan. */
+  limits: readonly ClientLimit[] | null;
   cars: readonly CatalogueCar[] | null;
   brochures: readonly BrochureLine[] | null;
   invoices: readonly InvoiceRow[] | null;
@@ -242,6 +248,19 @@ const MAKERS: Record<Todo, (facts: Facts) => Omit<TodoLine, "key" | "title">> = 
     detail: copy.detail.websites(named(newSites ?? [])),
     href: whereHref({ show: "new" }),
   }),
+  // Somebody to talk to about a bigger plan, or an exception to give.
+  over: ({ clients, limits }) => {
+    const past = (limits ?? []).filter(isOver);
+    const mine = (clients ?? []).filter((c) => past.some((l) => l.org_id === c.org_id));
+    const [first] = mine;
+    return {
+      ...clientsLine(mine, "over"),
+      detail:
+        first && mine.length === 1
+          ? copy.detail.over(first.name, overWords(past.filter((l) => l.org_id === first.org_id)))
+          : named(mine.map((c) => c.name)),
+    };
+  },
   openTrial: ({ clients, today }) => {
     const open = (clients ?? []).filter((c) => SHOWS["open-trial"](c, today));
     const names = open.map((c) => c.name);
