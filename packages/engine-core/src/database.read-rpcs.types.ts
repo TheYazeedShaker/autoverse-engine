@@ -443,7 +443,7 @@ export interface LeadsPage {
   /** Leads the filters match, before paging, and how many different phone numbers they hold. */
   total: number;
   people: number;
-  /** Whether the caller may reveal, export and change leads. */
+  /** Whether the caller may export and change leads. */
   can_work: boolean;
   kpis: LeadKpis;
   leads: LeadListRow[];
@@ -474,6 +474,8 @@ export interface LeadDetail extends LeadListRow {
   consent_text_version: string;
   consent_at: string;
   can_work: boolean;
+  /** Whether the caller may reveal the phone and email (20261231230000_lead_reveal_readers.sql). */
+  can_reveal: boolean;
   /** The newest 200 entries, oldest first. */
   timeline: LeadTimelineRow[];
 }

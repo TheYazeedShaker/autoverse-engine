@@ -8,7 +8,7 @@ import { detailCopy, failureCopy, inboxCopy } from "./copy";
 import { ExportButton } from "./export-button";
 import { DETAIL } from "./fixtures";
 import { LeadDetail } from "./lead-detail";
-import type { ExportResult, LeadActions } from "./types";
+import type { ExportResult, LeadActions, Reveal } from "./types";
 
 afterEach(() => {
   cleanup();
@@ -56,16 +56,15 @@ describe("ExportButton", () => {
 });
 
 const actions = (over: Partial<LeadActions> = {}): LeadActions => ({
-  reveal: vi.fn(async () => ({ ok: true as const, value: FULL_PHONE })),
   setStatus: vi.fn(async () => ({ ok: true as const })),
   addNote: vi.fn(async () => ({ ok: true as const })),
   ...over,
 });
-const detail = (given?: LeadActions) =>
-  render(<LeadDetail lead={DETAIL} backHref="/leads" actions={given} />);
+const detail = (given?: LeadActions, reveal?: Reveal) =>
+  render(<LeadDetail lead={DETAIL} backHref="/leads" reveal={reveal} actions={given} />);
 
 describe("LeadDetail", () => {
-  it("is read-only and masked without actions", () => {
+  it("is read-only and masked without a reveal or actions", () => {
     detail();
     expect(screen.getByText("+*******21")).toBeInTheDocument();
     expect(screen.getByText("f***@***.test")).toBeInTheDocument();
@@ -75,22 +74,25 @@ describe("LeadDetail", () => {
   });
 
   it("reveals one value per press, and forgets it when hidden", async () => {
-    const given = actions();
-    const { container } = detail(given);
-    expect(given.reveal).not.toHaveBeenCalled();
+    const reveal = vi.fn<Reveal>(async () => ({ ok: true, value: FULL_PHONE }));
+    const { container } = detail(undefined, reveal);
+    // Showing a phone isn't working the lead: no note and no status with it.
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(reveal).not.toHaveBeenCalled();
     expect(container.innerHTML).not.toContain(FULL_PHONE);
     await press(detailCopy.revealLabel("phone"));
-    expect(vi.mocked(given.reveal).mock.calls).toEqual([[DETAIL.id, "phone"]]);
+    expect(reveal.mock.calls).toEqual([[DETAIL.id, "phone"]]);
     expect(screen.getByText(FULL_PHONE)).toBeInTheDocument();
     expect(screen.getByText("f***@***.test")).toBeInTheDocument();
     await press(detailCopy.hideLabel("phone"));
     expect(container.innerHTML).not.toContain(FULL_PHONE);
     await press(detailCopy.revealLabel("phone"));
-    expect(given.reveal).toHaveBeenCalledTimes(2);
+    expect(reveal).toHaveBeenCalledTimes(2);
   });
 
   it("keeps the mask when a reveal is refused or fails", async () => {
-    detail(actions({ reveal: async () => ({ ok: false, reason: "Your role can't see it." }) }));
+    detail(undefined, async () => ({ ok: false, reason: "Your role can't see it." }));
     await press(detailCopy.revealLabel("phone"));
     expect(screen.getByRole("alert")).toHaveTextContent("Not shown. Your role can't see it.");
     expect(screen.getByText("+*******21")).toBeInTheDocument();

@@ -10,19 +10,20 @@ import { LEAD_STATUSES, STATUS_WORDS, TYPE_WORDS, type LeadStatus } from "../lea
 import { ContactValue } from "./contact-value";
 import { detailCopy as copy, failureCopy, NOTE_MAX_LENGTH } from "./copy";
 import { NativeSelect } from "./native-select";
-import type { LeadActions, LeadDetailView, SaveResult } from "./types";
+import type { LeadActions, LeadDetailView, Reveal, SaveResult } from "./types";
 import { shortTime } from "./when";
 
 // One lead, as the approved Leads design draws it. Left out because nothing holds the data (D11): assignment, reassigning, the response-time target, the
 // preferred showroom, prior leads and the campaign. "Close as spam" is the status Closed: there is no
 // spam mark to keep.
 //
-// `actions` is given only to someone who may work leads. Without it the page is read-only: masked
-// contact details, no reveal, no note box, no status change.
+// `reveal` is given only to someone who may show a phone or email, and `actions` only to someone who may
+// work leads. Without either the page is read-only: masked contact details, no note box, no status change.
 
 export interface LeadDetailProps {
   lead: LeadDetailView;
   backHref: string;
+  reveal?: Reveal;
   actions?: LeadActions;
 }
 
@@ -90,7 +91,7 @@ function useSave() {
   return { save, pending, status, setMessage };
 }
 
-export function LeadDetail({ lead, backHref, actions }: LeadDetailProps) {
+export function LeadDetail({ lead, backHref, reveal, actions }: LeadDetailProps) {
   const type = TYPE_WORDS[lead.type];
   const status = STATUS_WORDS[lead.status];
   const model = [lead.model, lead.trim].filter(Boolean).join(" · ");
@@ -133,7 +134,7 @@ export function LeadDetail({ lead, backHref, actions }: LeadDetailProps) {
                   key={lead.id}
                   label={copy.phone.toLowerCase()}
                   masked={lead.phoneMasked}
-                  onReveal={actions && (() => actions.reveal(lead.id, "phone"))}
+                  onReveal={reveal && (() => reveal(lead.id, "phone"))}
                 />
               </Fact>
               {lead.emailMasked ? (
@@ -142,7 +143,7 @@ export function LeadDetail({ lead, backHref, actions }: LeadDetailProps) {
                     key={lead.id}
                     label={copy.email.toLowerCase()}
                     masked={lead.emailMasked}
-                    onReveal={actions && (() => actions.reveal(lead.id, "email"))}
+                    onReveal={reveal && (() => reveal(lead.id, "email"))}
                   />
                 </Fact>
               ) : null}
