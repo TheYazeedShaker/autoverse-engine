@@ -1,6 +1,6 @@
 -- 0042_leads_inbox.test.sql
 -- Migration 20261229100000_leads_inbox.sql (A9: the new leads' list, detail, reveal, export, status and
--- note). Runs with either default privileges: as a Data API role it reads only through the six.
+-- note), with 20261231230000_lead_reveal_readers.sql (sales and marketing may reveal; 0062 is its own test). Runs with either default privileges: as a Data API role it reads only through the six.
 -- Proves:
 --   1. each of the six refuses with 42501: aal1, no aal, a switched-off profile, no profile, a brand user,
 --      a non-user token, no sub, empty claims, anon and the service role; and each of the ten roles is
@@ -125,7 +125,7 @@ declare c record; p record; st text; want boolean; n int := 0;
 begin
   for c in select * from (values
     ('r', 'admin_leads()'), ('r', 'admin_lead(test_helpers.lead(''01''))'),
-    ('w', 'admin_reveal_lead_contact(test_helpers.lead(''01''), ''phone'')'), ('w', 'admin_export_leads()'),
+    ('r', 'admin_reveal_lead_contact(test_helpers.lead(''01''), ''phone'')'), ('w', 'admin_export_leads()'),
     ('w', 'admin_set_lead_status(test_helpers.lead(''01''), ''new'')'), ('w', 'admin_add_lead_note(test_helpers.lead(''05''), ''Role note'')')) v(act, call) loop
     for p in select who, role from test_helpers.personas union all values ('anon', null), ('service_role', null) loop
       want := coalesce(p.role = any (case c.act when 'r' then array['superadmin', 'ops', 'sales', 'marketing'] else array['superadmin', 'ops'] end), false);
@@ -143,8 +143,8 @@ begin
       n := n + 1;
     end loop;
   end loop;
-  -- Only the two who may write left an audit row: one reveal and one export each.
-  if test_helpers.acts() <> 4 then raise exception 'CRITICAL: % audit rows after 2 reveals and 2 exports', test_helpers.acts(); end if;
+  -- One audit row for each of the four who may reveal and the two who may export.
+  if test_helpers.acts() <> 6 then raise exception 'CRITICAL: % audit rows after 4 reveals and 2 exports', test_helpers.acts(); end if;
   raise notice 'PASS: % callers allowed or refused as the owner''s table says', n;
 end $$;
 
@@ -366,8 +366,10 @@ begin
     st := test_helpers.state('select public.' || s);
     if st <> 'PT404' then raise exception 'FAIL: % found something (state %)', s, coalesce(nullif(st, ''), 'ok'); end if;
   end loop;
+  perform test_helpers.be('finance');
+  if test_helpers.state('select public.admin_reveal_lead_contact(null, null)') <> '42501' then raise exception 'CRITICAL: a refused caller''s reveal was looked at first'; end if;
   perform test_helpers.be('sales');
-  foreach s in array array['admin_reveal_lead_contact(null, null)', 'admin_export_leads(''x'')', 'admin_set_lead_status(null, null)', 'admin_add_lead_note(null, null)'] loop
+  foreach s in array array['admin_export_leads(''x'')', 'admin_set_lead_status(null, null)', 'admin_add_lead_note(null, null)'] loop
     if test_helpers.state('select public.' || s) <> '42501' then raise exception 'CRITICAL: a refused caller''s arguments were looked at first: %', s; end if;
   end loop;
   perform test_helpers.back();
@@ -421,6 +423,8 @@ $$;
 insert into test_helpers.fp select 'catalogue', test_helpers.fingerprint();
 
 \ir ../migrations/20261229100000_leads_inbox.sql
+-- It puts its own reveal and detail back, so the later one follows, as in a fresh database.
+\ir ../migrations/20261231230000_lead_reveal_readers.sql
 
 do $$
 begin

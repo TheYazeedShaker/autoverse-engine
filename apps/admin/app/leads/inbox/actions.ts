@@ -4,6 +4,7 @@ import { LEAD_TYPES } from "@autoverse/types";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { callAdminMutate, type MutateResult } from "../../../lib/admin-mutate";
+import type { StaffAccess } from "../../../lib/auth/roles";
 import { evaluateStaff } from "../../../lib/auth/staff";
 import { FLAGS } from "../../../lib/flags";
 import type { Logger } from "../../../lib/log";
@@ -16,8 +17,9 @@ import type { ExportResult, Failed, RevealResult, SaveResult } from "./types";
 
 // Everything the inbox does to a lead: reveal, export, status, note. lib/page-action.ts checks the
 // page's flag, the person and the request; then admin-mutate runs it with the person's own access token.
-// The database checks again and is what protects the leads: owner and operations only, one audit entry
-// for each reveal and export, and a cap on both.
+// Reading leads is enough to reveal; everything else changes the leads area. The database checks again
+// and is what protects the leads: owner and operations, and for a reveal sales and marketing too; one
+// audit entry for each reveal and export, and a cap on both.
 //
 // Nothing here logs an input or an answer.
 
@@ -40,9 +42,9 @@ const Export = z.strictObject({
 const failed = (reason: string, unconfirmed = false): Failed =>
   unconfirmed ? { ok: false, reason, unconfirmed } : { ok: false, reason };
 
-const page = (action: string): PageAction => ({
+const page = (action: string, access: StaffAccess): PageAction => ({
   flag: FLAGS.adminLeads,
-  guard: (supabase, log) => evaluateStaff(supabase, "leads", "w", log),
+  guard: (supabase, log) => evaluateStaff(supabase, "leads", access, log),
   path: STAFF_ROUTES.leads.path,
   words: failureCopy,
   onRefused: (log, reason) => log("warn", "lead_action_refused", { action, reason }),
@@ -53,9 +55,10 @@ async function run(
   action: string,
   schema: z.ZodType<Record<string, unknown>>,
   input: unknown,
+  access: StaffAccess = "w",
 ): Promise<{ ok: true; data: unknown; log: Logger } | Failed> {
   const result = await runPageAction(
-    page(action),
+    page(action, access),
     schema,
     input,
     async ({ config, token, request, log }) => {
@@ -90,7 +93,7 @@ function unreadable(log: Logger, action: string): Failed {
 }
 
 export async function revealLeadContact(leadId: string, field: string): Promise<RevealResult> {
-  const result = await run("reveal_lead_contact", Reveal, { id: leadId, field });
+  const result = await run("reveal_lead_contact", Reveal, { id: leadId, field }, "r");
   if (!result.ok) return result;
   const answer = RevealAnswer.safeParse(result.data);
   if (!answer.success || answer.data.field !== field)

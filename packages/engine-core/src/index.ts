@@ -46,7 +46,18 @@ export {
   LEAD_EXPORT_MAX,
   LEAD_NOTE_MAX_LENGTH,
   LEAD_WRITE_RPCS,
+  MARKET_WRITE_RPCS,
 } from "./database.types";
+
+export {
+  BRAND_MARKET_KEEPERS,
+  CAR_MARKET_KEEPERS,
+  type BrandMarketKeeper,
+  type BrandMarkets,
+  type CarMarketKeeper,
+  type CarMarkets,
+  type MarketReadFunctions,
+} from "./database.market-reads.types";
 
 export {
   BrandRepository,
