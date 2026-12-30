@@ -91,6 +91,7 @@ export function createFakeStack() {
     live: "normal", // today's configurator server: normal, empty, down, slow, starting, or not-enforced
     brochuresOn: false, // admin_brochures, off as on the live project
     brochures: "normal", // what admin_brochures answers: normal, empty, down, missing or slow
+    linksOn: false, // admin_links, off as on the live project
     systemOn: false, // admin_system (A7b), off as on the live project
     system: "normal", // what its own four reads answer: normal, empty, down, missing, slow or many
     financeOn: false, // admin_finance (A22), off by default as on the live project
@@ -163,6 +164,7 @@ export function createFakeStack() {
     state.brochuresOn = false;
     state.brochures = "normal";
     state.systemOn = false;
+    state.linksOn = false;
     state.system = "normal";
     state.financeOn = false;
     state.finance = "normal";
@@ -445,6 +447,7 @@ export function createFakeStack() {
       return send(res, 200, {
         featureFlags: {
           admin_portal: state.flagOn && b.distinct_id === "admin-portal",
+          admin_links: state.linksOn && b.distinct_id === "admin-portal",
           admin_system: state.systemOn && b.distinct_id === "admin-portal",
           admin_brochures: state.brochuresOn && b.distinct_id === "admin-portal",
           admin_finance: state.financeOn && b.distinct_id === "admin-portal",
@@ -485,6 +488,10 @@ export function createFakeStack() {
       if (p === "/__control/reset") return (reset(), send(res, 200, { ok: true }));
       if (p === "/__control/flag")
         return ((state.flagOn = Boolean(b.enabled)), send(res, 200, { flag: state.flagOn }));
+      if (p === "/__control/links") {
+        if ("enabled" in b) state.linksOn = Boolean(b.enabled);
+        return send(res, 200, { linksOn: state.linksOn });
+      }
       if (p === "/__control/car-pictures") {
         if ("enabled" in b) state.carPicturesOn = Boolean(b.enabled);
         if ("frames" in b) state.carFrames = b.frames;

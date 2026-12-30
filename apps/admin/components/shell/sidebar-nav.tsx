@@ -1,7 +1,8 @@
 import { Icon } from "@autoverse/ui";
+import { Link2 } from "lucide-react";
 import Link from "next/link";
 import type { StaffArea } from "../../lib/auth/roles";
-import { AREAS } from "../../lib/areas";
+import { AREAS, MENU_PAGES, type MenuPage } from "../../lib/areas";
 import { shellCopy } from "../../lib/copy";
 import { AREA_ICONS } from "./area-icons";
 
@@ -12,25 +13,33 @@ import { AREA_ICONS } from "./area-icons";
 
 export function SidebarNav({
   areas,
+  pages,
   current,
   narrowable,
 }: {
   areas: readonly StaffArea[];
-  current: StaffArea;
+  /** The pages of the menu that aren't areas and are switched on. */
+  pages: readonly MenuPage[];
+  current: StaffArea | MenuPage;
   /** In the sidebar (true) the names hide when it is narrow; in the drawer (false) they never do. */
   narrowable: boolean;
 }) {
-  const shown = AREAS.filter((a) => !a.inside && areas.includes(a.area));
+  const shown = AREAS.filter((a) => !a.inside && areas.includes(a.area)).flatMap((a) => [
+    { id: a.area as StaffArea | MenuPage, label: a.label, path: a.path, icon: AREA_ICONS[a.area] },
+    ...MENU_PAGES.filter(
+      (p) => p.after === a.area && pages.includes(p.id) && areas.includes(p.needs),
+    ).map((p) => ({ ...p, icon: Link2 })),
+  ]);
   return (
     <nav aria-label={shellCopy.nav} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
       <ul className="flex flex-col gap-1">
         {shown.map((entry) => (
-          <li key={entry.area}>
+          <li key={entry.id}>
             <Link
               href={entry.path}
               prefetch={false}
               title={entry.label}
-              aria-current={entry.area === current ? "page" : undefined}
+              aria-current={entry.id === current ? "page" : undefined}
               className={[
                 "text-dense flex min-h-11 items-center gap-3 rounded-md px-3",
                 narrowable
@@ -42,7 +51,7 @@ export function SidebarNav({
                 "transition-colors motion-reduce:transition-none",
               ].join(" ")}
             >
-              <Icon icon={AREA_ICONS[entry.area]} size="sm" className="shrink-0" />
+              <Icon icon={entry.icon} size="sm" className="shrink-0" />
               <span
                 className={
                   narrowable
