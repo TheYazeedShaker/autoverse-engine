@@ -342,6 +342,23 @@ export interface PlansDocument {
   }[];
 }
 
+/**
+ * A client's exception that runs out soon: something its plan doesn't give, or takes away. From today to
+ * the last day asked for, soonest first (A22: 20261231180000_finance_exceptions.sql).
+ */
+export interface FinanceExceptionRow {
+  org_id: string;
+  org_name: string;
+  feature_key: string;
+  /** Null when the feature is no longer on the list. */
+  feature_label: string | null;
+  feature_kind: "flag" | "number" | "choice" | null;
+  value: FeatureValue;
+  reason: string | null;
+  /** The last day it counts. */
+  expires_on: string;
+}
+
 export interface PriceBookRow {
   key: string;
   value: unknown;
@@ -363,6 +380,8 @@ export interface CommercialReadFunctions {
   admin_finance_revenue_by_product: { Args: Period; Returns: RevenueByProductRow[] };
   /** Every entry of every month the range touches, whole. */
   admin_finance_costs: { Args: Period; Returns: CostEntryRow[] };
+  /** p_days: 0 to 400, 60 when left out. */
+  admin_finance_exceptions: { Args: { p_days?: number }; Returns: FinanceExceptionRow[] };
   /** Newest first. */
   admin_finance_fx_rates: { Args: NoArgs; Returns: FxRateRow[] };
   admin_invoices: {

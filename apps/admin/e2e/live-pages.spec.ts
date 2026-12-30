@@ -1,4 +1,4 @@
-// Where it's shown (A17) and Protection (A19), view only, in a real browser against the built admin and
+// Where it's shown (A17), and the Catalogue's protection of pictures (A19), view only, in a real browser against the built admin and
 // the contract fake: the figures, the market, what each role is shown, the kill paths, every state, and the
 // layout with axe at 390, 768 and 1440 px in both themes. Made-up cars and websites only.
 import AxeBuilder from "@axe-core/playwright";
@@ -14,6 +14,13 @@ const row = (page: Page, table: string, name: string) =>
   region(page, table).getByRole("row").filter({ hasText: name });
 const figure = (page: Page, name: string) =>
   region(page, "Summary").locator("dl").filter({ hasText: name });
+const filter = (page: Page) => main(page).getByRole("button", { name: /Not protected$/ });
+const card = (page: Page, name: string) =>
+  main(page)
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name, exact: true }) });
+const side = (page: Page, market: string) =>
+  region(page, "Protection").getByRole("listitem").filter({ hasText: market });
 const calls = async (part: string) =>
   (await requestLog()).filter((r) => r.path.includes(part)).length;
 
@@ -97,34 +104,45 @@ test("one market: only its own figures, and no count of what isn't kept by marke
   await expect(main(page).getByText(/are for all markets together/)).toBeVisible();
   await proof(page, "where-market");
 
-  await page.goto("/protection");
-  await expect(figure(page, "Not protected")).toContainText("1");
-  await expect(region(page, "Pictures by brand").getByRole("row")).toHaveCount(2);
+  await page.goto("/catalogue?need=unprotected");
+  await expect(filter(page)).toContainText("1");
+  await expect(main(page).getByText("1 of 1 car · not protected")).toBeVisible();
 });
 
-test("protection: by brand and by car, with the key's version and dates and never a key", async ({
+test("protection in the Catalogue: the filter, the marks, a brand and a car, never a key", async ({
   page,
 }) => {
-  await signInFully(page, OWNER, "/protection");
-  await expect(figure(page, "Protected").first()).toContainText("2 of 4");
-  await expect(figure(page, "Need another try")).toContainText("2");
-  await expect(row(page, "Pictures by brand", "Kestrane")).toContainText("1 of 1");
-  await expect(row(page, "Pictures by brand", "Kestrane")).toContainText("30 Nov 2026");
+  await signInFully(page, OWNER);
+  await expect(page.getByRole("link", { name: "Protection", exact: true })).toHaveCount(0);
+  await page.goto("/protection");
+  await expect(page).toHaveURL(/\/catalogue\?need=unprotected$/);
+  await expect(filter(page)).toContainText("2");
+  await expect(filter(page)).toHaveAttribute("aria-pressed", "true");
+  await expect(card(page, "Vela 3")).toContainText("QY pictures not protected");
+  await expect(card(page, "Orin Hybrid")).toContainText("Pictures not protected");
+  await expect(card(page, "K 9")).toHaveCount(0);
+
+  await page.goto("/catalogue?brand=lumora");
+  await expect(figure(page, "Pictures protected")).toContainText("1 of 3");
+  await expect(main(page).getByRole("row").filter({ hasText: "Vela 3" })).toContainText(
+    "QY pictures not",
+  );
+  await expect(
+    region(page, "What still needs work").getByRole("link", { name: /that aren't protected/ }),
+  ).toHaveAttribute("href", "/catalogue?need=unprotected&q=Lumora");
+  await expect(region(page, "Go to").getByRole("link", { name: /^Protection/ })).toHaveCount(0);
+
+  await page.goto(`/catalogue?car=${VELA}`);
+  const [qx, qy] = [side(page, "QX"), side(page, "QY")];
+  await expect(qx).toContainText("Some pictures need another try");
+  await expect(qx).toContainText("29 Nov 2026");
+  await expect(qx).toContainText("30 Nov 2026");
+  await expect(qy).toContainText("Not protected");
+  await expect(qy).toContainText("The last try failed");
   await expect(page.getByRole("link", { name: /^Protect a car\./ })).toHaveAttribute(
     "href",
     `${SERVER}/admin/protection`,
   );
-  await main(page).getByRole("link", { name: "By car", exact: true }).click();
-  const cars = "Pictures by car";
-  await expect(row(page, cars, "Vela 3").filter({ hasText: "QX" })).toContainText(
-    "Some pictures need another try",
-  );
-  await expect(row(page, cars, "Vela 3").filter({ hasText: "QX" })).toContainText("29 Nov 2026");
-  await expect(row(page, cars, "Vela 3").filter({ hasText: "QY" })).toContainText(
-    "The last try failed",
-  );
-  await region(page, cars).getByLabel("Show").selectOption("yes");
-  await expect(region(page, cars).getByRole("row")).toHaveCount(3);
 });
 
 test("roles: who may change it gets the way there; who may not open it is refused", async ({
@@ -135,13 +153,21 @@ test("roles: who may change it gets the way there; who may not open it is refuse
   await expect(page.getByRole("link", { name: /current admin/ })).toHaveCount(0);
   await page.goto("/protection");
   await expect(page).toHaveURL(/\/no-access$/);
-  await page.goto("/distribution");
-  await expect(page.getByRole("link", { name: "Protection", exact: true })).toHaveCount(0);
+  // The Catalogue is open to sales; what it says of protection isn't, and isn't asked for.
+  const before = await calls("part=protection");
+  await page.goto("/catalogue?need=unprotected");
+  await expect(card(page, "K 9")).toBeVisible();
+  await expect(filter(page)).toHaveCount(0);
+  await page.goto(`/catalogue?car=${VELA}`);
+  await expect(region(page, "Where this car is")).toBeVisible();
+  await expect(region(page, "Protection")).toHaveCount(0);
+  expect(await calls("part=protection")).toBe(before);
 });
 
 test("operations sees protection but can't change it", async ({ page }) => {
-  await signInFully(page, staffEmail("ops"), "/protection");
-  await expect(figure(page, "Not protected")).toBeVisible();
+  await signInFully(page, staffEmail("ops"), "/catalogue");
+  await page.goto(`/catalogue?car=${VELA}`);
+  await expect(side(page, "QY")).toContainText("Not protected");
   await expect(page.getByRole("link", { name: /^Protect a car/ })).toHaveCount(0);
 });
 
@@ -154,14 +180,17 @@ test("a role without either page never reaches today's server", async ({ page })
   expect(await calls("/api/internal/")).toBe(0);
 });
 
-test("switched off, each page is the shell and nothing is read", async ({ page }) => {
+test("switched off, the page is the shell, the Catalogue says nothing of protection, and nothing is asked", async ({
+  page,
+}) => {
   await control("live", { distribution: false, protection: false });
   await signInFully(page, OWNER, "/distribution");
   await expect(main(page).getByText("Where it's shown arrives in A17.")).toBeVisible();
-  await page.goto("/protection");
-  await expect(main(page).getByText("Protection arrives in A19.")).toBeVisible();
-  expect(await calls("/api/internal/")).toBe(0);
   expect(await calls("admin_catalogue_")).toBe(0);
+  await page.goto("/protection");
+  await expect(card(page, "K 9")).toBeVisible();
+  await expect(filter(page)).toHaveCount(0);
+  expect(await calls("/api/internal/")).toBe(0);
 });
 
 test("with the Catalogue off, cars and brands are words", async ({ page }) => {
@@ -183,12 +212,9 @@ test("today's server down: the opens stay, no state is guessed, and trying again
     await expect(figure(page, name)).toHaveCount(0);
   await expect(region(page, "Allowed, blocked and turned away")).toHaveCount(0);
   await proof(page, "where-down");
-  await page.goto("/protection");
-  await expect(main(page).getByRole("alert")).toContainText("couldn't be read just now");
-  await expect(main(page).getByText("Not protected")).toHaveCount(0);
   await control("live", { mode: "normal" });
   await page.getByRole("link", { name: "Try again" }).click();
-  await expect(figure(page, "Not protected")).toBeVisible();
+  await expect(figure(page, "Blocked websites")).toBeVisible();
 });
 
 test("not switched on, just started, empty, loading, and the other reads failing each say so", async ({
@@ -198,11 +224,6 @@ test("not switched on, just started, empty, loading, and the other reads failing
   await signInFully(page, OWNER, "/distribution");
   await expect(main(page).getByText(/^The allowed list isn't switched on/)).toBeVisible();
 
-  await control("live", { mode: "starting" });
-  await page.goto("/protection");
-  await expect(main(page).getByText(/has just started/)).toBeVisible();
-  await expect(main(page).getByText("Not protected")).toHaveCount(0);
-
   await control("live", { mode: "empty" });
   await control("analytics", { mode: "empty" });
   await page.goto("/distribution");
@@ -210,23 +231,42 @@ test("not switched on, just started, empty, loading, and the other reads failing
     main(page).getByText("No website is allowed, blocked or turned away yet."),
   ).toBeVisible();
 
-  await control("live", { mode: "slow" });
-  await page.goto("/protection", { waitUntil: "commit" });
-  await expect(main(page).getByRole("status").first()).toHaveText("Loading the pictures…");
-  await expect(figure(page, "Not protected")).toBeVisible();
-
   await control("live", { mode: "normal" });
   await control("analytics", { mode: "down" });
   await page.goto("/distribution");
   await expect(main(page).getByRole("alert")).toContainText("The opens couldn't be loaded");
   await expect(region(page, "Allowed, blocked and turned away")).toBeVisible();
+});
 
-  await control("cars", { mode: "down" });
-  await page.goto("/protection");
-  await expect(main(page).getByRole("alert")).toContainText("The cars couldn't be loaded.");
-  await control("cars", { mode: "empty" });
-  await page.goto("/protection");
-  await expect(main(page).getByText("Today's cars haven't been brought in yet.")).toBeVisible();
+test("the server slow, away or just started never holds up the Catalogue, which says not known", async ({
+  page,
+}) => {
+  await signInFully(page, OWNER);
+  await control("live", { mode: "slow" });
+  await page.goto("/catalogue?need=unprotected", { waitUntil: "commit" });
+  // The page is there and works while the server is still being asked.
+  await expect(main(page).getByText("Checking which cars' pictures are protected…")).toBeVisible();
+  await expect(figure(page, "Cars without a price")).toBeVisible();
+  await filter(page).click();
+  await expect(card(page, "K 9")).toBeVisible();
+  await expect(filter(page)).toContainText("…");
+  await expect(filter(page)).toContainText("2");
+
+  for (const [mode, why] of [
+    ["down", /couldn't be asked just now/],
+    ["starting", /has just started/],
+  ] as const) {
+    await control("live", { mode });
+    await page.goto("/catalogue?need=unprotected");
+    await expect(main(page).getByText(why)).toContainText("Every car is shown.");
+    await expect(card(page, "K 9")).toBeVisible();
+    await expect(main(page).getByText(/not protected/i)).toHaveCount(0);
+    await page.goto(`/catalogue?car=${VELA}`);
+    await expect(side(page, "QX")).toContainText("Not known");
+    await proof(page, `protection-${mode}`);
+    await page.goto("/catalogue?brand=lumora");
+    await expect(figure(page, "Pictures protected")).toContainText("Not known");
+  }
 });
 
 test("without the secret, the pages say they aren't connected", async ({ browser }) => {
@@ -234,15 +274,13 @@ test("without the secret, the pages say they aren't connected", async ({ browser
   const page = await context.newPage();
   await signInFully(page, OWNER, "/distribution");
   await expect(main(page).getByText(/^The website lists aren't connected yet/)).toBeVisible();
-  await page.goto("/protection");
-  await expect(
-    main(page).getByText(/^This page isn't connected to today's configurator/),
-  ).toBeVisible();
+  await page.goto(`/catalogue?car=${VELA}`);
+  await expect(region(page, "Protection")).toContainText("isn't connected to today's configurator");
   expect(await calls("/api/internal/")).toBe(0);
   await context.close();
 });
 
-test("the Catalogue leads to both, already filtered", async ({ page }) => {
+test("the Catalogue leads to where it's shown, already filtered", async ({ page }) => {
   await signInFully(page, OWNER);
   await page.goto("/catalogue?brand=lumora");
   await region(page, "Go to")
@@ -250,19 +288,15 @@ test("the Catalogue leads to both, already filtered", async ({ page }) => {
     .click();
   await expect(page).toHaveURL(/\/distribution\?brand=lumora$/);
   await expect(main(page).getByRole("combobox", { name: "Brand" })).toHaveValue("lumora");
-  await page.goto("/catalogue?brand=lumora");
-  await region(page, "Go to")
-    .getByRole("link", { name: /^Protection/ })
-    .click();
-  await expect(main(page).getByRole("combobox", { name: "Brand" })).toHaveValue("lumora");
 });
 
 const PARTS = {
   where: "/distribution",
   "where-cars": "/distribution?view=cars",
   "where-car": `/distribution?car=${VELA}`,
-  protection: "/protection",
-  "protection-cars": "/protection?view=cars",
+  "protection-cars": "/catalogue?need=unprotected",
+  "protection-brand": "/catalogue?brand=lumora",
+  "protection-car": `/catalogue?car=${VELA}`,
 };
 
 for (const [width, height] of [
@@ -281,6 +315,12 @@ for (const [width, height] of [
         for (const [part, address] of Object.entries(PARTS)) {
           await page.goto(address);
           await expect(main(page).getByText(/^For viewing only/)).toBeVisible();
+          if (part.startsWith("protection"))
+            await expect(
+              main(page)
+                .getByText(/not protected/i)
+                .first(),
+            ).toBeVisible();
           await proof(page, `${part}-${width}-${colorScheme}`);
           const layout = await page.evaluate(() => ({
             overflows: document.documentElement.scrollWidth > window.innerWidth,

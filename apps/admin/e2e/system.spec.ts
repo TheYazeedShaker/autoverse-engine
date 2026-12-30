@@ -86,12 +86,12 @@ test("39 configurators: ten a page, five on a phone, those with failed checks fi
   await signInFully(page, OWNER, "/system");
   const table = region(page, CHECKS);
   await expect(table).toContainText("Showing 1–10 of");
-  await expect(table.getByRole("row").nth(1)).toContainText("UNIT 31");
-  await expect(table.getByRole("row").nth(2)).toContainText("UNIT 21");
+  await expect(table.getByRole("row").nth(1)).toContainText("Unit 31");
+  await expect(table.getByRole("row").nth(2)).toContainText("Unit 21");
   const [width, height] = [390, 844];
   await page.setViewportSize({ width, height });
   await expect(table).toContainText("Showing 1–5 of");
-  await expect(table.getByRole("listitem").first()).toContainText("UNIT 31");
+  await expect(table.getByRole("listitem").first()).toContainText("Unit 31");
   await expect(table.getByRole("listitem")).toHaveCount(5);
   await proof(page, "system-many-390");
 });

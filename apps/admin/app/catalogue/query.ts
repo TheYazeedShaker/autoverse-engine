@@ -14,7 +14,7 @@ export type CarPart = (typeof CAR_PARTS)[number];
 export type CarTab = (typeof CAR_TABS)[number] | CarPart;
 
 /** What a car can still be missing, as far as today's reads can say. */
-export const NEEDS = ["price", "unofficial", "client", "arabic", "broken"] as const;
+export const NEEDS = ["price", "unofficial", "client", "arabic", "broken", "unprotected"] as const;
 export type Need = (typeof NEEDS)[number];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

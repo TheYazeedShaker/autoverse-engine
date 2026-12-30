@@ -128,7 +128,11 @@ async function Loaded({ staff, tab }: { staff: StaffMember; tab: SystemTab }) {
 
       <Tabs
         label={copy.tabs.label}
-        tabs={TABS.map((id) => ({ id, label: copy.tabs[id], href: systemHref(id) }))}
+        tabs={TABS.map((id) => ({
+          id,
+          label: <span className="min-w-11 text-center">{copy.tabs[id]}</span>,
+          href: systemHref(id),
+        }))}
         current={tab}
         link={Link}
       />

@@ -412,7 +412,7 @@ export function createFakeStack() {
 
     // ---- Today's configurator server: what it is doing now (lib/live/read.ts)
     if (p === "/api/internal/distribution-and-protection" && m === "GET") {
-      if (state.live === "slow") await new Promise((done) => setTimeout(done, 1500));
+      if (state.live === "slow") await new Promise((done) => setTimeout(done, 3000));
       const answer = answerLive(
         state.live,
         req.headers.authorization,

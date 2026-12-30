@@ -20,7 +20,7 @@ export function SidebarNav({
   /** In the sidebar (true) the names hide when it is narrow; in the drawer (false) they never do. */
   narrowable: boolean;
 }) {
-  const shown = AREAS.filter((a) => areas.includes(a.area));
+  const shown = AREAS.filter((a) => !a.inside && areas.includes(a.area));
   return (
     <nav aria-label={shellCopy.nav} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
       <ul className="flex flex-col gap-1">

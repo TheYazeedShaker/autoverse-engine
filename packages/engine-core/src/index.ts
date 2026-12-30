@@ -155,6 +155,7 @@ export type {
   DirectCostsRow,
   EntitlementsRecord,
   FeatureValue,
+  FinanceExceptionRow,
   FxRateRow,
   InvoiceDetail,
   InvoiceLineKind,

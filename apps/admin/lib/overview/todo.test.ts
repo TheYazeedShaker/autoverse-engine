@@ -3,7 +3,6 @@ import { mayAccess, readRoleMatrix } from "../../e2e/fake-stack/role-matrix.mjs"
 import type { CatalogueCar } from "../../app/catalogue/groups";
 import type { ClientRow } from "../../app/clients/read";
 import type { LeadFigures, LeadRow } from "../../app/leads/rows";
-import type { PictureRow } from "../../app/protection/model";
 import { PLATFORM_ROLES } from "../auth/roles";
 import { AREA_OF, linesFor, LISTS, listFor, mostUsed, type Facts } from "./todo";
 
@@ -21,8 +20,6 @@ const client = (name: string, more: Partial<ClientRow>) =>
     trial_ends_on: null,
     ...more,
   }) as ClientRow;
-const picture = (brandName: string, state: PictureRow["state"]) =>
-  ({ brandName, state }) as PictureRow;
 const longest = {
   name: "Fixture Person",
   brand: { name: "FXA" },
@@ -52,14 +49,8 @@ const FACTS: Facts = {
   ],
   cars: [
     car("a", { needs: ["price", "client"] }),
-    car("b", { needs: ["price", "broken"] }),
+    car("b", { needs: ["price", "broken", "unprotected"] }),
     car("c", { needs: ["arabic"] }),
-  ],
-  pictures: [
-    picture("One", "not"),
-    picture("One", "not"),
-    picture("Two", "protected"),
-    picture("Six", "unknown"),
   ],
   newSites: ["news.example.test"],
 };
@@ -102,9 +93,10 @@ describe("the lists", () => {
     expect(by.broken).toMatchObject({ count: 1, detail: "FXA b", href: "/catalogue?car=b" });
     expect(by.client).toMatchObject({ count: 1, href: "/catalogue?car=a" });
     expect(by.pictures).toMatchObject({
-      count: 2,
-      detail: "One",
-      href: "/protection?view=cars&show=no",
+      count: 1,
+      title: "Car with unprotected pictures",
+      detail: "FXA b",
+      href: "/catalogue?need=unprotected",
     });
     expect(by.websites).toMatchObject({
       count: 1,
@@ -120,7 +112,6 @@ describe("the lists", () => {
       leads: null,
       clients: null,
       cars: null,
-      pictures: null,
       newSites: null,
     };
     for (const role of PLATFORM_ROLES) expect(linesFor(role, nothing)).toEqual([]);
