@@ -6,6 +6,7 @@ import { overviewCopy as copy } from "../../lib/overview/copy";
 import { loadHome } from "../../lib/overview/home";
 import { requestSections } from "../../lib/overview/request";
 import { AREA_OF, linesFor, LISTS, listFor } from "../../lib/overview/todo";
+import { leftOutWords } from "../../lib/cars/directory";
 import { marketName } from "../../lib/shell/markets";
 import { RefreshButton } from "./refresh-button";
 import { Alerts, Changes } from "./sections";
@@ -69,6 +70,9 @@ async function Main({ staff, as }: { staff: StaffMember; as: unknown }) {
         </p>
       ) : null}
       <Figures home={home} staff={staff} />
+      {home.shared ? (
+        <p className="text-admin-ink-muted text-dense">{leftOutWords(home.shared)}</p>
+      ) : null}
       {open.has("analytics") && open.has("catalogue") && !home.failed.includes("catalogue") ? (
         <MostUsed top={home.top} />
       ) : null}

@@ -1,15 +1,12 @@
 "use client";
 
-import { Button } from "@autoverse/ui";
-import { FormMessage } from "../../components/form-message";
+import { ConfirmAction as Confirm } from "../../components/confirm-action";
+import { runStaffAction } from "./actions";
 import type { StaffAction, StaffUser } from "./contract";
-import { actionCopy, usersCopy } from "./copy";
-import { UsersDialog } from "./dialog";
+import { actionCopy, failureCopy } from "./copy";
 import { displayName } from "./display-name";
-import { useStaffAction } from "./use-staff-action";
 
-// The question before every change to someone's access: who, what will happen, then the button. A
-// failure stays in the dialog, so it is never mistaken for success.
+/** The question before a change to someone's access. */
 export function ConfirmAction({
   user,
   action,
@@ -25,38 +22,16 @@ export function ConfirmAction({
 }) {
   const copy = actionCopy[action];
   const name = displayName(user);
-  const { busy, error, settled, run } = useStaffAction(() => onDone(copy.done(name)));
   return (
-    <UsersDialog
-      confirm
+    <Confirm
       title={copy.title(name)}
-      description={copy.consequence}
-      busy={busy}
+      consequence={copy.consequence}
+      label={copy.label}
+      unconfirmed={failureCopy.unconfirmed}
+      action={() => runStaffAction({ action, input: { user_id: user.id } })}
       opener={opener}
       onClose={onClose}
-    >
-      <FormMessage message={error} />
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          className="min-h-11"
-          disabled={busy}
-          onClick={onClose}
-        >
-          {settled ? usersCopy.close : usersCopy.cancel}
-        </Button>
-        {settled ? null : (
-          <Button
-            type="button"
-            className="min-h-11"
-            loading={busy}
-            onClick={() => run({ action, input: { user_id: user.id } })}
-          >
-            {copy.label}
-          </Button>
-        )}
-      </div>
-    </UsersDialog>
+      onDone={() => onDone(copy.done(name))}
+    />
   );
 }

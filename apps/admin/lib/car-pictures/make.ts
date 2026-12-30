@@ -5,7 +5,7 @@ import type { MakeResult } from "./names";
 
 // One small picture of a car, from the first view its configurator opens with. The configurator server
 // answers with that one frame, opened if the car is protected, so no key and no address of a frame ever
-// comes here (its docs/new-admin.md). Asked only when a person asks, once, with no retry.
+// comes here (its docs/new-admin.md). Asked once for a car without a picture (queue.ts), with no retry.
 
 const TIMEOUT_MS = 20_000;
 /** What the configurator server sends at most, and what a picture may weigh in the bucket. */

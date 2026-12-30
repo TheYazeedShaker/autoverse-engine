@@ -4,7 +4,9 @@ import { carsHref } from "../../app/catalogue/query";
 //
 // One brand here can be two in the configurator, one for each market, and a car sold in both is two cars
 // there. So a car in the Catalogue has one or more "sides", each with the configurator's own ids, which
-// are the ids every figure is kept by.
+// are the ids every figure is kept by. One configurator can also serve several markets: that is one side
+// with all of them. A visit doesn't say which market it came from, so such a side's visits are in no single
+// market's totals.
 
 export interface CatalogueCar {
   id: string;
@@ -18,12 +20,19 @@ export interface CarSide {
   /** The configurator's own ids: a figure's brand_id and model_id. */
   brandKey: string;
   modelKey: string;
-  market: string | null;
+  /** Every market it serves; empty when nobody has said. */
+  markets: readonly string[];
   /** The configurator's own names. */
   brandName: string;
   modelName: string;
   brand: { slug: string; name: string } | null;
 }
+
+/** The markets of a row of the database, whose older version says only the configurator's own. */
+export const marketsOf = (row: {
+  market_code: string | null;
+  markets?: readonly string[] | undefined;
+}): readonly string[] => row.markets ?? (row.market_code === null ? [] : [row.market_code]);
 
 const key = (brandKey: string, modelKey: string) => `${brandKey}/${modelKey}`;
 
@@ -39,42 +48,77 @@ export const EVERYTHING: Selection = { market: null, brands: null, cars: null };
 export interface Scope extends Selection {
   /** Something is chosen, so not every car is in it. */
   narrowed: boolean;
+  /** In what was chosen, and its visits are all from there: what totals are made of. */
   has: (brandKey: string, modelKey: string) => boolean;
+  /** In what was chosen, but its configurator serves other markets too: named, never added up. */
+  shared: (brandKey: string, modelKey: string) => boolean;
   /** How much of a brand is in it: figures kept by brand can only be used when that is all or none. */
   brand: (brandKey: string) => "all" | "none" | "some";
-  /** The car's market; null when it has none, or isn't in the Catalogue and its brand doesn't say. */
-  marketOf: (brandKey: string, modelKey: string) => string | null;
+  /** The car's markets; empty when none is known, or it isn't in the Catalogue and its brand doesn't say. */
+  marketsOf: (brandKey: string, modelKey: string) => readonly string[];
 }
 
 export function scopeOf(sides: readonly CarSide[], chosen: Selection): Scope {
-  const cars = new Map(sides.map((s) => [key(s.brandKey, s.modelKey), s.market]));
-  const brandMarkets = new Map<string, Set<string | null>>();
-  for (const s of sides)
-    brandMarkets.set(s.brandKey, (brandMarkets.get(s.brandKey) ?? new Set()).add(s.market));
-  const marketOf = (brandKey: string, modelKey: string) => {
+  const cars = new Map(sides.map((s) => [key(s.brandKey, s.modelKey), s.markets]));
+  const ofBrand = new Map<string, (readonly string[])[]>();
+  for (const s of sides) ofBrand.set(s.brandKey, [...(ofBrand.get(s.brandKey) ?? []), s.markets]);
+  const marketsOf = (brandKey: string, modelKey: string) => {
     const known = cars.get(key(brandKey, modelKey));
-    if (known !== undefined) return known;
+    if (known) return known;
     // A car the Catalogue doesn't have (an old one, or a new one not copied in yet) is where its brand is.
-    const markets = [...(brandMarkets.get(brandKey) ?? [])];
-    return markets.length === 1 ? (markets[0] ?? null) : null;
+    const all = ofBrand.get(brandKey) ?? [];
+    const markets = [...new Set(all.flat())];
+    return markets.length === 1 && all.every((m) => m.length === 1) ? markets : [];
   };
+  const { market } = chosen;
+  const only = (markets: readonly string[]) => markets.length === 1 && markets[0] === market;
+  const picked = (b: string, m: string) =>
+    (chosen.brands === null || chosen.brands.has(b)) &&
+    (chosen.cars === null || chosen.cars.has(key(b, m))) &&
+    (market === null || marketsOf(b, m).includes(market));
+  const shared = (b: string, m: string) =>
+    market !== null && picked(b, m) && marketsOf(b, m).length > 1;
   return {
     ...chosen,
-    narrowed: chosen.market !== null || chosen.brands !== null || chosen.cars !== null,
-    marketOf,
-    has: (b, m) =>
-      (chosen.brands === null || chosen.brands.has(b)) &&
-      (chosen.cars === null || chosen.cars.has(key(b, m))) &&
-      (chosen.market === null || marketOf(b, m) === chosen.market),
+    narrowed: market !== null || chosen.brands !== null || chosen.cars !== null,
+    marketsOf,
+    shared,
+    // Asked for by name, a car has its figures, and the page says they are every market's.
+    has: (b, m) => picked(b, m) && (chosen.cars !== null || !shared(b, m)),
     brand: (b) => {
       if (chosen.brands && !chosen.brands.has(b)) return "none";
       if (chosen.cars) return [...chosen.cars].some((c) => c.startsWith(`${b}/`)) ? "some" : "none";
-      if (chosen.market === null) return "all";
-      const markets = brandMarkets.get(b) ?? new Set<string | null>();
-      if (!markets.has(chosen.market)) return "none";
-      return markets.size === 1 ? "all" : "some";
+      if (market === null) return "all";
+      const all = ofBrand.get(b) ?? [];
+      if (!all.some(only)) return "none";
+      return all.every(only) ? "all" : "some";
     },
   };
+}
+
+/** The visits no single market can have, of the cars somebody opened; null when there are none. */
+export function sharedUse(
+  rows: readonly { brand_id: string; model_id: string; used: number }[],
+  scope: Pick<Scope, "shared">,
+): LeftOut | null {
+  const mine = rows.filter((r) => r.used > 0 && scope.shared(r.brand_id, r.model_id));
+  return mine.length > 0
+    ? { cars: mine.length, visits: mine.reduce((n, r) => n + r.used, 0) }
+    : null;
+}
+
+export interface LeftOut {
+  cars: number;
+  visits: number;
+}
+
+/** The one line beside a market's totals. */
+export function leftOutWords({ cars, visits }: LeftOut, of: "used" | "opens" = "used"): string {
+  const n = visits.toLocaleString("en");
+  const what = of === "opens" ? "of" : "that used";
+  return `Not in these totals: ${n} ${visits === 1 ? "visit" : "visits"} ${what} ${
+    cars === 1 ? "a car" : `${cars} cars`
+  } sold in several markets from one configurator. A visit doesn't say which market it came from.`;
 }
 
 export interface Directory {
@@ -84,8 +128,8 @@ export interface Directory {
   carParam: (brandKey: string, modelKey: string) => string;
   /** The Catalogue's name for a brand the configurator holds more than once; else null. */
   sharedBrand: (brandKey: string) => string | null;
-  /** The market of a car that is also sold in another one; else null. */
-  sideMarket: (brandKey: string, modelKey: string) => string | null;
+  /** The markets of this side of a car that is sold in more than one; else none. */
+  sideMarkets: (brandKey: string, modelKey: string) => readonly string[];
   /** The Catalogue's pages; null when the person can't open them or the brand or car isn't there. */
   brandHref: (brandKey: string) => string | null;
   carHref: (brandKey: string, modelKey: string) => string | null;
@@ -106,9 +150,9 @@ export function directoryOf(sides: readonly CarSide[], linked: boolean): Directo
       const brand = brands.get(b);
       return brand && (keysOf.get(brand.slug)?.size ?? 0) > 1 ? brand.name : null;
     },
-    sideMarket: (b, m) => {
+    sideMarkets: (b, m) => {
       const side = cars.get(key(b, m));
-      return side && (count.get(side.id) ?? 0) > 1 ? side.market : null;
+      return side && ((count.get(side.id) ?? 0) > 1 || side.markets.length > 1) ? side.markets : [];
     },
     brandHref: (b) => {
       const brand = brands.get(b);

@@ -14,7 +14,25 @@ export const usersCopy = {
     ]
       .filter(Boolean)
       .join(" · "),
-  columns: { user: "User", role: "Role", status: "Status", lastActive: "Last active" },
+  columns: {
+    user: "User",
+    role: "Role",
+    status: "Status",
+    lastActive: "Last active",
+  },
+  sees: {
+    everything: "Sees and changes everything",
+    nothing: "Sees nothing while switched off",
+    summary: (change: number, view: number) =>
+      [
+        change > 0 ? `Changes ${change}` : null,
+        view > 0 ? `${change > 0 ? "views" : "Views"} ${view}` : null,
+      ]
+        .filter(Boolean)
+        .join(", ") + (change + view === 1 ? " area" : " areas"),
+    change: "Change",
+    view: "View",
+  },
   pending: "invite pending",
   never: "never",
   accountsFailed: "Emails and last activity can't be loaded right now.",
@@ -31,8 +49,6 @@ export const usersCopy = {
   ownerOnly: "Only an owner can invite people or change their access.",
   notReady:
     "Inviting people and changing their access isn't switched on yet. You can still read this page.",
-  close: "Close",
-  cancel: "Cancel",
 } as const;
 
 export const inviteCopy = {

@@ -1,5 +1,6 @@
 import type { PlatformRole } from "@autoverse/types";
 import { z } from "zod";
+import type { ActionResult } from "../../lib/action-result";
 import { PLATFORM_ROLES } from "../../lib/auth/roles";
 import { MAX_EMAIL, validName } from "./invite-rules";
 
@@ -47,14 +48,8 @@ export const StaffRequest = z.discriminatedUnion("action", [
 ]);
 export type StaffRequest = z.output<typeof StaffRequest>;
 
-/**
- * done: the function said it did it. refused: it was not done. unconfirmed: nobody knows, so the
- * page says so and offers no second try until the person has looked.
- */
-export type StaffActionResult =
-  | { kind: "done" }
-  | { kind: "refused"; message: string }
-  | { kind: "unconfirmed"; message: string };
+/** done: the staff-admin function itself said it did it. */
+export type StaffActionResult = ActionResult;
 
 /** One staff member, as the list shows them. */
 export interface StaffUser {

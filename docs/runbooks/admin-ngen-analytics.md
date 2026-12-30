@@ -24,6 +24,7 @@ An answer that holds an amount while it says the reader may not see one is refus
 - Token value is at the cheapest top-up price in the price book. With no price there, value and margin are "—".
 - Our own work is never in the clients' figures. "See our own work" shows it alone.
 - The market: a picture's is its car's, found by the car's name in the Catalogue; without one car of that name, the client's. What nobody knows is always counted, and the page says how many.
+- **Work of several markets** (a car sold in more than one, or a client that works in more than one when the car isn't known): N-Gen doesn't record which market a picture was for. With one market chosen it is in none of the figures, a line says how many pictures and failures were left out, and the car stays in "By car" with its markets' names. All markets counts everything once.
 - What didn't finish: the newest 500 over every client. The page says so at 500.
 - The Overview's lines use 7 days: tokens gone or gone within 14 days; and at least 10 requests, and 1 in 10, that didn't finish.
 

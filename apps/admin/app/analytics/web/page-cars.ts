@@ -16,6 +16,8 @@ export interface PageCar {
 }
 
 export function pageCars(sides: readonly CarSide[], scope: Scope, directory: Directory) {
+  // A page's visits are the page's own, whichever markets the car's configurator serves.
+  const sold = (b: string, m: string) => scope.has(b, m) || scope.shared(b, m);
   const brandOf = (s: CarSide) => directory.brandParam(s.brandKey);
   const only = <T>(values: readonly T[]) => {
     const all = new Set(values);
@@ -42,7 +44,7 @@ export function pageCars(sides: readonly CarSide[], scope: Scope, directory: Dir
     const mine = id ? sides.filter((s) => s.id === id) : !slug && brand ? ofBrand : [];
     const first = mine[0] ?? ofBrand[0];
     return {
-      inScope: mine.length > 0 ? mine.some((s) => scope.has(s.brandKey, s.modelKey)) : null,
+      inScope: mine.length > 0 ? mine.some((s) => sold(s.brandKey, s.modelKey)) : null,
       carHref: id && first ? directory.carHref(first.brandKey, first.modelKey) : null,
       brandHref: brand && first ? directory.brandHref(first.brandKey) : null,
     };

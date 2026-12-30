@@ -118,6 +118,14 @@ function Notes({ view, query }: { view: NgenView; query: NgenQuery }) {
           {view.unplaced > 0 ? copy.market.unknown(view.unplaced) : null}
         </p>
       ) : null}
+      {view.apart.length + view.failedApart > 0 ? (
+        <p>
+          {copy.market.apart(
+            view.apart.reduce((n, r) => n + r.pictures, 0),
+            view.failedApart,
+          )}
+        </p>
+      ) : null}
     </div>
   );
 }

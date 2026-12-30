@@ -10,7 +10,7 @@ import type { Logger } from "../log";
 import { mayRead, rowsOf } from "../overview/read";
 import { ALL_MARKETS, MARKET_COOKIE, readChoice } from "../shell/market-choice";
 import { readMarkets } from "../shell/markets";
-import type { CatalogueCar, CarSide } from "./directory";
+import { marketsOf, type CatalogueCar, type CarSide } from "./directory";
 
 // Which market each of the configurator's cars is sold in, and which catalogue car it is: what lets the
 // figures, kept by the configurator's own ids, follow the top bar's market and link to the Catalogue.
@@ -32,6 +32,7 @@ const Sides = z
     z.object({
       model_id: z.string(),
       market_code: z.string().nullable(),
+      markets: z.array(z.string()).optional(),
       brand_key: z.string(),
       model_key: z.string(),
       brand_name: z.string(),
@@ -56,6 +57,7 @@ const AnalyticsCars = z
       brand_key: z.string(),
       model_key: z.string(),
       market_code: z.string().nullable(),
+      markets: z.array(z.string()).optional(),
       car_id: z.string(),
       car_name: z.string(),
       brand_slug: z.string(),
@@ -94,7 +96,7 @@ async function readAnalyticsCars(
       id: r.car_id,
       brandKey: r.brand_key,
       modelKey: r.model_key,
-      market: r.market_code,
+      markets: marketsOf(r),
       brandName: r.brand_name,
       modelName: r.car_name,
       brand: { slug: r.brand_slug, name: r.brand_name },
@@ -152,7 +154,7 @@ export async function readCarMap(
         id: s.model_id,
         brandKey: s.brand_key,
         modelKey: s.model_key,
-        market: s.market_code,
+        markets: marketsOf(s),
         brandName: s.brand_name,
         modelName: s.model_name,
         brand: car ? { slug: car.brand_slug, name: car.brand_name } : null,

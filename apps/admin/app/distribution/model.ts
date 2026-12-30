@@ -1,4 +1,5 @@
 import type { LiveSites } from "../../lib/live/read";
+import type { LeftOut } from "../../lib/cars/directory";
 import { sideKey, type CarSide } from "../../lib/live/sides";
 import type { SiteState } from "./query";
 
@@ -22,7 +23,8 @@ export interface Brand {
 }
 export interface WebsiteRow {
   host: string;
-  opens: number;
+  /** null: only of cars whose opens are of several markets, with one chosen. */
+  opens: number | null;
   /** Cars it shows; one sold in two markets counts once. */
   cars: number;
   brands: Brand[];
@@ -39,6 +41,8 @@ export interface Where {
   /** Opens with no website to count them for. */
   notNamed: number;
   tooMany: number;
+  /** The opens a chosen market can't have, in none of the sums here. */
+  leftOut: LeftOut | null;
 }
 
 /** A listed website covers its own subdomains, as today's server decides it (embedAllowlist.covers). */
@@ -57,23 +61,30 @@ export function buildWhere(
   sides: readonly CarSide[],
   rows: readonly OpensRow[],
   lists: LiveSites | null,
+  market: string | null = null,
 ): Where {
   const bySide = new Map(rows.map((r) => [sideKey(r.brand_id, r.model_id), r.top_sites]));
   const websites = new Map<
     string,
-    { opens: number; cars: Set<string>; brands: Map<string, Brand> }
+    { opens: number | null; cars: Set<string>; brands: Map<string, Brand> }
   >();
   let notNamed = 0;
   let tooMany = 0;
+  let left: LeftOut = { cars: 0, visits: 0 };
   const cars = sides.map((side): CarRow => {
     const mine: CarRow["websites"] = [];
+    const counted = market === null || side.markets.length < 2;
+    if (!counted) {
+      const all = Object.values(bySide.get(side.key) ?? {}).reduce((n, o) => n + o, 0);
+      if (all > 0) left = { cars: left.cars + 1, visits: left.visits + all };
+    }
     for (const [host, opens] of Object.entries(bySide.get(side.key) ?? {})) {
-      if (host === NOT_NAMED) notNamed += opens;
-      else if (host === TOO_MANY) tooMany += opens;
+      if (host === NOT_NAMED) notNamed += counted ? opens : 0;
+      else if (host === TOO_MANY) tooMany += counted ? opens : 0;
       else {
         mine.push({ host, opens });
-        const site = websites.get(host) ?? { opens: 0, cars: new Set(), brands: new Map() };
-        site.opens += opens;
+        const site = websites.get(host) ?? { opens: null, cars: new Set(), brands: new Map() };
+        if (counted) site.opens = (site.opens ?? 0) + opens;
         site.cars.add(side.carId);
         site.brands.set(side.brand, { slug: side.brand, name: side.brandName });
         websites.set(host, site);
@@ -86,6 +97,7 @@ export function buildWhere(
     cars,
     notNamed,
     tooMany,
+    leftOut: left.cars > 0 ? left : null,
     websites: [...websites]
       .map(([host, site]) => ({
         host,
@@ -98,8 +110,10 @@ export function buildWhere(
   };
 }
 
-const mostOpened = (a: { host: string; opens: number }, b: { host: string; opens: number }) =>
-  b.opens - a.opens || a.host.localeCompare(b.host, "en");
+const mostOpened = (
+  a: { host: string; opens: number | null },
+  b: { host: string; opens: number | null },
+) => (b.opens ?? 0) - (a.opens ?? 0) || a.host.localeCompare(b.host, "en");
 
 export interface ListedRow {
   host: string;

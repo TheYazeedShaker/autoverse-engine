@@ -1,14 +1,18 @@
 import { Suspense } from "react";
+import { ClientLinks, type NamedClient } from "../../components/client-links";
 import { MarketNote } from "../../components/market-note";
+import { NameLink } from "../../components/name-link";
 import { Failure, Loading } from "../../components/read-failure";
 import type { StaffMember } from "../../lib/auth/decide";
 import { requestLogger, serverClient } from "../../lib/auth/server";
 import { readPlans, type PlansDocument } from "../../lib/commercial/plans-read";
 import { featureWords, money, plural } from "../../lib/commercial/words";
+import { openAreas } from "../../lib/shell/open-areas";
 import { CELL, HEAD, Opener, Panel } from "../analytics/parts";
+import { clientsInMarket } from "../clients/records";
 import { Badge } from "../leads/badge";
 import { plansCopy as copy } from "./copy";
-import { featureGroups } from "./words";
+import { featureGroups, onPlan } from "./words";
 
 // The plans (A20, view only), built from the system's own pieces: no approved design exists (D10). The
 // plans side by side, then what each includes, grouped by product. The names are the data's (D13). On a
@@ -23,14 +27,18 @@ export function Plans({ staff }: { staff: StaffMember }) {
         <MarketNote staff={staff}>{copy.everyMarket}</MarketNote>
       </Suspense>
       <Suspense fallback={<Loading>{copy.loading}</Loading>}>
-        <Document />
+        <Document staff={staff} />
       </Suspense>
     </>
   );
 }
 
-async function Document() {
-  const read = await readPlans(await serverClient(), await requestLogger());
+async function Document({ staff }: { staff: StaffMember }) {
+  const [read, clients, open] = await Promise.all([
+    readPlans(await serverClient(), await requestLogger()),
+    clientsInMarket(staff),
+    openAreas(staff),
+  ]);
   if (read.kind !== "ok") return <Failure kind={read.kind} words={copy.failures} retry="/plans" />;
   const { plans, money_withheld: hidden } = read.data;
   const line = "text-admin-ink-muted text-dense";
@@ -40,19 +48,49 @@ async function Document() {
       <p className={line}>{copy.viewOnly}</p>
       <ul className="grid gap-3 md:grid-cols-3">
         {plans.map((p) => (
-          <PlanCard key={p.id} plan={p} hidden={hidden} />
+          <PlanCard
+            key={p.id}
+            plan={p}
+            hidden={hidden}
+            clients={
+              clients.kind === "ok"
+                ? {
+                    here: onPlan(p.id, clients.data.rows),
+                    elsewhere: onPlan(p.id, clients.data.elsewhere).length,
+                  }
+                : null
+            }
+            linked={open.has("clients")}
+          />
         ))}
       </ul>
+      {clients.kind === "failed" ? (
+        <p role="status" className="text-admin-error text-dense">
+          {copy.clientsFailed}
+        </p>
+      ) : null}
       {hidden ? <p className={line}>{copy.hiddenWhy}</p> : null}
       <Includes doc={read.data} />
       <p className={line}>
-        {copy.trialNote} {copy.exceptionNote}
+        {copy.trialNote} {copy.exceptionNote}{" "}
+        {open.has("prices") ? <NameLink inLine name={copy.seeExceptions} href="/prices" /> : null}
       </p>
     </>
   );
 }
 
-function PlanCard({ plan: p, hidden }: { plan: Plan; hidden: boolean }) {
+function PlanCard({
+  plan: p,
+  hidden,
+  clients,
+  linked,
+}: {
+  plan: Plan;
+  hidden: boolean;
+  /** Who is on it; null when that isn't known. */
+  clients: { here: NamedClient[]; elsewhere: number } | null;
+  linked: boolean;
+}) {
   const per = (amount: number | null, words: string) =>
     amount !== null && p.currency ? `${money(amount, p.currency)} ${words}` : null;
   const [month, year] = [per(p.price_monthly, "a month"), per(p.price_yearly, "a year")];
@@ -74,6 +112,23 @@ function PlanCard({ plan: p, hidden }: { plan: Plan; hidden: boolean }) {
       )}
       {p.description ? <p className="text-admin-ink-muted break-words">{p.description}</p> : null}
       <p className="text-admin-ink-muted">{plural(p.contracts, "contract")} on it</p>
+      {clients ? (
+        <p className="break-words">
+          {clients.here.length > 0 ? (
+            <>
+              <span className="text-admin-ink-muted">{copy.clients}</span>
+              <ClientLinks clients={clients.here} linked={linked} />
+            </>
+          ) : (
+            <span className="text-admin-ink-muted">
+              {clients.elsewhere > 0 ? copy.noneHere : copy.noClients}
+            </span>
+          )}
+          {clients.here.length > 0 && clients.elsewhere > 0 ? (
+            <span className="text-admin-ink-muted">. {copy.elsewhere(clients.elsewhere)}</span>
+          ) : null}
+        </p>
+      ) : null}
     </li>
   );
 }

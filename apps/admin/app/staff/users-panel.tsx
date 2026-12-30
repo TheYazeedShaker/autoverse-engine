@@ -3,8 +3,8 @@
 import { Button, DenseTable, Icon, type DenseColumn } from "@autoverse/ui";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { MoreHorizontal, Plus } from "lucide-react";
-import { useRef, useState } from "react";
-import { ROLE_LABELS } from "../../lib/auth/roles";
+import { useEffect, useRef, useState } from "react";
+import { ROLE_LABELS, STAFF_AREAS } from "../../lib/auth/roles";
 import { initials } from "../../lib/shell/initials";
 import { ChangeRole } from "./change-role";
 import { ConfirmAction } from "./confirm-action";
@@ -53,13 +53,24 @@ export function UsersPanel({
     setOpen(next);
   };
   const offered = canManage && ready;
+  // "/staff#<id>" is how the audit trail opens one person. The row is drawn twice (a table and cards), so
+  // the one on screen is found here instead of by an id.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+    [...document.querySelectorAll<HTMLElement>(`[data-person="${id}"]`)]
+      .find((el) => el.offsetParent !== null)
+      ?.focus();
+  }, []);
 
   return (
     <div className="flex flex-col gap-2">
       <DenseTable
         title={copy.title}
         rows={users}
-        columns={accounts === "ok" ? [...COLUMNS, LAST_ACTIVE] : COLUMNS}
+        columns={[...columns(areas), ...(accounts === "ok" ? [LAST_ACTIVE] : [])]}
+        pageSize={100}
+        footer="paged"
         rowKey={(u) => u.id}
         empty={copy.empty}
         filters={
@@ -133,12 +144,16 @@ export function UsersPanel({
 
 const PILL = "inline-block rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap";
 
-const COLUMNS: readonly DenseColumn<StaffUser>[] = [
+const columns = (areas: RoleAreas | null): DenseColumn<StaffUser>[] => [
   {
     key: "user",
     header: copy.columns.user,
     cell: (u) => (
-      <div className="flex items-center gap-3 text-start">
+      <div
+        data-person={u.id}
+        tabIndex={-1}
+        className="focus:outline-admin-focus flex scroll-mt-24 items-center gap-3 rounded-sm text-start focus:outline-2 focus:outline-offset-4"
+      >
         <span
           aria-hidden="true"
           className={[
@@ -174,17 +189,20 @@ const COLUMNS: readonly DenseColumn<StaffUser>[] = [
     key: "role",
     header: copy.columns.role,
     cell: (u) => (
-      <span
-        className={`${PILL} ${
-          u.you
-            ? "bg-admin-ink text-admin-page"
-            : u.active
-              ? "border-admin-line-strong border"
-              : "border-admin-line-strong text-admin-ink-muted border"
-        }`}
-      >
-        {ROLE_LABELS[u.role]}
-      </span>
+      <div className="flex flex-wrap items-center gap-x-3 max-md:justify-end">
+        <span
+          className={`${PILL} ${
+            u.you
+              ? "bg-admin-ink text-admin-page"
+              : u.active
+                ? "border-admin-line-strong border"
+                : "border-admin-line-strong text-admin-ink-muted border"
+          }`}
+        >
+          {ROLE_LABELS[u.role]}
+        </span>
+        {areas ? <Sees user={u} areas={areas} /> : null}
+      </div>
     ),
   },
   {
@@ -198,6 +216,26 @@ const COLUMNS: readonly DenseColumn<StaffUser>[] = [
       ),
   },
 ];
+
+/** What the person's role can do, as the table below says it: how much, and the areas when opened. */
+function Sees({ user: u, areas }: { user: StaffUser; areas: RoleAreas }) {
+  const { change, view } = areas[u.role];
+  const line = "text-admin-ink-muted block text-xs";
+  if (!u.active) return <span className={line}>{copy.sees.nothing}</span>;
+  if (change.length + view.length === STAFF_AREAS.length)
+    return <span className={line}>{copy.sees.everything}</span>;
+  return (
+    <details className="text-xs">
+      <summary className="focus-visible:outline-admin-focus flex min-h-11 min-w-11 cursor-pointer items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 max-md:justify-end">
+        {copy.sees.summary(change.length, view.length)}
+      </summary>
+      <span className="text-admin-ink-muted flex max-w-72 flex-col gap-1 pb-2">
+        {change.length > 0 ? <span>{`${copy.sees.change}: ${change.join(", ")}`}</span> : null}
+        {view.length > 0 ? <span>{`${copy.sees.view}: ${view.join(", ")}`}</span> : null}
+      </span>
+    </details>
+  );
+}
 
 /** With the sign-in accounts: the design's last column. */
 const LAST_ACTIVE: DenseColumn<StaffUser> = {

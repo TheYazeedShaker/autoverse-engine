@@ -2,6 +2,7 @@ import type { StaffMember } from "../../lib/auth/decide";
 import { requestLogger, serverClient } from "../../lib/auth/server";
 import { requestCars, type CarMap } from "../../lib/cars/car-map";
 import type { Read } from "../../lib/commercial/read";
+import { EVERYTHING, scopeOf, sharedUse, type LeftOut } from "../../lib/cars/directory";
 import { dateIn } from "../../lib/overview/figures";
 import { mayRead } from "../../lib/overview/read";
 import { openAreas } from "../../lib/shell/open-areas";
@@ -36,6 +37,8 @@ export interface ClientsData {
     used: number | null;
   }[];
   left: number;
+  /** The visits a chosen market's figures can't have. */
+  shared: LeftOut | null;
   /** null: which market a brand is in, or who holds it, can't be told. */
   unlinked: ReturnType<typeof unlinkedBrands> | null;
   /** Today's admin, for someone who may change clients. */
@@ -74,6 +77,10 @@ export async function loadClients(staff: StaffMember): Promise<Read<ClientsData>
       cars: map.state,
       clients,
       left: all.length - shown.length,
+      shared:
+        usage && map.state === "ok"
+          ? sharedUse(usage, scopeOf(map.sides, { ...EVERYTHING, market }))
+          : null,
       unlinked:
         map.state === "ok"
           ? unlinkedBrands(

@@ -12,6 +12,10 @@ Recent activity (`apps/admin/lib/overview/words.ts`).
   person's name comes from `profiles`, under its own policy.
 - **The filters** are in the address: two dates (Cairo days, at most 400), an area, a row number.
   Nothing about a person. The default is the last 90 days.
+- **What was changed is named and linked** (`apps/admin/app/changes/subject.ts`): a car or brand to the
+  Catalogue, a client to its page, a person to their row on Staff. Names come from those pages' own reads, and
+  only a page this person can open is a link. Something nobody can name keeps the log's own word. A person's
+  link carries their id after a `#`, which the browser never sends.
 - **Two rows for one action:** `staff-admin` records what was asked for, and the database's trigger
   records each row that changed.
 - **Logs:** `overview_read_failed` and `overview_read_missing` with `source` `audit_trail` or
