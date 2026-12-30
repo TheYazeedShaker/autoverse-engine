@@ -1,8 +1,8 @@
 import { Button } from "@autoverse/ui";
 import Form from "next/form";
-import { FormGoing } from "../../../components/form-going";
+import { FilterGo } from "../../../components/filter-go";
 import { NativeSelect } from "../../leads/inbox/native-select";
-import { pagesHref, type AnalyticsQuery } from "../query";
+import { type AnalyticsQuery } from "../query";
 import { pagesCopy } from "./copy";
 import { EVERY_MARKET, type Choice } from "./owners";
 
@@ -30,13 +30,7 @@ export function Filters({
   // A car has its brand already.
   const kept = { ...period, tab: "visits", pages, ...(query.car ? { car: query.car } : {}) };
   return (
-    <Form
-      action="/analytics"
-      aria-label={copy.label}
-      key={`${pagesHref(query, query, pages)} ${market}`}
-      className="flex flex-wrap items-end gap-3"
-    >
-      <FormGoing />
+    <Form action="/analytics" aria-label={copy.label} className="flex flex-wrap items-end gap-3">
       {Object.entries(kept).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
@@ -56,9 +50,11 @@ export function Filters({
         defaultValue={market ?? EVERY_MARKET}
         options={[{ value: EVERY_MARKET, label: copy.everyMarket }, ...markets]}
       />
-      <Button type="submit" size="sm" variant="secondary" className="min-h-11">
-        {copy.show}
-      </Button>
+      <FilterGo values={{ brand: brand ?? "", market: market ?? EVERY_MARKET }}>
+        <Button type="submit" size="sm" variant="secondary" className="min-h-11">
+          {copy.show}
+        </Button>
+      </FilterGo>
     </Form>
   );
 }

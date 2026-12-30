@@ -71,7 +71,6 @@ test("owner: tokens, money, pictures and problems, each on to its car and client
   // One client, over other days.
   await page.getByRole("combobox", { name: "Client" }).selectOption("Fixture Motors");
   await page.getByRole("combobox", { name: "Period" }).selectOption("Last 90 days");
-  await page.getByRole("button", { name: "Show", exact: true }).click();
   await expect(page).toHaveURL(/days=90/);
   await expect(figure(page, "Pictures made")).toContainText("24");
   await expect(rows).toHaveCount(2);

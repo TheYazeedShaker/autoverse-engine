@@ -27,9 +27,12 @@ export const statusCopy = {
     href: "/",
   },
   linkExpired: {
-    title: "Link expired",
-    sentence: "This link has expired or has already been used.",
-    action: "Send a new link",
+    title: "This link didn't work",
+    // A link opens only in the browser that asked for it. This page is in the one the email opened, so a link
+    // asked for from here works.
+    sentence:
+      "It expired, was used already or opened in a different browser than the one that asked for it, so ask for a new one here.",
+    action: "Send a new link here",
     href: "/sign-in/link",
   },
   tooManyAttempts: {
@@ -81,7 +84,8 @@ export const linkCopy = {
   email: "Email",
   submit: "Send the link",
   sent: "If that email belongs to a staff account, a sign-in link is on its way.",
-  sentNote: "Open it in this browser.",
+  sentNote:
+    "It works only in this browser. If your phone opens links in another one, ask for the link from there.",
   back: "Back to sign in",
   fillEmail: "Enter your email.",
 } as const;
@@ -91,7 +95,7 @@ export const welcomeCopy = {
   title: "Your admin account is ready",
   subtitle: "Three short steps and you're in. Use the email your invite came to.",
   steps: [
-    "Ask for a sign-in link, and open it in this browser.",
+    "Ask for a sign-in link, and open it in the same browser.",
     "Set up two-step sign-in with an authenticator app.",
     "Choose a password.",
   ],
@@ -105,6 +109,7 @@ export const forgotCopy = {
   email: "Email",
   submit: "Send the link",
   sent: "If that email belongs to a staff account, a link to set a new password is on its way.",
+  sentNote: linkCopy.sentNote,
   back: "Back to sign in",
   fillEmail: "Enter your email.",
 } as const;

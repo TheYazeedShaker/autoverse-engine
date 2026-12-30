@@ -153,7 +153,8 @@ describe("every link inside the shell", () => {
     const source = readFileSync(path.join(ROOT, file), "utf8");
     if (!OUTSIDE.includes(file)) expect(source).not.toMatch(/from "next\/link"/);
     if (source.includes('from "next/form"'))
-      expect(source.split("<FormGoing />").length).toBe(
+      // FilterGo says it too, for a filter that applies by itself.
+      expect(source.split(/<FormGoing \/>|<FilterGo\b/).length).toBe(
         source.split("<Form\n").length + source.split("<Form ").length - 1,
       );
   });

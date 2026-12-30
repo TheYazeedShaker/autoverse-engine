@@ -187,7 +187,6 @@ test("each role has its own parts, and what it can't read is never asked for", a
 test("an owner sees another role's page, made of what the owner may read", async ({ page }) => {
   await signInFully(page, staffEmail("superadmin"));
   await page.getByRole("combobox", { name: "See this page as" }).selectOption("Finance");
-  await page.getByRole("button", { name: "Show", exact: true }).click();
   await expect(page).toHaveURL(/as=finance/);
   await expect(region(page, "Needs Finance")).toBeVisible();
   await expect(visits(page)).toHaveCount(0);

@@ -114,7 +114,9 @@ test("an expired link shows the link-expired page", async ({ page }) => {
   const [mail] = await mailbox(OPS);
   await page.goto(mail!.link);
   await expect(page).toHaveURL(/\/link-expired$/);
-  await expect(heading(page)).toHaveText("This link has expired or has already been used.");
+  await expect(heading(page)).toContainText(
+    "opened in a different browser than the one that asked for it",
+  );
   await expect(page.getByRole("link", { name: "Send a new link" })).toHaveAttribute(
     "href",
     "/sign-in/link",
