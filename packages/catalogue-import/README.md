@@ -6,3 +6,5 @@ Works out what bringing today's cars into the Engine's tables would do, and says
 - `src/cli.mjs` prints the report for a folder. It has no connection to anything.
 - `fixture/` is made up. Real data never goes in this folder.
 - After changing the plan: `pnpm --filter @autoverse/catalogue-import fixture:sql`, then run `supabase/tests/0047_catalogue_import.test.sql`.
+
+**The settings dry run.** `node src/settings-cli.mjs --data <folder> --snapshot <file>` builds each car's settings file from the database's answer and lists every difference from today's file: its values, the order of its keys, and what the tables of their own (trims, colours, prices) say differently. It reads files and prints; it writes nothing. `--plan <file>` takes an applied plan instead of a snapshot. It ends with 1 when a value differs or a car can't be built.
