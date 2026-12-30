@@ -1,10 +1,12 @@
 import { HelpTip } from "@autoverse/ui";
 import { cookies } from "next/headers";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { areaEntry } from "../../lib/areas";
 import type { StaffMember } from "../../lib/auth/decide";
 import { ROLE_LABELS, type StaffArea } from "../../lib/auth/roles";
 import { shellCopy } from "../../lib/copy";
+import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
+import { pagePlaces } from "../../lib/shell/search";
 import { initials } from "../../lib/shell/initials";
 import { ALL_MARKETS, MARKET_COOKIE, readChoice } from "../../lib/shell/market-choice";
 import { shellAreas, shellMarkets } from "../../lib/shell/context";
@@ -13,10 +15,12 @@ import {
   readSidebarCollapsed,
   SIDEBAR_COOKIE,
 } from "../../lib/shell/preferences";
+import { AlertBell } from "./alert-bell";
 import { CollapseButton } from "./collapse-button";
 import { MarketSwitcher } from "./market-switcher";
 import { NavDrawer } from "./nav-drawer";
 import { PersonMenu } from "./person-menu";
+import { Search } from "./search";
 import { SidebarNav } from "./sidebar-nav";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -28,7 +32,8 @@ import { ThemeToggle } from "./theme-toggle";
 // - Sidebar: 232 px on a desktop (foldable to its icons), icons only on a tablet (768–1023 px), a
 //   drawer on a phone.
 // - Top bar: the market switcher (D32; "All markets" as text on company-wide pages), the environment,
-//   the theme toggle and the person's menu.
+//   the theme toggle and the person's menu; behind admin_top_bar, the search (in the drawer on a phone) and
+//   the alert bell.
 // Reads per request, as the person, each with a deadline: the sidebar's areas and the markets. Either
 // failing leaves the page working with less (and logs it).
 
@@ -43,13 +48,19 @@ const SIDEBAR_ID = "admin-sidebar";
 export async function AdminShell({ staff, area, children }: ShellProps) {
   const entry = areaEntry(area);
   const store = await cookies();
-  const [nav, markets] = await Promise.all([
+  const [nav, markets, more] = await Promise.all([
     shellAreas(staff),
     entry.companyWide ? Promise.resolve(null) : shellMarkets(),
+    isFlagEnabled(FLAGS.adminTopBar, ADMIN_DISTINCT_ID),
   ]);
+  const pages = more ? pagePlaces(nav.areas, shellCopy.search.page) : null;
   const market = readChoice(store.get(MARKET_COOKIE)?.value, staff.userId, markets);
   const collapsed = readSidebarCollapsed(store.get(SIDEBAR_COOKIE)?.value);
   const environment = deploymentEnvironment();
+  const [name, short] = [
+    shellCopy.environment[environment],
+    shellCopy.environmentShort[environment],
+  ];
   const navList = <SidebarNav areas={nav.areas} current={area} narrowable={false} />;
 
   return (
@@ -89,8 +100,14 @@ export async function AdminShell({ staff, area, children }: ShellProps) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="admin-card border-admin-line sticky top-0 z-30 flex h-(--av-admin-topbar-height) items-center gap-2 border-b px-3 md:gap-3 md:px-6">
-          <NavDrawer>{navList}</NavDrawer>
+        {/* On a phone the bell takes the space between the buttons, which have their own inside. */}
+        <header
+          className={`admin-card border-admin-line sticky top-0 z-30 flex h-(--av-admin-topbar-height) items-center border-b md:gap-3 md:px-6 ${more ? "gap-2 px-3 max-sm:gap-0.5 max-sm:px-2" : "gap-2 px-3"}`}
+        >
+          <NavDrawer>
+            {pages ? <Search pages={pages} inMenu /> : null}
+            {navList}
+          </NavDrawer>
           {entry.companyWide ? (
             <p className="text-dense flex min-w-0 items-center font-semibold">
               <span className="truncate">{shellCopy.allMarkets}</span>
@@ -105,9 +122,24 @@ export async function AdminShell({ staff, area, children }: ShellProps) {
             </p>
           )}
           <div className="flex-1" />
+          {pages ? <Search pages={pages} /> : null}
           <span className="border-admin-line-strong text-admin-ink-muted shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold tracking-wide uppercase max-sm:px-2 max-sm:tracking-normal">
-            {shellCopy.environment[environment]}
+            {short === name ? (
+              name
+            ) : (
+              <>
+                <span className="max-sm:sr-only">{name}</span>
+                <span aria-hidden="true" className="sm:hidden">
+                  {short}
+                </span>
+              </>
+            )}
           </span>
+          {more && nav.areas.includes("system") ? (
+            <Suspense fallback={<span className="size-11 shrink-0" />}>
+              <AlertBell />
+            </Suspense>
+          ) : null}
           <ThemeToggle />
           <PersonMenu
             name={staff.name}
