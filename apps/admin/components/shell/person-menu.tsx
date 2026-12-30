@@ -4,6 +4,7 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import Link from "../link";
 import { useRef } from "react";
 import { shellCopy } from "../../lib/copy";
+import { STAFF_ROUTES } from "../../lib/routes";
 
 // The signed-in person's menu (top bar): their name and role, "Set a password", and Sign out. Radix
 // DropdownMenu (the menu semantics, keyboard and focus are Radix's), not modal, so the page is never
@@ -11,15 +12,35 @@ import { shellCopy } from "../../lib/copy";
 // hidden) text: "Your account: <name>, <role>"; the initials are decoration. Sign out posts A3a's sign-out
 // form, which sits outside the menu so it is still there while the menu closes. The name is the
 // person's own, shown only to them.
-export function PersonMenu({
-  name,
-  role,
-  initials,
-}: {
+export interface Person {
   name: string;
   role: string;
   initials: string;
-}) {
+}
+
+const BUTTON =
+  "focus-visible:outline-admin-focus flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2";
+
+const Face = ({ name, role, initials }: Person) => (
+  <>
+    <span
+      aria-hidden="true"
+      className="bg-admin-ink text-admin-page flex size-8 items-center justify-center rounded-full text-xs font-semibold"
+    >
+      {initials}
+    </span>
+    <span className="sr-only">{`${shellCopy.accountMenu}: ${name}, ${role}`}</span>
+  </>
+);
+
+/** Behind admin_profile: the same button opens "Your profile", which has the menu's two items and the rest. */
+export const PersonLink = (person: Person) => (
+  <Link href={STAFF_ROUTES.profile.path} prefetch={false} className={BUTTON}>
+    <Face {...person} />
+  </Link>
+);
+
+export function PersonMenu({ name, role, initials }: Person) {
   const signOut = useRef<HTMLFormElement>(null);
   const item =
     "text-dense data-[highlighted]:bg-admin-well flex min-h-11 cursor-pointer items-center rounded-sm px-3 outline-none select-none";
@@ -27,14 +48,8 @@ export function PersonMenu({
     <>
       <form ref={signOut} action="/sign-out" method="post" hidden />
       <Menu.Root modal={false}>
-        <Menu.Trigger className="focus-visible:outline-admin-focus flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2">
-          <span
-            aria-hidden="true"
-            className="bg-admin-ink text-admin-page flex size-8 items-center justify-center rounded-full text-xs font-semibold"
-          >
-            {initials}
-          </span>
-          <span className="sr-only">{`${shellCopy.accountMenu}: ${name}, ${role}`}</span>
+        <Menu.Trigger className={BUTTON}>
+          <Face name={name} role={role} initials={initials} />
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Content

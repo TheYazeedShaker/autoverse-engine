@@ -103,6 +103,7 @@ export function toUsers(
       return {
         id: row.id,
         name,
+        saved: row.display_name,
         role: row.platform_role,
         active: row.active,
         you: row.id === selfId,

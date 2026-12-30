@@ -20,7 +20,7 @@ import { GoingProvider } from "./going";
 import { MarketPlace } from "./market-place";
 import { NavDrawer } from "./nav-drawer";
 import { GoingLine, PageArea } from "./page-area";
-import { PersonMenu } from "./person-menu";
+import { PersonLink, PersonMenu } from "./person-menu";
 import { Search } from "./search";
 import { SidebarNav } from "./sidebar-nav";
 import { ThemeToggle } from "./theme-toggle";
@@ -48,7 +48,7 @@ const SIDEBAR_ID = "admin-sidebar";
 
 export async function AdminShell({ staff, children }: ShellProps) {
   const store = await cookies();
-  const [nav, menuPages, markets, more, notifications] = await Promise.all([
+  const [nav, menuPages, markets, more, notifications, profile] = await Promise.all([
     shellAreas(staff),
     shellPages(),
     shellMarkets(),
@@ -56,7 +56,13 @@ export async function AdminShell({ staff, children }: ShellProps) {
     NOTIFIED.has(staff.role)
       ? isFlagEnabled(FLAGS.adminRoleNotifications, ADMIN_DISTINCT_ID)
       : false,
+    isFlagEnabled(FLAGS.adminProfile, ADMIN_DISTINCT_ID),
   ]);
+  const person = {
+    name: staff.name,
+    role: ROLE_LABELS[staff.role],
+    initials: initials(staff.name),
+  };
   const pages = more ? pagePlaces(nav.areas, menuPages, shellCopy.search.page) : null;
   const market = readChoice(store.get(MARKET_COOKIE)?.value, staff.userId, markets);
   const collapsed = readSidebarCollapsed(store.get(SIDEBAR_COOKIE)?.value);
@@ -131,11 +137,7 @@ export async function AdminShell({ staff, children }: ShellProps) {
               </span>
               {more && (nav.areas.includes("system") || notifications) ? <AlertBellPlace /> : null}
               <ThemeToggle />
-              <PersonMenu
-                name={staff.name}
-                role={ROLE_LABELS[staff.role]}
-                initials={initials(staff.name)}
-              />
+              {profile ? <PersonLink {...person} /> : <PersonMenu {...person} />}
               <GoingLine />
             </header>
 
