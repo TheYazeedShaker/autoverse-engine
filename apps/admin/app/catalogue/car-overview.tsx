@@ -1,5 +1,6 @@
 import { Button, CarImageFrame, CopyButton } from "@autoverse/ui";
 import { CarPicture } from "../../components/car-picture";
+import type { ReactNode } from "react";
 import { marketName } from "../../lib/shell/markets";
 import type { Brochure } from "./brochures";
 import { currentAdmin } from "./configurator";
@@ -34,7 +35,15 @@ interface Props {
   catalogue: Catalogue;
 }
 
-export function CarOverview({ record, car, catalogue }: Props) {
+export function CarOverview({
+  record,
+  car,
+  catalogue,
+  markets,
+}: Props & {
+  /** Its markets, to change. */
+  markets: ReactNode;
+}) {
   const several = car.sides.length > 1;
   return (
     <>
@@ -42,6 +51,7 @@ export function CarOverview({ record, car, catalogue }: Props) {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-col gap-4 lg:flex-[3]">
           <Where car={car} brochures={catalogue.brochures ?? []} />
+          {markets}
           <Protection sides={car.sides} later={catalogue.pictures} />
           <TrimPrices
             markets={record.markets.map((m) => ({

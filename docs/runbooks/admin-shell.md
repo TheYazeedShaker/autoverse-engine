@@ -20,6 +20,16 @@ All as the signed-in person (their JWT), each call with the guard's 5 s deadline
   lets active staff at aal2 read every row). Company-wide pages (Finance, Changes, System, Staff,
   Access) don't read them: they show "All markets" as text.
 
+## The search and the alert bell
+
+Behind the flag `admin_top_bar` (distinct id `admin-portal`), on every page. Off, neither is there and nothing is read for them.
+
+- **Search**, for everyone: the button, or "/" when nothing else is being typed in. On a phone it is the first thing in the menu. It finds the pages in the person's own menu and, for a role that can open the Catalogue, its brands and cars. Those are read once, when the search is first opened on a page. What is typed never leaves the browser.
+- **Alerts**, for owner, operations and tech (the area system): `admin_ops_alerts`, read once with each page and never on a timer. The Overview uses the same read. The panel has the newest five. They are marked as read in the current admin.
+- On a phone the environment's label is short ("Prod"), to make room for the bell.
+
+If they misbehave, switch `admin_top_bar` off: the rest of the bar stays. A failed read of the alerts logs `overview_read_failed` with `source` `alerts`; the panel then says so and the page is unaffected.
+
 ## What it keeps in the browser
 
 Preferences, never permissions. Each is read on the server so the first paint is already right.
