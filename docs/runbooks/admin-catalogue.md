@@ -94,3 +94,27 @@ Part of these pages (owner, 2026-12-29), for a role that reads the protection ar
 | `catalogue_read_failed` | warn  | `reason` is `missing` (the migration isn't live), `refused` or `not_found`                                                                                                           |
 
 **Alerts:** any `shape`, `missing` or `refused` pages someone; more than 10 others in 5 minutes goes to ops.
+
+## Deleting, and "Recently deleted" (`admin_recycle_bin`)
+
+A flag of its own (distinct id `admin-portal`), off by default, on top of `admin_cars`. Off, missing or unreachable: neither is there, nothing of them is read, and a request sent anyway is refused.
+
+- **Where:** "Delete" is the last panel on a car's and on a brand's page. "Recently deleted" is the Catalogue's fourth part (`/catalogue?view=deleted`), for every market at once.
+- **Who:** the database's own rule (`app_auth.soft_delete_area`). Cars go by the catalogue area, brands by the clients area.
+
+| Role               | Deleted cars             | Deleted brands           |
+| ------------------ | ------------------------ | ------------------------ |
+| Owner, operations  | delete and restore       | delete and restore       |
+| Artist, tech       | delete and restore       | not shown                |
+| Sales              | look                     | delete and restore       |
+| Advisor, marketing | look                     | look                     |
+| Read only          | look                     | look                     |
+| Finance, HR        | can't open the Catalogue | can't open the Catalogue |
+
+- **What deleting does:** the car or brand leaves this admin's lists. Its configurator and brochures stay online, and the current admin keeps it. The import from the current admin doesn't bring it back; only Restore does.
+- **What stays:** a published car and a live brand are refused by the database. A brand takes all its cars with it, in every market, and brings them back.
+- **For good:** nothing is removed by itself. `app_auth.purge_soft_deleted()` exists and nothing runs it, so the page says "kept at least until".
+- **Not the current admin's own list:** what is deleted there is in its own "recently deleted".
+- **Left out:** the brand of a deleted car. The read gives only its id.
+
+`bin_action_refused` (warn): a request stopped before it was sent; `reason` says at which check. A failed read is `catalogue_read_failed` with `source` `bin_model` or `bin_brand`.

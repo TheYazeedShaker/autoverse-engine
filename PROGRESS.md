@@ -1,3 +1,7 @@
+- 2026-12-30: deleting a car or a brand, and "Recently deleted" (D8, G-ui), branch `feat/recycle-bin`, one PR into `main`. UI only: no migration, no function. Behind the new flag `admin_recycle_bin` (default off; off, nothing of it is there or read).
+  - **Built** (`apps/admin/app/catalogue/bin/`): "Delete" last on a car's and a brand's page, always after a question that says what stays online; "Recently deleted" as the Catalogue's fourth part, with Restore. Cars go by the catalogue area and brands by the clients area, as the database has it.
+  - **To know:** nothing is removed for good by itself: no job runs the purge. A published car and a live brand can't be deleted.
+
 - 2026-12-30: editing, step 2: typed costs and the dollar rate on Finance (A22, G-ui), branch `feat/finance-edit`, one PR into `main`. UI only: no migration, no function. Behind the new flag `admin_finance_edit` (default off; off, as before).
   - **Built** (`apps/admin/app/finance/costs/`): adding, changing and removing a cost somebody typed, and each month's rate, for owner and finance. The amount, the currency and the month are said back before anything is saved. On the shared dialog and page action.
   - **To know:** a fixed cost removed from this month alone comes back that night from last month's; the question says so.
