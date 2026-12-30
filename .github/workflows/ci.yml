@@ -35,9 +35,13 @@ jobs:
   # built admin against the contract fake of Supabase Auth, PostgREST and PostHog
   # (apps/admin/e2e/fake-stack). Fixture accounts and fixture markets only. No hosted project, no
   # secrets, nothing uploaded: Playwright writes only to the runner's temp folder.
-  admin-e2e:
+  # In four parts at once, by file: each has its own runner, admin and fake, so they share no state.
+  admin-e2e-part:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3, 4] }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,7 +53,17 @@ jobs:
         run: pnpm --filter @autoverse/admin exec playwright install --with-deps chromium
       - run: pnpm --filter @autoverse/admin build
       - name: Sign-in, guard, shell, axe in both themes, reduced motion, the kill path
-        run: pnpm --filter @autoverse/admin e2e
+        run: pnpm --filter @autoverse/admin exec playwright test --shard=${{ matrix.part }}/4
+
+  # One answer for the four: every part passed. One that failed, was stopped or was skipped fails it.
+  admin-e2e:
+    if: always()
+    needs: admin-e2e-part
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.admin-e2e-part.result }}
 
   # The agent guard and the visual comparison tool (ADR 0010). Both are written for the Windows dev
   # machine (Git Bash paths such as /c/Users), so their tests run on Windows. No dependencies.
