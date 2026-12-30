@@ -1,6 +1,6 @@
 import type { CarSettingsSections } from "./database.types";
 
-// The read of the versions of a car's Setup and Interactions (20261231360000_car_settings_versions.sql). Hand-written;
+// The read of the versions of a car's Setup and Interactions (20261231370000_car_settings_versions.sql). Hand-written;
 // the test beside it checks it against the SQL. The writes are in DatabaseFunctions.
 
 export interface CarSettingsVersion {

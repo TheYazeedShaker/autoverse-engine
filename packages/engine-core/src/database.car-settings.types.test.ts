@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import sql from "../../../supabase/migrations/20261231360000_car_settings_versions.sql?raw";
+import sql from "../../../supabase/migrations/20261231370000_car_settings_versions.sql?raw";
 import type { CarSettingsReadFunctions, CarSettingsVersion } from "./database.car-settings.types";
 import {
   CAR_SETTINGS_MAX_BYTES,

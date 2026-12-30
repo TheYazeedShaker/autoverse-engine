@@ -347,7 +347,7 @@ export interface DatabaseFunctions {
     Args: { p_results: StaffLinkCheck[]; p_trace_id?: string };
     Returns: { kept: number };
   };
-  // A car's Setup and Interactions, version by version (20261231360000_car_settings_versions.sql), area catalogue.
+  // A car's Setup and Interactions, version by version (20261231370000_car_settings_versions.sql), area catalogue.
   // `p_expected_version`: the newest the person saw, 0 for none; PT409 if there is a newer one.
   // `p_live_sections`: what the live file says, needed when no version went live as `p_based_on`.
   admin_save_car_settings: {

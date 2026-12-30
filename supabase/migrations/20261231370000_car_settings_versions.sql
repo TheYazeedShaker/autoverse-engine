@@ -1,4 +1,4 @@
--- 20261231360000_car_settings_versions.sql
+-- 20261231370000_car_settings_versions.sql
 -- What was saved for a car's Setup and Interactions in the new admin, version by version, so that "Put back" is
 -- one press (docs: the setup editing plan, step 4; ADR 0032). The live settings stay the configurator server's
 -- own file: this is the history and what waits to go live, never what a visitor reads.
@@ -23,7 +23,7 @@
 -- document only; what a setting may be is the configurator server's to check, as today.
 --
 -- Additive: one table, three functions, one trigger, one row of app_auth.audited_tables. Nothing existing is
--- changed. Nothing calls it yet. Safe to run twice (supabase/tests/0076).
+-- changed. Nothing calls it yet. Safe to run twice (supabase/tests/0077).
 
 -- =================================================================================================
 -- 0. Settings for this file.

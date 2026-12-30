@@ -1,4 +1,4 @@
--- Before merging supabase/migrations/20261231360000_car_settings_versions.sql (the versions of a car's Setup and
+-- Before merging supabase/migrations/20261231370000_car_settings_versions.sql (the versions of a car's Setup and
 -- Interactions): what it expects of the live project. Read only: run it in the SQL editor. Every row must say
 -- ok = true. It returns roles, counts and names of database objects, never a car or a setting.
 begin transaction read only;
