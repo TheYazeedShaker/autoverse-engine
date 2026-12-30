@@ -39,17 +39,41 @@ Before it is switched on: `20261231380000_clients_edit.sql` is live, and `admin-
 | Invite a person, send again                       | yes: it sends an email                           | `client-people` |
 | Change a role; remove a person                    | the form; yes                                    | `admin-mutate`  |
 
-Each form keeps what was on the screen when it opened: if somebody else saved meanwhile, the change is refused, also on a second press. Contracts, what is paid for and which cars N-Gen has are changed in the current admin.
+Each form keeps what was on the screen when it opened: if somebody else saved meanwhile, the change is refused, also on a second press. Which cars N-Gen has is changed in the current admin; contracts, below.
 
 Archived clients leave the list and are at `/clients?show=archived`.
 
+## Changing a client's contract
+
+`admin_contracts_edit`, a flag of its own, off as it ships; it doesn't need `admin_clients_edit`. Off: Plan & Billing and the top-ups are view only, nothing more is read, and every change is refused.
+
+Before it is switched on: `20261231390000_contracts_edit.sql` is live and `admin-mutate` is deployed. Before the first top-up is taken back, the configurator server also has the change that drafts a corrected top-up at what is left of it.
+
+| Change                              | Who                                         | Asked first                                           |
+| ----------------------------------- | ------------------------------------------- | ----------------------------------------------------- |
+| Add or change a contract            | owner, operations, sales; its amount: owner | yes, with what it does to the client                  |
+| End it                              | owner, operations, sales                    | yes, and the name is typed                            |
+| Add or change a charge              | the same; one with an amount: owner         | no: it changes nothing the client can use             |
+| Remove a charge                     | the same                                    | yes. Not once it is on an invoice: give it a last day |
+| Give, change or end an exception    | owner, finance                              | yes, with what it does to the client                  |
+| Add a top-up, take a wrong one back | owner, finance                              | yes: the client, the tokens and the amount            |
+
+The question is the database's own answer: it makes the change, looks at what the client can use, its billing and its pause, and undoes it. A save sends that yes back, and is refused if it would do anything else by then. One "somebody else saved first" check covers all four, whichever admin they used.
+
+To know:
+
+- **Paused** stops billing and top-ups, not the client: N-Gen stays open with the plan's tokens. End the contract to stop its work.
+- A trial has no contract's last day here and is never billed until somebody sets it to Running.
+- A top-up on an invoice already can be taken back, but that invoice doesn't change: settle it with the client.
+
 ## Log events
 
-| Event                    | Level         | Meaning                                                                                                                                                                 |
-| ------------------------ | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `commercial_read_failed` | error or warn | one read failed: `read` is the function, `reason` the database's code, `shape` or an error name such as `TimeoutError`. Warn: not there yet, refused, or no such client |
-| `clients_action_refused` | warn          | nothing was sent: `reason` is `flag_off`, `invalid` or `no_token`                                                                                                       |
-| `admin_mutate_call`      | info to error | one change; `function` is `client-people` for the two that send an email                                                                                                |
+| Event                      | Level         | Meaning                                                                                                                                                                 |
+| -------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `commercial_read_failed`   | error or warn | one read failed: `read` is the function, `reason` the database's code, `shape` or an error name such as `TimeoutError`. Warn: not there yet, refused, or no such client |
+| `clients_action_refused`   | warn          | nothing was sent: `reason` is `flag_off`, `invalid` or `no_token`                                                                                                       |
+| `contracts_action_refused` | warn          | the same for a contract, a charge, an exception or a top-up                                                                                                             |
+| `admin_mutate_call`        | info to error | one change; `function` is `client-people` for the two that send an email                                                                                                |
 
 No line carries a client's name, an address, a note or an amount.
 

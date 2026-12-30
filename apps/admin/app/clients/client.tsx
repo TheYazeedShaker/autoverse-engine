@@ -10,6 +10,7 @@ import type { StaffMember } from "../../lib/auth/decide";
 import { requestLogger, serverClient } from "../../lib/auth/server";
 import { requestCars } from "../../lib/cars/car-map";
 import { readPlans, type PlansDocument } from "../../lib/commercial/plans-read";
+import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
 import { openAreas } from "../../lib/shell/open-areas";
 import { count, dayWords, featureWords, money } from "../../lib/commercial/words";
 import { NgenOnClient } from "../analytics/ngen/on-client";
@@ -20,11 +21,26 @@ import { Badge } from "../leads/badge";
 import { brandNames, brandsOf, goTo, marketsWords, type ClientBrand } from "./brands";
 import { clientsCopy as copy, ITEM_KIND, RELATIONSHIP } from "./copy";
 import { PlanUse, SupportAccess } from "./limits-parts";
+import { contractCopy } from "./contract-copy";
+import { requestContractToEdit, type ContractToEdit } from "./contract-read";
 import { AddBrand, BrandActions } from "./edit-brands";
+import {
+  chargeEdit,
+  exceptionEdit,
+  paidLeft,
+  topupEdit,
+  type ChargeEdit,
+  type Topup,
+  type TopupEdit,
+} from "./contract-view";
+import { ChargeActions, Charges } from "./edit-charges";
 import { Archive, EditDetails } from "./edit-client";
+import { ContractActions } from "./edit-contract";
 import { editCopy } from "./edit-copy";
+import { ExceptionActions, Exceptions } from "./edit-exceptions";
 import { People } from "./edit-people";
 import { requestToEdit, type ClientToEdit } from "./edit-read";
+import { TopupActions, Topups } from "./edit-topups";
 import { readClient, type ClientRecord, type Contract } from "./read";
 import { marketWords, seatWords, standing, tokenWords } from "./words";
 
@@ -50,13 +66,15 @@ export function Client({ id, tab, staff }: { id: string; tab: string; staff: Sta
 
 async function Record({ id, tab, staff }: { id: string; tab: string; staff: StaffMember }) {
   const [supabase, log] = [await serverClient(), await requestLogger()];
-  const [read, plans, { map, linked }, open, editing] = await Promise.all([
+  const [read, plans, { map, linked }, open, editing, changing, contractsHere] = await Promise.all([
     readClient(supabase, id, log),
     // The names of what an exception is for, and the plan's list price.
     tab === "plan" ? readPlans(supabase, log) : null,
     requestCars(staff),
     openAreas(staff),
     tab === "plan" ? null : requestToEdit(staff, id),
+    tab === "profile" ? null : requestContractToEdit(staff, id),
+    isFlagEnabled(FLAGS.adminContractsEdit, ADMIN_DISTINCT_ID),
   ]);
   if (read.kind !== "ok")
     return (
@@ -85,6 +103,7 @@ async function Record({ id, tab, staff }: { id: string; tab: string; staff: Staf
   );
   const plan = r.subscription?.plan_name;
   const edit = editing?.kind === "ok" ? editing.data : null;
+  const contract = changing?.kind === "ok" ? changing.data : null;
   const names = edit
     ? brandNames([...edit.brands.map((b) => b.brand_id), ...edit.free_brands], map, linked)
     : new Map<string, string>();
@@ -116,7 +135,7 @@ async function Record({ id, tab, staff }: { id: string; tab: string; staff: Staf
           {tab === "plan" ? (
             <>
               <PlanUse id={id} />
-              <Billing r={r} plans={plans?.kind === "ok" ? plans.data : null} />
+              <Billing r={r} plans={plans?.kind === "ok" ? plans.data : null} edit={contract} />
             </>
           ) : tab === "studio" ? (
             <>
@@ -136,13 +155,13 @@ async function Record({ id, tab, staff }: { id: string; tab: string; staff: Staf
                   }))}
                 />
               ) : null}
-              <Studio r={r} />
+              <Studio r={r} edit={contract} />
               <NgenOnClient staff={staff} client={id} map={map} linked={linked} />
             </>
           ) : (
             <Profile r={r} brands={brands} edit={edit} nameOfBrand={nameOfBrand} />
           )}
-          {editing && editing.kind !== "ok" && editing.kind !== "missing" ? (
+          {[editing, changing].some((e) => e && e.kind !== "ok" && e.kind !== "missing") ? (
             <p role="status" className="text-admin-error">
               {editCopy.failed}
             </p>
@@ -155,10 +174,29 @@ async function Record({ id, tab, staff }: { id: string; tab: string; staff: Staf
           <LineList title={copy.go.title} empty={copy.go.nowhere} lines={goTo(brands, open)} />
         </aside>
       </div>
-      <p className="text-admin-ink-muted text-dense">{edit ? editCopy.elsewhere : copy.viewOnly}</p>
+      <p className="text-admin-ink-muted text-dense">
+        {elsewhere(tab, contractsHere, edit, contract)}
+      </p>
     </>
   );
 }
+
+/** What this page doesn't change for this person, and where they do. */
+const elsewhere = (
+  tab: string,
+  contractsHere: boolean,
+  edit: ClientToEdit | null,
+  contract: ContractToEdit | null,
+) =>
+  tab === "profile" && edit && contractsHere
+    ? contractCopy.otherTabs
+    : contract
+      ? contract.may.contract
+        ? contractCopy.elsewhere
+        : contractCopy.elsewherePrices
+      : edit
+        ? editCopy.elsewhere
+        : copy.viewOnly;
 
 // ---- the shared pieces
 
@@ -320,9 +358,70 @@ function Price({
     : "The list price";
 }
 
-function Billing({ r, plans }: { r: ClientRecord; plans: PlansDocument | null }) {
+/** What a line is called: its own name, or the car it is for. */
+const lineName = (i: ClientRecord["items"][number]) =>
+  i.label ?? (i.ref ? nameOf(i.ref.split("/").pop() ?? "", "model") : ITEM_KIND[i.kind]);
+
+function Billing({
+  r,
+  plans,
+  edit,
+}: {
+  r: ClientRecord;
+  plans: PlansDocument | null;
+  /** null: this person changes nothing of the contract here. */
+  edit: ContractToEdit | null;
+}) {
   const { subscription: s, money_withheld: hidden, today } = r;
   const feature = (key: string) => plans?.features.find((f) => f.key === key);
+  const open = edit && !edit.client.archived ? edit : null;
+  const charges = open?.contract && open.may.contract ? chargeEdit(open) : null;
+  const exceptions = open?.may.exceptions ? open : null;
+  const lines = <Lines r={r} charges={charges ? { edit: charges, of: open!.charges } : null} />;
+  const overrides =
+    r.overrides.length === 0 ? (
+      <Line>None: this client gets what its plan includes.</Line>
+    ) : (
+      <Rows
+        caption="Exceptions to the plan"
+        columns={[
+          { header: "For" },
+          { header: "Set to" },
+          { header: "Until" },
+          { header: "Why" },
+          ...(exceptions ? [{ header: contractCopy.change }] : []),
+        ]}
+        rows={r.overrides.map((o) => {
+          const own = exceptions?.exceptions.find((e) => e.key === o.feature_key);
+          const of = exceptions?.features.find((f) => f.key === o.feature_key);
+          return {
+            key: o.feature_key,
+            cells: [
+              feature(o.feature_key)?.label ?? o.feature_key,
+              featureWords(feature(o.feature_key)?.kind ?? "number", o.value),
+              !o.expires_on
+                ? "No end date"
+                : o.expires_on < today
+                  ? `Over since ${dayWords(o.expires_on)}`
+                  : dayWords(o.expires_on),
+              textOr(o.reason, hidden),
+              ...(exceptions
+                ? [
+                    own && of ? (
+                      <ExceptionActions
+                        key="act"
+                        edit={exceptionEdit(exceptions)}
+                        exception={own}
+                        feature={of}
+                      />
+                    ) : null,
+                  ]
+                : []),
+            ],
+          };
+        })}
+      />
+    );
   return (
     <>
       <Panel id="client-contract" title="Contract">
@@ -350,70 +449,23 @@ function Billing({ r, plans }: { r: ClientRecord; plans: PlansDocument | null })
             </Fact>
           </Facts>
         )}
+        {edit?.may.contract ? <ContractActions edit={edit} /> : null}
       </Panel>
       <Panel id="client-lines" title="What else it pays for">
-        {r.items.length === 0 ? (
-          <Line>Nothing on top of the plan.</Line>
-        ) : (
-          <Rows
-            caption="What else it pays for"
-            columns={[
-              { header: "What" },
-              { header: "Kind" },
-              { header: "Billed" },
-              { header: "How many", number: true },
-              { header: "Each", number: true },
-            ]}
-            rows={r.items.map((i) => ({
-              key: i.id,
-              cells: [
-                i.label ??
-                  (i.ref ? nameOf(i.ref.split("/").pop() ?? "", "model") : ITEM_KIND[i.kind]),
-                ITEM_KIND[i.kind],
-                <span key="when" className="flex flex-col">
-                  {i.recurring ? "With the contract" : "Once"}
-                  {i.starts_on && i.starts_on > today ? (
-                    <Muted>From {dayWords(i.starts_on)}</Muted>
-                  ) : null}
-                  {i.ends_on ? (
-                    <Muted>
-                      {i.ends_on < today ? "Ended" : "Until"} {dayWords(i.ends_on)}
-                    </Muted>
-                  ) : null}
-                </span>,
-                count(i.quantity),
-                amountOf(hidden, i.unit_price, s?.currency ?? null),
-              ],
-            }))}
-          />
-        )}
+        {charges ? <Charges edit={charges}>{lines}</Charges> : lines}
       </Panel>
       <Panel id="client-exceptions" title="Exceptions to the plan">
-        {r.overrides.length === 0 ? (
-          <Line>None: this client gets what its plan includes.</Line>
+        {exceptions ? (
+          <Exceptions
+            edit={exceptionEdit(exceptions)}
+            free={exceptions.features.filter(
+              (f) => !exceptions.exceptions.some((e) => e.key === f.key),
+            )}
+          >
+            {overrides}
+          </Exceptions>
         ) : (
-          <Rows
-            caption="Exceptions to the plan"
-            columns={[
-              { header: "For" },
-              { header: "Set to" },
-              { header: "Until" },
-              { header: "Why" },
-            ]}
-            rows={r.overrides.map((o) => ({
-              key: o.feature_key,
-              cells: [
-                feature(o.feature_key)?.label ?? o.feature_key,
-                featureWords(feature(o.feature_key)?.kind ?? "number", o.value),
-                !o.expires_on
-                  ? "No end date"
-                  : o.expires_on < today
-                    ? `Over since ${dayWords(o.expires_on)}`
-                    : dayWords(o.expires_on),
-                textOr(o.reason, hidden),
-              ],
-            }))}
-          />
+          overrides
         )}
       </Panel>
       <Panel id="client-past" title="Past contracts">
@@ -446,12 +498,73 @@ function Billing({ r, plans }: { r: ClientRecord; plans: PlansDocument | null })
   );
 }
 
+function Lines({
+  r,
+  charges,
+}: {
+  r: ClientRecord;
+  /** null: this person changes no charge here. */
+  charges: { edit: ChargeEdit; of: ContractToEdit["charges"] } | null;
+}) {
+  const { today, money_withheld: hidden } = r;
+  if (r.items.length === 0) return <Line>Nothing on top of the plan.</Line>;
+  return (
+    <Rows
+      caption="What else it pays for"
+      columns={[
+        { header: "What" },
+        { header: "Kind" },
+        { header: "Billed" },
+        { header: "How many", number: true },
+        { header: "Each", number: true },
+        ...(charges ? [{ header: contractCopy.change }] : []),
+      ]}
+      rows={r.items.map((i) => {
+        const charge = charges?.of.find((c) => c.id === i.id);
+        return {
+          key: i.id,
+          cells: [
+            lineName(i),
+            ITEM_KIND[i.kind],
+            <span key="when" className="flex flex-col">
+              {i.recurring ? "With the contract" : "Once"}
+              {i.starts_on && i.starts_on > today ? (
+                <Muted>From {dayWords(i.starts_on)}</Muted>
+              ) : null}
+              {i.ends_on ? (
+                <Muted>
+                  {i.ends_on < today ? "Ended" : "Until"} {dayWords(i.ends_on)}
+                </Muted>
+              ) : null}
+            </span>,
+            count(i.quantity),
+            amountOf(hidden, i.unit_price, r.subscription?.currency ?? null),
+            ...(charges
+              ? [
+                  charge ? (
+                    <ChargeActions
+                      key="act"
+                      edit={charges.edit}
+                      charge={charge}
+                      what={lineName(i)}
+                    />
+                  ) : null,
+                ]
+              : []),
+          ],
+        };
+      })}
+    />
+  );
+}
+
 // ---- AI Studio
 
-function Studio({ r }: { r: ClientRecord }) {
+function Studio({ r, edit }: { r: ClientRecord; edit: ContractToEdit | null }) {
   const tokens = tokenWords(r);
   const seats = seatWords(r.seats);
-  const hidden = r.money_withheld;
+  const topups = edit?.topups && !edit.client.archived ? topupEdit(edit) : null;
+  const packs = <Packs r={r} topups={topups ? { edit: topups, of: edit!.topups! } : null} />;
   return (
     <>
       <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
@@ -483,38 +596,7 @@ function Studio({ r }: { r: ClientRecord }) {
         </Panel>
       </div>
       <Panel id="client-packs" title="Top-ups">
-        {r.packs.length === 0 ? (
-          <Line>None bought.</Line>
-        ) : (
-          <Rows
-            caption="Top-ups"
-            columns={[
-              { header: "Bought" },
-              { header: "Good until" },
-              { header: "Note" },
-              { header: "Tokens", number: true },
-              { header: "Price", number: true },
-            ]}
-            rows={r.packs.map((p) => ({
-              key: p.id,
-              cells: [
-                dayWords(p.bought_on),
-                p.expires_on < r.today
-                  ? `Expired ${dayWords(p.expires_on)}`
-                  : dayWords(p.expires_on),
-                textOr(p.note, hidden),
-                hidden ? (
-                  <Muted>{copy.hidden}</Muted>
-                ) : p.credits === null ? (
-                  copy.none
-                ) : (
-                  count(p.credits)
-                ),
-                amountOf(hidden, p.price, p.currency),
-              ],
-            }))}
-          />
-        )}
+        {topups ? <Topups edit={topups}>{packs}</Topups> : packs}
       </Panel>
       <Panel id="client-cars" title="Cars its Studio may use">
         {r.access.length === 0 ? (
@@ -531,5 +613,66 @@ function Studio({ r }: { r: ClientRecord }) {
         )}
       </Panel>
     </>
+  );
+}
+
+function Packs({
+  r,
+  topups,
+}: {
+  r: ClientRecord;
+  /** null: this person changes no top-up here. */
+  topups: { edit: TopupEdit; of: Topup[] } | null;
+}) {
+  const hidden = r.money_withheld;
+  if (r.packs.length === 0) return <Line>None bought.</Line>;
+  const words = contractCopy.topup;
+  return (
+    <Rows
+      caption="Top-ups"
+      columns={[
+        { header: "Bought" },
+        { header: "Good until" },
+        { header: "Note" },
+        { header: "Tokens", number: true },
+        { header: "Price", number: true },
+        ...(topups ? [{ header: words.left, number: true }, { header: contractCopy.change }] : []),
+      ]}
+      rows={r.packs.map((p) => {
+        const own = topups?.of.find((t) => t.id === p.id);
+        const over = p.expires_on < r.today;
+        return {
+          key: p.id,
+          cells: [
+            dayWords(p.bought_on),
+            over ? `Expired ${dayWords(p.expires_on)}` : dayWords(p.expires_on),
+            textOr(p.note, hidden),
+            hidden ? (
+              <Muted>{copy.hidden}</Muted>
+            ) : p.credits === null ? (
+              copy.none
+            ) : (
+              count(p.credits)
+            ),
+            amountOf(hidden, p.price, p.currency),
+            ...(topups
+              ? [
+                  own && !own.corrects ? count(Math.max(0, own.left)) : copy.none,
+                  own?.corrects ? (
+                    <Muted key="act">{words.correction}</Muted>
+                  ) : own && !over && (own.left >= 1 || paidLeft(own, topups!.of) > 0) ? (
+                    <TopupActions
+                      key="act"
+                      edit={topups.edit}
+                      topup={own}
+                      paid={paidLeft(own, topups!.of)}
+                    />
+                  ) : null,
+                ]
+              : []),
+          ],
+        };
+      })}
+    />
   );
 }
