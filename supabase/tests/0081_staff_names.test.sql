@@ -7,7 +7,7 @@
 --      there is none, and only to its own person;
 --   3. another's: owner and HR; an owner's only by an owner; never a brand user's; a direct write stays refused;
 --   4. nobody saves over somebody else (PT409); what isn't a name (22023), after access;
---   5. who sees a name is as before; the change log has whose, by whom and when, and never the name;
+--   5. HR is told a name (who else is: 0082); the change log has whose, by whom and when, and never the name;
 --   6. another apply changes nothing.
 -- A violation RAISES EXCEPTION. Rolls back, so no fixture data persists.
 
@@ -144,8 +144,6 @@ do $$
 declare a record; n int;
 begin
   if test_helpers.call('superadmin', 'admin_audit_log(current_date - 1, current_date + 1, null, null, null, 100)') = '"42501"' then raise exception 'FAIL: the owner can''t read the log'; end if;
-  perform set_config('request.jwt.claims', json_build_object('sub', test_helpers.uid('ops'), 'role', 'authenticated', 'aal', 'aal2')::text, true);
-  if app_auth.readable_person_name(test_helpers.uid('sales')) is not null then raise exception 'CRITICAL: a name to somebody who may not read Staff'; end if;
   perform set_config('request.jwt.claims', json_build_object('sub', test_helpers.uid('hr'), 'role', 'authenticated', 'aal', 'aal2')::text, true);
   if app_auth.readable_person_name(test_helpers.uid('sales')) <> 'Zoë O''Neil-81' then raise exception 'FAIL: HR isn''t told a name'; end if;
   perform set_config('request.jwt.claims', '', true);
@@ -154,7 +152,7 @@ begin
   if a.actor_id is distinct from test_helpers.uid('superadmin') or a.area <> 'staff' or a.trace_id <> 'trace-81-other' or not a.after -> '_changed' ? 'display_name' then raise exception 'FAIL: the change''s row: %', a; end if;
   select count(*) into n from ops.audit_log where entity_type = 'public.profiles' and action = 'update' and trace_id = 'trace-81-own';
   if n <> 4 then raise exception 'FAIL: % rows for four changes of an own name', n; end if;
-  raise notice 'PASS: a name is seen by who may read Staff; the log has the change and never the name';
+  raise notice 'PASS: HR is told a name; the log has the change and never the name';
 end $$;
 
 -- ---- 6. another apply ----
