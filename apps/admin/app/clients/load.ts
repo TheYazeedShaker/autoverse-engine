@@ -16,6 +16,8 @@ import {
   type ClientBrand,
   type UsageRow,
 } from "./brands";
+import { overWords } from "./limits";
+import { requestLimits } from "./limits-read";
 import { readClient, type ClientRow } from "./read";
 import { requestClients } from "./request";
 
@@ -35,7 +37,10 @@ export interface ClientsData {
     brands: ClientBrand[];
     users: number | null;
     used: number | null;
+    /** How it is past its plan, in words; null when it isn't, or nobody can say. */
+    over: string | null;
   }[];
+  limitsFailed: boolean;
   left: number;
   /** The visits a chosen market's figures can't have. */
   shared: LeftOut | null;
@@ -47,13 +52,14 @@ export interface ClientsData {
 
 export async function loadClients(staff: StaffMember): Promise<Read<ClientsData>> {
   const [supabase, log] = [await serverClient(), await requestLogger()];
-  const [read, { map, market, linked }, usage, editor] = await Promise.all([
+  const [read, { map, market, linked }, usage, editor, limits] = await Promise.all([
     requestClients(),
     requestCars(staff),
     openAreas(staff).then((open): Promise<UsageRow[] | null> | null =>
       open.has("analytics") ? requestUsage() : null,
     ),
     mayRead(supabase, staff, "clients", log, "catalogue", "w"),
+    requestLimits(),
   ]);
   if (read.kind !== "ok") return read;
   const all = read.data.map((row) => ({ row, brands: brandsOf(row.brand_ids, map, linked) }));
@@ -66,6 +72,10 @@ export async function loadClients(staff: StaffMember): Promise<Read<ClientsData>
         ...c,
         users: record?.kind === "ok" ? record.data.seats.used : null,
         used: usedBy(c.row.brand_ids, map, market, usage),
+        over:
+          (limits.kind === "ok" &&
+            overWords(limits.data.filter((l) => l.org_id === c.row.org_id))) ||
+          null,
       };
     }),
   );
@@ -76,6 +86,7 @@ export async function loadClients(staff: StaffMember): Promise<Read<ClientsData>
       market,
       cars: map.state,
       clients,
+      limitsFailed: limits.kind !== "ok" && limits.kind !== "missing",
       left: all.length - shown.length,
       shared:
         usage && map.state === "ok"
