@@ -110,7 +110,7 @@ export const financeCopy = {
   costs: {
     title: "What it costs to run",
     note: "By month",
-    help: "Amazon, Anthropic and the AI providers are read automatically. The rest is typed in the current admin.",
+    help: "Amazon, Anthropic and the AI providers are read automatically. The rest is typed by hand.",
     none: "No cost is recorded in the last 12 months.",
     month: "Month",
     hosting: "Hosting",

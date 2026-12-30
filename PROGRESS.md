@@ -1,3 +1,7 @@
+- 2026-12-30: editing, step 2: typed costs and the dollar rate on Finance (A22, G-ui), branch `feat/finance-edit`, one PR into `main`. UI only: no migration, no function. Behind the new flag `admin_finance_edit` (default off; off, as before).
+  - **Built** (`apps/admin/app/finance/costs/`): adding, changing and removing a cost somebody typed, and each month's rate, for owner and finance. The amount, the currency and the month are said back before anything is saved. On the shared dialog and page action.
+  - **To know:** a fixed cost removed from this month alone comes back that night from last month's; the question says so.
+  - **Next:** switch it on the day the current admin's cost and rate forms stop.
 - 2026-12-30: the private bucket also takes a car's turn pictures (A12, G-db + `security-review`), branch `feat/turn-pictures-db`, one PR into `main`, database only; **merging applies it to the live project**, so it waits for the owner's yes.
   - **Built** (migration `20261231350000_turn_pictures.sql`, test 0075): one more kind of file name in `car-pictures`, `turn/<brand>.<car>.<look>.<number>.webp`, for the pictures the Interactions tab shows its buttons on. Each is made once and kept.
   - **Rules:** the same four roles save and the same eight see, as for the car's own picture; only a real car's name, exactly as written; nobody deletes. No table, policy or bucket setting changes. 0054 applies both migrations again, because this one replaces a function of the first.
