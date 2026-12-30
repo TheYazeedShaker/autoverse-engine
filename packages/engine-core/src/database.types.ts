@@ -699,6 +699,74 @@ export interface DatabaseFunctions {
     } & ClientChangeArgs;
     Returns: ClientChange<{ id?: number }>;
   };
+  // Invoices and payments (20261231400000_invoices_edit.sql). p_expected_updated_at is the invoice's time of last
+  // change as the read gave it, for a payment too; PT409 if it moved. A number is typed where a client may have it.
+  admin_save_invoice: {
+    Args: {
+      /** Null for a new draft, and then p_expected_updated_at is null too. */
+      p_id: string | null;
+      p_org_id: string;
+      p_currency: "USD" | "EGP";
+      p_issue_date: string;
+      p_due_date: string;
+      p_period_from: string | null;
+      p_period_to: string | null;
+      /** A fraction: 0.14 is 14%. */
+      p_tax_rate: number;
+      p_notes: string | null;
+      p_lines: InvoiceLineToSave[];
+      p_expected_updated_at: string | null;
+      p_trace_id?: string;
+    };
+    Returns: { id: string; number: string; updated_at: string; changed: boolean };
+  };
+  /** p_typed_number: null is enough for a draft. */
+  admin_void_invoice: {
+    Args: {
+      p_id: string;
+      p_typed_number: string | null;
+      p_reason: string;
+      p_expected_updated_at: string;
+      p_trace_id?: string;
+    };
+    Returns: InvoiceChanged;
+  };
+  admin_record_payment: {
+    Args: {
+      p_invoice_id: string;
+      p_amount: number;
+      p_paid_on: string;
+      p_method: PaymentMethodToSave;
+      p_reference: string | null;
+      p_note: string | null;
+      p_expected_updated_at: string;
+      p_trace_id?: string;
+    };
+    Returns: PaymentChanged;
+  };
+  admin_void_payment: {
+    Args: { p_id: number; p_reason: string; p_expected_updated_at: string; p_trace_id?: string };
+    Returns: PaymentChanged;
+  };
+  /** Claims the sending and sends nothing: the configurator server takes send_id, once. */
+  admin_send_invoice: {
+    Args: {
+      p_id: string;
+      p_typed_number: string;
+      /** The address the question showed. */
+      p_send_to: string;
+      p_expected_updated_at: string;
+      p_trace_id?: string;
+    };
+    Returns: InvoiceChanged & { send_id: string };
+  };
+  /** False makes the invoice a draft again. */
+  admin_settle_invoice_send: {
+    Args: { p_send_id: string; p_arrived: boolean; p_trace_id?: string };
+    Returns: InvoiceChanged;
+  };
+  /** Records who asked; the configurator server does the work. */
+  admin_ask_money_run: { Args: { p_trace_id?: string }; Returns: { asked_at: string } };
   // The catalogue writes (A10, migration 20261216220000_catalogue_expand.sql), area catalogue.
   // Not registered in services/admin-mutate yet: each joins it with its page (A12, A13).
   admin_set_model_sale_status: {
@@ -952,6 +1020,39 @@ export const CONTRACT_WRITE_RPCS = [
   "admin_add_topup",
   "admin_correct_topup",
 ] as const satisfies readonly (keyof DatabaseFunctions)[];
+
+/** Invoices and payments (area finance). */
+export const INVOICE_WRITE_RPCS = [
+  "admin_save_invoice",
+  "admin_void_invoice",
+  "admin_record_payment",
+  "admin_void_payment",
+  "admin_send_invoice",
+  "admin_settle_invoice_send",
+  "admin_ask_money_run",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+
+/** A line of a draft. id: the line's on that draft, which keeps what it bills; null for a new one. */
+export interface InvoiceLineToSave {
+  id: number | null;
+  description: string;
+  description_ar: string | null;
+  kind: "plan" | "configurator" | "addon" | "production" | "credits" | "other";
+  quantity: number;
+  unit_price: number;
+}
+export type PaymentMethodToSave = "bank transfer" | "cash" | "cheque" | "card" | "other";
+export interface InvoiceChanged {
+  id: string;
+  number: string;
+  updated_at: string;
+  status: "draft" | "sent" | "paid" | "partly_paid" | "overdue" | "void";
+}
+/** id: the payment's. updated_at and status: its invoice's. */
+export interface PaymentChanged extends Omit<InvoiceChanged, "id"> {
+  id: number;
+  invoice_id: string;
+}
 
 /** Typed costs and exchange rates (area finance). */
 export const COST_WRITE_RPCS = [

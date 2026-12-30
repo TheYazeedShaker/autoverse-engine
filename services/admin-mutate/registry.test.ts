@@ -380,6 +380,93 @@ describe("costs and exchange rates", () => {
   });
 });
 
+describe("invoices and payments", () => {
+  const line = {
+    id: null,
+    description: " Setup ",
+    description_ar: null,
+    kind: "other",
+    quantity: 1.5,
+    unit_price: -10.01,
+  };
+  const invoice = {
+    id: ID,
+    organisation_id: ORG,
+    currency: "USD",
+    issue_date: "2026-12-01",
+    due_date: "2026-12-15",
+    period_from: null,
+    period_to: null,
+    tax_rate: 0.14,
+    notes: null,
+    lines: [line],
+    expected_updated_at: SEEN,
+  };
+  it("a draft needs every key, and a line can't say what it bills", () => {
+    const call = ok("save_invoice", invoice);
+    expect(call.args(TRACE)).toMatchObject({ p_lines: [{ ...line, description: "Setup" }] });
+    expect(call.logIds).toEqual({ id: ID, lines: "1" });
+    for (const key of Object.keys(invoice))
+      expect(issues("save_invoice", { ...invoice, [key]: undefined }).length, key).toBe(1);
+    for (const wrong of [
+      { tax_rate: 14 },
+      { tax_rate: 0.12345 },
+      { currency: "EUR" },
+      { lines: [] },
+      { lines: Array(61).fill(line) },
+      ...[
+        { ref: "item:1" },
+        { quantity: 0 },
+        { quantity: 1.0001 },
+        { unit_price: 1.005 },
+        { unit_price: "5" },
+        { kind: "odd" },
+        { description: " " },
+      ].map((odd) => ({ lines: [{ ...line, ...odd }] })),
+    ])
+      expect(
+        issues("save_invoice", { ...invoice, ...wrong }).length,
+        JSON.stringify(wrong),
+      ).toBeGreaterThan(0);
+  });
+
+  it("sending needs the number and the address, and logs neither", () => {
+    const send = {
+      id: ID,
+      typed_number: " NM-2026-0001 ",
+      send_to: "x@y.test",
+      expected_updated_at: SEEN,
+    };
+    const call = ok("send_invoice", send);
+    expect(call.args(TRACE)).toMatchObject({ p_typed_number: "NM-2026-0001" });
+    expect(call.logIds).toEqual({ id: ID });
+    for (const wrong of [{ typed_number: null }, { typed_number: "1" }, { send_to: "" }])
+      expect(issues("send_invoice", { ...send, ...wrong })).toHaveLength(1);
+    expect(issues("settle_invoice_send", { send_id: ID })).toHaveLength(1);
+  });
+
+  it("a void needs its reason, and a payment what arrived; no amount or word is logged", () => {
+    const gone = { id: ID, typed_number: null, reason: "Wrong", expected_updated_at: SEEN };
+    expect(ok("void_invoice", gone).logIds).toEqual({ id: ID });
+    expect(issues("void_invoice", { ...gone, reason: " " })).toHaveLength(1);
+    expect(issues("void_payment", { id: 7, reason: "", expected_updated_at: SEEN })).toHaveLength(
+      1,
+    );
+    const paid = {
+      invoice_id: ID,
+      amount: 10.5,
+      paid_on: "2026-12-02",
+      method: "cash",
+      reference: "R1",
+      note: null,
+      expected_updated_at: SEEN,
+    };
+    expect(ok("record_payment", paid).logIds).toEqual({ invoice: ID });
+    for (const wrong of [{ amount: 0 }, { amount: 1.005 }, { method: "odd" }, { paid_on: "x" }])
+      expect(issues("record_payment", { ...paid, ...wrong })).toHaveLength(1);
+  });
+});
+
 describe("the bell's notifications", () => {
   it("are marked by their keys, 1 to 50 of them, and only how many is logged", () => {
     expect(ok("mark_notifications_read", { keys: ["lead_new:older-7"] }).logIds).toEqual({
@@ -767,6 +854,47 @@ describe("contract with the migrations", () => {
     },
     remove_cost: { id: 7, expected_updated_at: SEEN },
     set_fx_rate: { month: "2026-12-01", usd_to_egp: 50.5, note: null, expected_usd_to_egp: null },
+    save_invoice: {
+      id: null,
+      organisation_id: ORG,
+      currency: "USD",
+      issue_date: "2026-12-01",
+      due_date: "2026-12-15",
+      period_from: null,
+      period_to: null,
+      tax_rate: 0,
+      notes: null,
+      lines: [
+        {
+          id: null,
+          description: "a",
+          description_ar: null,
+          kind: "other",
+          quantity: 1,
+          unit_price: 5,
+        },
+      ],
+      expected_updated_at: null,
+    },
+    void_invoice: { id: ID, typed_number: null, reason: "r", expected_updated_at: SEEN },
+    record_payment: {
+      invoice_id: ID,
+      amount: 5,
+      paid_on: "2026-12-02",
+      method: "cash",
+      reference: null,
+      note: null,
+      expected_updated_at: SEEN,
+    },
+    void_payment: { id: 7, reason: "r", expected_updated_at: SEEN },
+    send_invoice: {
+      id: ID,
+      typed_number: "NM-2026-0001",
+      send_to: "x@y.test",
+      expected_updated_at: SEEN,
+    },
+    settle_invoice_send: { send_id: ID, arrived: false },
+    ask_money_run: {},
     mark_notifications_read: { keys: ["lead_new:older-7"] },
     save_car_settings: {
       brand_key: "fx",
@@ -860,6 +988,13 @@ describe("contract with the migrations", () => {
       ["end_exception", "prices", "w"],
       ["add_topup", "prices", "w"],
       ["correct_topup", "prices", "w"],
+      ["save_invoice", "finance", "w"],
+      ["void_invoice", "finance", "w"],
+      ["record_payment", "finance", "w"],
+      ["void_payment", "finance", "w"],
+      ["send_invoice", "finance", "w"],
+      ["settle_invoice_send", "finance", "w"],
+      ["ask_money_run", "finance", "w"],
       ["mark_notifications_read", "overview", "r"],
       ["save_car_settings", "catalogue", "w"],
       ["mark_car_settings_live", "catalogue", "w"],
@@ -912,6 +1047,7 @@ describe("contract with the migrations", () => {
       "admin_add_legacy_lead_note",
       "admin_add_topup",
       "admin_archive_client",
+      "admin_ask_money_run",
       "admin_bring_back_client",
       "admin_bring_back_problems",
       "admin_change_client_brand_market",
@@ -927,6 +1063,7 @@ describe("contract with the migrations", () => {
       "admin_mark_notifications_read",
       "admin_pause_alert_emails",
       "admin_put_away_problems",
+      "admin_record_payment",
       "admin_recycle_bin",
       "admin_remove_alert_recipient",
       "admin_remove_brand_market",
@@ -943,7 +1080,9 @@ describe("contract with the migrations", () => {
       "admin_save_contract",
       "admin_save_cost",
       "admin_save_exception",
+      "admin_save_invoice",
       "admin_save_staff_link",
+      "admin_send_invoice",
       "admin_set_alert_kind",
       "admin_set_brand_contact",
       "admin_set_brand_link_market",
@@ -953,12 +1092,15 @@ describe("contract with the migrations", () => {
       "admin_set_lead_status",
       "admin_set_legacy_lead_status",
       "admin_set_ngen_countries",
+      "admin_settle_invoice_send",
       "admin_sign_out_ngen_person",
       "admin_soft_delete",
       "admin_solve_problem",
       "admin_staff_links_checked",
       "admin_take_off_client_brand",
       "admin_update_client",
+      "admin_void_invoice",
+      "admin_void_payment",
     ]);
   });
 });
