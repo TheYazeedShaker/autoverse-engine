@@ -5,8 +5,8 @@ people's personal data. New and older leads are one list, newest first, with who
 at the top. It is made of two reads:
 
 - **New leads** (`public.leads`), through the functions of `20261229100000_leads_inbox.sql`. Each opens
-  its own page, where the owner and operations can reveal a phone or email, change a status and add a
-  note, through `admin-mutate`. They can also export the new leads. If the database doesn't have the
+  its own page, where all four can reveal a phone or email, and the owner and operations can change a
+  status and add a note, through `admin-mutate`. Those two can also export the new leads. If the database doesn't have the
   functions, the page says new leads aren't shown yet and lists the older ones.
 - **Older leads** (`ops.leads`, D22 = B): read-only, masked, never exported, no page of their own.
 
@@ -34,7 +34,8 @@ lead is read. Switching it off takes effect on the next page load.
 - Names, cities and preferred dates are shown as stored, to all four roles.
 - The address bar holds dates, a brand, a car, a type, a status, a lead's id and a page number, never
   anything about a person.
-- **Reveal and export:** owner and operations. The full value is only ever the answer to that press, and
+- **Reveal:** all four roles (sales and marketing since `20261231230000_lead_reveal_readers.sql`; until it
+  is live they have no button). **Export:** owner and operations. The full value is only ever the answer to that press, and
   the database writes one audit entry with it (Changes, area Leads). For each person: 30 reveals an hour
   and 100 in 24 hours; 5 exports in 24 hours, 500 leads each. Over a cap, the page shows the
   database's sentence. The caps are in the migration, so changing one is a database PR.
