@@ -36,7 +36,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FIXTURE_BRAND_MARKETS, fixtureAccounts, SECTION_READS } from "./fixtures.mjs";
 import { ANALYTICS_READS, CAR_READS, LATE_READS } from "./analytics.mjs";
-import { answerLive } from "./live-facts.mjs";
+import { answerLive, changeWebsites, resetWebsites, websitesChangedBy } from "./live-facts.mjs";
 import { answerCatalogue, CARS_ELSEWHERE, CATALOGUE_READS, CLIENT_OF_CARS } from "./catalogue.mjs";
 import { linksFake } from "./links.mjs";
 import { marketsFake } from "./markets.mjs";
@@ -117,6 +117,8 @@ export function createFakeStack() {
     carsOn: false, // admin_cars (A12), off by default as on the live project
     cars: "normal", // what its reads answer: normal, empty, down, slow, or missing (no such function)
     distributionOn: false, // admin_distribution (A17), off by default as on the live project
+    distributionEditOn: false, // admin_distribution_edit, off as on the live project
+    websites: "on", // how the configurator server answers a changed website (live-facts.mjs, changeWebsites)
     protectionOn: false, // admin_protection (A19), likewise
     live: "normal", // today's configurator server: normal, empty, down, slow, starting, or not-enforced
     brochuresOn: false, // admin_brochures, off as on the live project
@@ -135,10 +137,11 @@ export function createFakeStack() {
     systemEditOn: false, // admin_system_edit: its forms, off as it ships
     system: "normal", // what its own four reads answer: normal, empty, down, missing, slow or many
     financeEditOn: false, // admin_finance_edit, off as on the live project
+    financeUsdOn: false, // admin_finance_usd: totals in dollars and profit by client, off as it ships
     invoicesEditOn: false, // admin_invoices_edit, off as on the live project
     financeOn: false, // admin_finance (A22), off by default as on the live project
     viewReads: "normal", // the reads of 20261231210000_view_reads.sql: normal, empty, down or missing
-    finance: "normal", // what its reads answer: normal, empty, down, missing, slow, or no-exceptions
+    finance: "normal", // what its reads answer: normal, empty, down, missing, slow, no-exceptions or no-rates
     ourPagesOn: false, // admin_our_pages: that tab as all our own pages
     pageVisitsOn: false, // admin_page_visits, its second tab's own flag, off as on the live project
     pageVisits: "normal", // what PostHog's query API answers: normal, empty or down
@@ -250,8 +253,12 @@ export function createFakeStack() {
     staffLinks?.reset();
     state.system = "normal";
     state.financeEditOn = false;
+    state.financeUsdOn = false;
     state.invoicesEditOn = false;
     resetFinance();
+    resetWebsites();
+    state.distributionEditOn = false;
+    state.websites = "on";
     state.financeOn = false;
     state.finance = "normal";
     state.pageVisitsOn = false;
@@ -582,6 +589,11 @@ export function createFakeStack() {
       return send(res, answer.status, answer.body);
     }
 
+    if (p === "/api/internal/site-lists" && m === "POST") {
+      const answer = changeWebsites(state.websites, req.headers.authorization, await body(req));
+      return answer ? send(res, answer.status, answer.body) : res.destroy();
+    }
+
     // ---- The configurator server: a car's live settings, read and saved
     if (carSettings.isServerCall(p) && m === "POST") {
       const answer = carSettings.server(p, req.headers.authorization, await body(req));
@@ -608,6 +620,7 @@ export function createFakeStack() {
           admin_brochures_v2: state.brochuresV2 && b.distinct_id === "admin-portal",
           admin_brochures: state.brochuresOn && b.distinct_id === "admin-portal",
           admin_finance_edit: state.financeEditOn && b.distinct_id === "admin-portal",
+          admin_finance_usd: state.financeUsdOn && b.distinct_id === "admin-portal",
           admin_invoices_edit: state.invoicesEditOn && b.distinct_id === "admin-portal",
           admin_finance: state.financeOn && b.distinct_id === "admin-portal",
           admin_our_pages: state.ourPagesOn && b.distinct_id === "admin-portal",
@@ -619,6 +632,7 @@ export function createFakeStack() {
           admin_car_pictures: state.carPicturesOn && b.distinct_id === "admin-portal",
           admin_cars: state.carsOn && b.distinct_id === "admin-portal",
           admin_distribution: state.distributionOn && b.distinct_id === "admin-portal",
+          admin_distribution_edit: state.distributionEditOn && b.distinct_id === "admin-portal",
           admin_protection: state.protectionOn && b.distinct_id === "admin-portal",
           admin_contracts_edit: state.contractsEditOn && b.distinct_id === "admin-portal",
           admin_clients_edit: state.clientsEditOn && b.distinct_id === "admin-portal",
@@ -703,7 +717,11 @@ export function createFakeStack() {
         if ("distribution" in b) state.distributionOn = Boolean(b.distribution);
         if ("protection" in b) state.protectionOn = Boolean(b.protection);
         if ("mode" in b) state.live = b.mode;
-        return send(res, 200, { mode: state.live });
+        if ("edit" in b) state.distributionEditOn = Boolean(b.edit);
+        if ("websites" in b) state.websites = b.websites;
+        // Somebody else's change, for the tests.
+        if (b.other) changeWebsites("on", `Bearer ${LIVE_SECRET}`, b.other);
+        return send(res, 200, { mode: state.live, changedBy: websitesChangedBy() });
       }
       if (p === "/__control/ngen") {
         if ("enabled" in b) state.ngenOn = Boolean(b.enabled);
@@ -746,6 +764,7 @@ export function createFakeStack() {
       if (p === "/__control/finance") {
         if ("enabled" in b) state.financeOn = Boolean(b.enabled);
         if ("edit" in b) state.financeEditOn = Boolean(b.edit);
+        if ("usd" in b) state.financeUsdOn = Boolean(b.usd);
         if ("invoices" in b) state.invoicesEditOn = Boolean(b.invoices);
         if (b.server) setMoneyServer(b.server);
         // Somebody else's change, for the tests.

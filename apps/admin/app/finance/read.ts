@@ -23,6 +23,8 @@ const Invoices = z.array(
     status: z.enum(["draft", "sent", "paid", "partly_paid", "overdue", "void"]),
     issue_date: day,
     due_date: day.nullable(),
+    /** Before tax. */
+    subtotal: amount,
     total: amount,
     outstanding: amount.nonnegative(),
     auto_drafted: z.boolean(),

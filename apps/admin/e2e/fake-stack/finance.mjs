@@ -530,6 +530,7 @@ const refusal = (status, code) => raise(status, code, "refused");
 export function answerFinance(mode, name, args, allowed) {
   if (mode === "missing" || (mode === "no-exceptions" && name === "admin_finance_exceptions"))
     return refusal(404, "PGRST202");
+  if (mode === "no-rates" && name === "admin_finance_fx_rates") return refusal(500, "XX000");
   if (!allowed) return refusal(403, "42501");
   if (mode === "down") return refusal(500, "XX000");
   if (name === "admin_invoice" || name === "admin_invoice_to_edit") {
