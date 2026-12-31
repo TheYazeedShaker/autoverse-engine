@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { answerLive, LIVE_SECRET } from "../../e2e/fake-stack/live-facts.mjs";
-import { buildLists, buildWhere, stateOf, type OpensRow } from "../../app/distribution/model";
+import { buildLists, buildWhere, type OpensRow } from "../../app/distribution/model";
+import { stateOf } from "../../app/distribution/states";
 import { parseWhereQuery, whereHref } from "../../app/distribution/query";
 import type { CarLink, ListedCar } from "../../app/catalogue/read";
 import { liveConfig, readLive, type LiveSites } from "./read";
@@ -8,6 +9,8 @@ import { buildSides } from "./sides";
 
 vi.mock("server-only", () => ({}));
 
+/** The lists as stateOf takes them: names only. */
+const names = (of: LiveSites) => ({ ...of, allowed: of.allowed.map((a) => a.host) });
 const AUTH = `Bearer ${LIVE_SECRET}`;
 const lists = answerLive("normal", AUTH, "sites").body.sites as LiveSites;
 
@@ -85,10 +88,10 @@ describe("where it's shown", () => {
   });
 
   it("decides a state as today's server does: subdomains too, and blocked before allowed", () => {
-    expect(stateOf("www.copycat.example.test", lists)).toBe("blocked");
-    expect(stateOf("notcopycat.example.test", lists)).toBe("new");
-    expect(stateOf("studio.example.test", lists)).toBe("ours");
-    const both = { ...lists, blocked: ["shop.lumora.example.test"] };
+    expect(stateOf("www.copycat.example.test", names(lists))).toBe("blocked");
+    expect(stateOf("notcopycat.example.test", names(lists))).toBe("new");
+    expect(stateOf("studio.example.test", names(lists))).toBe("ours");
+    const both = { ...names(lists), blocked: ["shop.lumora.example.test"] };
     expect(stateOf("shop.lumora.example.test", both)).toBe("blocked");
     expect(stateOf("www.lumora.example.test", both)).toBe("allowed");
   });

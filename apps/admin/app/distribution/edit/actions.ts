@@ -27,6 +27,8 @@ const PAGE: PageAction = {
 const SAID: Record<string, string> = {
   changed: words.changed,
   ours: words.ours,
+  covers_allowed: words.coversAllowed,
+  not_loaded: words.notLoaded,
   blocked: words.blocked,
   full: words.full,
   invalid: words.notAWebsite,

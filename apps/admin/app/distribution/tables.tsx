@@ -81,7 +81,7 @@ export function WebsitesTable({
       columns={columns}
       rowKey={(r) => r.host}
       empty={rows.length === 0 ? copy.empty : copy.none}
-      {...(actions ? { rowActions: (r) => actions(r.host, r.state, r.opens) } : {})}
+      {...(actions ? { rowActions: (r) => actions(r.host, r.state) } : {})}
       search={{ label: copy.search, noMatches: copy.none }}
       filters={
         <>

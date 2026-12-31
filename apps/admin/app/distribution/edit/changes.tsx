@@ -59,10 +59,10 @@ export function SiteChanges({ lists, children }: { lists: SiteLists | null; chil
 export function useSiteActions() {
   const changes = useContext(Context);
   if (!changes) return null;
-  return function actions(host: string, state: SiteState | null, opens: number | null = null) {
+  return function actions(host: string, state: SiteState | null) {
     return (
       <span className="flex flex-wrap justify-end gap-2">
-        {offersFor(host, state, changes.lists, opens).map((offer) => (
+        {offersFor(host, state, changes.lists).map((offer) => (
           <Button
             key={offer.change}
             size="sm"

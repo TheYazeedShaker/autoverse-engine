@@ -2,6 +2,7 @@ import type { LiveSites } from "../../lib/live/read";
 import type { LeftOut } from "../../lib/cars/directory";
 import { sideKey, type CarSide } from "../../lib/live/sides";
 import type { SiteState } from "./query";
+import { stateOf } from "./states";
 
 // Which websites show which cars, for the market in the top bar. The opens are by car, so they can be
 // split by market. The website lists and the stopped tries are kept for every brand together, so they
@@ -45,17 +46,7 @@ export interface Where {
   leftOut: LeftOut | null;
 }
 
-/** A listed website covers its own subdomains, as today's server decides it (embedAllowlist.covers). */
-export const covers = (listed: string, host: string) =>
-  host === listed || host.endsWith(`.${listed}`);
-
-export function stateOf(host: string, lists: LiveSites): SiteState {
-  const on = (list: readonly string[]) => list.some((listed) => covers(listed, host));
-  // Blocked wins over allowed there, so it does here.
-  if (on(lists.blocked)) return "blocked";
-  if (on(lists.ours)) return "ours";
-  return on(lists.allowed.map((a) => a.host)) ? "allowed" : "new";
-}
+const namesOf = (lists: LiveSites) => ({ ...lists, allowed: lists.allowed.map((a) => a.host) });
 
 /** `rows` for cars outside `sides` are left out: another market's, or a car no longer in the Catalogue. */
 export function buildWhere(
@@ -64,6 +55,7 @@ export function buildWhere(
   lists: LiveSites | null,
   market: string | null = null,
 ): Where {
+  const names = lists && namesOf(lists);
   const bySide = new Map(rows.map((r) => [sideKey(r.brand_id, r.model_id), r.top_sites]));
   const websites = new Map<
     string,
@@ -105,7 +97,7 @@ export function buildWhere(
         opens: site.opens,
         cars: site.cars.size,
         brands: [...site.brands.values()].sort((a, b) => a.name.localeCompare(b.name, "en")),
-        state: lists && stateOf(host, lists),
+        state: names && stateOf(host, names),
       }))
       .sort(mostOpened),
   };
@@ -127,11 +119,12 @@ export interface ListedRow {
 
 /** Every website on a list, and every one that was turned away, the newest try first. */
 export function buildLists(lists: LiveSites): ListedRow[] {
+  const names = namesOf(lists);
   const rows = new Map<string, ListedRow>();
   const add = (host: string, more: Partial<ListedRow>) =>
     rows.set(host, {
       host,
-      state: stateOf(host, lists),
+      state: stateOf(host, names),
       since: null,
       tries: 0,
       lastTry: null,

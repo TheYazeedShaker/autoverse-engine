@@ -74,7 +74,10 @@ async function Loaded({ query, staff, changes }: Props) {
   const lists = live.kind === "ok" ? live.data : null;
   const where = opens && buildWhere(cars.sides, opens, lists, market);
   // Only with the lists there: a change says what the page showed.
-  const edit = changes && doors.editor && lists ? listsOf(lists) : null;
+  const edit =
+    changes && doors.editor && lists
+      ? listsOf(lists, opens && opensOf(buildWhere(cars.everywhere, opens, lists)))
+      : null;
   const shown = where?.cars.filter((c) => !query.car || c.carId === query.car) ?? [];
   return (
     <SiteChanges lists={edit}>
@@ -185,6 +188,10 @@ async function Loaded({ query, staff, changes }: Props) {
     </SiteChanges>
   );
 }
+
+/** Every website's opens, in every market: a change counts for all of them. */
+const opensOf = ({ websites }: Where) =>
+  Object.fromEntries(websites.map((w) => [w.host, w.opens ?? 0]));
 
 /** `lists` only for all markets: a count of a list is never shown beside one market's figures. */
 function Figures({ where, lists }: { where: Where; lists: LiveSites | null }) {

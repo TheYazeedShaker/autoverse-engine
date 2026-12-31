@@ -102,6 +102,11 @@ export function changeWebsites(mode, authorization, { change, website, was, by }
   if (now.allowed !== was.allowed || now.blocked !== was.blocked) return no(409, "changed");
   if (change === "block" && OURS.some((own) => covers(website, own) || covers(own, website)))
     return no(409, "ours");
+  if (
+    change === "block" &&
+    lists.allowed.some((a) => a.host !== website && covers(website, a.host))
+  )
+    return no(409, "covers_allowed");
   if (change === "allow" && lists.blocked.some((b) => covers(b, website)))
     return no(409, "blocked");
   if (wanted && website === "com.example") return no(422, "invalid");

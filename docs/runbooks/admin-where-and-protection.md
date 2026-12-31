@@ -25,6 +25,9 @@ Behind `admin_distribution_edit` (distinct id `admin-portal`), on top of `admin_
 - **A change reaches visitors at once**, for every brand and market. A blocked website is turned away also when somebody follows a link from it.
 - **Nobody saves over somebody else:** a change says how that website stood on the page, and is refused if it stands differently by now.
 - **Our own addresses can't be blocked**, nor a name that covers one: that would shut the configurators out of N-Gen.
+- **A name that covers an allowed website can't be blocked** (blocking client.example would take cars.client.example along): stop allowing that one first.
+- **The question's opens** are of everything the change covers, in every market, in the last 30 days.
+- **After a start that couldn't read the lists**, the configurator server saves nothing until it is restarted, so the real lists are never written over.
 - **An allowed website that is blocked** stays on the allowed list, so unblocking puts it back as it was.
 - **Who did it** is in Changes, by the name on their profile. Somebody without a name yet is "Staff" and the start of their id.
 

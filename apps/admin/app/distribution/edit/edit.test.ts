@@ -7,8 +7,8 @@ import {
   resetWebsites,
 } from "../../../e2e/fake-stack/live-facts.mjs";
 import type { LiveSites } from "../../../lib/live/read";
-import { stateOf } from "../model";
-import { CHANGES, WebsiteRequest } from "./contract";
+import { stateOf } from "../states";
+import { WebsiteRequest, type Change } from "./contract";
 import { sitesCopy } from "./copy";
 import { listsOf, offersFor, readWebsite, typedOffer, type SiteLists } from "./rules";
 import { sendWebsite } from "./server";
@@ -17,13 +17,18 @@ vi.mock("server-only", () => ({}));
 
 const AUTH = `Bearer ${LIVE_SECRET}`;
 const live = () => answerLive("normal", AUTH, "sites").body.sites as LiveSites;
-const lists = (more: Partial<SiteLists> = {}): SiteLists => ({ ...listsOf(live()), ...more });
+const OPENS = {
+  "www.kestrane.example.test": 280,
+  "shop.kestrane.example.test": 20,
+  "other.test": 7,
+};
+const lists = (more: Partial<SiteLists> = {}): SiteLists => ({
+  ...listsOf(live(), OPENS),
+  ...more,
+});
+const offers = (host: string, of = lists()) => offersFor(host, stateOf(host, of), of);
 const offered = (host: string, of = lists()) =>
-  offersFor(
-    host,
-    stateOf(host, { ...live(), ...of, allowed: of.allowed.map((h) => ({ host: h, since: null })) }),
-    of,
-  ).map(({ change, website, was }) => [change, website, was.allowed, was.blocked]);
+  offers(host, of).map(({ change, website, was }) => [change, website, was.allowed, was.blocked]);
 
 beforeEach(() => void resetWebsites());
 
@@ -51,7 +56,7 @@ describe("what is offered", () => {
 
   it("each one is a request the action takes and the server does", () => {
     for (const host of ["new.example.test", "kestrane.example.test", "worse.example.test"])
-      for (const { change, website, was } of offersFor(host, stateOf(host, live()), lists())) {
+      for (const { change, website, was } of offers(host)) {
         const request = { change, website, was };
         expect(WebsiteRequest.safeParse(request).success).toBe(true);
         expect(changeWebsites("on", AUTH, { ...request, by: "x" })?.body).toEqual({
@@ -65,25 +70,47 @@ describe("what is offered", () => {
     );
   });
 
-  it("says what will happen, also where the allowed list isn't switched on", () => {
-    const words = (change: string, of: SiteLists, host: string, opens = 0) => {
-      const offer = offersFor(host, stateOf(host, live()), of, opens).find(
-        (o) => o.change === change,
-      );
+  it("never blocks a name that would take an allowed website under it along", () => {
+    const of = lists({ allowed: ["cars.group.test"] });
+    expect(offered("www.group.test", of)).toEqual([["allow", "group.test", false, false]]);
+    expect(typedOffer("block", "group.test", of)).toEqual({ wrong: "covers" });
+    expect(offered("cars.group.test", of)[0]).toEqual(["block", "cars.group.test", true, false]);
+  });
+
+  it("counts the opens of everything the change covers, not of one row", () => {
+    expect(offers("shop.kestrane.example.test").map((o) => [o.change, o.opens])).toEqual([
+      ["block", 20],
+      ["stop_allowing", 300],
+    ]);
+    expect(offers("new.example.test")[1]?.opens).toBe(0);
+    expect(offers("new.example.test", lists({ opens: null }))[1]?.opens).toBeNull();
+  });
+
+  it("says what will happen, also where another name still covers it", () => {
+    const words = (change: Change, host: string, of = lists()) => {
+      const offer = offers(host, of).find((o) => o.change === change);
       return offer ? sitesCopy.consequence(offer, of.enforced) : null;
     };
-    expect(words("block", lists(), "kestrane.example.test", 280)).toMatch(
-      /opened our cars 280 times/,
-    );
-    expect(words("block", lists(), "new.example.test", 0)).not.toMatch(/opened our cars/);
-    expect(words("unblock", lists(), "worse.example.test")).toMatch(/until you allow it/);
+    expect(words("block", "kestrane.example.test")).toMatch(/opened our cars 300 times/);
+    expect(words("block", "new.example.test")).toMatch(/hasn't opened our cars/);
+    expect(words("block", "new.example.test", lists({ opens: null }))).toMatch(/couldn't be read/);
+    expect(words("unblock", "worse.example.test")).toMatch(/until you allow it/);
     expect(
-      words("unblock", lists({ allowed: ["worse.example.test"] }), "worse.example.test"),
+      words("unblock", "worse.example.test", lists({ allowed: ["worse.example.test"] })),
     ).toMatch(/still on the allowed list/);
+    expect(
+      words(
+        "unblock",
+        "www.worse.example.test",
+        lists({ blocked: ["worse.example.test", "www.worse.example.test"] }),
+      ),
+    ).toMatch(/stays blocked/);
+    expect(
+      words("stop_allowing", "a.shop.test", lists({ allowed: ["shop.test", "a.shop.test"] })),
+    ).toMatch(/nothing changes for visitors/);
     const off = lists({ enforced: false });
-    expect(words("stop_allowing", off, "kestrane.example.test")).toMatch(/Nothing changes/);
-    expect(words("unblock", off, "worse.example.test")).toMatch(/can show our cars again/);
-    for (const change of CHANGES) expect(sitesCopy.verbs[change]).toBeTruthy();
+    expect(words("stop_allowing", "kestrane.example.test", off)).toMatch(/Nothing changes/);
+    expect(words("unblock", "worse.example.test", off)).toMatch(/can show our cars again/);
   });
 });
 
