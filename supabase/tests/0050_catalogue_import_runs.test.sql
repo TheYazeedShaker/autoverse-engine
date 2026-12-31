@@ -407,6 +407,7 @@ drop function public.admin_catalogue_links(uuid);
 \ir ../migrations/20261231200000_car_markets.sql
 \ir ../migrations/20261231300000_showroom_car_markets.sql
 \ir ../migrations/20261231310000_showroom_publish.sql
+\ir ../migrations/20261231470000_showroom_sale_status.sql
 
 do $$
 begin

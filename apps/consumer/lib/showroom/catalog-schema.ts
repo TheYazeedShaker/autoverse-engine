@@ -86,6 +86,10 @@ export const CatalogModel = z.strictObject({
     .enum(["pump", "battery", "range"] as const satisfies readonly EfficiencyIconKind[])
     .nullable(),
   order_index: z.number().int(),
+  // On sale, or announced and not on sale yet (models.sale_status). Optional: the function doesn't
+  // return it until its own migration, and this side has to accept the key before that one runs.
+  // Absent means on sale.
+  sale_status: z.enum(["on_sale", "coming_soon"]).optional(),
 });
 
 export const CatalogTrim = z.strictObject({

@@ -365,6 +365,7 @@ create function test_helpers.fingerprint() returns text language sql stable as $
 create table test_helpers.fp as select test_helpers.fingerprint() as f;
 
 \ir ../migrations/20261231310000_showroom_publish.sql
+\ir ../migrations/20261231470000_showroom_sale_status.sql
 
 do $$
 declare r text;

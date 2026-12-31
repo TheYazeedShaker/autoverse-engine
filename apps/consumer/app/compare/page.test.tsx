@@ -100,6 +100,16 @@ describe("compare page placeholder", () => {
     expect(html).toContain("coming soon");
   });
 
+  it("a car not on sale yet says so beside its price", async () => {
+    const soon = demoCatalog();
+    for (const m of soon.models) m.sale_status = "coming_soon";
+    state.source = { load: async () => soon };
+    const html = renderToStaticMarkup(
+      await ComparePage({ searchParams: Promise.resolve({ trims: trimIds().join(",") }) }),
+    );
+    expect(html).toMatch(/Coming soon · From EGP\s?3,900,000/);
+  });
+
   it("a trim this catalogue doesn't publish (e.g. another brand's) is left out", async () => {
     const [a] = trimIds();
     const html = renderToStaticMarkup(

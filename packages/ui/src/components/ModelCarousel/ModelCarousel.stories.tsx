@@ -52,3 +52,8 @@ export const Arabic: Story = {
     />
   ),
 };
+
+/** A model that isn't on sale yet: the app's note floats over the stage while it is the active one. */
+export const ComingSoon: Story = {
+  render: () => <Demo models={HERO_MODELS.map((m) => ({ ...m, note: "Coming soon" }))} />,
+};

@@ -116,6 +116,16 @@ describe("buildShowroom", () => {
     ]);
   });
 
+  it("a model is on sale unless the payload says it is coming soon", () => {
+    const snapshot = demoCatalog();
+    snapshot.models[0]!.sale_status = "on_sale";
+    snapshot.models[1]!.sale_status = "coming_soon";
+    const soon = (s: typeof snapshot) => buildShowroom(s, vi.fn()).models.map((m) => m.comingSoon);
+    expect(soon(snapshot)).toEqual([false, true]);
+    // The function before its migration: no key at all.
+    expect(soon(demoCatalog())).toEqual([false, false]);
+  });
+
   it("skips a model with no trims, and logs it", () => {
     const log = quiet();
     const snap = demoCatalog();

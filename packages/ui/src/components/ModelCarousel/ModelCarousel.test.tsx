@@ -379,3 +379,47 @@ describe("ModelCarousel: one layout for every model (slice 8 review)", () => {
     expect(pill.closest(".absolute")).not.toBeNull();
   });
 });
+
+describe("ModelCarousel: a model not on sale yet", () => {
+  const models = HERO_MODELS.map((m, i) =>
+    i === 1 ? { ...m, note: "Coming soon", bookTestDriveLabel: "Register your interest" } : m,
+  );
+  const hero = (activeId: string) => (
+    <ModelCarousel
+      models={models}
+      activeId={activeId}
+      onActiveChange={() => {}}
+      onShowTrims={() => {}}
+      dir="ltr"
+      labels={LABELS_EN}
+      formatNumber={formatEn}
+      bookTestDrive={{ label: "Book a test drive", onClick: () => {} }}
+    />
+  );
+
+  it("its note and its own action words show while it is the active one, and only then", () => {
+    const { rerender } = render(hero(models[0]!.id));
+    expect(screen.queryByText("Coming soon")).toBeNull();
+    expect(screen.getByRole("button", { name: "Book a test drive" })).toBeInTheDocument();
+    rerender(hero(models[1]!.id));
+    // It floats over the model area like the trim pill, so the hero's layout doesn't change.
+    expect(screen.getByText("Coming soon").closest(".absolute")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Register your interest" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Book a test drive" })).toBeNull();
+  });
+
+  it("the move to it is announced with its note", async () => {
+    render(<Hero models={models} />);
+    await userEvent.click(screen.getByRole("button", { name: models[1]!.name }));
+    await waitFor(() =>
+      expect(document.querySelector('[aria-live="polite"]')!.textContent).toMatch(
+        / · Coming soon$/,
+      ),
+    );
+  });
+
+  it("has no axe violations", async () => {
+    const { container } = render(hero(models[1]!.id));
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});

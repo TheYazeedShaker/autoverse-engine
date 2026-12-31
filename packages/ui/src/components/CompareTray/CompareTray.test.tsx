@@ -107,6 +107,38 @@ describe("CompareToggle + CompareTray", () => {
     expect(screen.queryByRole("region", { name: "Comparison" })).toBeNull();
   });
 
+  it("the last Remove gives focus to a shut card's chevron, whose checkbox is hidden", async () => {
+    function Shut() {
+      const [picked, setPicked] = useState(true);
+      return (
+        <>
+          <article>
+            <button type="button" data-card-toggle aria-expanded={false}>
+              Show details
+            </button>
+            <CompareToggle
+              value="a"
+              label="Compare"
+              checked={picked}
+              onCheckedChange={setPicked}
+              className="hidden"
+            />
+          </article>
+          <CompareTray
+            items={picked ? [TRIMS[0]!] : []}
+            onRemove={() => setPicked(false)}
+            href={null}
+            labels={LABELS}
+          />
+        </>
+      );
+    }
+    render(<Shut />);
+    await userEvent.click(screen.getByRole("button", { name: "Remove Aurora GT Long Range" }));
+    await new Promise((r) => requestAnimationFrame(() => r(null)));
+    expect(screen.getByRole("button", { name: "Show details" })).toHaveFocus();
+  });
+
   it("without a compare page (its flag is off), Compare stays disabled", async () => {
     render(<Harness href={null} />);
     await userEvent.click(box("Aurora GT Long Range"));

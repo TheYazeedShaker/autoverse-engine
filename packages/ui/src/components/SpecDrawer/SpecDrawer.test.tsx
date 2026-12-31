@@ -118,6 +118,16 @@ describe("SpecDrawer", () => {
     );
   });
 
+  it("noConfigure: the app's own action is the only one, and with neither there is no bar", async () => {
+    const action = { label: "Register your interest", onClick: () => {} };
+    const own = await openDrawer({ ...CONTENT_EN, noConfigure: true, secondaryAction: action });
+    expect(within(own).queryByText("Configure")).toBeNull();
+    expect(within(own).getByRole("button", { name: "Register your interest" })).toBeEnabled();
+    cleanup();
+    const none = await openDrawer({ ...CONTENT_EN, noConfigure: true, secondaryAction: undefined });
+    expect(within(none).queryByText("Configure")).toBeNull();
+  });
+
   it("with no ledger, shows the pending note instead of tabs; one tab needs no tab list", async () => {
     const empty = await openDrawer({ ...CONTENT_EN, tabs: [] });
     expect(within(empty).queryByRole("tablist")).toBeNull();

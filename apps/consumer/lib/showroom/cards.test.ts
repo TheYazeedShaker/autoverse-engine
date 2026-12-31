@@ -122,3 +122,42 @@ describe("cardProps", () => {
     expect(p.explore).toEqual({ label: "Explore in Detail" });
   });
 });
+
+describe("a car not on sale yet", () => {
+  /** The EV (no price) and the SUV (priced) as coming soon. */
+  const soonView = () => {
+    const snapshot = demoCatalog();
+    for (const m of snapshot.models) m.sale_status = "coming_soon";
+    return buildShowroom(snapshot, vi.fn() as unknown as Logger);
+  };
+
+  it("the section says so, calls its figures expected, and keeps a price that is set", () => {
+    const v = soonView();
+    const [suv, ev] = v.models.map((m) => sectionProps(m, "en", v.market, COPY.en));
+    expect(suv!.descriptor).toBe("SUV · Petrol · AWD · Expected specification");
+    expect(suv!.price).toMatch(/^Coming soon · From EGP\s?3,900,000$/);
+    expect(ev!.price).toBe("Coming soon · Price to be announced");
+  });
+
+  it("the card says so in the year's place, and asks for interest instead of Configure", () => {
+    const v = soonView();
+    const [suv, ev] = v.models;
+    const p = cardProps(suv!, suv!.trims[0]!, "en", v.market, COPY.en);
+    expect(p.year).toBe("Coming soon");
+    expect(p.configure).toEqual({ label: "Register your interest" });
+    expect(p.price.label).toBe("From");
+    expect(p.price.value).toMatch(/3,900,000/);
+    // Without a price: to be announced, never "on request" (there is nobody to ask yet).
+    expect(cardProps(ev!, ev!.trims[0]!, "en", v.market, COPY.en).price).toEqual({
+      label: "",
+      value: "Price to be announced",
+    });
+  });
+
+  it("is Arabic in AR", () => {
+    const v = soonView();
+    const ev = v.models[1]!;
+    expect(sectionProps(ev, "ar", v.market, COPY.ar).price).toBe("قريبًا · يُعلن السعر لاحقًا");
+    expect(cardProps(ev, ev.trims[0]!, "ar", v.market, COPY.ar).year).toBe("قريبًا");
+  });
+});

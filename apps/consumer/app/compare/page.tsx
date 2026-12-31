@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { FLAGS, isFlagEnabled } from "../../lib/flags";
-import { cardProps } from "../../lib/showroom/cards";
+import { cardProps, priceLine } from "../../lib/showroom/cards";
 import { parseCompareParam } from "../../lib/showroom/compare";
 import { loadGatedShowroom } from "../showroom-gate";
 import { COPY } from "../../lib/showroom/copy";
@@ -39,7 +39,10 @@ export default async function ComparePage({
   const picked = wanted.flatMap((id) => {
     for (const model of showroom.models) {
       const trim = model.trims.find((tr) => tr.id === id);
-      if (trim) return [cardProps(model, trim, lang, showroom.market, t)];
+      if (trim) {
+        const { id: key, title } = cardProps(model, trim, lang, showroom.market, t);
+        return [{ key, title, price: priceLine(model, trim.price, lang, showroom.market, t) }];
+      }
     }
     return [];
   });
@@ -63,14 +66,11 @@ export default async function ComparePage({
           <ul role="list" className="mt-8 flex flex-col gap-3">
             {picked.map((card) => (
               <li
-                key={card.id}
+                key={card.key}
                 className="bg-surface-white text-on-white border-fg/10 flex items-baseline justify-between gap-4 rounded-xl border px-5 py-4"
               >
                 <span className="text-base font-medium">{card.title}</span>
-                <span className="text-on-white-muted text-sm">
-                  {card.price.label ? `${card.price.label} ` : ""}
-                  {card.price.value}
-                </span>
+                <span className="text-on-white-muted text-sm">{card.price}</span>
               </li>
             ))}
           </ul>

@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { COMPACT_VIEW_SCRIPT } from "../lib/showroom/compact-script";
 import { demoCatalog } from "../lib/showroom/fixtures/demo-catalog";
+import type { LeadCaptureProps } from "./lead-capture";
 
 // The page's wiring: outcome → 404 / error / render, the flag it asks for, the trace id it tags.
 
@@ -34,6 +36,7 @@ vi.mock("../lib/flags", () => ({
     pageCompare: "page_compare",
     showroomLeadCapture: "showroom_lead_capture",
     showroomFooter: "showroom_footer",
+    showroomCompactView: "showroom_compact_view",
   },
   isFlagEnabled: (...args: unknown[]) => state.flag(...args),
 }));
@@ -255,6 +258,34 @@ describe("showroom page: compare (slice 6)", () => {
     );
   });
 
+  describe("compact view (the showroom plan, step 2b)", () => {
+    it("gives the range its pill, and each card a chevron that points at its own two parts", async () => {
+      state.flag.mockImplementation(async () => true);
+      const html = renderToStaticMarkup(await Page());
+      expect(html).toMatch(/aria-pressed="false"[^>]*>.*?Compact view/s);
+      const controls = [...html.matchAll(/data-card-toggle="true"[^>]*aria-controls="([^"]+)"/g)];
+      expect(controls).toHaveLength(3); // one per trim in the fixture
+      const ids = controls.flatMap(([, list]) => list!.split(" "));
+      expect(new Set(ids).size).toBe(6);
+      for (const id of ids) expect(html).toContain(`id="${id}"`);
+      // Every card starts open: the visit's choice is the browser's to know.
+      expect(html).toContain('aria-label="Hide details: Demo SUV Sport"');
+      expect(html).not.toContain("Show details");
+      // The visit's choice is read before the range is parsed, by a script that is always the same.
+      expect(html.indexOf(COMPACT_VIEW_SCRIPT)).toBeGreaterThan(-1);
+      expect(html.indexOf(COMPACT_VIEW_SCRIPT)).toBeLessThan(html.indexOf("<main"));
+    });
+
+    it("flag off: no pill, no chevrons, and nothing else changes on a card", async () => {
+      state.flag.mockImplementation(async (flag) => flag !== "showroom_compact_view");
+      const html = renderToStaticMarkup(await Page());
+      expect(html).not.toContain("Compact view");
+      expect(html).not.toContain("data-card-toggle");
+      expect(html).not.toContain("av-compact-view");
+      expect(html.match(/<article/g)).toHaveLength(3);
+    });
+  });
+
   describe("footer (the showroom plan, step 2a)", () => {
     const footerOf = (html: string) =>
       html.slice(html.indexOf("<footer"), html.indexOf("</footer>"));
@@ -319,6 +350,62 @@ describe("showroom page: compare (slice 6)", () => {
       );
       // The key reaches the page only as the client's config, never as markup text.
       expect(html).not.toContain(KEY);
+    });
+
+    it("a car not on sale yet: every action of its own registers interest; the others don't change", async () => {
+      leadEnv();
+      const soon = withKey();
+      soon.models[1]!.sale_status = "coming_soon";
+      state.source = { load: async () => soon };
+      const html = renderToStaticMarkup(await Page());
+      const [suv, ev] = html.split('id="demo-ev"');
+      expect(suv).toContain('data-lead-opener="quote"');
+      expect(suv).not.toContain('data-lead-opener="interest"');
+      // Its section and its one card.
+      expect(ev!.match(/data-lead-opener="interest"/g)).toHaveLength(2);
+      expect(ev).not.toContain('data-lead-opener="quote"');
+      expect(ev).toContain("Coming soon · Price to be announced");
+      expect(ev).toContain("Expected specification");
+      expect(ev).not.toContain("Price on request");
+    });
+
+    it("the first car not on sale yet: the hero says so and registers interest; the form's list says so", async () => {
+      leadEnv();
+      const soon = withKey();
+      soon.models[0]!.sale_status = "coming_soon";
+      state.source = { load: async () => soon };
+      const page = await Page();
+      const html = renderToStaticMarkup(page);
+      const hero = html.slice(
+        html.indexOf('aria-roledescription="carousel"'),
+        html.indexOf("range-title"),
+      );
+      expect(hero).toContain(">Coming soon</p>");
+      expect(hero).toContain("Register your interest</button>");
+      expect(hero).not.toContain("Book a Test Drive");
+      // The lead form's props: it goes by the car chosen in it.
+      const lead = (page.props as { children: { props: LeadCaptureProps }[] }).children
+        .filter(Boolean)
+        .at(-1)!.props;
+      expect(lead.comingSoon).toEqual([soon.models[0]!.id]);
+      expect(lead.interestOptions.map((o) => o.label)).toEqual([
+        "Demo SUV · Coming soon",
+        "Demo SUV · Base · Coming soon",
+        "Demo SUV · Sport · Coming soon",
+        "Demo EV",
+        "Demo EV · Long Range",
+      ]);
+    });
+
+    it("a car not on sale yet, lead capture off: it still says so, and its card's action is disabled", async () => {
+      const soon = demoCatalog();
+      soon.models[1]!.sale_status = "coming_soon";
+      state.source = { load: async () => soon };
+      state.flag.mockImplementation(async (flag) => flag !== "showroom_lead_capture");
+      const html = renderToStaticMarkup(await Page());
+      expect(html).not.toContain("data-lead-opener");
+      expect(html).toContain("Coming soon · Price to be announced");
+      expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Register your interest/);
     });
 
     it("flag off: no lead CTA anywhere, and the TopBar's button stays disabled", async () => {

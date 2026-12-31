@@ -31,6 +31,19 @@ export const Default: Story = { render: () => <Demo content={CONTENT_EN} /> };
 /** No ledger yet: the pending note instead of tabs. */
 export const NoData: Story = { render: () => <Demo content={{ ...CONTENT_EN, tabs: [] }} /> };
 
+/** A car not on sale yet: nothing to configure, so the app's own action is the one shown. */
+export const NoConfigure: Story = {
+  render: () => (
+    <Demo
+      content={{
+        ...CONTENT_EN,
+        noConfigure: true,
+        secondaryAction: { label: "Register your interest", onClick: () => {} },
+      }}
+    />
+  ),
+};
+
 export const Arabic: Story = {
   globals: { direction: "rtl" },
   render: () => <Demo content={CONTENT_AR} />,

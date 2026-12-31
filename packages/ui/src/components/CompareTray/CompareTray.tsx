@@ -63,10 +63,14 @@ export function CompareTray({
     requestAnimationFrame(() => {
       if (last) {
         // The tray is gone: return focus to that item's own toggle (its card's checkbox), never
-        // to <body>.
-        [...document.querySelectorAll<HTMLElement>("[data-compare-toggle]")]
-          .find((el) => el.dataset.compareToggle === id)
-          ?.focus();
+        // to <body>. In a shut card the checkbox is hidden and can't take it: then to the card's chevron.
+        const toggle = [...document.querySelectorAll<HTMLElement>("[data-compare-toggle]")].find(
+          (el) => el.dataset.compareToggle === id,
+        );
+        const chevron = toggle
+          ?.closest("article")
+          ?.querySelector<HTMLElement>("[data-card-toggle][aria-expanded=false]");
+        (chevron ?? toggle)?.focus();
         return;
       }
       // Keep focus in the tray: the next item's Remove, else the previous one, else Compare.
