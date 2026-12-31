@@ -28,7 +28,11 @@ export default async function DistributionPage({
     <>
       <AlertBell staff={staff} />
       {enabled ? (
-        <WhereShown query={parseWhereQuery(await searchParams)} staff={staff} />
+        <WhereShown
+          query={parseWhereQuery(await searchParams)}
+          staff={staff}
+          changes={await isFlagEnabled(FLAGS.adminDistributionEdit, ADMIN_DISTINCT_ID)}
+        />
       ) : (
         <ArrivesIn area="distribution" />
       )}

@@ -16,6 +16,8 @@ export const PANEL = "admin-card border-admin-line text-dense rounded-lg border 
 export interface Doors {
   /** Cars and brands are links: the person may open the Catalogue, and it is switched on. */
   catalogue: boolean;
+  /** The person may change this area. */
+  editor: boolean;
   /** This area's page in today's admin, for a person who may change it there. */
   change: string | null;
 }
@@ -35,6 +37,7 @@ export async function readDoors(
   const origin = configuratorOrigin();
   return {
     catalogue: carsOn && areas.includes("catalogue"),
+    editor: editor === true,
     change: editor === true && origin ? `${origin}${path}` : null,
   };
 }

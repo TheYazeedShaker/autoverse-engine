@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import type { z } from "zod";
 import type { SupabaseConfig } from "./auth/config";
+import type { StaffMember } from "./auth/decide";
 import { requestLogger, requireConfig, serverClient } from "./auth/server";
 import type { GuardResult } from "./auth/staff";
 import { ADMIN_DISTINCT_ID, isFlagEnabled } from "./flags";
@@ -36,6 +37,8 @@ export interface Send<T> {
   config: SupabaseConfig;
   /** The one the guard has just verified, only to pass on. */
   token: string;
+  /** Who the guard has just let in. */
+  staff: StaffMember;
   request: T;
   log: Logger;
 }
@@ -85,5 +88,11 @@ export async function runPageAction<T, R>(
     page.onRefused(log, "no_token");
     return refused(words.signInAgain);
   }
-  return send({ config: requireConfig(), token, request: request.data, log });
+  return send({
+    config: requireConfig(),
+    token,
+    staff: guard.staff,
+    request: request.data,
+    log,
+  });
 }

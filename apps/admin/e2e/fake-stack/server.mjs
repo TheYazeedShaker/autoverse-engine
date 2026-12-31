@@ -36,7 +36,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FIXTURE_BRAND_MARKETS, fixtureAccounts, SECTION_READS } from "./fixtures.mjs";
 import { ANALYTICS_READS, CAR_READS, LATE_READS } from "./analytics.mjs";
-import { answerLive } from "./live-facts.mjs";
+import { answerLive, changeWebsites, resetWebsites, websitesChangedBy } from "./live-facts.mjs";
 import { answerCatalogue, CARS_ELSEWHERE, CATALOGUE_READS, CLIENT_OF_CARS } from "./catalogue.mjs";
 import { linksFake } from "./links.mjs";
 import { marketsFake } from "./markets.mjs";
@@ -117,6 +117,8 @@ export function createFakeStack() {
     carsOn: false, // admin_cars (A12), off by default as on the live project
     cars: "normal", // what its reads answer: normal, empty, down, slow, or missing (no such function)
     distributionOn: false, // admin_distribution (A17), off by default as on the live project
+    distributionEditOn: false, // admin_distribution_edit, off as on the live project
+    websites: "on", // how the configurator server answers a changed website (live-facts.mjs, changeWebsites)
     protectionOn: false, // admin_protection (A19), likewise
     live: "normal", // today's configurator server: normal, empty, down, slow, starting, or not-enforced
     brochuresOn: false, // admin_brochures, off as on the live project
@@ -254,6 +256,9 @@ export function createFakeStack() {
     state.financeUsdOn = false;
     state.invoicesEditOn = false;
     resetFinance();
+    resetWebsites();
+    state.distributionEditOn = false;
+    state.websites = "on";
     state.financeOn = false;
     state.finance = "normal";
     state.pageVisitsOn = false;
@@ -584,6 +589,11 @@ export function createFakeStack() {
       return send(res, answer.status, answer.body);
     }
 
+    if (p === "/api/internal/site-lists" && m === "POST") {
+      const answer = changeWebsites(state.websites, req.headers.authorization, await body(req));
+      return answer ? send(res, answer.status, answer.body) : res.destroy();
+    }
+
     // ---- The configurator server: a car's live settings, read and saved
     if (carSettings.isServerCall(p) && m === "POST") {
       const answer = carSettings.server(p, req.headers.authorization, await body(req));
@@ -622,6 +632,7 @@ export function createFakeStack() {
           admin_car_pictures: state.carPicturesOn && b.distinct_id === "admin-portal",
           admin_cars: state.carsOn && b.distinct_id === "admin-portal",
           admin_distribution: state.distributionOn && b.distinct_id === "admin-portal",
+          admin_distribution_edit: state.distributionEditOn && b.distinct_id === "admin-portal",
           admin_protection: state.protectionOn && b.distinct_id === "admin-portal",
           admin_contracts_edit: state.contractsEditOn && b.distinct_id === "admin-portal",
           admin_clients_edit: state.clientsEditOn && b.distinct_id === "admin-portal",
@@ -706,7 +717,11 @@ export function createFakeStack() {
         if ("distribution" in b) state.distributionOn = Boolean(b.distribution);
         if ("protection" in b) state.protectionOn = Boolean(b.protection);
         if ("mode" in b) state.live = b.mode;
-        return send(res, 200, { mode: state.live });
+        if ("edit" in b) state.distributionEditOn = Boolean(b.edit);
+        if ("websites" in b) state.websites = b.websites;
+        // Somebody else's change, for the tests.
+        if (b.other) changeWebsites("on", `Bearer ${LIVE_SECRET}`, b.other);
+        return send(res, 200, { mode: state.live, changedBy: websitesChangedBy() });
       }
       if (p === "/__control/ngen") {
         if ("enabled" in b) state.ngenOn = Boolean(b.enabled);

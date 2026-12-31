@@ -7,6 +7,11 @@
   - **Size:** `/` 178.1 KB of 180 (177.7 before); with the compact view, about 179.
   - **A test that failed by chance** (0078, not this change's): it looked for the amounts 900 and 500 in the whole history row, and about 1 run in 170 the row's own time held those digits. It now leaves out the time and the number, as 0042 and 0064 do.
   - **Next:** the database part. The Arabic phrases want a native reader.
+- 2026-12-31: a website is allowed and blocked on Where it's shown (A17, G-ui + `security-review`), branch `feat/websites-edit`, one PR into `main`. No migration, no function. Behind the new flag `admin_distribution_edit` (default off; off, the button opens the current admin, as before).
+  - **Built** (`apps/admin/app/distribution/edit/`): Allow, Block, Unblock and Stop allowing on each website, and "Add a website" by its name. Each asks first and says what visitors get, with that website's opens when it would lose them. Owner, operations and tech.
+  - **How:** the configurator server keeps the two lists as its own files and stays the only one that writes them, so both admins can change them. It refuses a change of a website that stands differently by now, and one that would block an address of ours.
+  - **Also:** `lib/page-action.ts` hands an action who the guard let in, for the change log's name.
+  - **Next:** the configurator's part (its `POST /api/internal/site-lists`) deployed with `NEW_ADMIN_WEBSITES=1`, then the owner's switch (`docs/runbooks/admin-where-and-protection.md`).
 - 2026-12-31: one total in US dollars and the profit by client on Finance (A22, G-ui), branch `feat/finance-usd`, one PR into `main`. UI only: no migration, no function. Behind the new flag `admin_finance_usd` (default off; off, the page is as before and no rate is read for it).
   - **Built** (`apps/admin/app/finance/usd.ts`, `profit.ts`): every total is one amount in dollars, at the rate typed for its month, else the newest one before it; the page says which. The profit by client, the last 12 months before tax, with the company's own under it.
   - **Rules:** a missing rate or cost is said, never 0 and never guessed. Lists keep each invoice's own currency. Shared costs aren't split between clients, because no rule for it is decided.
