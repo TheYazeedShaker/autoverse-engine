@@ -20,8 +20,17 @@ select check_name, ok, found from (
     from public.models m where m.deleted_at is null
   union all
   select 4, 'nothing but the sample brand is visible today', count(*) filter (where b.slug <> 'demo') = 0,
-         count(*) || ' live with an address, ' || count(*) filter (where b.slug <> 'demo') || ' not the sample brand'
+         count(*) || ' visible, ' || count(*) filter (where b.slug <> 'demo') || ' not the sample brand'
     from public.brand_markets k join public.brands b on b.id = k.brand_id
-   where k.live and b.status = 'live' and k.subdomain is not null
+    left join public.showrooms s on s.brand_id = k.brand_id and s.market_code = k.market_code
+   where k.live and b.status = 'live' and k.subdomain is not null and (s.id is null or s.is_on)
+  union all
+  -- Cars that would say "Coming soon" the moment this is merged: look at them first.
+  select 5, 'no car of a showroom that is visible today is marked coming soon', count(*) = 0, count(*)::text
+    from public.brand_markets k join public.brands b on b.id = k.brand_id
+    left join public.showrooms s on s.brand_id = k.brand_id and s.market_code = k.market_code
+    join public.car_markets c on c.brand_id = k.brand_id and c.market_code = k.market_code
+    join public.models m on m.id = c.model_id and m.deleted_at is null and m.sale_status = 'coming_soon'
+   where k.live and b.status = 'live' and k.subdomain is not null and (s.id is null or s.is_on)
 ) x order by n;
 rollback;

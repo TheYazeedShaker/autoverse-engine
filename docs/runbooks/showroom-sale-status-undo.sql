@@ -6,14 +6,14 @@
 do $$
 declare
   c_known constant text := '59628f7b06b61912eb3374150fdb60c9';
-  c_was   constant text := $t$    select x.value as car, mo.id, x.n
-$t$;
-  c_now   constant text := $t$    select x.value || pg_catalog.jsonb_build_object('sale_status', mo.sale_status) as car, mo.id, x.n
-$t$;
+  c_was   constant text := pg_catalog.replace($t$    select x.value as car, mo.id, x.n
+$t$, E'\r', '');
+  c_now   constant text := pg_catalog.replace($t$    select x.value || pg_catalog.jsonb_build_object('sale_status', mo.sale_status) as car, mo.id, x.n
+$t$, E'\r', '');
   v_fn    pg_catalog.regprocedure := pg_catalog.to_regprocedure('app_auth.showroom_answer(uuid,text,jsonb)');
   v_body  text;
 begin
-  -- Line endings don't count: a function pasted from Windows carries \r.
+  -- Line endings don't count: a function, or this file, pasted from Windows carries \r.
   select pg_catalog.replace(p.prosrc, E'\r', '') into v_body from pg_catalog.pg_proc p where p.oid = v_fn;
   if v_body is null then
     raise exception 'showroom sale status: there is no app_auth.showroom_answer(uuid, text, jsonb)';
