@@ -41,6 +41,7 @@ import { ExceptionActions, Exceptions } from "./edit-exceptions";
 import { People } from "./edit-people";
 import { requestToEdit, type ClientToEdit } from "./edit-read";
 import { TopupActions, Topups } from "./edit-topups";
+import { ReportTab } from "./report/tab";
 import { readClient, type ClientRecord, type Contract } from "./read";
 import { marketWords, seatWords, standing, tokenWords } from "./words";
 
@@ -50,21 +51,33 @@ import { marketWords, seatWords, standing, tokenWords } from "./words";
 // behind their own switch.
 
 export const CLIENT_TABS = ["profile", "plan", "studio"] as const;
+/** Only while the monthly reports are switched on. */
+export const REPORT_TAB = "report";
+type Tab = (typeof CLIENT_TABS)[number] | typeof REPORT_TAB;
 
 const href = (id: string, tab: string) => `/clients?client=${id}&tab=${tab}`;
 
-export function Client({ id, tab, staff }: { id: string; tab: string; staff: StaffMember }) {
+interface Asked {
+  id: string;
+  tab: string;
+  tabs: readonly Tab[];
+  /** The report's month, as the address has it. */
+  month: unknown;
+  staff: StaffMember;
+}
+
+export function Client(asked: Asked) {
   return (
     <Suspense
-      key={`${id} ${tab}`}
+      key={`${asked.id} ${asked.tab} ${String(asked.month)}`}
       fallback={<AreaSkeleton area="clients" label={copy.loadingOne} parts={RECORD} />}
     >
-      <Record id={id} tab={tab} staff={staff} />
+      <Record {...asked} />
     </Suspense>
   );
 }
 
-async function Record({ id, tab, staff }: { id: string; tab: string; staff: StaffMember }) {
+async function Record({ id, tab, tabs, month, staff }: Asked) {
   const [supabase, log] = [await serverClient(), await requestLogger()];
   const [read, plans, { map, linked }, open, editing, changing, contractsHere] = await Promise.all([
     readClient(supabase, id, log),
@@ -72,8 +85,8 @@ async function Record({ id, tab, staff }: { id: string; tab: string; staff: Staf
     tab === "plan" ? readPlans(supabase, log) : null,
     requestCars(staff),
     openAreas(staff),
-    tab === "plan" ? null : requestToEdit(staff, id),
-    tab === "profile" ? null : requestContractToEdit(staff, id),
+    tab === "plan" || tab === REPORT_TAB ? null : requestToEdit(staff, id),
+    tab === "profile" || tab === REPORT_TAB ? null : requestContractToEdit(staff, id),
     isFlagEnabled(FLAGS.adminContractsEdit, ADMIN_DISTINCT_ID),
   ]);
   if (read.kind !== "ok")
@@ -126,7 +139,7 @@ async function Record({ id, tab, staff }: { id: string; tab: string; staff: Staf
       </div>
       <Tabs
         label={copy.tabs.label}
-        tabs={CLIENT_TABS.map((t) => ({ id: t, label: copy.tabs[t], href: href(id, t) }))}
+        tabs={tabs.map((t) => ({ id: t, label: copy.tabs[t], href: href(id, t) }))}
         current={tab}
         link={Link}
       />
@@ -137,6 +150,8 @@ async function Record({ id, tab, staff }: { id: string; tab: string; staff: Staf
               <PlanUse id={id} />
               <Billing r={r} plans={plans?.kind === "ok" ? plans.data : null} edit={contract} />
             </>
+          ) : tab === REPORT_TAB ? (
+            <ReportTab id={id} month={month} />
           ) : tab === "studio" ? (
             <>
               <SupportAccess id={id} />
@@ -166,7 +181,7 @@ async function Record({ id, tab, staff }: { id: string; tab: string; staff: Staf
               {editCopy.failed}
             </p>
           ) : null}
-          {r.money_withheld && tab !== "profile" ? (
+          {r.money_withheld && tab !== "profile" && tab !== REPORT_TAB ? (
             <p className="text-admin-ink-muted text-dense">{copy.hiddenWhy}</p>
           ) : null}
         </div>
@@ -174,9 +189,11 @@ async function Record({ id, tab, staff }: { id: string; tab: string; staff: Staf
           <LineList title={copy.go.title} empty={copy.go.nowhere} lines={goTo(brands, open)} />
         </aside>
       </div>
-      <p className="text-admin-ink-muted text-dense">
-        {elsewhere(tab, contractsHere, edit, contract)}
-      </p>
+      {tab === REPORT_TAB ? null : (
+        <p className="text-admin-ink-muted text-dense">
+          {elsewhere(tab, contractsHere, edit, contract)}
+        </p>
+      )}
     </>
   );
 }

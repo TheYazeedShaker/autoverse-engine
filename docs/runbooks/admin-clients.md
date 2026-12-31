@@ -43,6 +43,28 @@ Each form keeps what was on the screen when it opened: if somebody else saved me
 
 Archived clients leave the list and are at `/clients?show=archived`.
 
+## The monthly report
+
+`admin_client_reports`, a flag of its own on top of `admin_clients`, off as it ships. Off: no link, no tab, nothing is read, every action is refused, and the client's page answers 404. How the figures are made and kept, and how to close a link, is in `admin-client-reports.md`, which comes with the database part.
+
+| Part                                                | Address                                         | Read or written by                                                                                           |
+| --------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Every client that gets one, and where each stands   | `/clients?view=reports&month=2027-01`           | `admin_client_reports`                                                                                       |
+| One client's: the note, the email, the report       | `/clients?client=<id>&tab=report&month=2027-01` | `admin_client_report`; `save_client_report`, `send_client_report` and `settle_report_send` by `admin-mutate` |
+| What the client opens, with no sign-in, for 30 days | `/report?key=<key>`                             | `client_report_by_link`, with the public key and no session                                                  |
+
+Without a month, the last one that is over. One that is still running can be looked at, compared with nothing, and can't be sent.
+
+**What it says** is worked out by fixed rules (`app/clients/report/story.ts`), never by an AI: the first sentence, the lines under it and the email. Two numbers are compared in percent only when both are 50 or more. Months of different lengths are compared per day. The client's words are all in `words-en.ts`; Arabic is a second file like it, and isn't there yet. The report we check and the one the client opens are the same component. The email's other words are the configurator server's: when they change there, change the preview (`copy.ts`, `email`).
+
+**Who:** every role that reads Clients reads a report; only the owner and operations write the note and send it.
+
+**The link** opens at the admin's own address, with no session and no Vercel account: Vercel's protection covers the preview addresses, not `nmesis-admin.vercel.app` (looked at signed out on 2026-12-31). If that protection is ever set to every address, clients' links stop opening.
+
+**Sending** is the invoices' way: the database claims it, the configurator server emails it once. Before the flag goes on: the migration `20261231480000_client_reports.sql` is live, `admin-mutate` is deployed, and the configurator server has its address that sends a report. Without the migration the page says that reports aren't here yet; without the server's address nothing is sent and the report stays a draft.
+
+**Not in it yet:** the client's logo (we keep none for a client), the car's own picture (they are private to staff), and visits to the brochures.
+
 ## Changing a client's contract
 
 `admin_contracts_edit`, a flag of its own, off as it ships; it doesn't need `admin_clients_edit`. Off: Plan & Billing and the top-ups are view only, nothing more is read, and every change is refused.

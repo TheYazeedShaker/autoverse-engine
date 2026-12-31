@@ -16,21 +16,30 @@ import { OpenToSupport } from "./limits-parts";
 import { AddClient } from "./edit-client";
 import { editCopy } from "./edit-copy";
 import { loadClients } from "./load";
+import { reportCopy } from "./report/copy";
+import { reportsHref } from "./report/view";
 import { byWhatEndsFirst, SHOWS, toItem, type Show } from "./words";
 
 // The clients (A16), as the approved design draws them: the figures, one row per client with
 // what ends soonest first, then the brands nobody is linked to. The market in the top bar picks all of
 // it. A client's market is its brands' own, from the Catalogue; one nobody knows stays and says so.
 
-export function Clients({ staff, show }: { staff: StaffMember; show: Show | null }) {
+interface Asked {
+  staff: StaffMember;
+  show: Show | null;
+  /** The monthly reports are switched on. */
+  reports: boolean;
+}
+
+export function Clients(asked: Asked) {
   return (
     <Suspense fallback={<AreaSkeleton area="clients" label={copy.loading} />}>
-      <List staff={staff} show={show} />
+      <List {...asked} />
     </Suspense>
   );
 }
 
-async function List({ staff, show: asked }: { staff: StaffMember; show: Show | null }) {
+async function List({ staff, show: asked, reports }: Asked) {
   const read = await loadClients(staff);
   if (read.kind !== "ok")
     return <Failure kind={read.kind} words={copy.failures} retry="/clients" />;
@@ -98,6 +107,11 @@ async function List({ staff, show: asked }: { staff: StaffMember; show: Show | n
             className="admin-link text-dense flex min-h-11 items-center"
           >
             {editCopy.list.archived(archived.length)}
+          </Link>
+        ) : null}
+        {reports ? (
+          <Link href={reportsHref()} className="admin-link text-dense flex min-h-11 items-center">
+            {reportCopy.open}
           </Link>
         ) : null}
         {editing ? (

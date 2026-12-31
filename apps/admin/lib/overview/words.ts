@@ -63,6 +63,11 @@ const CLIENT_ACTIONS: Record<string, string> = {
   "exception.ended": "Ended a client's exception to its plan",
   "topup.added": "Added a client's top-up",
   "topup.corrected": "Took back a client's wrong top-up",
+  "report.changed": "Changed the note on a client's monthly report",
+  "report.send_asked": "Sent a client's monthly report",
+  "report.sent": "A client's monthly report was sent",
+  "report.not_sent": "A client's monthly report wasn't sent",
+  "report.send_unknown": "A client's monthly report may not have arrived",
 };
 
 export interface ChangeLine {

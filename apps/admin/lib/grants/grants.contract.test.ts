@@ -78,6 +78,9 @@ for (const file of files) {
   problems.push(...scanned.problems);
 }
 const grants = readGrants({ role: "authenticated" });
+/** Asked with the public key and no session, for somebody who isn't signed in: granted to anon, and to nobody else. */
+const visitors = readGrants({ role: "anon" });
+const FOR_VISITORS = ["apps/admin/app/report/read.ts public.client_report_by_link"];
 
 describe("the admin reads only what the migrations grant authenticated by name", () => {
   it("scans the admin and the workspace packages it runs", () => {
@@ -136,7 +139,11 @@ describe("the admin reads only what the migrations grant authenticated by name",
 
   it("every function the admin calls has EXECUTE granted by name", () => {
     const refused = reads
-      .filter((r) => r.kind === "rpc" && !grants.canExecute(r.fn))
+      .filter(
+        (r) =>
+          r.kind === "rpc" &&
+          !(FOR_VISITORS.includes(`${r.file} ${r.fn}`) ? visitors : grants).canExecute(r.fn),
+      )
       .map(
         (r) =>
           `${r.file}:${r.line} calls ${r.kind === "rpc" ? r.fn : ""}, which no migration grants ` +
