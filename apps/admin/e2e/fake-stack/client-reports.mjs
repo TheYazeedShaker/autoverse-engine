@@ -1,6 +1,6 @@
 // The monthly reports in the fake stack: a fake of the functions of 20261231480000_client_reports.sql over three of
 // clients.mjs's fixtures, and the configurator server's address that sends one. Made-up figures only. This is not the
-// database: SQL test 0088 checks that. `access(claims, area, action)`, `canExecute(claims, function)`.
+// database: SQL test 0088 checks that. `access(claims, area, action)`, `canExecute(claims, function)`, `roleOf(claims)`.
 import { createHash, randomUUID } from "node:crypto";
 import { CLIENT_IDS } from "./clients.mjs";
 
@@ -101,7 +101,10 @@ const ADDRESSES = {
   [CLIENT_IDS.late]: ["hello@late-cars.test"],
 };
 
-export function clientReportsFake({ state, raw, access, canExecute, secret }) {
+export function clientReportsFake({ state, raw, access, canExecute, roleOf, secret }) {
+  // Changing and sending are the owner's and operations' alone, whoever else changes clients.
+  const maySend = (claims) =>
+    access(claims, "clients", "w") && ["superadmin", "ops"].includes(roleOf(claims));
   let reports;
   let sends;
   let server;
@@ -153,7 +156,7 @@ export function clientReportsFake({ state, raw, access, canExecute, secret }) {
         month,
         ready: month.slice(0, 7) < cairoMonth(),
         gets_report: Boolean(FIGURES[id]),
-        may_change: access(claims, "clients", "w"),
+        may_change: maySend(claims),
         lang: "en",
         note: r?.note ?? null,
         state: r?.state ?? "draft",
@@ -239,7 +242,9 @@ export function clientReportsFake({ state, raw, access, canExecute, secret }) {
     handles: (name) => Object.hasOwn(rpcs, name),
     rpc(name, claims, args) {
       if (state.reports === "missing") return raise(404, "PGRST202", "no such function");
-      const may = access(claims, "clients", /^admin_client_reports?$/.test(name) ? "r" : "w");
+      const may = /^admin_client_reports?$/.test(name)
+        ? access(claims, "clients", "r")
+        : maySend(claims);
       if (!canExecute(claims, `public.${name}`) || !may) return raise(403, "42501", "not allowed");
       if (state.reports === "down") return raise(500, "XX000", "down");
       return rpcs[name](claims, args);

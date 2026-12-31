@@ -55,7 +55,7 @@ export const reportCopy = {
     nothing: "Nothing was recorded for this client, so there is nothing to send.",
     noAddress:
       "It can't be sent: we have no email address for this client. Add who we write to about a brand, or the billing email, in Profile & Markets.",
-    notYours: "Owner, operations and sales can write the note and send it.",
+    notYours: "Only the owner and operations can write the note and send it.",
     note: "Our note",
     noNote: "No note yet. The report leaves the part out when there is none.",
   },

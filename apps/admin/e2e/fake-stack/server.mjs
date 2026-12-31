@@ -501,6 +501,7 @@ export function createFakeStack() {
     raw: (id) => clientEdit.raw(id),
     access: (claims, area, action) => mayAccess(matrix, staffRole(claims), area, action),
     canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
+    roleOf: staffRole,
     secret: LIVE_SECRET,
   });
   contractEdit = contractEditFake({

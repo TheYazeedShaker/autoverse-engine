@@ -180,10 +180,13 @@ test("a month that isn't over, a client without an address, and a role that only
   await page.goto(report(CLIENT_IDS.late));
   await expect(page.getByRole("heading", { name: /^A quiet .*: 37 visits/ })).toBeVisible();
 
-  await open(page, report(CLIENT_IDS.yearly), staffEmail("finance"));
-  await expect(page.getByRole("heading", { name: /^1,284 visits/ })).toBeVisible();
-  await expect(main(page)).toContainText("Owner, operations and sales can");
-  await expect(main(page).getByRole("button", { name: /note|Send/ })).toHaveCount(0);
+  // Sales change clients, not reports.
+  for (const role of ["finance", "sales"]) {
+    await open(page, report(CLIENT_IDS.yearly), staffEmail(role));
+    await expect(page.getByRole("heading", { name: /^1,284 visits/ })).toBeVisible();
+    await expect(main(page)).toContainText("Only the owner and operations can");
+    await expect(main(page).getByRole("button", { name: /note|Send/ })).toHaveCount(0);
+  }
 });
 
 test("off, there is no list, no tab and no page for the client, and nothing is read", async ({
