@@ -50,7 +50,7 @@ export const routeAt = (path: string | null): StaffRoute =>
     access: "r",
   };
 
-/** Sign-in screens and the status pages: reachable without a session. */
+/** Sign-in screens, the status pages and a client's report by its private link: reachable without a session. */
 export const PUBLIC_PATHS = [
   "/sign-in",
   "/sign-in/link",
@@ -65,6 +65,7 @@ export const PUBLIC_PATHS = [
   "/welcome",
   "/too-many-attempts",
   "/went-wrong",
+  "/report",
 ] as const;
 
 export function isPublicPath(pathname: string): boolean {

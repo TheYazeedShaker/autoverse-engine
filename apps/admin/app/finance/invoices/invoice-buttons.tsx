@@ -1,12 +1,10 @@
 "use client";
 
 import { Button, TextField } from "@autoverse/ui";
-import { useState, type FormEvent, type ReactNode } from "react";
-import { ActionDialog, ActionFooter } from "../../../components/action-dialog";
+import { useState, type ComponentProps } from "react";
+import { Ask as AskIn, type DialogProps } from "../../../components/ask-dialog";
 import { ConfirmAction } from "../../../components/confirm-action";
 import Link from "../../../components/link";
-import { useAction } from "../../../components/use-action";
-import type { ActionResult } from "../../../lib/action-result";
 import { Choose, Hint, Notice, useDialog } from "../../catalogue/markets/parts";
 import { financeCopy } from "../copy";
 import { invoiceHref } from "../query";
@@ -22,60 +20,10 @@ import type { InvoiceActions } from "./view";
 // Each dialog keeps the invoice as it was when it opened: after "somebody else changed this first" the page has the new
 // one, and a second press must be refused as well, not go through on what was typed for the old one.
 
-interface DialogProps {
-  opener: HTMLElement;
-  onClose: () => void;
-  onDone: () => void;
-}
 const ask = (request: InvoiceRequest) => () => runInvoiceAction(request);
-
-/** A question with something to fill in. `check` says what is wrong, or null when it can be sent. */
-function Ask({
-  title,
-  description,
-  label,
-  unconfirmed = invoicesFailure.unconfirmed,
-  confirm,
-  wrong,
-  action,
-  children,
-  opener,
-  onClose,
-  onDone,
-}: DialogProps & {
-  title: string;
-  description: string;
-  label: string;
-  unconfirmed?: string;
-  confirm?: boolean;
-  wrong: boolean;
-  action: () => Promise<ActionResult>;
-  /** The fields; `tried` once somebody pressed the button. */
-  children: (tried: boolean) => ReactNode;
-}) {
-  const [tried, setTried] = useState(false);
-  const { busy, error, settled, run } = useAction({ onDone, unconfirmed });
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    setTried(true);
-    if (!wrong && !busy && !settled) run(action);
-  }
-  return (
-    <ActionDialog
-      confirm={confirm ?? false}
-      title={title}
-      description={description}
-      busy={busy}
-      opener={opener}
-      onClose={onClose}
-    >
-      <form method="post" noValidate onSubmit={submit} className="flex flex-col gap-4">
-        {children(tried)}
-        <ActionFooter error={error} busy={busy} settled={settled} label={label} onClose={onClose} />
-      </form>
-    </ActionDialog>
-  );
-}
+const Ask = (
+  props: Omit<ComponentProps<typeof AskIn>, "unconfirmed"> & { unconfirmed?: string },
+) => <AskIn {...props} unconfirmed={props.unconfirmed ?? invoicesFailure.unconfirmed} />;
 
 const Field = ({
   label,
