@@ -96,13 +96,22 @@ export interface VehicleCardProps {
   compareSlot?: ReactNode;
   /** `label` is e.g. "From"; empty for "Price on request". */
   price: { label: string; value: string };
+  /** The chevron that shuts the card (CardDetailsToggle), at the end of its header. While it says
+   *  aria-expanded="false" the card shows its name, facts, picture and buttons only. */
+  detailsToggleSlot?: ReactNode;
+  /** The ids of the two parts the chevron hides: the spec panel, and the compare and price row. */
+  detailsIds?: { panel: string; footer: string };
   /** Anchor for deep links and the compare tray. */
   id?: string;
   className?: string;
 }
 
-/** The shape of the card's two actions. The app gives it to the button in `configureSlot`. */
-export const VEHICLE_CARD_ACTION_CLASS = "h-12 w-full rounded-lg text-base font-normal";
+/**
+ * The shape of the card's two actions. The app gives it to the button in `configureSlot`.
+ * Shut, the two sit side by side: the words at a size that fits half a phone's card.
+ */
+export const VEHICLE_CARD_ACTION_CLASS =
+  "h-12 w-full min-w-0 rounded-lg text-base font-normal @2xs:card-shut:h-11 @2xs:card-shut:px-2 @2xs:card-shut:text-sm";
 
 /** A link-styled button when there is a destination; otherwise an honest disabled button. */
 function Action({
@@ -116,7 +125,9 @@ function Action({
   variant: "accent" | "secondary";
   trailing?: LucideIcon;
 }) {
-  const icon = trailing ? <Icon icon={trailing} size="sm" className="rtl:-scale-x-100" /> : null;
+  const icon = trailing ? (
+    <Icon icon={trailing} size="sm" className="card-shut:hidden rtl:-scale-x-100" />
+  ) : null;
   if (href) {
     return (
       <Button asChild variant={variant} className={VEHICLE_CARD_ACTION_CLASS}>
@@ -151,6 +162,8 @@ export function VehicleCard({
   explore,
   compareSlot,
   price,
+  detailsToggleSlot,
+  detailsIds,
   id,
   className,
 }: VehicleCardProps) {
@@ -167,22 +180,32 @@ export function VehicleCard({
     <article
       id={id}
       aria-labelledby={titleId}
+      data-vehicle-card
       style={style}
       className={cn(
         "@container flex h-full w-full min-w-0 flex-col rounded-2xl border border-fg/10",
+        // Shut (the compact view, `card-shut:` in tailwind.css), a card is as tall as what it shows, at
+        // the top of its place in the row. What it hides is display: none, so it leaves the tab order
+        // and the accessibility tree too.
+        "card-shut:h-auto card-shut:self-start",
         className,
       )}
     >
       {/* The padding lives on this inner wrapper, not the article: a container query can only see an
           ANCESTOR container, so the article (the container) could never switch its own padding. Here
           the padding and the car frame's bleed read the same container and always match. */}
-      <div className="flex h-full min-w-0 flex-col p-6 @md:p-8">
+      <div className="card-shut:py-5 flex h-full min-w-0 flex-col p-6 @md:p-8 @md:card-shut:py-6">
         {/* year · badge */}
         <header className="flex items-center justify-between gap-4 leading-none">
           <span className="text-accent text-sm @md:text-base">{year}</span>
-          {badge ? (
-            <span className="text-fg text-lg font-bold tracking-tight italic @md:text-xl rtl:tracking-normal">
-              {badge}
+          {badge || detailsToggleSlot ? (
+            <span className="flex items-center gap-3">
+              {badge ? (
+                <span className="text-fg text-lg font-bold tracking-tight italic @md:text-xl rtl:tracking-normal">
+                  {badge}
+                </span>
+              ) : null}
+              {detailsToggleSlot}
             </span>
           ) : null}
         </header>
@@ -190,7 +213,7 @@ export function VehicleCard({
         {/* Wraps (two lines at most) rather than truncating, so a long trim name never loses content. */}
         <h3
           id={titleId}
-          className="text-fg mt-4 mb-3 line-clamp-2 text-3xl leading-tight font-light tracking-tight break-words @md:text-4xl rtl:tracking-normal"
+          className="text-fg mt-4 mb-3 card-shut:mt-2 card-shut:mb-2 line-clamp-2 text-3xl leading-tight font-light tracking-tight break-words @md:text-4xl rtl:tracking-normal"
         >
           {title}
         </h3>
@@ -215,7 +238,7 @@ export function VehicleCard({
         {/* The car in the one fixed side-view box (ADR 0022). It bleeds out to the card's edges (by exactly
           the padding), as the approved card does; the placeholder's fill stays within the content width.
           Same box with or without an image; mirrored only in RTL. */}
-        <div data-car-area className="my-3 -mx-6 min-w-0 @md:-mx-8">
+        <div data-car-area className="my-3 -mx-6 min-w-0 card-shut:my-1 @md:-mx-8">
           <CarImageFrame
             view="side"
             image={image}
@@ -228,8 +251,9 @@ export function VehicleCard({
 
         {/* the inset spec panel: white like the card (as approved), set apart by its border */}
         <section
+          id={detailsIds?.panel}
           aria-label={highlightsLabel}
-          className="border-fg/10 w-full min-w-0 overflow-hidden rounded-xl border"
+          className="border-fg/10 card-shut:hidden w-full min-w-0 overflow-hidden rounded-xl border"
         >
           {stats.length > 0 ? (
             <dl className="grid grid-cols-3 px-1.5 py-3 @md:py-4">
@@ -281,7 +305,7 @@ export function VehicleCard({
           ) : null}
         </section>
 
-        <div className="mt-4 grid grid-cols-1 gap-3">
+        <div className="card-shut:mt-2 mt-4 grid grid-cols-1 gap-3 @2xs:card-shut:grid-cols-2 @2xs:card-shut:gap-2">
           {configureSlot ?? (
             <Action href={configure.href} label={configure.label} variant="accent" />
           )}
@@ -293,7 +317,10 @@ export function VehicleCard({
           />
         </div>
 
-        <footer className="mt-3 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <footer
+          id={detailsIds?.footer}
+          className="card-shut:hidden mt-3 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1"
+        >
           <div className="min-w-0">{compareSlot}</div>
           <p className="ms-auto min-w-0 whitespace-nowrap">
             {price.label ? (

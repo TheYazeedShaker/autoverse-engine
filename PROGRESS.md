@@ -4,9 +4,15 @@
   - **Interest is sent as a `contact` lead** that names the car: `capture-lead` takes no `interest` yet. When it does, `LEAD_TYPES` and `leadTypeOf` (`lib/lead/schema.ts`) change. Until then the brand's email says "Contact", and no lead email names the car; the leads list does.
   - **Why no flag:** it is the car's own data, set per car. A flag that fails to off would show a car as on sale that isn't.
   - **Also:** on a phone, a section's long price line and its action, the card's price and the drawer's two buttons wrap where they don't fit; they ran over the edge.
-  - **Size:** `/` 178.1 KB of 180 (177.7 before); with the compact view, about 179. That leaves about 1 KB, so the showroom's next feature has to load on demand (`on-demand.tsx`) or make room first.
+  - **Size:** `/` 179.0 KB of 180 with the compact view (178.1 without it). That leaves about 1 KB, so the showroom's next feature has to load on demand (`on-demand.tsx`) or make room first.
   - **Test 0078 failed by chance once more** (not this change's): a brand's link keeps `added_at` inside its history row, and that time can hold a 900 or a 500 too. It is left out as well.
   - **Next:** the database part. The Arabic phrases want a native reader.
+- 2026-12-31: the showroom plan, step 2b: the range's compact view (G-ui), branch `feat/showroom-compact`, one PR into `main`. No migration. Behind the new flag `showroom_compact_view` (default off; off, every card is open, as before).
+  - **Built**, from the approved showroom page: a "Compact view" pill beside the result count shuts every card at once, and a chevron on each card opens or shuts it alone. A shut card keeps its name, facts, picture and two buttons; its figures, technical data, compare and price are hidden (the model's own line keeps the price). The visit remembers the pill.
+  - **How:** `packages/ui` `VehicleCard/CompactView.tsx` and the `card-shut:` variant in `tailwind.css`. The card stays a server component: its looks follow the chevron's `aria-expanded`. A constant inline script (`compact-script.ts`, as the curtain's) draws a returning visitor's cards shut from the first paint, so nothing moves.
+  - **Not as in the design:** a card opens and shuts at once, as a model's section does; the design slides its height, which the motion standard doesn't allow.
+  - **Size:** `/` 178.6 KB of 180 (177.7 before).
+  - **Next:** the owner switches the flag on with the first showroom. The three Arabic phrases want a native reader.
 - 2026-12-31: test 0078 no longer fails by chance (G-db), branch `fix/test-chance-digits`, one PR into `main`, a test only. It looked for "900" and "500" in a whole history row, and the row's own time and ids can hold those digits. It now leaves those out, as 0042 and 0064 do, and still looks at everything a person typed.
 - 2026-12-31: a website is allowed and blocked on Where it's shown (A17, G-ui + `security-review`), branch `feat/websites-edit`, one PR into `main`. No migration, no function. Behind the new flag `admin_distribution_edit` (default off; off, the button opens the current admin, as before).
   - **Built** (`apps/admin/app/distribution/edit/`): Allow, Block, Unblock and Stop allowing on each website, and "Add a website" by its name. Each asks first and says what visitors get, with that website's opens when it would lose them. Owner, operations and tech.

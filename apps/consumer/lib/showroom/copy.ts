@@ -53,6 +53,10 @@ export const COPY = {
       count === 1 ? `Show ${n} model` : `Show ${n} models`,
     selectedCount: (n: string) => `${n} selected`,
     noMatch: "No models match these filters.",
+    // The compact view (the showroom plan, step 2b).
+    compactView: "Compact view",
+    showDetails: (name: string) => `Show details: ${name}`,
+    hideDetails: (name: string) => `Hide details: ${name}`,
     // Hero and dock (slice 4, spec §5.3–5.4).
     modelsLabel: "Models",
     language: "Language",
@@ -187,6 +191,9 @@ export const COPY = {
     },
     selectedCount: (n: string) => `محدد: ${n}`,
     noMatch: "لا توجد طرازات تطابق هذه الفلاتر.",
+    compactView: "عرض مختصر",
+    showDetails: (name: string) => `إظهار التفاصيل: ${name}`,
+    hideDetails: (name: string) => `إخفاء التفاصيل: ${name}`,
     modelsLabel: "الطرازات",
     language: "اللغة",
     bookTestDrive: "احجز تجربة قيادة",
