@@ -782,6 +782,38 @@ export interface DatabaseFunctions {
   };
   /** Records who asked; the configurator server does the work. */
   admin_ask_money_run: { Args: { p_trace_id?: string }; Returns: { asked_at: string } };
+  // A client's monthly report (20261231480000_client_reports.sql). p_month is a month's first day, and
+  // p_expected_updated_at the report's time of last change as the read gave it, null before the first.
+  admin_save_client_report: {
+    Args: {
+      p_org_id: string;
+      p_month: string;
+      p_note: string | null;
+      p_lang: "en" | "ar";
+      p_expected_updated_at: string | null;
+      p_trace_id?: string;
+    };
+    Returns: { updated_at: string; changed: boolean };
+  };
+  /** Keeps the figures and claims one email. It sends nothing: the configurator server takes send_id, once. */
+  admin_send_client_report: {
+    Args: {
+      p_org_id: string;
+      p_month: string;
+      p_send_to: string;
+      p_subject: string;
+      p_lines: string[];
+      p_figures_mark: string;
+      p_expected_updated_at: string | null;
+      p_trace_id?: string;
+    };
+    Returns: { send_id: string; updated_at: string };
+  };
+  /** False makes the report a draft again, unless it reached somebody another time. */
+  admin_settle_report_send: {
+    Args: { p_send_id: string; p_arrived: boolean; p_trace_id?: string };
+    Returns: { state: "draft" | "sent"; updated_at: string };
+  };
   // The catalogue writes (A10, migration 20261216220000_catalogue_expand.sql), area catalogue.
   // Not registered in services/admin-mutate yet: each joins it with its page (A12, A13).
   admin_set_model_sale_status: {
@@ -1045,6 +1077,13 @@ export const INVOICE_WRITE_RPCS = [
   "admin_send_invoice",
   "admin_settle_invoice_send",
   "admin_ask_money_run",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+
+/** A client's monthly report (area clients). */
+export const REPORT_WRITE_RPCS = [
+  "admin_save_client_report",
+  "admin_send_client_report",
+  "admin_settle_report_send",
 ] as const satisfies readonly (keyof DatabaseFunctions)[];
 
 /** A line of a draft. id: the line's on that draft, which keeps what it bills; null for a new one. */
