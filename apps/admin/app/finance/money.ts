@@ -1,7 +1,8 @@
 import { money } from "../../lib/commercial/words";
 import type { Currency } from "./read";
 
-// Adding money up: whole cents, one sum for each currency. Two currencies are never added together.
+// Adding money up: whole cents, one sum for each currency. Two currencies are never added together here:
+// one total in dollars is ./usd.ts's.
 
 export type Sum = Record<Currency, number>;
 export const CURRENCIES = ["USD", "EGP"] as const;
@@ -15,6 +16,12 @@ export function sumOf<T>(
     for (const [currency, amount] of pick(row)) cents[currency] += Math.round(amount * 100);
   return { USD: cents.USD / 100, EGP: cents.EGP / 100 };
 }
+
+export const addSums = (...sums: readonly Sum[]) =>
+  sumOf(sums, (s) => [
+    ["USD", s.USD],
+    ["EGP", s.EGP],
+  ]);
 
 export const isNothing = (sum: Sum) => sum.USD === 0 && sum.EGP === 0;
 

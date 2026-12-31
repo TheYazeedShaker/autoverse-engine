@@ -64,7 +64,7 @@ export interface Where {
   clients: boolean;
 }
 
-const clientHref = (id: string, { clients }: Where) =>
+export const clientHref = (id: string, { clients }: Where) =>
   clients ? `/clients?client=${encodeURIComponent(id)}` : null;
 export const currentFinance = (origin: string, tab?: "invoices" | "costs") =>
   `${origin}/admin/finance${tab ? `#${tab}` : ""}`;
@@ -219,12 +219,14 @@ export interface Facts {
   exceptions: readonly ExceptionRow[] | null;
 }
 
-const owedOf = (rows: readonly InvoiceRow[]) =>
-  sumWords(sumOf(rows, (r) => [[r.currency, r.status === "draft" ? r.total : r.outstanding]]));
-
-/** What needs doing, the most urgent first. What couldn't be read has no line. */
-export function todoLines({ today, invoices, clients, exceptions }: Facts): TodoLine[] {
+/** What needs doing, the most urgent first. What couldn't be read has no line. `words`: how a sum is said. */
+export function todoLines(
+  { today, invoices, clients, exceptions }: Facts,
+  words: (sum: Sum) => string = sumWords,
+): TodoLine[] {
   const t = copy.todo;
+  const owedOf = (rows: readonly InvoiceRow[]) =>
+    words(sumOf(rows, (r) => [[r.currency, r.status === "draft" ? r.total : r.outstanding]]));
   const lines: TodoLine[] = [];
   const add = (
     key: "overdue" | "draft" | "waiting" | "ending" | "trials" | "exceptions",
@@ -387,7 +389,11 @@ export function hostingAndAi(rows: readonly CostRow[], month: string): Sum | nul
   return mine.length > 0 ? costSum(mine) : null;
 }
 
-export function costsByCategory(rows: readonly CostRow[], month: string) {
+export function costsByCategory(
+  rows: readonly CostRow[],
+  month: string,
+  words: (sum: Sum) => string = sumWords,
+) {
   const mine = rows.filter((r) => r.month === month);
   return (Object.keys(copy.categories) as CostCategory[]).flatMap((category) => {
     const its = mine.filter((r) => r.category === category);
@@ -395,7 +401,7 @@ export function costsByCategory(rows: readonly CostRow[], month: string) {
       ? [
           {
             category,
-            words: sumWords(costSum(its)),
+            words: words(costSum(its)),
             typed: its.every((r) => r.source === "manual"),
           },
         ]
@@ -421,15 +427,15 @@ const soldFor = (rows: readonly TokensRow[]) =>
   ]);
 const costOf = (rows: readonly TokensRow[]) => sumOf(rows, (r) => [["USD", r.cost_usd]]);
 
-export function tokenFigures(rows: readonly TokensRow[]) {
+export function tokenFigures(rows: readonly TokensRow[], words: (sum: Sum) => string = sumWords) {
   const total = (pick: (r: TokensRow) => number) =>
     Math.round(rows.reduce((sum, r) => sum + pick(r), 0) * 100) / 100;
   return {
     sold: total((r) => r.sold_credits),
     used: total((r) => r.used_credits),
     expired: total((r) => r.expired_credits),
-    soldFor: sumWords(soldFor(rows)),
-    cost: sumWords(costOf(rows)),
+    soldFor: words(soldFor(rows)),
+    cost: words(costOf(rows)),
   };
 }
 
