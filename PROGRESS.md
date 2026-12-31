@@ -1,3 +1,7 @@
+- 2026-12-31: one total in US dollars and the profit by client on Finance (A22, G-ui), branch `feat/finance-usd`, one PR into `main`. UI only: no migration, no function. Behind the new flag `admin_finance_usd` (default off; off, the page is as before and no rate is read for it).
+  - **Built** (`apps/admin/app/finance/usd.ts`, `profit.ts`): every total is one amount in dollars, at the rate typed for its month, else the newest one before it; the page says which. The profit by client, the last 12 months before tax, with the company's own under it.
+  - **Rules:** a missing rate or cost is said, never 0 and never guessed. Lists keep each invoice's own currency. Shared costs aren't split between clients, because no rule for it is decided.
+  - **Next:** the owner's switch `admin_finance_usd`; his decision on whether shared costs are split, and how.
 - 2026-12-30: two checks in `.github` (the owner's yes, 2026-12-30), branch `ci/showroom-checks`. The showroom's first-visit JavaScript is held to its ceilings (D31), and the check after a production deploy runs again.
   - **Found:** "Smoke (post-deploy)" was skipped on every deploy. It asked for the environment `Production`, and Vercel calls it `Production – autoverse-engine-consumer`. It now matches that project's name.
 - 2026-12-30: the showroom page's weight (D31), branch `perf/consumer-bundle`, one PR into `main`. No migration, no flag: a visitor sees the same page.

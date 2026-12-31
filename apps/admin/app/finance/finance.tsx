@@ -41,15 +41,28 @@ import {
   tokenLines,
   totalOf,
 } from "./model";
-import { aboutWords, figureWords, isNothing, sumWords } from "./money";
+import { addSums, isNothing, type Sum } from "./money";
+import { profitOf } from "./profit";
 import { invoicesCopy } from "./invoices/copy";
 import { RunNow } from "./invoices/run-now";
 import { invoiceHref, NEW, type FinanceQuery } from "./query";
+import {
+  at,
+  plainSay,
+  rateLine,
+  rateNotes,
+  revenueInUsd,
+  usdSay,
+  type Parts,
+  type Say,
+} from "./usd";
+import { profitCopy, usdCopy } from "./usd-copy";
 
 // The Finance page (A22): what needs doing, the figures, then the invoices, the contracts and
 // the exceptions, for the whole company. Behind admin_finance_edit, typed costs and exchange
 // rates are changed here (./costs), and behind admin_invoices_edit invoices and payments (./invoices); otherwise in
-// the current admin, which the buttons open.
+// the current admin, which the buttons open. Behind admin_finance_usd every total is in US dollars (./usd.ts),
+// with the profit by client (./profit.ts).
 
 const QUIET = "text-admin-ink-muted text-dense";
 
@@ -60,6 +73,8 @@ interface Props {
   changes: boolean;
   /** admin_invoices_edit: invoices and payments can be changed here, by who may. */
   invoices: boolean;
+  /** admin_finance_usd: totals in US dollars, and the profit by client. */
+  usd: boolean;
 }
 
 export function Finance(props: Props) {
@@ -74,8 +89,8 @@ export function Finance(props: Props) {
   );
 }
 
-async function Loaded({ query, staff, changes, invoices: here }: Props) {
-  const data = await loadFinance(staff, changes, here);
+async function Loaded({ query, staff, changes, invoices: here, usd }: Props) {
+  const data = await loadFinance(staff, changes, here, usd);
   const { today, invoices, clients, exceptions, where } = data;
   // Every read refused, missing or down: one line, not ten.
   const reads = [invoices, data.totals, data.revenue, data.tokens, data.costs, clients];
@@ -93,7 +108,7 @@ async function Loaded({ query, staff, changes, invoices: here }: Props) {
                 ? costsCopy.viewOnly
                 : copy.viewOnly}
           </p>
-          <p>{copy.currencies}</p>
+          <p>{data.usd ? rateLine(ratesOf(data), data.months[0] ?? today) : copy.currencies}</p>
         </div>
         {where.here && where.editor ? (
           <div className="flex flex-wrap items-center gap-2">
@@ -120,6 +135,7 @@ async function Loaded({ query, staff, changes, invoices: here }: Props) {
           <Costs data={data} />
         </div>
       </div>
+      {data.usd ? <Profit data={data} /> : null}
       <Changes data={data} />
       <section id="invoices" className="scroll-mt-20">
         {invoices.kind === "ok" ? (
@@ -173,19 +189,28 @@ async function Loaded({ query, staff, changes, invoices: here }: Props) {
 
 const kindOf = (read: FinanceData["invoices"]) => (read.kind === "ok" ? "failed" : read.kind);
 
+/** The rates the totals in dollars use; null: they couldn't be read. */
+const ratesOf = ({ usd }: FinanceData) => (usd?.kind === "ok" ? usd.data : null);
+const sayOf = (data: FinanceData): Say => (data.usd ? usdSay(ratesOf(data) ?? []) : plainSay);
+
 const Gap = ({ title, children }: { title: string; children: ReactNode }) => (
   <Panel id={`gap-${title.toLowerCase().replaceAll(" ", "-")}`} title={title}>
     <Line>{children}</Line>
   </Panel>
 );
 
-function Todo({ data: { today, invoices, clients, exceptions } }: { data: FinanceData }) {
-  const lines = todoLines({
-    today,
-    invoices: invoices.kind === "ok" ? invoices.data.rows : null,
-    clients: clients.kind === "ok" ? clients.data : null,
-    exceptions: exceptions.kind === "ok" ? exceptions.data : null,
-  });
+function Todo({ data }: { data: FinanceData }) {
+  const { today, months, invoices, clients, exceptions } = data;
+  const say = sayOf(data);
+  const lines = todoLines(
+    {
+      today,
+      invoices: invoices.kind === "ok" ? invoices.data.rows : null,
+      clients: clients.kind === "ok" ? clients.data : null,
+      exceptions: exceptions.kind === "ok" ? exceptions.data : null,
+    },
+    (sum) => say.exact(at(months[0] ?? today, sum)),
+  );
   // Nothing to do is said only when everything on the list could be read.
   const failed = [invoices, clients, exceptions].some((r) => r.kind !== "ok");
   return (
@@ -204,8 +229,10 @@ function Todo({ data: { today, invoices, clients, exceptions } }: { data: Financ
   );
 }
 
-function Figures({ data: { totals, clients, costs, months } }: { data: FinanceData }) {
+function Figures({ data }: { data: FinanceData }) {
+  const { totals, clients, costs, months } = data;
   const f = copy.figures;
+  const say = sayOf(data);
   const unknown = (label: string) => (
     <KpiCard label={label} value={f.unknown} meta={f.unknownNote} tone="error" />
   );
@@ -215,6 +242,15 @@ function Figures({ data: { totals, clients, costs, months } }: { data: FinanceDa
   const spent = costs.kind === "ok" ? hostingAndAi(costs.data, month) : null;
   const was = costs.kind === "ok" ? hostingAndAi(costs.data, before) : null;
   const costsLabel = f.costs(monthWords(month));
+  // What is owed is worth what this month's rate says; last month's costs, what that month's said.
+  const now = (sum: Sum) => at(month, sum);
+  const owed = totals.kind === "ok" ? now(totalOf(totals.data, "outstanding")) : [];
+  const invoiced = totals.kind === "ok" ? now(totalOf(totals.data, "invoiced")) : [];
+  /** The figure's help: what it means, and what it was before it was one amount. */
+  const help = (label: string, parts: Parts, words?: string) => {
+    const text = [words, say.from(parts)].filter(Boolean).join(" ");
+    return text ? { label: `About ${label.toLowerCase()}`, text } : undefined;
+  };
   return (
     <section
       aria-label={f.label}
@@ -223,9 +259,9 @@ function Figures({ data: { totals, clients, costs, months } }: { data: FinanceDa
       {paying ? (
         <KpiCard
           label={f.recurring}
-          value={figureWords(paying.sum)}
+          value={say.figure(now(paying.sum))}
           meta={f.recurringNote(paying.contracts)}
-          help={{ label: `About ${f.recurring.toLowerCase()}`, text: f.recurringHelp }}
+          help={help(f.recurring, now(paying.sum), f.recurringHelp)}
         />
       ) : (
         unknown(f.recurring)
@@ -234,14 +270,16 @@ function Figures({ data: { totals, clients, costs, months } }: { data: FinanceDa
         <>
           <KpiCard
             label={f.owed}
-            value={figureWords(totalOf(totals.data, "outstanding"))}
-            meta={isNothing(late) ? f.onTime : f.overdue(aboutWords(late))}
+            value={say.figure(owed)}
+            meta={isNothing(late) ? f.onTime : f.overdue(say.about(now(late)))}
+            help={help(f.owed, owed)}
             tone={isNothing(late) ? "success" : "error"}
           />
           <KpiCard
             label={f.invoiced}
-            value={figureWords(totalOf(totals.data, "invoiced"))}
-            meta={f.collected(aboutWords(totalOf(totals.data, "collected")))}
+            value={say.figure(invoiced)}
+            meta={f.collected(say.about(now(totalOf(totals.data, "collected"))))}
+            help={help(f.invoiced, invoiced)}
           />
         </>
       ) : (
@@ -253,8 +291,9 @@ function Figures({ data: { totals, clients, costs, months } }: { data: FinanceDa
       {costs.kind === "ok" ? (
         <KpiCard
           label={costsLabel}
-          value={spent ? figureWords(spent) : f.unknown}
-          meta={was ? f.lastMonth(aboutWords(was)) : undefined}
+          value={spent ? say.figure(now(spent)) : f.unknown}
+          meta={was ? f.lastMonth(say.about(at(before, was))) : undefined}
+          help={help(costsLabel, spent ? now(spent) : [])}
         />
       ) : (
         unknown(costsLabel)
@@ -263,11 +302,27 @@ function Figures({ data: { totals, clients, costs, months } }: { data: FinanceDa
   );
 }
 
-function Revenue({ data: { revenue, months } }: { data: FinanceData }) {
+function Revenue({ data }: { data: FinanceData }) {
+  const { revenue, months } = data;
   const r = copy.revenue;
-  const sets = revenue.kind === "ok" ? revenueBars(revenue.data, months) : [];
+  const one =
+    data.usd && revenue.kind === "ok"
+      ? revenueInUsd(revenue.data, months, ratesOf(data) ?? [])
+      : null;
+  const sets = one
+    ? one.rows.length > 0
+      ? [{ currency: "USD" as const, rows: one.rows }]
+      : []
+    : revenue.kind === "ok"
+      ? revenueBars(revenue.data, months)
+      : [];
   return (
-    <Panel id="finance-revenue" title={r.title} note={r.note} help={r.help}>
+    <Panel
+      id="finance-revenue"
+      title={r.title}
+      note={r.note}
+      help={data.usd ? usdCopy.revenueHelp : r.help}
+    >
       {revenue.kind !== "ok" ? (
         <FailedLine>{copy.figures.unknownNote}</FailedLine>
       ) : sets.length === 0 ? (
@@ -286,9 +341,15 @@ function Revenue({ data: { revenue, months } }: { data: FinanceData }) {
               </div>
             ))}
           </div>
+          {one ? (
+            <div className="border-admin-line border-t font-semibold">
+              <Pairs rows={[{ key: "total", name: usdCopy.yearTotal, figure: one.total }]} />
+            </div>
+          ) : null}
+          <Notes lines={one?.notes ?? []} />
           <AsTable label={r.byKind}>
             <Pairs
-              rows={revenueByKind(revenue.data).map((k) => ({
+              rows={(one?.kinds ?? revenueByKind(revenue.data)).map((k) => ({
                 key: k.kind,
                 name: copy.kinds[k.kind],
                 figure: k.words,
@@ -300,6 +361,15 @@ function Revenue({ data: { revenue, months } }: { data: FinanceData }) {
     </Panel>
   );
 }
+
+const Notes = ({ lines }: { lines: readonly string[] }) =>
+  lines.length > 0 ? (
+    <div className="border-admin-line text-admin-ink-muted flex flex-col gap-1 border-t px-4 py-3 text-xs">
+      {lines.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+    </div>
+  ) : null;
 
 function Pairs({ rows }: { rows: { key: string; name: ReactNode; figure: string }[] }) {
   return (
@@ -314,13 +384,18 @@ function Pairs({ rows }: { rows: { key: string; name: ReactNode; figure: string 
   );
 }
 
-function Tokens({ data: { tokens, clients, where } }: { data: FinanceData }) {
+function Tokens({ data }: { data: FinanceData }) {
+  const { tokens, clients, where, months } = data;
   const t = copy.tokens;
+  const say = sayOf(data);
   const lines =
     tokens.kind === "ok"
       ? tokenLines(tokens.data, clients.kind === "ok" ? clients.data : null, where)
       : [];
-  const f = tokens.kind === "ok" ? tokenFigures(tokens.data) : null;
+  const f =
+    tokens.kind === "ok"
+      ? tokenFigures(tokens.data, (sum) => say.exact(at(months[0] ?? "", sum)))
+      : null;
   return (
     <Panel id="finance-tokens" title={t.title} note={t.note} help={t.help}>
       {!f ? (
@@ -381,9 +456,12 @@ function Tokens({ data: { tokens, clients, where } }: { data: FinanceData }) {
   );
 }
 
-function Costs({ data: { costs, months, where, rates } }: { data: FinanceData }) {
+function Costs({ data }: { data: FinanceData }) {
+  const { costs, months, where, rates } = data;
   const c = copy.costs;
+  const say = sayOf(data);
   const rows = costs.kind === "ok" ? costMonths(costs.data, months) : [];
+  const all = rows.map((r): Parts[number] => [r.month, addSums(r.hosting, r.ai, r.other)]);
   const newest = rows[0]?.month;
   return (
     <Panel id="finance-costs" title={c.title} note={c.note} help={c.help}>
@@ -399,7 +477,7 @@ function Costs({ data: { costs, months, where, rates } }: { data: FinanceData })
             <thead>
               <tr>
                 <th scope="col" className={`${HEAD} text-start`}>
-                  {c.month}
+                  {data.usd ? usdCopy.monthAndTotal : c.month}
                 </th>
                 {([c.hosting, c.ai, c.other] as const).map((h) => (
                   <th key={h} scope="col" className={`${HEAD} text-end`}>
@@ -409,34 +487,42 @@ function Costs({ data: { costs, months, where, rates } }: { data: FinanceData })
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {rows.map((r, n) => (
                 <tr key={r.month} className="border-admin-line border-t">
                   <th scope="row" className={`${CELL} text-start font-normal whitespace-nowrap`}>
                     {monthWords(r.month)}
+                    {data.usd ? (
+                      <b className="block font-semibold tabular-nums">
+                        {say.exact(all.slice(n, n + 1))}
+                      </b>
+                    ) : null}
                   </th>
                   {([r.hosting, r.ai, r.other] as const).map((sum, i) => (
                     <td key={i} className={`${CELL} ${NUMBER}`}>
-                      {isNothing(sum) ? "–" : sumWords(sum)}
+                      {isNothing(sum) ? "–" : say.exact(at(r.month, sum))}
                     </td>
                   ))}
                 </tr>
               ))}
             </tbody>
           </table>
+          <Notes lines={data.usd ? rateNotes(all, ratesOf(data) ?? []) : []} />
           <AsTable label={c.byCategory(monthWords(newest))}>
             <Pairs
-              rows={costsByCategory(costs.data, newest).map((k) => ({
-                key: k.category,
-                name: (
-                  <>
-                    {copy.categories[k.category]}
-                    {k.typed ? (
-                      <span className="text-admin-ink-muted text-xs">{`, ${c.typed}`}</span>
-                    ) : null}
-                  </>
-                ),
-                figure: k.words,
-              }))}
+              rows={costsByCategory(costs.data, newest, (sum) => say.exact(at(newest, sum))).map(
+                (k) => ({
+                  key: k.category,
+                  name: (
+                    <>
+                      {copy.categories[k.category]}
+                      {k.typed ? (
+                        <span className="text-admin-ink-muted text-xs">{`, ${c.typed}`}</span>
+                      ) : null}
+                    </>
+                  ),
+                  figure: k.words,
+                }),
+              )}
             />
           </AsTable>
         </>
@@ -452,8 +538,97 @@ function Costs({ data: { costs, months, where, rates } }: { data: FinanceData })
   );
 }
 
+/** What each client left us, and what the whole company was left with after the costs for everybody. */
+function Profit({ data }: { data: FinanceData }) {
+  const { invoices, costs, clients, months, where } = data;
+  const p = profitCopy;
+  // One part missing would make a profit that isn't one.
+  const profit =
+    invoices.kind === "ok" && costs.kind === "ok" && clients.kind === "ok"
+      ? profitOf({
+          invoices: invoices.data,
+          costs: costs.data,
+          clients: clients.data,
+          rates: ratesOf(data) ?? [],
+          months,
+          where,
+        })
+      : null;
+  return (
+    <Panel id="finance-profit" title={p.title} note={p.note} help={p.help}>
+      {!profit ? (
+        <FailedLine>{p.failed}</FailedLine>
+      ) : (
+        <>
+          {profit.lines.length === 0 ? (
+            <Line>{p.none}</Line>
+          ) : (
+            <table className="w-full">
+              <caption className="sr-only">{`${p.title}, ${p.note.toLowerCase()}`}</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className={`${HEAD} text-start`}>
+                    {p.columns.client}
+                  </th>
+                  {[p.columns.invoiced, p.columns.costs, p.columns.profit].map((h) => (
+                    <th key={h} scope="col" className={`${HEAD} text-end`}>
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {profit.lines.map((l) => (
+                  <tr key={l.id} className="border-admin-line border-t">
+                    <th scope="row" className={`${CELL} text-start font-normal wrap-anywhere`}>
+                      <NameLink name={l.client} href={l.href} />
+                    </th>
+                    <td className={`${CELL} ${NUMBER}`}>{l.invoiced}</td>
+                    <td className={`${CELL} ${NUMBER}`}>{l.costs}</td>
+                    <td className={`${CELL} ${NUMBER}`}>
+                      <span className="flex flex-col items-end">
+                        <b className="font-semibold">{l.profit}</b>
+                        {l.margin ? (
+                          <span className="text-admin-ink-muted text-xs">{l.margin}</span>
+                        ) : null}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <h3 className="border-admin-line text-admin-ink-muted border-t px-4 pt-3 text-xs font-semibold">
+            {p.company}
+          </h3>
+          <Pairs
+            rows={profit.company.map((c) => ({
+              key: c.key,
+              name: (
+                <span className={c.strong ? "font-semibold" : undefined}>
+                  {c.name}
+                  {c.note ? (
+                    <span className="text-admin-ink-muted text-xs">{`, ${c.note}`}</span>
+                  ) : null}
+                </span>
+              ),
+              figure: c.figure,
+            }))}
+          />
+          <Notes lines={profit.notes} />
+          {profit.shared.length > 0 ? (
+            <AsTable label={p.sharedParts}>
+              <Pairs rows={profit.shared} />
+            </AsTable>
+          ) : null}
+        </>
+      )}
+    </Panel>
+  );
+}
+
 /** What can be changed here: the typed costs, and beside them the months' exchange rates. */
-function Changes({ data: { costs, rates, months, clients } }: { data: FinanceData }) {
+function Changes({ data: { costs, rates, months, clients, usd } }: { data: FinanceData }) {
   if (!rates) return null;
   const rows = clients.kind === "ok" ? clients.data : [];
   return (
@@ -472,7 +647,7 @@ function Changes({ data: { costs, rates, months, clients } }: { data: FinanceDat
       </ViewPanel>
       <ViewPanel title={costsCopy.rates.title}>
         {rates.kind === "ok" ? (
-          <RatesPanel lines={rateLines(rates.data, months)} />
+          <RatesPanel lines={rateLines(rates.data, months)} dollars={usd !== null} />
         ) : (
           <FailedLine>{costsCopy.rates.failed}</FailedLine>
         )}

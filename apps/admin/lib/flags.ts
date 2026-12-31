@@ -120,6 +120,11 @@ export const FLAGS = {
    * page opens the current admin for them, nothing more is read, and every action is refused.
    */
   adminInvoicesEdit: "admin_invoices_edit",
+  /**
+   * One total in US dollars, and the profit by client, on the Finance page (A22). Off, the two currencies are beside
+   * each other as before, and nothing more is read.
+   */
+  adminFinanceUsd: "admin_finance_usd",
 } as const;
 
 export const ADMIN_DISTINCT_ID = "admin-portal";

@@ -21,7 +21,7 @@ Behind `admin_finance_edit` (distinct id `admin-portal`), on top of `admin_finan
 
 - **A fixed cost removed from this month alone comes back that night** from last month's. The dialog says so. To end one, first change last month's so it no longer repeats.
 - **A figure the daily run reads** can't be typed over or removed.
-- **A rate** changes the current admin's totals in one currency, also for that month. This page still converts nothing.
+- **A rate** changes the current admin's totals in one currency, also for that month. This page's own totals use it with `admin_finance_usd` on, and convert nothing with it off.
 - **A change is refused if somebody else changed it first**, and the page then shows what is there now.
 
 To go back, switch the flag off; what was changed stays, because both admins use the same rows.
@@ -46,6 +46,30 @@ Behind `admin_invoices_edit` (distinct id `admin-portal`), on top of `admin_fina
 
 To go back: switch `admin_invoices_edit` off, then take `INVOICES_IN_NEW_ADMIN` away. What was changed stays, because both admins use the same rows. An invoice whose email nobody confirmed can only be settled here.
 
+## One total in US dollars, and the profit by client
+
+Behind `admin_finance_usd` (distinct id `admin-portal`), on top of `admin_finance`. Off, missing or unreachable: the two currencies stay beside each other, there is no profit, and no rate is read for it. No migration and no function: every read is live since A15. Owner, finance and advisor see it; the forms stay with owner and finance.
+
+- **The rate** is the one finance typed for the month (`admin_finance_fx_rates`), else the newest one before it, never a later one: the current admin's own rule. The top of the page says which rate this month uses and whose month it is, and a list of months names those that use an earlier one.
+- **No rate at all** isn't guessed: the two currencies stay beside each other there, and a profit that needs it says "No rate". A read that failed says so.
+- **Which month's rate:** what is owed, invoiced and paid this month, the contracts' worth and the last 30 days' tokens use this month's. Each month of the 12 month lists and of the profit uses its own.
+- **Never converted:** an invoice, a payment, a contract or a typed cost in the lists. They keep the currency they were made in.
+
+**Profit by client**, the last 12 months with this one so far:
+
+| Line                 | What it counts                                                                                                                                                                    |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Invoiced             | the invoices' amounts before tax (`admin_invoices`), by the month they were issued, paid or not. No drafts, no voided ones. A yearly invoice counts whole in its month            |
+| Its own costs        | the cost rows with that client on them (`admin_finance_costs`): its N-Gen work, read every night, and what was typed for it. In both currencies                                   |
+| Profit               | invoiced less its own costs. With no cost recorded: "Up to", because nobody recorded one, which isn't a cost of 0                                                                 |
+| Shared costs         | the cost rows with no client: hosting, Anthropic, salaries. **Not split between clients**, because no rule for a split has been decided. They come off the company's profit alone |
+| Our own N-Gen use    | the cost rows of the internal organisation, which isn't a client                                                                                                                  |
+| Left for the company | everything invoiced to clients less every cost, so it adds up with "What it costs to run"                                                                                         |
+
+- **It says what is missing:** months before the first recorded cost, no salaries, invoices past the newest 1,000, months without a rate.
+- **It differs from the current admin's margin**, which counts tax as revenue and leaves out a client's costs typed in pounds. A client's N-Gen cost is the nightly figure there is for the month, so it can be some cents and up to a day from the current admin's.
+- **Work done with a client's own AI key** costs us nothing, so it isn't in here.
+
 ## Where each figure comes from
 
 | Part                                                        | Read                                                                   | What it counts                                                                                |
@@ -61,22 +85,22 @@ To go back: switch `admin_invoices_edit` off, then take `INVOICES_IN_NEW_ADMIN` 
 
 **Amazon against its budget** is `admin_finance_aws_budget`: what the current admin last kept of Amazon's own answer, with that day beside it. It warns when Amazon expects the month to pass the budget, and in red once it has.
 
-- **Two currencies are never added together** and nothing is converted. The current admin converts with the rate finance types in, so its totals differ when both currencies are in one.
+- **Two currencies are never added together** and nothing is converted while `admin_finance_usd` is off. The current admin converts with the rate finance types in, so its totals then differ when both currencies are in one.
 - **The large figures are in whole units**; the lists have the exact amounts.
 - **A part that couldn't be read says so.** It is never shown as 0.
 
 ## Left out, and why
 
-| In the current admin                                                             | Why                                                                                   |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Making, sending, editing and voiding an invoice; payments; "Draft and check now" | The current admin is the only writer until the switch-over (D14)                      |
-| The USD/EGP switch and one total in one currency                                 | Kept apart on purpose (above)                                                         |
-| Margin, for the company and each client; each client's own costs                 | It needs one currency, and part of a month's costs for a shorter period: a later step |
-| Revenue a month over the last 12 months                                          | It is drawn from today's contracts and prices, so it isn't what was true then         |
-| Choosing the period                                                              | The figures here are this month, the last 30 days and the last 12 months              |
-| Cost for each 1,000 opens and each client                                        | They follow from costs once one currency is decided                                   |
-| Export CSV                                                                       | An export has to be recorded, so it needs a database function                         |
-| Our bank and tax details, and the printed invoice                                | "Print" opens it in the current admin                                                 |
+| In the current admin                                                             | Why                                                                           |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Making, sending, editing and voiding an invoice; payments; "Draft and check now" | The current admin is the only writer until the switch-over (D14)              |
+| The USD/EGP switch                                                               | One total is in US dollars (the owner's decision), behind `admin_finance_usd` |
+| A client's share of the shared costs                                             | No rule for the split has been decided                                        |
+| Revenue a month over the last 12 months                                          | It is drawn from today's contracts and prices, so it isn't what was true then |
+| Choosing the period                                                              | The figures here are this month, the last 30 days and the last 12 months      |
+| Cost for each 1,000 opens                                                        | A later step                                                                  |
+| Export CSV                                                                       | An export has to be recorded, so it needs a database function                 |
+| Our bank and tax details, and the printed invoice                                | "Print" opens it in the current admin                                         |
 
 ## Log events
 
