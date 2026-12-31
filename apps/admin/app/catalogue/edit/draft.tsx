@@ -153,10 +153,13 @@ export function CheckField({
   label,
   place,
   checked,
+  locked = false,
 }: {
   label: string;
   place: string;
   checked: boolean;
+  /** Shown as it is, and can't be changed. */
+  locked?: boolean;
 }) {
   const { errors, set } = useDraft();
   return (
@@ -165,6 +168,7 @@ export function CheckField({
       className="[&_button]:mt-3 [&_label]:flex-1 [&_label]:py-2.75"
       label={label}
       checked={checked}
+      disabled={locked}
       error={errors[place]}
       onCheckedChange={(on) => set(place, on)}
     />

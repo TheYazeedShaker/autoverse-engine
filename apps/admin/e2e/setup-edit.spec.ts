@@ -40,7 +40,11 @@ test("setup: change, save, and it is live; the version before can be put back", 
   await expect(page).toHaveURL(/&edit=1$/);
 
   await expect(save(page)).toBeDisabled();
-  await page.getByRole("checkbox", { name: "Price", exact: true }).click();
+  // The configurators don't show a price yet, so this one is locked.
+  const price = page.getByRole("checkbox", { name: "Price (not available yet)" });
+  await expect(price).toBeDisabled();
+  await expect(price).not.toBeChecked();
+  await page.getByRole("checkbox", { name: "Brand name", exact: true }).click();
   await page.getByLabel("Starts on picture").fill("0");
   await page.getByLabel("Opens on trim").selectOption("base_line");
   await expect(page.getByText("3 changes")).toBeVisible();
@@ -53,7 +57,7 @@ test("setup: change, save, and it is live; the version before can be put back", 
   await save(page).click();
   await expect(page.getByText("Saved. It is live.")).toBeVisible();
   await expect(save(page)).toBeDisabled();
-  expect((await live()).ui.showPrice).toBe(true);
+  expect((await live()).ui.showBrandName).toBe(false);
   await expect(versions(page)).toHaveCount(2);
   await expect(versions(page).first()).toContainText(/Version 2.*Live now/);
   await expect(versions(page).last()).toContainText(/Version 1: what was live before.*Went live/);
@@ -62,9 +66,9 @@ test("setup: change, save, and it is live; the version before can be put back", 
   const question = page.getByRole("alertdialog", { name: "Put version 1 back?" });
   await question.getByRole("button", { name: "Put back" }).click();
   await expect(page.getByText("Put back. It is live.")).toBeVisible();
-  expect((await live()).ui.showPrice).toBe(false);
+  expect((await live()).ui.showBrandName).toBe(true);
   await expect(versions(page).first()).toContainText(/Version 3.*Live now/);
-  await expect(page.getByRole("checkbox", { name: "Price", exact: true })).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Brand name", exact: true })).toBeChecked();
   // The other market's configurator is untouched, and has no versions.
   await page.goto(form("setup", "QY"));
   await expect(page.getByText("Nothing has been saved here yet.")).toBeVisible();
@@ -119,8 +123,8 @@ test("interactions: a mark is dragged on the picture, moved with the keys, and t
   await expect(main(page).getByText(hidden)).toHaveCount(0);
 });
 
-const showPrice = async (page: Page) => {
-  const box = page.getByRole("checkbox", { name: "Price", exact: true });
+const switchOne = async (page: Page) => {
+  const box = page.getByRole("checkbox", { name: "Brand name", exact: true });
   const was = await box.isChecked();
   // Right after a load the page may not listen yet, and a click then changes nothing.
   await expect(async () => {
@@ -140,10 +144,10 @@ test("a save that didn't go through is kept, says why, and can be tried again", 
     ["not_saved", /couldn't save it just now/],
   ] as const) {
     await control("setup-edit", { mode });
-    await showPrice(page);
+    await switchOne(page);
     await expect(main(page).getByRole("alert").filter({ hasText: why })).toBeVisible();
     await expect(page.getByText(/^Version \d is saved but not live yet\.$/)).toBeVisible();
-    expect((await live()).ui.showPrice).toBe(false);
+    expect((await live()).ui.showBrandName).toBe(true);
     await page.reload();
   }
   await proof(page, "setup-edit-pending");
@@ -151,20 +155,20 @@ test("a save that didn't go through is kept, says why, and can be tried again", 
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText(/is saved but not live yet/)).toHaveCount(0);
   await expect(versions(page).first()).toContainText("Live now");
-  expect((await live()).ui.showPrice).toBe(true);
+  expect((await live()).ui.showBrandName).toBe(false);
 });
 
 test("no answer: the file is read again, and only what it says is believed", async ({ page }) => {
   await signInFully(page, OPS);
   await page.goto(form("setup"));
   await control("setup-edit", { mode: "kept_lost" });
-  await showPrice(page);
+  await switchOne(page);
   await expect(page.getByText("Saved. It is live.")).toBeVisible();
   await expect(versions(page).first()).toContainText("Live now");
 
   await control("setup-edit", { mode: "lost" });
   const before = await sent(SAVES);
-  await showPrice(page);
+  await switchOne(page);
   await expect(page.getByText(/^No answer came/)).toBeVisible();
   // Sent once, and there is no button to send it a second time.
   expect(await sent(SAVES)).toBe(before + 1);
@@ -183,9 +187,9 @@ test("somebody else changed it first: nothing is saved, and the changes stay", a
   await page.goto(form("setup"));
   await expect(save(page)).toBeVisible();
   await control("setup-edit", { change: { car: "lumora/car-2", ui: { showTrim: false } } });
-  await showPrice(page);
+  await switchOne(page);
   await expect(page.getByText(/^The car was changed somewhere else/)).toBeVisible();
-  expect(await live()).toMatchObject({ ui: { showPrice: false, showTrim: false } });
+  expect(await live()).toMatchObject({ ui: { showBrandName: true, showTrim: false } });
   await expect(page.getByText("1 change", { exact: true })).toBeVisible();
 });
 
@@ -195,7 +199,7 @@ test("trying again after a change made elsewhere keeps that change as a version"
   await signInFully(page, OPS);
   await page.goto(form("setup"));
   await control("setup-edit", { mode: "not_saved" });
-  await showPrice(page);
+  await switchOne(page);
   await expect(page.getByText("Version 2 is saved but not live yet.")).toBeVisible();
   await control("setup-edit", {
     mode: "on",
@@ -205,7 +209,7 @@ test("trying again after a change made elsewhere keeps that change as a version"
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(versions(page).first()).toContainText(/Version 4.*Live now/);
   await expect(versions(page).nth(1)).toContainText("Version 3: what was live before");
-  expect((await live()).ui).toMatchObject({ showPrice: true });
+  expect((await live()).ui).toMatchObject({ showBrandName: false });
 });
 
 test("a car that hasn't moved is edited in today's admin, and says so", async ({ page }) => {
@@ -239,11 +243,11 @@ test("only who may change the Catalogue; off, nothing of it is there or asked", 
   await page.goto(form("setup"));
   await expect(save(page)).toBeVisible();
   await control("setup-edit", { enabled: false });
-  await showPrice(page);
+  await switchOne(page);
   // Refused before anything is read or sent, and the page is what it is with the switch off.
   await expect(page.getByText("This car is still changed in today's admin.")).toBeVisible();
   expect(await sent(SAVES)).toBe(0);
-  expect((await live()).ui.showPrice).toBe(false);
+  expect((await live()).ui.showBrandName).toBe(true);
   const asked = await sent("/api/internal/car-settings");
   await page.goto(form("setup"));
   await expect(page.getByText("This car is still changed in today's admin.")).toBeVisible();

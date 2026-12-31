@@ -27,7 +27,7 @@ const TEXTS = [
 ] as const;
 
 function SetupFields({ choices }: { choices: Choices }) {
-  const { now } = useDraft();
+  const { before, now } = useDraft();
   const at = (place: string) => valueAt(now, place);
   const trim = choices.trims.find((t) => t.id === at("defaults.gradeId"));
   const offered = (all: Choices["colours"], ids: string[] | undefined) =>
@@ -76,14 +76,19 @@ function SetupFields({ choices }: { choices: Choices }) {
 
       <Panel title={c.visitors}>
         <div className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
-          {SWITCHES.map((key) => (
-            <CheckField
-              key={key}
-              label={c.switches[key]}
-              place={`ui.${key}`}
-              checked={shown(key)}
-            />
-          ))}
+          {SWITCHES.map((key) => {
+            // Off stays off; one that is on can still be switched off (rules.ts).
+            const locked = key === "showPrice" && valueAt(before, "ui.showPrice") === false;
+            return (
+              <CheckField
+                key={key}
+                label={locked ? copy.priceOff : c.switches[key]}
+                place={`ui.${key}`}
+                checked={shown(key)}
+                locked={locked}
+              />
+            );
+          })}
         </div>
       </Panel>
 

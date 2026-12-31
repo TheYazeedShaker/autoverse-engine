@@ -59,6 +59,9 @@ const whole =
       ? null
       : c.whole(least, most);
 const flag: Rule = (v) => (typeof v === "boolean" ? null : c.invalid);
+/** For the price, which the configurators don't show yet: it can only be switched off. The configurator server
+ *  refuses it too. */
+const offOnly: Rule = (v) => (v === false ? null : c.priceLocked);
 const percent: Rule = (v) => (typeof v === "number" && v >= 0 && v <= 100 ? null : c.percent);
 const words =
   (most: number): Rule =>
@@ -82,9 +85,10 @@ export const MOST_PICTURE = 999;
 const picture = whole(1, MOST_PICTURE);
 const RULES: readonly [RegExp, Rule][] = [
   [
-    /^ui\.(showBrandName|showModelName|showTrim|showSlogan|showPrice|showBuildPrice|showTestDrive|showShare|showPoweredBy|reverseDrag)$/,
+    /^ui\.(showBrandName|showModelName|showTrim|showSlogan|showBuildPrice|showTestDrive|showShare|showPoweredBy|reverseDrag)$/,
     flag,
   ],
+  [/^ui\.showPrice$/, offOnly],
   [/^ui\.dragSensitivity$/, whole(2, 200, true)],
   [/^ui\.(brandNameSize|modelNameSize|trimSize)$/, whole(10, 300, true)],
   [/^ui\.sloganSize$/, whole(10, 600, true)],
