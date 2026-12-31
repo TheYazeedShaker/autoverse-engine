@@ -377,6 +377,14 @@ const INVOICE_LINE_KINDS = [
   "credits",
   "other",
 ] as const satisfies readonly InvoiceLineToSave["kind"][];
+/** Which report, and what the person was looking at. */
+const clientReport = {
+  organisation_id: z.guid({ error: "organisation_id must be a UUID" }),
+  month: z.iso
+    .date({ error: "month must be a month's first day" })
+    .refine((day) => day.endsWith("-01"), { error: "month must be a month's first day" }),
+  expected_updated_at: timeSeen.nullable(),
+};
 /** What a line bills stays with its id; it can't be sent. */
 const invoiceLine = z.strictObject({
   id: rowId("id").nullable(),
@@ -1576,6 +1584,68 @@ export const ACTIONS = {
       arrived: yesNo("arrived"),
     }),
     area: () => "finance",
+    args: (input, traceId) => ({
+      p_send_id: input.send_id,
+      p_arrived: input.arrived,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ send: input.send_id, arrived: String(input.arrived) }),
+  }),
+  save_client_report: defineAction({
+    rpc: "admin_save_client_report",
+    access: "w",
+    input: z.strictObject({
+      ...clientReport,
+      note: optionalWords("note", 600),
+      lang: z.enum(["en", "ar"], { error: "lang must be en or ar" }),
+    }),
+    area: () => "clients",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_month: input.month,
+      p_note: input.note,
+      p_lang: input.lang,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ organisation: input.organisation_id, month: input.month }),
+  }),
+  send_client_report: defineAction({
+    rpc: "admin_send_client_report",
+    access: "w",
+    input: z.strictObject({
+      ...clientReport,
+      send_to: neededWords("send_to", 320),
+      subject: neededWords("subject", 200),
+      lines: z
+        .array(neededWords("a line", 300), { error: "lines must be a list" })
+        .min(1, "lines must hold 1 to 6 sentences")
+        .max(6, "lines must hold 1 to 6 sentences"),
+      figures_mark: z
+        .string({ error: "figures_mark is required" })
+        .regex(/^[0-9a-f]{32}$/, "figures_mark must be what the read gave"),
+    }),
+    area: () => "clients",
+    args: (input, traceId) => ({
+      p_org_id: input.organisation_id,
+      p_month: input.month,
+      p_send_to: input.send_to,
+      p_subject: input.subject,
+      p_lines: input.lines,
+      p_figures_mark: input.figures_mark,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ organisation: input.organisation_id, month: input.month }),
+  }),
+  settle_report_send: defineAction({
+    rpc: "admin_settle_report_send",
+    access: "w",
+    input: z.strictObject({
+      send_id: z.guid({ error: "send_id must be a UUID" }),
+      arrived: yesNo("arrived"),
+    }),
+    area: () => "clients",
     args: (input, traceId) => ({
       p_send_id: input.send_id,
       p_arrived: input.arrived,
