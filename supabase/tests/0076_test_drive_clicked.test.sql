@@ -62,6 +62,9 @@ begin
 end $$;
 
 -- ---- 3 and 4. the roll-up's rights, and another apply ----
+-- 20261231460000_used_visits.sql gave the roll-up one condition more. This migration knows it without, so that one
+-- is taken back first, inside this test.
+\ir ../../docs/runbooks/a19b-used-visits-undo.sql
 create view test_helpers.now_is as
   select p.oid::regprocedure::text as k, md5(pg_get_functiondef(p.oid)) || coalesce(p.proacl::text, '') || p.proowner as v
     from pg_proc p where p.pronamespace = 'analytics'::regnamespace and p.prokind = 'f'
