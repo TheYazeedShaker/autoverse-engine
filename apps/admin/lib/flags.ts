@@ -113,6 +113,11 @@ export const FLAGS = {
   adminClientsEdit: "admin_clients_edit",
   /** Changing a client's contract, charges, exceptions and top-ups (A15). Off, they are view only and every change is refused. */
   adminContractsEdit: "admin_contracts_edit",
+  /**
+   * The clients' monthly report (A17a): its list and its tab on the Clients page, writing the note, sending it, and the
+   * page a client's private link opens. Off, none of them is there, nothing is read and every action is refused.
+   */
+  adminClientReports: "admin_client_reports",
   /** The Finance page, view only (A22). Off, the shell with its one line, and no amount is read. */
   adminFinance: "admin_finance",
   /**

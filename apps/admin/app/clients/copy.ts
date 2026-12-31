@@ -105,6 +105,7 @@ export const clientsCopy = {
     profile: "Profile & Markets",
     plan: "Plan & Billing",
     studio: "AI Studio",
+    report: "Monthly report",
   },
   noneOrHidden: "None shown. Notes that mention money are hidden from your role.",
 } as const;

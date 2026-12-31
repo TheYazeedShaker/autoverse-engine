@@ -67,6 +67,7 @@ import { answerQuery } from "./page-visits.mjs";
 import { mayAccess, readRoleMatrix } from "./role-matrix.mjs";
 import { staffAdminFake } from "./staff-admin.mjs";
 import { clientEditFake } from "./client-edit.mjs";
+import { clientReportsFake } from "./client-reports.mjs";
 import { contractEditFake } from "./contract-edit.mjs";
 import { answerSystem, SYSTEM_READS, systemWritesFake } from "./system.mjs";
 import { answerViewRead, VIEW_READS } from "./view-reads.mjs";
@@ -98,6 +99,7 @@ export function createFakeStack() {
   let systemWrites = null; // likewise
   let clientEdit = null; // likewise
   let contractEdit = null; // likewise
+  let clientReports = null; // likewise
   let markets = null; // set below, with it
   let carSettings = null; // likewise
   let recycleBin = null; // set below, with it
@@ -133,6 +135,8 @@ export function createFakeStack() {
     clientEdit: "normal", // what their functions answer: normal, missing or down
     contractsEditOn: false, // admin_contracts_edit: the forms for a client's contract, off as it ships
     contractEdit: "normal", // what their functions answer: normal, missing or down
+    reportsOn: false, // admin_client_reports: the clients' monthly report, off as it ships
+    reports: "normal", // what its functions answer: normal, missing or down
     systemOn: false, // admin_system (A7b), off as on the live project
     systemEditOn: false, // admin_system_edit: its forms, off as it ships
     system: "normal", // what its own four reads answer: normal, empty, down, missing, slow or many
@@ -248,6 +252,9 @@ export function createFakeStack() {
     clientEdit?.reset();
     state.contractsEditOn = false;
     state.contractEdit = "normal";
+    state.reportsOn = false;
+    state.reports = "normal";
+    clientReports?.reset();
     state.linksOn = false;
     state.staffLinks = "normal";
     staffLinks?.reset();
@@ -489,6 +496,13 @@ export function createFakeStack() {
     access: (claims, area, action) => mayAccess(matrix, staffRole(claims), area, action),
     canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
   });
+  clientReports = clientReportsFake({
+    state,
+    raw: (id) => clientEdit.raw(id),
+    access: (claims, area, action) => mayAccess(matrix, staffRole(claims), area, action),
+    canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
+    secret: LIVE_SECRET,
+  });
   contractEdit = contractEditFake({
     state,
     raw: (id) => clientEdit.raw(id),
@@ -606,6 +620,11 @@ export function createFakeStack() {
       return answer ? send(res, answer.status, answer.body) : res.destroy();
     }
 
+    if (p === "/api/internal/report-send" && m === "POST") {
+      const answer = clientReports.server(req.headers.authorization, await body(req));
+      return answer ? send(res, answer.status, answer.body) : res.destroy();
+    }
+
     // ---- PostHog (posthog-node: POST /flags/?v=2)
     if (p === "/flags/" && m === "POST") {
       const b = await body(req);
@@ -636,6 +655,7 @@ export function createFakeStack() {
           admin_protection: state.protectionOn && b.distinct_id === "admin-portal",
           admin_contracts_edit: state.contractsEditOn && b.distinct_id === "admin-portal",
           admin_clients_edit: state.clientsEditOn && b.distinct_id === "admin-portal",
+          admin_client_reports: state.reportsOn && b.distinct_id === "admin-portal",
           admin_clients: state.clientsOn && b.distinct_id === "admin-portal",
           admin_ngen_analytics: state.ngenOn && b.distinct_id === "admin-portal",
           admin_analytics: state.analyticsOn && b.distinct_id === "admin-portal",
@@ -743,6 +763,13 @@ export function createFakeStack() {
       if (p === "/__control/top-bar") {
         if ("enabled" in b) state.topBarOn = Boolean(b.enabled);
         return send(res, 200, { topBarOn: state.topBarOn });
+      }
+      if (p === "/__control/reports") {
+        if ("enabled" in b) state.reportsOn = Boolean(b.enabled);
+        if ("mode" in b) state.reports = b.mode;
+        if ("server" in b) clientReports.setServer(b.server);
+        if (b.touch) clientReports.touch(b.touch.client, b.touch.month);
+        return send(res, 200, clientReports.emails());
       }
       if (p === "/__control/system") {
         if ("enabled" in b) state.systemOn = Boolean(b.enabled);
@@ -1265,6 +1292,15 @@ export function createFakeStack() {
     // What the Clients page changes (A16), through admin-mutate and client-people, and what its forms read.
     if (p.startsWith("/rest/v1/rpc/") && m === "POST" && clientEdit.handles(p.slice(13))) {
       const answer = clientEdit.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
+    }
+    // A client's monthly report (A17a), read directly and changed through admin-mutate, and by its private link.
+    if (p.startsWith("/rest/v1/rpc/") && m === "POST" && clientReports.handles(p.slice(13))) {
+      const answer = clientReports.rpc(p.slice(13), claims, await body(req));
+      return send(res, answer.status, answer.body);
+    }
+    if (p === "/rest/v1/rpc/client_report_by_link" && m === "POST") {
+      const answer = clientReports.byLink(claims, await body(req));
       return send(res, answer.status, answer.body);
     }
     // A client's contract, charges, exceptions and top-ups (A15), through admin-mutate, and what its forms read.

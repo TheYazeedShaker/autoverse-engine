@@ -10,7 +10,7 @@ import type { Logger } from "../../../lib/log";
 const SEND_MS = 25_000;
 const RUN_MS = 25_000;
 
-type Answer = { body: Record<string, unknown>; ok: boolean } | null;
+type Answer = { body: Record<string, unknown>; ok: boolean; status: number } | null;
 
 async function post(
   source: LiveConfig,
@@ -27,8 +27,10 @@ async function post(
       redirect: "error",
       signal: AbortSignal.timeout(timeoutMs),
     });
+    // An older server has no address for a report yet: then nothing was taken.
+    if (response.status === 404) return { body: {}, ok: false, status: 404 };
     const said = z.record(z.string(), z.unknown()).safeParse(await response.json());
-    return said.success ? { body: said.data, ok: response.ok } : null;
+    return said.success ? { body: said.data, ok: response.ok, status: response.status } : null;
   } catch {
     return null;
   }
@@ -59,20 +61,24 @@ export async function sendClaimed(
   source: LiveConfig,
   sendId: string,
   log: Logger,
+  /** A client's monthly report goes the same way (app/clients/report). */
+  what: "invoice" | "report" = "invoice",
 ): Promise<{ outcome: Sending; recorded: boolean }> {
-  const answer = await post(source, "invoice-send", { send_id: sendId }, SEND_MS);
+  const answer = await post(source, `${what}-send`, { send_id: sendId }, SEND_MS);
   const said = answer && (answer.ok ? answer.body.outcome : answer.body.error);
   const outcome: Sending =
     answer?.ok && (said === "sent" || said === "failed")
       ? said
-      : answer && !answer.ok && NOT_TAKEN.has(said)
+      : answer &&
+          !answer.ok &&
+          (NOT_TAKEN.has(said) || (what === "report" && answer.status === 404))
         ? said === "no_email"
           ? "no_email"
           : "not_started"
         : "unknown";
   // It says so when the database didn't take the outcome: then the invoice still asks a person.
   const recorded = answer?.body.recorded !== false;
-  log(outcome === "sent" && recorded ? "info" : "error", "invoice_send", {
+  log(outcome === "sent" && recorded ? "info" : "error", `${what}_send`, {
     outcome,
     recorded,
     code: typeof said === "string" && /^[a-z_]{1,40}$/.test(said) ? said : "no_answer",
