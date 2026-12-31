@@ -2,6 +2,12 @@
   - **Built** (`apps/admin/app/finance/usd.ts`, `profit.ts`): every total is one amount in dollars, at the rate typed for its month, else the newest one before it; the page says which. The profit by client, the last 12 months before tax, with the company's own under it.
   - **Rules:** a missing rate or cost is said, never 0 and never guessed. Lists keep each invoice's own currency. Shared costs aren't split between clients, because no rule for it is decided.
   - **Next:** the owner's switch `admin_finance_usd`; his decision on whether shared costs are split, and how.
+- 2026-12-31: a car that opens on its interior by itself isn't "used" (A19b, G-db), branch `db/used-visits-fix`, one PR into `main`, database only; **merging applies it to the live project**, so it waits for the owner's yes.
+  - **Found** while the client's monthly report was planned: some websites show a car straight on its interior or on a feature. The configurator changes to that view as it opens and says so, and the roll-up took it for something a visitor did. About half of all "used" visits were such openings.
+  - **Built** (migration `20261231460000_used_visits.sql`, test 0086): `analytics.rollup_day` leaves out a change of view within two seconds of an opening. The kept days are counted again from their raw events: `used`, `used_timed_sessions` and `used_avg_seconds`, nothing else, and only where a day still says what the old rule gives.
+  - **To take it back:** `docs/runbooks/a19b-used-visits-undo.sql` gives the old rule and figures back exactly; 0086 proves it. 0076 uses it too, because its migration knows the roll-up without this rule.
+  - **Not in it:** days stay UTC, and our own visits stay counted. Both move every figure on the page, so each waits for its own change.
+  - **Next:** the owner runs `docs/runbooks/a19b-used-visits-precheck.sql` (it also shows each month before and after), then merges.
 - 2026-12-30: two checks in `.github` (the owner's yes, 2026-12-30), branch `ci/showroom-checks`. The showroom's first-visit JavaScript is held to its ceilings (D31), and the check after a production deploy runs again.
   - **Found:** "Smoke (post-deploy)" was skipped on every deploy. It asked for the environment `Production`, and Vercel calls it `Production – autoverse-engine-consumer`. It now matches that project's name.
 - 2026-12-30: the showroom page's weight (D31), branch `perf/consumer-bundle`, one PR into `main`. No migration, no flag: a visitor sees the same page.
