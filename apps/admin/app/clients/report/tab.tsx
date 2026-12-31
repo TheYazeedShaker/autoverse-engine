@@ -1,3 +1,5 @@
+import { Button } from "@autoverse/ui";
+
 import Link from "../../../components/link";
 import { Failure } from "../../../components/read-failure";
 import { requestLogger, serverClient } from "../../../lib/auth/server";
@@ -152,11 +154,18 @@ function Email({
             <li key={line}>{line}</li>
           ))}
         </ul>
-        <p>
-          <span className="bg-admin-ink text-admin-panel inline-block rounded-md px-4 py-2 font-semibold">
+        {/* Off, and says why: the link's key is made when the email leaves, and we keep only its hash. */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button disabled className="min-h-11" aria-describedby="report-email-off">
             {e.button(month)}
-          </span>
-        </p>
+          </Button>
+          <p
+            id="report-email-off"
+            className="border-admin-line min-w-0 basis-64 grow border-s-2 ps-3"
+          >
+            {e.off}
+          </p>
+        </div>
         <p className="text-admin-ink-muted text-xs">{e.link}</p>
         <p className="text-admin-ink-muted text-xs">{e.reply}</p>
       </div>
