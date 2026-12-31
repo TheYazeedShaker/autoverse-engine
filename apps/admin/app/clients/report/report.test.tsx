@@ -167,6 +167,15 @@ describe("what the report says", () => {
     expect(storyOf(MONTH, of({ ...full, list: list.slice(1) })).lead).not.toContain("most");
   });
 
+  it("says a brand once when the car's own name starts with it", () => {
+    const named = (name: string) =>
+      storyOf(MONTH, of({ ...full, list: [car("a", 9, { name }), car("b", 1)] })).lead;
+    expect(named("Lumora Lumora 5")).toContain("Lumora 5 was used most.");
+    expect(named("Lumora Lumora 5")).not.toContain("Lumora Lumora");
+    expect(named("LUMORA Lumora 5")).not.toContain("LUMORA Lumora");
+    expect(named("Lumora 55 5")).toContain("Lumora 55 5 was used most.");
+  });
+
   it("keeps an email's lines in the database's limits", () => {
     const name = `Long\u0000\n${"x".repeat(400)}`;
     const s = storyOf(MONTH, of({ ...full, list: [car("a", 9, { name }), car("b", 1)] }, ngen));
