@@ -169,3 +169,13 @@ It does not cover "migration first": the consumer build before this change has a
 the new build is live. The same was true of `spec` in slice 5. On merge both land within minutes,
 and today only the demo brand's preview is affected (production has no brand domain). Before a real
 brand is live, a read-path change must ship the consumer's acceptance first, then the migration.
+
+## Amendment — a car's sale status (2026-12-31, the showroom plan, step 3a)
+
+The page says when a car is announced but not on sale yet, so each entry of `models` also carries
+`sale_status`: `on_sale` or `coming_soon` (migration `20261231470000`). One key, for cars already in
+the answer, so conditions 1 and 2 hold. It is read with today's prices, never from a published
+showroom's frozen copy. Condition 3 is tests 0022 (the exact keys) and 0087.
+
+Here the order matters: the consumer's schema is strict, so the page that knows the key goes live
+first, then the migration. The way back is the other way round: the undo, then the page.

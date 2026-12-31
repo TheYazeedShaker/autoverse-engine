@@ -375,6 +375,7 @@ insert into test_helpers.fp values ('functions', test_helpers.fingerprint()), ('
 \ir ../migrations/20261231220000_car_markets_writes.sql
 -- A later version replaces what this file makes, so it follows.
 \ir ../migrations/20261231310000_showroom_publish.sql
+\ir ../migrations/20261231470000_showroom_sale_status.sql
 
 do $$
 begin

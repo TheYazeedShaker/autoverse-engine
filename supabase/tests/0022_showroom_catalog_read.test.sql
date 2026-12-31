@@ -199,7 +199,7 @@ begin
   select array_agg(k order by k) into keys from jsonb_object_keys(a -> 'models' -> 0) k;
   if keys <> array['accel_0_100_s','badge_label','body_type','drive','efficiency_icon_kind',
                    'efficiency_label_ar','efficiency_label_en','efficiency_value','fuel','fuel_category',
-                   'id','name_ar','name_en','order_index','power_hp','seats','slug','top_speed_kph',
+                   'id','name_ar','name_en','order_index','power_hp','sale_status','seats','slug','top_speed_kph',
                    'torque_nm','transmission','year'] then
     raise exception 'FAIL: models expose %', keys;
   end if;
