@@ -1,10 +1,12 @@
 import { many, num } from "../../lib/live/words";
 import type { SiteState } from "./query";
 
-/** Where it's shown's words (view only). */
+/** Where it's shown's words; what is changed here has its own (edit/copy.ts). */
 export const whereCopy = {
   loading: "Loading the websites…",
   viewOnly: "For viewing only. Websites are allowed and blocked in the current admin.",
+  /** Changed here, but not by this person, or not while the lists can't be read. */
+  reading: "For viewing only.",
   change: "Allow or block ↗",
   views: { label: "Ways to look at it", websites: "By website", cars: "By car" },
   figures: {
