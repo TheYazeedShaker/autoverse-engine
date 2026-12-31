@@ -129,8 +129,8 @@ declare p record; v jsonb; c text; reads boolean; writes boolean; n int := 0; no
 begin
   for p in select who, case when active and aal = 'aal2' then role end as role from test_helpers.personas
            union all values ('anon', null), ('service_role', null) loop
-    writes := coalesce(p.role = any (array['superadmin', 'ops', 'sales']), false);
-    reads := writes or coalesce(p.role = any (array['finance', 'advisor', 'marketing', 'read_only']), false);
+    writes := coalesce(p.role = any (array['superadmin', 'ops']), false);
+    reads := writes or coalesce(p.role = any (array['sales', 'finance', 'advisor', 'marketing', 'read_only']), false);
     v := test_helpers.call(p.who, 'public.admin_client_reports(''2026-11-01'')');
     if (jsonb_typeof(v) = 'array') <> reads or (not reads and test_helpers.is_not(v, '42501')) then raise exception 'CRITICAL: % and the list: %', p.who, v; end if;
     v := test_helpers.one(p.who, nobody::uuid);
@@ -154,7 +154,7 @@ begin
     if (test_helpers.one(p.who) ->> 'may_change')::boolean is distinct from (case when reads then writes end) then raise exception 'FAIL: % is told the wrong thing about changing', p.who; end if;
   end loop;
   if exists (select 1 from ops.audit_log where action like 'report.%') then raise exception 'FAIL: a call that changed nothing was recorded'; end if;
-  raise notice 'PASS: % calls allowed or refused: owner, operations and sales', n;
+  raise notice 'PASS: % calls allowed or refused: the owner and operations, not sales', n;
 end $$;
 
 -- ---- 2. the figures ----
@@ -238,7 +238,7 @@ begin
   v := test_helpers.save('ops', '  NOTE87 ', p_trace => 'trace-87-note');
   if not (v ->> 'changed')::boolean or test_helpers.one() ->> 'note' <> 'NOTE87' then raise exception 'FAIL: the note: %', v; end if;
   if (test_helpers.save('ops', 'NOTE87') ->> 'changed')::boolean then raise exception 'FAIL: the same note is a change'; end if;
-  if test_helpers.is_not(test_helpers.save('sales', 'other', null), 'PT409') or test_helpers.is_not(test_helpers.save('sales', 'other', now() - interval '1 day'), 'PT409') then raise exception 'CRITICAL: somebody else''s note is lost'; end if;
+  if test_helpers.is_not(test_helpers.save('superadmin', 'other', null), 'PT409') or test_helpers.is_not(test_helpers.save('superadmin', 'other', now() - interval '1 day'), 'PT409') then raise exception 'CRITICAL: somebody else''s note is lost'; end if;
   if test_helpers.is_not(test_helpers.save('ops', 'x', null, 'en', '87000000-0000-0000-0000-00000000000c'), 'PT409') then raise exception 'FAIL: a plan without the report'; end if;
   perform test_helpers.save('ops', ' ', p_lang => 'ar');
   if test_helpers.one() -> 'note' <> 'null' or test_helpers.one() ->> 'lang' <> 'ar' or test_helpers.one('ops', test_helpers.a(), '2026-12-01') ->> 'lang' <> 'ar' then raise exception 'FAIL: no note, or the next month''s language'; end if;
@@ -259,7 +259,7 @@ begin
   if test_helpers.is_not(test_helpers.call('ops', format('public.admin_settle_report_send(%L, true)', s ->> 'send_id')), 'PT409') then raise exception 'FAIL: one that never left arrived'; end if;
   update accounts.report_sends set asked_at = now() - interval '6 minutes' where id = (s ->> 'send_id')::uuid;
   if test_helpers.take(s) is not null then raise exception 'CRITICAL: taken after five minutes'; end if;
-  v := test_helpers.call('sales', format('public.admin_settle_report_send(%L, false)', s ->> 'send_id'));
+  v := test_helpers.call('superadmin', format('public.admin_settle_report_send(%L, false)', s ->> 'send_id'));
   if v ->> 'state' <> 'draft' or test_helpers.one() ->> 'note' <> 'NOTE87' then raise exception 'FAIL: not a draft again: %', v; end if;
 
   -- Failed: a draft again, and its key opens nothing.
@@ -295,7 +295,7 @@ begin
   if test_helpers.opens(t ->> 'key') #> '{figures,cars,used}' <> '57' then raise exception 'CRITICAL: the link shows something else'; end if;
 
   -- To somebody else too: the same report, a link of its own; and failing doesn't take the first one back.
-  e := test_helpers.send('sales', 'bills87@example.test');
+  e := test_helpers.send('superadmin', 'bills87@example.test');
   v := test_helpers.take(e);
   if test_helpers.opens(v ->> 'key') is distinct from (test_helpers.opens(t ->> 'key') || jsonb_build_object('link_ends_at', test_helpers.opens(v ->> 'key') -> 'link_ends_at')) then raise exception 'FAIL: the second link opens another report'; end if;
   perform test_helpers.finish(e, 'failed');

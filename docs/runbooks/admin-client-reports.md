@@ -39,7 +39,7 @@ update accounts.report_sends set key_ends_at = now() where org_id = '<client>' a
 | What                                   | Who                           |
 | -------------------------------------- | ----------------------------- |
 | Read reports and where each stands     | every role that reads Clients |
-| Write the note, send, say what arrived | owner, operations, sales      |
+| Write the note, send, say what arrived | owner, operations             |
 | Take a claimed email, say how it went  | the configurator server alone |
 | Open a sent report by its link         | whoever has the key           |
 

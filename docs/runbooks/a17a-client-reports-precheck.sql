@@ -28,7 +28,7 @@ select check_name, ok, found from (
   union all
   select 5, 'postgres reads past row-level security', bool_or(r.rolsuper or r.rolbypassrls), 'role postgres' from pg_roles r where r.rolname = 'postgres'
   union all
-  select 6, 'who may: clients', string_agg(a.role || '=' || a.access, ', ' order by a.role::text) = 'advisor=r, finance=r, marketing=r, ops=rw, read_only=r, sales=rw, superadmin=rw',
+  select 6, 'the owner and operations may change clients', string_agg(a.role || '=' || a.access, ', ' order by a.role::text) like '%ops=rw%superadmin=rw%',
          string_agg(a.role || '=' || a.access, ', ' order by a.role::text)
     from app_auth.role_area_access a where a.area = 'clients' and a.access in ('r', 'rw')
   union all

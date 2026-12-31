@@ -1,6 +1,7 @@
 -- 20261231480000_client_reports.sql
 -- The monthly report a client gets (A17a; order.md): its figures, the note our team writes, sending it once, and the
--- private link the client opens it with. Area clients: owner, operations and sales change; who reads clients reads.
+-- private link the client opens it with. Area clients: who reads clients reads; only the owner and operations change (the
+-- owner's decision: operations checks a report, adds the note and presses Send).
 --
 --   read   public.admin_client_reports        a month's reports: whose, and where each stands
 --   read   public.admin_client_report         one client's report for one month: its figures, note and last sending
@@ -360,6 +361,17 @@ language sql volatile set search_path = '' as $fn$
      and not exists (select 1 from accounts.report_sends s where s.org_id = p_org_id and s.month = p_month and s.id <> p_send_id and s.state = 'sent')
 $fn$;
 
+-- Only the owner and operations: the owner's decision names them, so it doesn't follow the area's table alone (sales
+-- change clients, not reports). As app_auth.require_showroom_publisher().
+create or replace function app_auth.require_report_sender()
+returns void
+language plpgsql stable set search_path = '' as $fn$
+begin
+  if (select s.role from app_auth.require_staff('clients', 'w') s) not in ('superadmin', 'ops') then
+    raise exception 'not allowed: only the owner and operations change or send a report' using errcode = '42501';
+  end if;
+end $fn$;
+
 -- =================================================================================================
 -- 4. The reads.
 -- =================================================================================================
@@ -387,8 +399,9 @@ declare
   v_org     accounts.organisations%rowtype;
   v_report  accounts.client_reports%rowtype;
   v_figures jsonb;
+  v_role    public.platform_role;
 begin
-  perform 1 from app_auth.require_staff('clients', 'r');
+  select s.role into v_role from app_auth.require_staff('clients', 'r') s;
   perform app_auth.report_month(p_month);
   select o.* into v_org from accounts.organisations o where o.id = p_org_id;
   if not found then
@@ -399,7 +412,7 @@ begin
   return pg_catalog.jsonb_build_object(
     'client', pg_catalog.jsonb_build_object('id', v_org.id, 'name', v_org.name, 'name_ar', v_org.name_ar),
     'month', p_month, 'ready', p_month + interval '1 month' <= (pg_catalog.now() at time zone 'Africa/Cairo')::date,
-    'gets_report', app_auth.gets_report(p_org_id), 'may_change', coalesce(app_auth.can_write('clients'), false),
+    'gets_report', app_auth.gets_report(p_org_id), 'may_change', app_auth.can_write('clients') and v_role in ('superadmin', 'ops'),
     -- A new month starts in the language of the last one.
     'lang', coalesce(v_report.lang, (select r.lang from accounts.client_reports r where r.org_id = p_org_id and r.month < p_month order by r.month desc limit 1), 'en'),
     'note', v_report.note, 'state', coalesce(v_report.state, 'draft'), 'sent_at', v_report.sent_at,
@@ -421,7 +434,7 @@ declare
   v_note text := nullif(pg_catalog.btrim(p_note, E' \t\r\n'), '');
   v_was  accounts.client_reports%rowtype;
 begin
-  perform 1 from app_auth.require_staff('clients', 'w');
+  perform app_auth.require_report_sender();
   perform app_auth.take_staff_write();
   perform app_auth.audit_context(p_trace_id);
   perform app_auth.report_month(p_month);
@@ -453,7 +466,7 @@ begin
 end $fn$;
 
 comment on function public.admin_save_client_report(uuid, date, text, text, timestamptz, text) is
-  'A17a: our note on a client''s monthly report and its language, until it is sent, for staff who may change the clients area at aal2. PT409 when somebody else changed it first.';
+  'A17a: our note on a client''s monthly report and its language, until it is sent, for the owner and operations at aal2. PT409 when somebody else changed it first.';
 
 -- p_lines: 1 to 6 short sentences, the email's own words as the person saw them. p_figures_mark: the read's, so what is
 -- kept and sent is what was looked at. A report that was sent can go to somebody again: it is the same report.
@@ -467,7 +480,7 @@ declare
   v_figures jsonb;
   v_send    uuid;
 begin
-  perform 1 from app_auth.require_staff('clients', 'w');
+  perform app_auth.require_report_sender();
   perform app_auth.take_staff_write();
   perform app_auth.audit_context(p_trace_id);
   perform app_auth.report_month(p_month);
@@ -513,7 +526,7 @@ begin
 end $fn$;
 
 comment on function public.admin_send_client_report(uuid, date, text, text, jsonb, text, timestamptz, text) is
-  'A17a: keeps a finished month''s report as it is and claims one email of it, for staff who may change the clients area at aal2. It sends nothing itself.';
+  'A17a: keeps a finished month''s report as it is and claims one email of it, for the owner and operations at aal2. It sends nothing itself.';
 
 create or replace function public.admin_settle_report_send(p_send_id uuid, p_arrived boolean, p_trace_id text default null)
 returns jsonb
@@ -521,7 +534,7 @@ language plpgsql volatile security definer set search_path = '' as $fn$
 declare
   v_send accounts.report_sends%rowtype;
 begin
-  perform 1 from app_auth.require_staff('clients', 'w');
+  perform app_auth.require_report_sender();
   perform app_auth.take_staff_write();
   perform app_auth.audit_context(p_trace_id);
   if p_send_id is null or p_arrived is null then
@@ -554,7 +567,7 @@ begin
 end $fn$;
 
 comment on function public.admin_settle_report_send(uuid, boolean, text) is
-  'A17a: a person says whether a report''s email arrived when nobody could confirm it, for staff who may change the clients area at aal2. If not, the report is a draft again. It sends nothing.';
+  'A17a: a person says whether a report''s email arrived when nobody could confirm it, for the owner and operations at aal2. If not, the report is a draft again. It sends nothing.';
 
 -- =================================================================================================
 -- 6. The configurator server's two, and the client's one.
@@ -645,6 +658,7 @@ alter function app_auth.report_addresses(uuid) owner to postgres;
 alter function app_auth.report_last_send(uuid, date) owner to postgres;
 alter function app_auth.report_history(text, uuid, uuid, date, jsonb) owner to postgres;
 alter function app_auth.report_not_sent(uuid, date, uuid) owner to postgres;
+alter function app_auth.require_report_sender() owner to postgres;
 alter function public.admin_client_reports(date) owner to postgres;
 alter function public.admin_client_report(uuid, date) owner to postgres;
 alter function public.admin_save_client_report(uuid, date, text, text, timestamptz, text) owner to postgres;
@@ -666,6 +680,7 @@ revoke execute on function app_auth.report_addresses(uuid) from public, anon, au
 revoke execute on function app_auth.report_last_send(uuid, date) from public, anon, authenticated, service_role;
 revoke execute on function app_auth.report_history(text, uuid, uuid, date, jsonb) from public, anon, authenticated, service_role;
 revoke execute on function app_auth.report_not_sent(uuid, date, uuid) from public, anon, authenticated, service_role;
+revoke execute on function app_auth.require_report_sender() from public, anon, authenticated, service_role;
 revoke execute on function public.admin_client_reports(date) from public, anon, service_role;
 grant  execute on function public.admin_client_reports(date) to authenticated;
 revoke execute on function public.admin_client_report(uuid, date) from public, anon, service_role;
@@ -691,9 +706,10 @@ declare
   v_bad text := '';
   f     record;
 begin
-  -- 8a. Who may change clients, as the role table says.
-  select v_bad || coalesce(string_agg(r.role::text || ' may change clients; ', ''), '') into v_bad
-    from app_auth.role_area_access r where r.area = 'clients' and r.access = 'rw' and r.role not in ('superadmin', 'ops', 'sales');
+  -- 8a. The owner and operations may still change clients, or nobody could send a report.
+  select v_bad || coalesce(string_agg(w.role || ' may not change clients; ', ''), '') into v_bad
+    from (values ('superadmin'), ('ops')) w(role)
+   where not exists (select 1 from app_auth.role_area_access r where r.area = 'clients' and r.access = 'rw' and r.role::text = w.role);
   -- 8b. Whose the functions are, their search_path, and who may run them.
   for f in
     select p.oid, n.nspname, p.proname, p.oid::pg_catalog.regprocedure::text as sig, pg_catalog.pg_get_userbyid(p.proowner) as owner,
@@ -711,6 +727,7 @@ begin
         ('app_auth.report_last_send(uuid, date)', 'nobody'),
         ('app_auth.report_history(text, uuid, uuid, date, jsonb)', 'nobody'),
         ('app_auth.report_not_sent(uuid, date, uuid)', 'nobody'),
+        ('app_auth.require_report_sender()', 'nobody'),
         ('public.admin_client_reports(date)', 'authenticated'),
         ('public.admin_client_report(uuid, date)', 'authenticated'),
         ('public.admin_save_client_report(uuid, date, text, text, timestamptz, text)', 'authenticated'),
