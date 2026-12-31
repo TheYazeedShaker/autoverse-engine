@@ -48,6 +48,8 @@ export interface FinanceData {
   clients: Read<ClientRow[]>;
   /** null: costs and rates can't be changed here, or not by this person. */
   rates: Read<RateRow[]> | null;
+  /** The same rates, for the totals in dollars; null: admin_finance_usd is off, and nothing is converted. */
+  usd: Read<RateRow[]> | null;
   open: ReadonlySet<StaffArea>;
   where: Where;
 }
@@ -70,11 +72,12 @@ export async function loadWhere(staff: StaffMember, here: boolean): Promise<Wher
   };
 }
 
-/** `changes`: admin_finance_edit is on. `here`: admin_invoices_edit is. */
+/** `changes`: admin_finance_edit is on. `here`: admin_invoices_edit is. `usd`: admin_finance_usd is. */
 export async function loadFinance(
   staff: StaffMember,
   changes: boolean,
   here: boolean,
+  usd: boolean,
 ): Promise<FinanceData> {
   const [supabase, log, now] = [await serverClient(), await requestLogger(), new Date()];
   const today = dateIn("Africa/Cairo", now);
@@ -92,7 +95,7 @@ export async function loadFinance(
       requestClients(),
       openAreas(staff),
       loadWhere(staff, here),
-      changes ? readRates(supabase, log) : null,
+      changes || usd ? readRates(supabase, log) : null,
     ]);
   return {
     today,
@@ -106,6 +109,7 @@ export async function loadFinance(
     clients,
     open,
     where,
-    rates: where.editor ? rates : null,
+    rates: changes && where.editor ? rates : null,
+    usd: usd ? rates : null,
   };
 }
