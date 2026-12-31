@@ -4,7 +4,7 @@ import { financeCopy } from "./copy";
 import { clientHref, monthWords, type Where } from "./model";
 import { sumOf, sumWords, type Sum } from "./money";
 import type { CostCategory, CostRow, InvoiceRow, Invoices } from "./read";
-import { dollars, inUsd, rateNotes, type Parts } from "./usd";
+import { dollars, inUsd, rateNotes, type Parts, type Rates } from "./usd";
 import { profitCopy as copy } from "./usd-copy";
 
 // Profit by client: what each was invoiced before tax, less the costs that carry its name. A cost for everybody
@@ -32,25 +32,34 @@ interface Facts {
   invoices: Invoices;
   costs: readonly CostRow[];
   clients: readonly ClientRow[];
-  rates: Parameters<typeof inUsd>[1];
+  rates: Rates;
+  today: string;
   /** The period's months, newest first. */
   months: readonly string[];
   where: Where;
 }
+
+/** The most rows one answer of the database's API holds. */
+export const MAX_COSTS = 1000;
 
 const one = (currency: "USD" | "EGP", amount: number): Sum =>
   sumOf([amount], (a) => [[currency, a]]);
 const less = (parts: Parts): Parts =>
   parts.map(([month, s]) => [month, { USD: -s.USD, EGP: -s.EGP }]);
 
-export function profitOf({ invoices, costs, clients, rates, months, where }: Facts): Profit {
+export function profitOf({ invoices, costs, clients, rates, today, months, where }: Facts): Profit {
   const [first, last] = [months.at(-1) ?? "", months[0] ?? ""];
   const monthOf = (day: string) => `${day.slice(0, 7)}-01`;
   const within = (month: string) => month >= first && month <= last;
   const internal = new Set(clients.filter((c) => c.kind === "internal").map((c) => c.org_id));
 
+  // Up to today, as "Invoiced, month by month" counts them.
   const issued = invoices.rows.filter(
-    (r) => r.status !== "draft" && r.status !== "void" && within(monthOf(r.issue_date)),
+    (r) =>
+      r.status !== "draft" &&
+      r.status !== "void" &&
+      r.issue_date <= today &&
+      within(monthOf(r.issue_date)),
   );
   const spent = costs.filter((r) => within(r.month));
   const invoicedParts = (rows: readonly InvoiceRow[]): Parts =>
@@ -66,7 +75,8 @@ export function profitOf({ invoices, costs, clients, rates, months, where }: Fac
   };
   /** A cost as what it takes away. */
   const taken = (rows: readonly CostRow[]) => orNoRate(usd(less(costParts(rows))));
-  const orNoRate = (amount: number | null) => (amount === null ? copy.noRate : dollars(amount));
+  const orNoRate = (amount: number | null) =>
+    amount === null ? (rates ? copy.noRate : copy.ratesFailed) : dollars(amount);
 
   const names = new Map([
     ...issued.map((r) => [r.org_id, r.org_name] as const),
@@ -78,7 +88,7 @@ export function profitOf({ invoices, costs, clients, rates, months, where }: Fac
       (id) => !internal.has(id),
     ),
   );
-  const lines = [...ids]
+  const made = [...ids]
     .map((id) => {
       const came = invoicedParts(issued.filter((r) => r.org_id === id));
       const own = spent.filter((r) => r.org_id === id);
@@ -87,6 +97,7 @@ export function profitOf({ invoices, costs, clients, rates, months, where }: Fac
       const known = own.length > 0;
       return {
         rank: profit ?? -Infinity,
+        known: known || came.length === 0,
         id,
         client: names.get(id) ?? financeCopy.tokens.unknown,
         href: listed.has(id) ? clientHref(id, where) : null,
@@ -96,18 +107,25 @@ export function profitOf({ invoices, costs, clients, rates, months, where }: Fac
         profit: known || profit === null ? orNoRate(profit) : copy.upTo(dollars(profit)),
         margin:
           known && profit !== null && invoiced !== null && invoiced > 0
-            ? copy.margin(`${count(Math.floor((1000 * profit) / invoiced) / 10)}%`)
+            ? copy.margin(
+                `${count(Math.floor((1000 * Math.round(profit * 100)) / Math.round(invoiced * 100)) / 10)}%`,
+              )
             : null,
       };
     })
-    .sort((a, b) => b.rank - a.rank || a.client.localeCompare(b.client, "en"))
-    .map(({ rank: _rank, ...line }) => line);
+    .sort((a, b) => b.rank - a.rank || a.client.localeCompare(b.client, "en"));
+  // One client's costs unknown: what they all left us is unknown too, but for the most it can be.
+  const unknown = made.some((l) => !l.known);
+  const atMost = (amount: number | null) =>
+    unknown && amount !== null ? copy.upTo(dollars(amount)) : orNoRate(amount);
 
   const isOurs = (r: CostRow) => r.org_id !== null && internal.has(r.org_id);
   const shared = spent.filter((r) => r.org_id === null);
   const ours = spent.filter(isOurs);
   // An invoice to ourselves isn't money from a client.
   const came = invoicedParts(issued.filter((r) => !internal.has(r.org_id)));
+  const toUs = invoicedParts(issued.filter((r) => internal.has(r.org_id)));
+  const salaried = new Set(spent.filter((r) => r.category === "salaries").map((r) => r.month)).size;
   const theirs = costParts(spent.filter((r) => r.org_id !== null && !isOurs(r)));
   const everything: Parts = [...came, ...costParts(spent)];
 
@@ -118,12 +136,12 @@ export function profitOf({ invoices, costs, clients, rates, months, where }: Fac
   const reach = invoices.rows.at(-1)?.issue_date ?? "";
 
   return {
-    lines,
+    lines: made.map(({ rank: _rank, known: _known, ...line }) => line),
     company: [
       {
         key: "clients",
         name: copy.allClients,
-        figure: orNoRate(usd([...came, ...less(theirs)])),
+        figure: atMost(usd([...came, ...less(theirs)])),
       },
       {
         key: "shared",
@@ -135,7 +153,7 @@ export function profitOf({ invoices, costs, clients, rates, months, where }: Fac
       {
         key: "left",
         name: copy.left,
-        figure: orNoRate(usd([...came, ...less(costParts(spent))])),
+        figure: atMost(usd([...came, ...less(costParts(spent))])),
         strong: true,
       },
     ],
@@ -151,8 +169,15 @@ export function profitOf({ invoices, costs, clients, rates, months, where }: Fac
         ? [copy.notes.noCosts]
         : [
             ...(before ? [copy.notes.costsFrom(monthWords(oldest))] : []),
-            ...(spent.some((r) => r.category === "salaries") ? [] : [copy.notes.noSalaries]),
+            ...(unknown ? [copy.notes.someUnknown] : []),
+            ...(salaried === 0
+              ? [copy.notes.noSalaries]
+              : salaried < months.length
+                ? [copy.notes.someSalaries(salaried, months.length)]
+                : []),
           ]),
+      ...(toUs.length > 0 ? [copy.notes.toOurselves(recorded(toUs))] : []),
+      ...(costs.length >= MAX_COSTS ? [copy.notes.oldCosts(count(costs.length))] : []),
       ...(cut && monthOf(reach) >= first
         ? [copy.notes.oldInvoices(count(invoices.rows.length))]
         : []),

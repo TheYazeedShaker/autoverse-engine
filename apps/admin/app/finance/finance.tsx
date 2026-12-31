@@ -191,7 +191,7 @@ const kindOf = (read: FinanceData["invoices"]) => (read.kind === "ok" ? "failed"
 
 /** The rates the totals in dollars use; null: they couldn't be read. */
 const ratesOf = ({ usd }: FinanceData) => (usd?.kind === "ok" ? usd.data : null);
-const sayOf = (data: FinanceData): Say => (data.usd ? usdSay(ratesOf(data) ?? []) : plainSay);
+const sayOf = (data: FinanceData): Say => (data.usd ? usdSay(ratesOf(data)) : plainSay);
 
 const Gap = ({ title, children }: { title: string; children: ReactNode }) => (
   <Panel id={`gap-${title.toLowerCase().replaceAll(" ", "-")}`} title={title}>
@@ -248,7 +248,7 @@ function Figures({ data }: { data: FinanceData }) {
   const invoiced = totals.kind === "ok" ? now(totalOf(totals.data, "invoiced")) : [];
   /** The figure's help: what it means, and what it was before it was one amount. */
   const help = (label: string, parts: Parts, words?: string) => {
-    const text = [words, say.from(parts)].filter(Boolean).join(" ");
+    const text = [words, say.madeOf(parts)].filter(Boolean).join(" ");
     return text ? { label: `About ${label.toLowerCase()}`, text } : undefined;
   };
   return (
@@ -306,10 +306,8 @@ function Revenue({ data }: { data: FinanceData }) {
   const { revenue, months } = data;
   const r = copy.revenue;
   const one =
-    data.usd && revenue.kind === "ok"
-      ? revenueInUsd(revenue.data, months, ratesOf(data) ?? [])
-      : null;
-  const sets = one
+    data.usd && revenue.kind === "ok" ? revenueInUsd(revenue.data, months, ratesOf(data)) : null;
+  const sets = one?.whole
     ? one.rows.length > 0
       ? [{ currency: "USD" as const, rows: one.rows }]
       : []
@@ -506,7 +504,7 @@ function Costs({ data }: { data: FinanceData }) {
               ))}
             </tbody>
           </table>
-          <Notes lines={data.usd ? rateNotes(all, ratesOf(data) ?? []) : []} />
+          <Notes lines={data.usd ? rateNotes(all, ratesOf(data)) : []} />
           <AsTable label={c.byCategory(monthWords(newest))}>
             <Pairs
               rows={costsByCategory(costs.data, newest, (sum) => say.exact(at(newest, sum))).map(
@@ -549,7 +547,8 @@ function Profit({ data }: { data: FinanceData }) {
           invoices: invoices.data,
           costs: costs.data,
           clients: clients.data,
-          rates: ratesOf(data) ?? [],
+          rates: ratesOf(data),
+          today: data.today,
           months,
           where,
         })

@@ -57,16 +57,18 @@ Behind `admin_finance_usd` (distinct id `admin-portal`), on top of `admin_financ
 
 **Profit by client**, the last 12 months with this one so far:
 
-| Line                 | What it counts                                                                                                                                                                    |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Invoiced             | the invoices' amounts before tax (`admin_invoices`), by the month they were issued, paid or not. No drafts, no voided ones. A yearly invoice counts whole in its month            |
-| Its own costs        | the cost rows with that client on them (`admin_finance_costs`): its N-Gen work, read every night, and what was typed for it. In both currencies                                   |
-| Profit               | invoiced less its own costs. With no cost recorded: "Up to", because nobody recorded one, which isn't a cost of 0                                                                 |
-| Shared costs         | the cost rows with no client: hosting, Anthropic, salaries. **Not split between clients**, because no rule for a split has been decided. They come off the company's profit alone |
-| Our own N-Gen use    | the cost rows of the internal organisation, which isn't a client                                                                                                                  |
-| Left for the company | everything invoiced to clients less every cost, so it adds up with "What it costs to run"                                                                                         |
+| Line                 | What it counts                                                                                                                                                                                |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Invoiced             | the invoices' amounts before tax (`admin_invoices`), by the month they were issued, paid or not. No drafts, no voided ones. A yearly invoice counts whole in its month                        |
+| Its own costs        | the cost rows with that client on them (`admin_finance_costs`): its N-Gen work, read every night, and what was typed for it. In both currencies                                               |
+| Profit               | invoiced less its own costs. With no cost recorded: "Up to", because nobody recorded one, which isn't a cost of 0                                                                             |
+| Shared costs         | the cost rows with no client: hosting, Anthropic, salaries. **Not split between clients**, because no rule for a split has been decided. They come off the company's profit alone             |
+| Our own N-Gen use    | the cost rows of the internal organisation, which isn't a client                                                                                                                              |
+| Left for the company | everything invoiced to clients less every cost, from the same rows as "What it costs to run". "Up to" when a client's costs are unknown. Each line is rounded by itself, so a cent can differ |
 
-- **It says what is missing:** months before the first recorded cost, no salaries, invoices past the newest 1,000, months without a rate.
+- **It says what is missing:** months before the first recorded cost, months without salaries, invoices and costs past the newest 1,000, months without a rate, and invoices to ourselves.
+- **What it can't know:** a month in which nobody recorded a client's cost looks like a month without one. N-Gen work is recorded by itself; anything else has to be typed.
+- **An invoice dated after today** counts from its day on.
 - **It differs from the current admin's margin**, which counts tax as revenue and leaves out a client's costs typed in pounds. A client's N-Gen cost is the nightly figure there is for the month, so it can be some cents and up to a day from the current admin's.
 - **Work done with a client's own AI key** costs us nothing, so it isn't in here.
 

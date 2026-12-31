@@ -20,11 +20,13 @@ import { usdCopy as copy } from "./usd-copy";
 /** Amounts with the month they are from, because each month has its own rate. */
 export type Parts = readonly (readonly [month: string, sum: Sum])[];
 
-type Rates = readonly Pick<RateRow, "month" | "usd_to_egp">[];
+type Rate = Pick<RateRow, "month" | "usd_to_egp">;
+/** null: they couldn't be read, which isn't the same as none typed. */
+export type Rates = readonly Rate[] | null;
 
-export function rateOf(rates: Rates, month: string): Rates[number] | null {
-  const before = rates.filter((r) => r.month <= month);
-  return before.reduce<Rates[number] | null>(
+export function rateOf(rates: Rates, month: string): Rate | null {
+  const before = (rates ?? []).filter((r) => r.month <= month);
+  return before.reduce<Rate | null>(
     (newest, r) => (!newest || r.month > newest.month ? r : newest),
     null,
   );
@@ -49,8 +51,8 @@ export function inUsd(parts: Parts, rates: Rates): Usd {
     if (!rate) return { total: null, sum };
     cents += (EGP * 100) / rate.usd_to_egp;
   }
-  // "+ 0": never "-$0".
-  return { total: Math.round(cents) / 100 + 0, sum };
+  // Half a cent goes the same way for a cost and for what it takes off. "+ 0": never "-$0".
+  return { total: (Math.sign(cents) * Math.round(Math.abs(cents))) / 100 + 0, sum };
 }
 
 /** How the page says an amount: exactly, without cents, or as a large figure. */
@@ -59,7 +61,7 @@ export interface Say {
   about: (parts: Parts) => string;
   figure: (parts: Parts) => string;
   /** What a large figure was made of; null when it was dollars already. */
-  from: (parts: Parts) => string | null;
+  madeOf: (parts: Parts) => string | null;
 }
 
 export const at = (month: string, sum: Sum): Parts => [[month, sum]];
@@ -70,7 +72,7 @@ export const plainSay: Say = {
   exact: (parts) => sumWords(whole(parts)),
   about: (parts) => aboutWords(whole(parts)),
   figure: (parts) => figureWords(whole(parts)),
-  from: () => null,
+  madeOf: () => null,
 };
 
 export function usdSay(rates: Rates): Say {
@@ -78,19 +80,22 @@ export function usdSay(rates: Rates): Say {
     const { total, sum } = inUsd(parts, rates);
     return words(total === null ? sum : { USD: total, EGP: 0 });
   };
+  // Without its cents, less than a dollar would read as nothing.
+  const small = (words: (sum: Sum) => string) => (sum: Sum) =>
+    sum.EGP === 0 && Math.abs(sum.USD) < 1 ? sumWords(sum) : words(sum);
   return {
     exact: say(sumWords),
-    about: say(aboutWords),
-    figure: say(figureWords),
-    from: (parts) => {
+    about: say(small(aboutWords)),
+    figure: say(small(figureWords)),
+    madeOf: (parts) => {
       const { total, sum } = inUsd(parts, rates);
-      return total === null || sum.EGP === 0 ? null : copy.from(aboutWords(sum));
+      return total === null || sum.EGP === 0 ? null : copy.madeOf(aboutWords(sum));
     },
   };
 }
 
 /** What the page says first: how pounds are counted this month. */
-export function rateLine(rates: Rates | null, month: string): string {
+export function rateLine(rates: Rates, month: string): string {
   if (!rates) return copy.failed;
   const rate = rateOf(rates, month);
   if (!rate) return copy.none(monthWords(month));
@@ -102,6 +107,7 @@ export function rateLine(rates: Rates | null, month: string): string {
 /** What is said under figures of several months: the months with pounds and no rate of their own. */
 export function rateNotes(parts: Parts, rates: Rates): string[] {
   const months = [...new Set(parts.filter(([, s]) => s.EGP !== 0).map(([m]) => m))].sort();
+  if (!rates) return months.length > 0 ? [copy.failed] : [];
   const [earlier, none]: [string[], string[]] = [[], []];
   for (const month of months) {
     const rate = rateOf(rates, month);
@@ -129,6 +135,8 @@ export function revenueInUsd(rows: readonly RevenueRow[], months: readonly strin
   // From the first month with something in it: the ones before it aren't news.
   const last = Math.max(...each.map((m, i) => (isNothing(m.sum) ? -1 : i)));
   return {
+    /** Every month could be counted, so one set of bars is true to all of them. */
+    whole: each.every((m) => m.total !== null),
     rows: each.slice(0, last + 1).map(({ month, parts, total, sum }, i) => ({
       key: month,
       name: i === 0 ? `${monthWords(month)}, ${financeCopy.revenue.soFar}` : monthWords(month),

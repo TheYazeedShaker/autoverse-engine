@@ -58,7 +58,7 @@ test("every total is one amount in dollars, and the page says at which rate", as
   await signInFully(page, FINANCE, "/finance");
   await expect(
     page.getByText(
-      `Pounds are counted at 50.25 to the dollar, the rate of ${name(1)}, because none is typed for ${name(0)} yet.`,
+      `This month's pounds are counted at 50.25 to the dollar, the rate of ${name(1)}, because none is typed for ${name(0)} yet.`,
     ),
   ).toBeVisible();
   // 1,154.70 dollars and 1,155.40 pounds.
@@ -68,8 +68,9 @@ test("every total is one amount in dollars, and the page says at which rate", as
   await expect(figure(page, /^Revenue a month/)).toContainText("$962");
   await expect(region(page, "What needs doing")).toContainText("$400.69. Longest");
   const revenue = region(page, "Invoiced, month by month");
-  await expect(revenue).not.toContainText("In Egyptian pounds");
-  await expect(revenue).toContainText(`Pounds in ${name(2)} are shown beside the dollars`);
+  // One month has pounds and no rate, so the bars stay in two currencies and say why.
+  await expect(revenue).toContainText("In Egyptian pounds");
+  await expect(revenue).toContainText(`No rate is typed for ${name(2)}, or earlier`);
   await expect(region(page, "What it costs to run").getByRole("rowheader").last()).toContainText(
     "$97.70",
   );
@@ -82,7 +83,8 @@ test("every total is one amount in dollars, and the page says at which rate", as
   await rate(0, 51);
   await page.reload();
   await expect(page.getByText(`the rate typed for ${name(0)}.`)).toBeVisible();
-  await expect(revenue).not.toContainText("because no rate is typed");
+  await expect(revenue).not.toContainText("No rate is typed");
+  await expect(revenue).not.toContainText("In Egyptian pounds");
   await expect(revenue.getByText("Last 12 months").locator("..")).not.toContainText("EGP");
 });
 
@@ -114,16 +116,27 @@ test("a rate that can't be read is said, and an advisor sees the totals without 
   page,
 }) => {
   await signInFully(page, staffEmail("advisor"), "/finance");
-  await expect(page.getByText("Pounds are counted at 50.25 to the dollar")).toBeVisible();
+  await expect(
+    page.getByText("This month's pounds are counted at 50.25 to the dollar"),
+  ).toBeVisible();
   await expect(region(page, "Profit by client")).toBeVisible();
   await expect(region(page, "Exchange rates")).toHaveCount(0);
+  await expect(region(page, "Typed costs")).toHaveCount(0);
   await control("finance", { mode: "no-rates" });
   await page.reload();
   await expect(page.getByText(/^The exchange rates couldn't be loaded, so pounds/)).toBeVisible();
   await expect(figure(page, /^Clients owe/)).toContainText(/\$1,155\s*EGP\s1,155/);
+  await expect(page.getByText(/No rate is typed|^No rate$/)).toHaveCount(0);
   await control("finance", { mode: "down" });
   await page.reload();
   await expect(region(page, "Profit by client")).toContainText("The profit can't be worked out");
+});
+
+test("the totals alone, without the forms' own switch, offer no form", async ({ page }) => {
+  await control("finance", { edit: false });
+  await signInFully(page, FINANCE, "/finance");
+  await expect(region(page, "Profit by client")).toBeVisible();
+  await expect(region(page, "Exchange rates")).toHaveCount(0);
 });
 
 test("the kill path: switched off, two currencies as before, and no rate is asked for", async ({

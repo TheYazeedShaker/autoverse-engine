@@ -22,7 +22,9 @@ describe("a month's rate", () => {
     expect(rateOf(RATES, SEP)).toBeNull();
   });
   it("is said on the page, with the month it is from", () => {
-    expect(rateLine(RATES, NOV)).toContain("50 to the dollar, the rate typed for Nov 2026.");
+    expect(rateLine(RATES, NOV)).toContain(
+      "This month's pounds are counted at 50 to the dollar, the rate typed for Nov 2026.",
+    );
     expect(rateLine(RATES, DEC)).toContain(
       "the rate of Nov 2026, because none is typed for Dec 2026",
     );
@@ -64,14 +66,21 @@ describe("a total in dollars", () => {
   it("is never guessed: without a rate the two currencies stay beside each other", () => {
     expect(inUsd(at(SEP, { USD: 7, EGP: 50 }), RATES).total).toBeNull();
     expect(spaced(usdSay(RATES).exact(at(SEP, { USD: 7, EGP: 50 })))).toBe("$7 + EGP 50");
-    expect(usdSay(RATES).from(at(SEP, egp(50)))).toBeNull();
+    expect(usdSay(RATES).madeOf(at(SEP, egp(50)))).toBeNull();
   });
   it("says what it was made of, and switched off nothing is converted", () => {
     const both = at(DEC, { USD: 7, EGP: 50 });
     expect(usdSay(RATES).figure(both)).toBe("$8");
-    expect(spaced(usdSay(RATES).from(both))).toBe("In dollars and pounds: $7 + EGP 50.");
+    expect(spaced(usdSay(RATES).madeOf(both))).toBe("In dollars and pounds: $7 + EGP 50.");
     expect(spaced(plainSay.figure(both))).toBe("$7\nEGP 50");
   });
+});
+
+it("less than a dollar is said with its cents, and half a cent goes one way", () => {
+  expect(usdSay(RATES).figure(at(NOV, egp(20)))).toBe("$0.40");
+  expect(usdSay(RATES).about(at(NOV, { USD: 0, EGP: 0 }))).toBe("$0");
+  expect(inUsd(at(NOV, egp(1.25)), RATES).total).toBe(0.03);
+  expect(inUsd(at(NOV, egp(-1.25)), RATES).total).toBe(-0.03);
 });
 
 describe("the invoiced months in dollars", () => {
@@ -89,14 +98,16 @@ describe("the invoiced months in dollars", () => {
     ]);
     expect(made.total).toBe("$30");
     expect(made.kinds).toEqual([{ kind: "plan", words: "$30" }]);
-    expect(made.notes).toEqual([expect.stringContaining("Pounds in Dec 2026 are counted")]);
+    expect(made.notes).toEqual([
+      expect.stringContaining("No rate is typed for Dec 2026, so the newest"),
+    ]);
   });
   it("say which month has no rate at all, and leave its bar empty", () => {
     const made = revenueInUsd([row(SEP, "EGP", 500), row(NOV, "USD", 20)], MONTHS, RATES);
-    expect(made.rows[3]).toMatchObject({ bar: 0 });
+    expect(made.whole).toBe(false);
     expect(spaced(made.total)).toBe("$20 + EGP 500");
     expect(made.notes).toEqual([
-      expect.stringContaining(`Pounds in ${monthWords(SEP)} are shown beside`),
+      expect.stringContaining(`No rate is typed for ${monthWords(SEP)}, or earlier`),
     ]);
     expect(revenueInUsd([], MONTHS, RATES).rows).toEqual([]);
   });
@@ -161,12 +172,18 @@ describe("profit by client", () => {
     recurring: false,
     updated_at: "",
   });
-  const make = (rows: InvoiceRow[], costs: CostRow[], all = rows.length, rates = RATES) =>
+  const make = (
+    rows: InvoiceRow[],
+    costs: CostRow[],
+    all = rows.length,
+    rates: Parameters<typeof rateOf>[0] = RATES,
+  ) =>
     profitOf({
       invoices: { rows, all },
       costs,
       clients,
       rates,
+      today: "2026-12-20",
       months: MONTHS,
       where: { origin: null, editor: false, clients: true },
     });
@@ -182,6 +199,8 @@ describe("profit by client", () => {
         invoice("a", "2026-12-01", 999, { status: "draft" }),
         invoice("a", "2026-12-01", 999, { status: "void" }),
         invoice("a", "2026-08-31", 999),
+        // Dated after today, as an invoice may be: it counts from its day on.
+        invoice("a", "2026-12-21", 999),
       ],
       [cost("a", NOV, 25), cost("b", NOV, 500, "production", "EGP"), cost("a", "2026-08-01", 999)],
     );
@@ -209,7 +228,8 @@ describe("profit by client", () => {
       ["salaries", "$10"],
     ]);
     expect(p.notes[0]).toBe(profitCopy.notes.shared);
-    expect(p.notes).not.toContain(profitCopy.notes.noSalaries);
+    expect(p.notes).toContain(profitCopy.notes.someSalaries(1, 4));
+    expect(p.notes).toContain(profitCopy.notes.toOurselves("$40"));
   });
 
   it("never calls a cost nobody recorded 0", () => {
@@ -221,6 +241,39 @@ describe("profit by client", () => {
     });
     expect(figures(p)).toMatchObject({ shared: "None recorded" });
     expect(p.notes).toContain(profitCopy.notes.noCosts);
+  });
+
+  it("is the most it can be for the company when one client's costs are unknown", () => {
+    const p = make(
+      [invoice("a", "2026-11-13", 100), invoice("b", "2026-11-13", 100)],
+      [cost("a", NOV, 67.7), cost(null, NOV, 30, "aws")],
+    );
+    expect(p.lines.map((l) => [l.profit, l.margin])).toEqual([
+      ["Up to $100", null],
+      ["$32.30", "32.3% of invoiced"],
+    ]);
+    expect(figures(p)).toMatchObject({ clients: "Up to $132.30", left: "Up to $102.30" });
+    expect(p.notes).toContain(profitCopy.notes.someUnknown);
+  });
+
+  it("tells rates that couldn't be read from rates nobody typed", () => {
+    const p = make(
+      [invoice("a", "2026-11-13", 100, { currency: "EGP" })],
+      [cost("a", NOV, 1)],
+      1,
+      null,
+    );
+    expect(p.lines[0]?.profit).toBe("Couldn't be loaded");
+    expect(p.notes.at(-1)).toContain("couldn't be loaded");
+    expect(p.notes.join()).not.toContain("typed");
+  });
+
+  it("says when the costs were cut short", () => {
+    const p = make(
+      [],
+      Array.from({ length: 1000 }, () => cost(null, NOV, 1, "aws")),
+    );
+    expect(p.notes).toContain(profitCopy.notes.oldCosts("1,000"));
   });
 
   it("a client that only cost us money is below 0, without a margin", () => {
@@ -248,7 +301,7 @@ describe("profit by client", () => {
       profitCopy.notes.costsFrom("Nov 2026"),
       profitCopy.notes.noSalaries,
       profitCopy.notes.oldInvoices("2"),
-      expect.stringContaining(`Pounds in ${monthWords(SEP)} are shown beside`),
+      expect.stringContaining(`No rate is typed for ${monthWords(SEP)}, or earlier`),
     ]);
   });
 
