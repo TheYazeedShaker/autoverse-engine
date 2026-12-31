@@ -29,4 +29,11 @@ export const PageLeadSubmission = z.strictObject({
 
 export type PageLeadSubmission = z.infer<typeof PageLeadSubmission>;
 export type LeadType = PageLeadSubmission["type"];
+
+// What a visitor asks for, as the page words it. "Register your interest" (a car not on sale yet) is
+// its own request with its own words, but capture-lead has no such type yet, so it is sent as a
+// contact lead that names the car. When the service takes `interest`, only leadTypeOf changes.
+export type LeadIntent = LeadType | "interest";
+export const leadTypeOf = (intent: LeadIntent): LeadType =>
+  intent === "interest" ? "contact" : intent;
 export type PreferredTime = PageLeadSubmission["preferred_time"];

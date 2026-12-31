@@ -12,6 +12,7 @@ import {
   type LeadErrors,
   type LeadFormValues,
 } from "../lib/lead/form";
+import { leadTypeOf } from "../lib/lead/schema";
 import { createBotCheck, loadTurnstile, type BotCheck } from "../lib/lead/turnstile";
 import type { LeadFormProps, LeadOpenRequest } from "./lead-capture";
 
@@ -158,7 +159,7 @@ export default function LeadForm({
     const built = buildSubmission(
       values,
       {
-        type: request.type,
+        type: leadTypeOf(request.type),
         marketCode: config.marketCode,
         consentVersion: config.consentVersion,
         cityRequired: config.cities.length > 0,

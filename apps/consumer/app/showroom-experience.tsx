@@ -55,6 +55,8 @@ export interface ShowroomExperienceProps {
   locale: string;
   hero: HeroModel[];
   dock: DockEntry[];
+  /** Ids of the models not on sale yet: their lead action is "Register your interest". */
+  comingSoon?: readonly string[];
   backdrop?: ReactNode;
   range: Omit<RangeExplorerProps, "onVisibleChange" | "lang" | "locale" | "numberingSystem">;
   /** Per trim id: its drawer content (resolved on the server) and its side-view image element. */
@@ -71,6 +73,7 @@ export function ShowroomExperience({
   locale,
   hero,
   dock,
+  comingSoon = [],
   backdrop,
   range,
   drawers,
@@ -218,7 +221,10 @@ export function ShowroomExperience({
               ? {
                   label: t.bookTestDrive,
                   onClick: (modelId, trigger) =>
-                    lead.open({ type: "test_drive", modelId }, trigger),
+                    lead.open(
+                      { type: comingSoon.includes(modelId) ? "interest" : "test_drive", modelId },
+                      trigger,
+                    ),
                 }
               : undefined
           }
@@ -290,7 +296,13 @@ export function ShowroomExperience({
           status: (n) => t.compareStatus(numbers(n, 0), n),
         }}
       />
-      <SpecDrawerHost apiRef={drawerHost} drawers={drawers} lang={lang} trimToModel={trimToModel} />
+      <SpecDrawerHost
+        apiRef={drawerHost}
+        drawers={drawers}
+        lang={lang}
+        trimToModel={trimToModel}
+        comingSoon={comingSoon}
+      />
     </>
   );
 }
@@ -305,11 +317,13 @@ function SpecDrawerHost({
   drawers,
   lang,
   trimToModel,
+  comingSoon,
 }: {
   apiRef: RefObject<DrawerHostApi | null>;
   drawers: ShowroomExperienceProps["drawers"];
   lang: Lang;
   trimToModel: ReadonlyMap<string, string>;
+  comingSoon: readonly string[];
 }) {
   const t = COPY[lang];
   const lead = useContext(LeadContext);
@@ -348,6 +362,8 @@ function SpecDrawerHost({
     );
   }
   if (!SpecDrawer) return null;
+  const modelId = drawerTrim ? (trimToModel.get(drawerTrim) ?? null) : null;
+  const soon = modelId !== null && comingSoon.includes(modelId);
   return (
     <SpecDrawer
       open={drawerOpen}
@@ -360,14 +376,10 @@ function SpecDrawerHost({
       secondaryAction={
         lead && drawerTrim
           ? {
-              label: t.bookTestDrive,
+              label: soon ? t.registerInterest : t.bookTestDrive,
               onClick: (trigger) =>
                 lead.open(
-                  {
-                    type: "test_drive",
-                    modelId: trimToModel.get(drawerTrim) ?? null,
-                    trimId: drawerTrim,
-                  },
+                  { type: soon ? "interest" : "test_drive", modelId, trimId: drawerTrim },
                   trigger,
                 ),
             }

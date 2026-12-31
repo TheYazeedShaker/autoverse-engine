@@ -75,6 +75,7 @@ function Page() {
     >
       <LeadButton request={{ type: "quote", modelId: M }} label="Request a quote" />
       <LeadButton request={{ type: "test_drive", modelId: M, trimId: T }} label="Test drive" />
+      <LeadButton request={{ type: "interest", modelId: M, trimId: T }} label="Interest" />
     </LeadCapture>
   );
 }
@@ -188,6 +189,24 @@ describe("LeadCapture", () => {
     );
     expect(sentry.captureMessage).not.toHaveBeenCalled();
   }, 10_000);
+
+  it("interest in a car not on sale yet: its own words, sent as a contact lead that names the car", async () => {
+    const calls = answer(201);
+    render(<Page />);
+    await userEvent.click(screen.getByRole("button", { name: "Interest" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Register your interest")).toBeInTheDocument();
+    expect(within(dialog).getByText(/isn't on sale yet/)).toBeInTheDocument();
+    await fillValid(dialog);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Send request" }));
+    await screen.findByRole("heading", { name: "Request received" });
+    // capture-lead has no `interest` type yet (schema.contract.test.ts): it would answer 422.
+    expect(JSON.parse(String(calls[0]!.body))).toMatchObject({
+      type: "contact",
+      model_id: M,
+      trim_id: T,
+    });
+  });
 
   it("429: a readable state, the form kept, and a report that carries no PII", async () => {
     answer(429);

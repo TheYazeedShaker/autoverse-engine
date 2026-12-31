@@ -121,3 +121,23 @@ describe("ShowroomCatalog: lead consent and capture key", () => {
     expect(consentOf({ en: "😀".repeat(2000) })?.en).toHaveLength(4000);
   });
 });
+
+describe("ShowroomCatalog: a model's sale status", () => {
+  const withStatus = (sale_status?: unknown) => {
+    const c = demoCatalog();
+    return {
+      ...c,
+      models: c.models.map((m) => ({ ...m, ...(sale_status ? { sale_status } : {}) })),
+    };
+  };
+
+  it("parses with it, and without it (deploy before migration)", () => {
+    for (const s of ["on_sale", "coming_soon", undefined]) {
+      expect(ShowroomCatalog.safeParse(withStatus(s)).success).toBe(true);
+    }
+  });
+
+  it("refuses a status the page doesn't know how to show", () => {
+    expect(ShowroomCatalog.safeParse(withStatus("sold_out")).success).toBe(false);
+  });
+});

@@ -321,6 +321,34 @@ describe("showroom page: compare (slice 6)", () => {
       expect(html).not.toContain(KEY);
     });
 
+    it("a car not on sale yet: every action of its own registers interest; the others don't change", async () => {
+      leadEnv();
+      const soon = withKey();
+      soon.models[1]!.sale_status = "coming_soon";
+      state.source = { load: async () => soon };
+      const html = renderToStaticMarkup(await Page());
+      const [suv, ev] = html.split('id="demo-ev"');
+      expect(suv).toContain('data-lead-opener="quote"');
+      expect(suv).not.toContain('data-lead-opener="interest"');
+      // Its section and its one card.
+      expect(ev!.match(/data-lead-opener="interest"/g)).toHaveLength(2);
+      expect(ev).not.toContain('data-lead-opener="quote"');
+      expect(ev).toContain("Coming soon · Price to be announced");
+      expect(ev).toContain("Expected specification");
+      expect(ev).not.toContain("Price on request");
+    });
+
+    it("a car not on sale yet, lead capture off: it still says so, and its card's action is disabled", async () => {
+      const soon = demoCatalog();
+      soon.models[1]!.sale_status = "coming_soon";
+      state.source = { load: async () => soon };
+      state.flag.mockImplementation(async (flag) => flag !== "showroom_lead_capture");
+      const html = renderToStaticMarkup(await Page());
+      expect(html).not.toContain("data-lead-opener");
+      expect(html).toContain("Coming soon · Price to be announced");
+      expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Register your interest/);
+    });
+
     it("flag off: no lead CTA anywhere, and the TopBar's button stays disabled", async () => {
       leadEnv();
       state.source = { load: async (s) => (s === "demo" ? withKey() : null) };

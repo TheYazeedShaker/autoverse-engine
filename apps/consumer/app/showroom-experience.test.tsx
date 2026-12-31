@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ModelFacts } from "../lib/showroom/range";
 import { ShowroomExperience } from "./showroom-experience";
 import { TechnicalDataButton } from "./spec-drawer-trigger";
 import { CompareCheckbox } from "./compare-controls";
+import { LeadContext } from "./lead-capture";
 
 // The shared shell: the dock shows only the models the filters leave visible, in their order, and
 // disappears below 2; the hero and the dock share one active model.
@@ -51,9 +52,10 @@ const facts = (id: string, fuel: string, powerHp: number): ModelFacts => ({
 });
 const MODELS = [facts("Zeta", "ev", 500), facts("Alpha", "petrol", 200), facts("Mid", "ev", 350)];
 
-function shell() {
-  return render(
+function shell(props: { comingSoon?: string[] } = {}) {
+  return (
     <ShowroomExperience
+      {...props}
       lang="en"
       locale="ar-EG"
       numberingSystem="latn"
@@ -132,7 +134,7 @@ function shell() {
           ),
         })),
       }}
-    />,
+    />
   );
 }
 
@@ -147,7 +149,7 @@ const sidebar = () => within(screen.getByRole("complementary", { name: "Filters"
 
 describe("ShowroomExperience", () => {
   it("the dock lists every model at first, linked to its section", async () => {
-    shell();
+    render(shell());
     await dockHere();
     expect(document.querySelector('nav[aria-label="Models"] a')?.getAttribute("href")).toBe(
       "#zeta",
@@ -155,7 +157,7 @@ describe("ShowroomExperience", () => {
   });
 
   it("the dock shows only the visible models, in their order", async () => {
-    shell();
+    render(shell());
     await dockHere();
     await userEvent.click(sidebar().getByRole("button", { name: /^EV/ }));
     expect(dockLinks()).toEqual(["Zeta", "Mid"]);
@@ -164,14 +166,14 @@ describe("ShowroomExperience", () => {
   });
 
   it("the dock disappears below 2 visible models", async () => {
-    shell();
+    render(shell());
     await dockHere();
     await userEvent.click(sidebar().getByRole("button", { name: /^Petrol/ }));
     expect(dockLinks()).toBeNull();
   });
 
   it("a dock pick makes that model the hero's active one", async () => {
-    shell();
+    render(shell());
     await dockHere();
     const nav = document.querySelector('nav[aria-label="Models"]')!;
     await userEvent.click(within(nav as HTMLElement).getByRole("link", { name: "Mid" }));
@@ -185,7 +187,7 @@ describe("ShowroomExperience", () => {
 
 describe("ShowroomExperience: the spec drawer", () => {
   it("a card's Technical data opens the drawer for THAT trim; closing returns focus", async () => {
-    shell();
+    render(shell());
     const trigger = screen.getByRole("button", { name: /Technical data Mid/ });
     await userEvent.click(trigger);
     const dialog = await screen.findByRole("dialog", { name: "Model details" });
@@ -196,11 +198,40 @@ describe("ShowroomExperience: the spec drawer", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(document.activeElement).toBe(trigger);
   });
+
+  it("asks for a test drive, or for interest while the car isn't on sale yet", async () => {
+    const open = vi.fn();
+    render(
+      <LeadContext.Provider value={{ open, preload: () => {} }}>
+        {shell({ comingSoon: ["Zeta", "Mid"] })}
+      </LeadContext.Provider>,
+    );
+    // The hero, on Zeta (coming soon): the request is for interest.
+    await userEvent.click(screen.getByRole("button", { name: "Book a Test Drive" }));
+    expect(open).toHaveBeenLastCalledWith(
+      { type: "interest", modelId: "Zeta" },
+      expect.any(HTMLElement),
+    );
+    for (const [model, label, type] of [
+      ["Mid", "Register your interest", "interest"],
+      ["Alpha", "Book a Test Drive", "test_drive"],
+    ] as const) {
+      await userEvent.click(screen.getByRole("button", { name: `Technical data ${model}` }));
+      const dialog = await screen.findByRole("dialog", { name: "Model details" });
+      await userEvent.click(within(dialog).getByRole("button", { name: label }));
+      expect(open).toHaveBeenLastCalledWith(
+        { type, modelId: model, trimId: `${model}-t` },
+        expect.any(HTMLElement),
+      );
+      await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    }
+  });
 });
 
 describe("ShowroomExperience: compare", () => {
   it("a pair: Compare links at exactly 2, a third pick is refused, Remove unpicks the card", async () => {
-    shell();
+    render(shell());
     expect(screen.queryByRole("region", { name: "Comparison" })).toBeNull();
     await userEvent.click(screen.getByRole("checkbox", { name: "Compare Zeta" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Compare Mid" }));

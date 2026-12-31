@@ -53,6 +53,10 @@ export interface HeroTrim {
 export interface HeroModel {
   id: string;
   name: string;
+  /** A short note over the stage while this model is active, e.g. "Coming soon". */
+  note?: string;
+  /** This model's own words for the "Book a test drive" action, e.g. "Register your interest". */
+  bookTestDriveLabel?: string;
   trims: HeroTrim[];
 }
 
@@ -293,7 +297,12 @@ export function ModelCarousel({
       <p aria-live="polite" className="sr-only">
         {announced === null || !models[announced]
           ? ""
-          : labels.announce(models[announced]!.name, announced + 1, models.length)}
+          : [
+              labels.announce(models[announced]!.name, announced + 1, models.length),
+              models[announced]!.note,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
       </p>
 
       <div className="flex flex-col items-center gap-3 px-4 pt-5 lg:gap-4 lg:pt-7">
@@ -336,20 +345,27 @@ export function ModelCarousel({
             exactly like one without: the same area, the same car position, the same height
             (owner, slice 8 review). It sits over the backdrop and the car, so its fill is the
             tested dark glass (glass-dark, Gunmetal 88%): light ink stays AA over any patch. */}
-        {active.trims.length > 1 ? (
-          <div className="pointer-events-none absolute inset-x-0 top-2 z-10 flex justify-center">
-            <SegmentedToggle
-              label={labels.trim}
-              dir={dir}
-              size="sm"
-              value={trim?.id}
-              onValueChange={(v) => {
-                setTrimOf((s) => ({ ...s, [active.id]: v }));
-                setState("trims");
-              }}
-              options={active.trims.map((t) => ({ value: t.id, label: t.label }))}
-              className="bg-glass-dark pointer-events-auto rounded-full backdrop-blur-md [&>*]:rounded-full"
-            />
+        {active.trims.length > 1 || active.note ? (
+          <div className="pointer-events-none absolute inset-x-0 top-2 z-10 flex flex-col items-center gap-2">
+            {active.trims.length > 1 ? (
+              <SegmentedToggle
+                label={labels.trim}
+                dir={dir}
+                size="sm"
+                value={trim?.id}
+                onValueChange={(v) => {
+                  setTrimOf((s) => ({ ...s, [active.id]: v }));
+                  setState("trims");
+                }}
+                options={active.trims.map((t) => ({ value: t.id, label: t.label }))}
+                className="bg-glass-dark pointer-events-auto rounded-full backdrop-blur-md [&>*]:rounded-full"
+              />
+            ) : null}
+            {active.note ? (
+              <p className="bg-glass-dark text-on-dark rounded-full px-3 py-1 text-xs tracking-[0.14em] uppercase backdrop-blur-md rtl:tracking-normal">
+                {active.note}
+              </p>
+            ) : null}
           </div>
         ) : null}
         <div ref={viewportRef} className="h-full overflow-hidden" data-carousel-viewport>
@@ -455,7 +471,7 @@ export function ModelCarousel({
               size="lg"
               onClick={(e) => bookTestDrive.onClick(active.id, e.currentTarget)}
             >
-              {bookTestDrive.label}
+              {active.bookTestDriveLabel ?? bookTestDrive.label}
             </Button>
           ) : null}
         </div>

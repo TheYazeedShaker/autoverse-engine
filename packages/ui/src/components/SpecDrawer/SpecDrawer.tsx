@@ -192,7 +192,8 @@ export function SpecDrawer({
                   )}
                 </div>
 
-                <div className="border-fg/10 bg-surface flex shrink-0 gap-3 border-t px-6 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
+                {/* Wraps: on a narrow phone two long labels take a row each rather than run off it. */}
+                <div className="border-fg/10 bg-surface flex shrink-0 flex-wrap gap-3 border-t px-6 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
                   {secondaryAction ? (
                     <Button
                       variant="secondary"

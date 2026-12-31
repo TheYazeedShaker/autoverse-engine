@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { whenIdle } from "../lib/client-sdks";
-import type { LeadType } from "../lib/lead/capture";
+import type { LeadIntent } from "../lib/lead/schema";
 import type { LeadClientConfig } from "../lib/lead/config";
 import { part, PartFailed, usePart } from "./on-demand";
 
@@ -27,7 +27,7 @@ import { part, PartFailed, usePart } from "./on-demand";
 // as soon as it does.
 
 export interface LeadOpenRequest {
-  type: LeadType;
+  type: LeadIntent;
   modelId?: string | null;
   trimId?: string | null;
 }

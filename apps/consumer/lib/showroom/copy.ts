@@ -6,6 +6,11 @@ export const COPY = {
   en: {
     priceOnRequest: "Price on request",
     from: "From",
+    // A car announced and not on sale yet (the showroom plan, 3a).
+    comingSoon: "Coming soon",
+    expectedSpec: "Expected specification",
+    priceToBeAnnounced: "Price to be announced",
+    registerInterest: "Register your interest",
     theRange: "The Range",
     modelRange: "Model Range",
     configure: "Configure",
@@ -92,6 +97,10 @@ export const COPY = {
   ar: {
     priceOnRequest: "السعر عند الطلب",
     from: "تبدأ من",
+    comingSoon: "قريبًا",
+    expectedSpec: "مواصفات متوقعة",
+    priceToBeAnnounced: "يُعلن السعر لاحقًا",
+    registerInterest: "سجّل اهتمامك",
     theRange: "التشكيلة",
     modelRange: "تشكيلة الطرازات",
     configure: "كوّن سيارتك",

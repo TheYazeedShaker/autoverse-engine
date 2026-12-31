@@ -1,4 +1,11 @@
-import { Button, ModelSection, SiteFooter, TopBar, VehicleCard } from "@autoverse/ui";
+import {
+  Button,
+  ModelSection,
+  SiteFooter,
+  TopBar,
+  VEHICLE_CARD_ACTION_CLASS,
+  VehicleCard,
+} from "@autoverse/ui";
 import { Photo } from "./photo";
 import { notFound } from "next/navigation";
 import { FLAGS, isFlagEnabled } from "../lib/flags";
@@ -176,6 +183,10 @@ export default async function Page({
           hero={showroom.models.map((model, index) => ({
             id: model.id,
             name: model.name[lang],
+            // Not on sale yet: it says so, and the hero's lead action is "Register your interest".
+            ...(model.comingSoon
+              ? { note: t.comingSoon, bookTestDriveLabel: t.registerInterest }
+              : {}),
             trims: model.trims.map((trim, trimIndex) => {
               const src = trim.heroImage ? assetUrl(trim.heroImage.publicPath, base) : null;
               return {
@@ -199,6 +210,7 @@ export default async function Page({
               };
             }),
           }))}
+          comingSoon={showroom.models.filter((m) => m.comingSoon).map((m) => m.id)}
           dock={showroom.models.map((m) => ({ id: m.id, name: m.name[lang], slug: m.slug }))}
           // Compare (slice 6): the compare page only while its flag is on; per trim, its name and tray
           // thumbnail.
@@ -291,8 +303,13 @@ export default async function Page({
                     action={
                       leadReady ? (
                         <LeadButton
-                          request={{ type: "quote", modelId: model.id }}
-                          label={LEAD_COPY[lang].requestQuote}
+                          request={{
+                            type: model.comingSoon ? "interest" : "quote",
+                            modelId: model.id,
+                          }}
+                          label={
+                            model.comingSoon ? t.registerInterest : LEAD_COPY[lang].requestQuote
+                          }
                           variant="ghost"
                           size="sm"
                         />
@@ -316,6 +333,20 @@ export default async function Page({
                                 className="object-contain object-center"
                               />
                             ) : null
+                          }
+                          configureSlot={
+                            model.comingSoon && leadReady ? (
+                              <LeadButton
+                                request={{
+                                  type: "interest",
+                                  modelId: model.id,
+                                  trimId: trim.id,
+                                }}
+                                label={t.registerInterest}
+                                variant="accent"
+                                className={VEHICLE_CARD_ACTION_CLASS}
+                              />
+                            ) : undefined
                           }
                           compareSlot={
                             <CompareCheckbox
@@ -446,13 +477,17 @@ export default async function Page({
         <LeadCapture
           config={leadReady}
           lang={lang}
-          interestOptions={showroom.models.flatMap((m) => [
-            { value: interestOption("model", m.id), label: m.name[lang] },
-            ...m.trims.map((tr) => ({
-              value: interestOption("trim", tr.id),
-              label: `${m.name[lang]} · ${tr.name[lang]}`,
-            })),
-          ])}
+          interestOptions={showroom.models.flatMap((m) => {
+            // A car not on sale yet says so in the list too: the form can also ask for a test drive.
+            const soon = m.comingSoon ? ` · ${t.comingSoon}` : "";
+            return [
+              { value: interestOption("model", m.id), label: `${m.name[lang]}${soon}` },
+              ...m.trims.map((tr) => ({
+                value: interestOption("trim", tr.id),
+                label: `${m.name[lang]} · ${tr.name[lang]}${soon}`,
+              })),
+            ];
+          })}
           trimModel={showroom.models.flatMap((m) =>
             m.trims.map((tr) => [tr.id, m.id] as [string, string]),
           )}

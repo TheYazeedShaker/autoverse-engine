@@ -90,6 +90,14 @@ describe("VehicleCard", () => {
     expect(within(c).getByRole("button", { name: "Explore in detail" })).toBeDisabled();
   });
 
+  it("the app's own first action takes Configure's place; Explore stays", () => {
+    const c = within(card({ configureSlot: <button>Register your interest</button> }));
+    expect(c.queryByText("Configure")).toBeNull();
+    const own = c.getByRole("button", { name: "Register your interest" });
+    const explore = c.getByRole("link", { name: /Explore/ });
+    expect(own.compareDocumentPosition(explore)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it("renders the Technical data slot only when the app provides one", async () => {
     expect(within(card()).queryByRole("button", { name: /Technical data/ })).toBeNull();
     const onOpen = vi.fn();
