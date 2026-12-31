@@ -1,4 +1,4 @@
-import type { LeadType } from "./capture";
+import type { LeadIntent } from "./schema";
 
 // The lead form's copy, EN and AR (spec §6, §8: every string from the i18n layer). The approved
 // export has no form, so these are new strings, and the Arabic wants a native read. The consent
@@ -9,8 +9,8 @@ import type { LeadType } from "./capture";
 const ltr = (s: string) => `${String.fromCharCode(0x2066)}${s}${String.fromCharCode(0x2069)}`;
 
 type Messages = {
-  eyebrow: Record<LeadType, string>;
-  description: Record<LeadType, string>;
+  eyebrow: Record<LeadIntent, string>;
+  description: Record<LeadIntent, string>;
   requestQuote: string;
   fullName: string;
   phone: string;
@@ -50,11 +50,13 @@ export const LEAD_COPY: Record<"en" | "ar", Messages> = {
       test_drive: "Book a test drive",
       quote: "Request a quote",
       contact: "Contact us",
+      interest: "Register your interest",
     },
     description: {
       test_drive: "Leave your details and we'll call you to arrange your test drive.",
       quote: "Leave your details and we'll call you with a quote.",
       contact: "Leave your details and we'll get back to you.",
+      interest: "This model isn't on sale yet. Leave your details and we'll contact you about it.",
     },
     requestQuote: "Request a quote",
     fullName: "Full name",
@@ -99,11 +101,13 @@ export const LEAD_COPY: Record<"en" | "ar", Messages> = {
       test_drive: "احجز تجربة قيادة",
       quote: "اطلب عرض سعر",
       contact: "تواصل معنا",
+      interest: "سجّل اهتمامك",
     },
     description: {
       test_drive: "اترك بياناتك وسنتصل بك لترتيب تجربة القيادة.",
       quote: "اترك بياناتك وسنتصل بك لنقدّم لك عرض السعر.",
       contact: "اترك بياناتك وسنعاود التواصل معك.",
+      interest: "هذا الطراز غير مطروح للبيع بعد. اترك بياناتك وسنتواصل معك بشأنه.",
     },
     requestQuote: "اطلب عرض سعر",
     fullName: "الاسم الكامل",

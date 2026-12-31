@@ -1,6 +1,7 @@
 import { resolveLedgerRow } from "@autoverse/engine-core";
 import type { Copy, Lang } from "./copy";
-import { formatPrice, type Showroom, type ShowroomModel, type ShowroomTrim } from "./loader";
+import { priceLine } from "./cards";
+import type { Showroom, ShowroomModel, ShowroomTrim } from "./loader";
 
 // The spec drawer's content for ONE trim (spec §5.8), pure so every rule is unit tested:
 //
@@ -30,7 +31,7 @@ export interface DrawerTab {
 }
 
 export interface DrawerContent {
-  /** e.g. "2026 · Demo Motors". */
+  /** e.g. "2026 · Demo Motors", and "Expected specification" for a car not on sale yet. */
   eyebrow: string;
   modelName: string;
   trimName: string;
@@ -64,15 +65,16 @@ export function drawerContent(
     }),
   }));
   return {
-    eyebrow: [model.year === null ? null : String(model.year), brandName]
+    eyebrow: [
+      model.year === null ? null : String(model.year),
+      brandName,
+      model.comingSoon ? t.expectedSpec : null,
+    ]
       .filter((v): v is string => v !== null)
       .join(" · "),
     modelName: model.name[lang],
     trimName: trim.name[lang],
-    price:
-      trim.price.kind === "amount"
-        ? `${t.from} ${formatPrice(trim.price, lang, market, t.priceOnRequest)}`
-        : t.priceOnRequest,
+    price: priceLine(model, trim.price, lang, market, t),
     tabs,
     pending,
   };

@@ -1,7 +1,10 @@
 import { render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { CardDetailsToggle, CompactViewToggle } from "./CompactView";
 import { VehicleCard, type VehicleCardProps } from "./VehicleCard";
 
 // Fictional demo data only (no real manufacturer).
@@ -90,6 +93,14 @@ describe("VehicleCard", () => {
     expect(within(c).getByRole("button", { name: "Explore in detail" })).toBeDisabled();
   });
 
+  it("the app's own first action takes Configure's place; Explore stays", () => {
+    const c = within(card({ configureSlot: <button>Register your interest</button> }));
+    expect(c.queryByText("Configure")).toBeNull();
+    const own = c.getByRole("button", { name: "Register your interest" });
+    const explore = c.getByRole("link", { name: /Explore/ });
+    expect(own.compareDocumentPosition(explore)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it("renders the Technical data slot only when the app provides one", async () => {
     expect(within(card()).queryByRole("button", { name: /Technical data/ })).toBeNull();
     const onOpen = vi.fn();
@@ -166,5 +177,82 @@ describe("VehicleCard", () => {
       </div>,
     ).container;
     expect(await axe(rtl)).toHaveNoViolations();
+  });
+});
+
+describe("the compact view", () => {
+  const ids = { panel: "aurora-details", footer: "aurora-price" };
+  const chevron = (expanded: boolean, onExpandedChange = vi.fn()) => (
+    <CardDetailsToggle
+      label={`${expanded ? "Hide" : "Show"} details: Aurora GT`}
+      expanded={expanded}
+      onExpandedChange={onExpandedChange}
+      controls={`${ids.panel} ${ids.footer}`}
+    />
+  );
+
+  it("the chevron names the card, says its state, and points at the two parts it hides", async () => {
+    const onChange = vi.fn();
+    const c = card({ detailsToggleSlot: chevron(false, onChange), detailsIds: ids });
+    const button = within(c).getByRole("button", { name: "Show details: Aurora GT" });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    for (const id of button.getAttribute("aria-controls")!.split(" ")) {
+      // Hidden by the chevron's own attribute (`card-shut:` in tailwind.css).
+      expect(c.querySelector(`#${id}`)).toHaveClass("card-shut:hidden");
+    }
+    await userEvent.click(button);
+    expect(onChange).toHaveBeenCalledWith(true);
+  });
+
+  it("keeps the name, the facts, the picture and the buttons outside the parts it hides", () => {
+    const c = card({ detailsToggleSlot: chevron(false), detailsIds: ids });
+    const hidden = [...c.querySelectorAll(`#${ids.panel}, #${ids.footer}`)];
+    expect(hidden).toHaveLength(2);
+    for (const kept of [
+      within(c).getByRole("heading", { level: 3 }),
+      within(c).getByText("AWD"),
+      within(c).getByRole("img", { name: "Aurora GT, side view" }),
+      within(c).getByRole("link", { name: "Configure" }),
+      within(c).getByRole("link", { name: "Explore in detail" }),
+    ]) {
+      expect(hidden.some((h) => h.contains(kept))).toBe(false);
+    }
+  });
+
+  it("the stylesheet's `card-shut:` asks for the attributes the card and its chevron really have", () => {
+    const css = readFileSync(join(__dirname, "../../styles/tailwind.css"), "utf8");
+    const selector = /@custom-variant card-shut \{\s*&:where\(([^{]+)\)\s*\{/.exec(css)![1]!;
+    const shut = card({ detailsToggleSlot: chevron(false), detailsIds: ids });
+    const open = card({ detailsToggleSlot: chevron(true), detailsIds: ids });
+    expect(shut.querySelector("article")!.matches(selector)).toBe(true);
+    expect(shut.querySelector("section")!.matches(selector)).toBe(true);
+    expect(open.querySelector("article")!.matches(selector)).toBe(false);
+    expect(card().querySelector("article")!.matches(selector)).toBe(false);
+  });
+
+  it("without a chevron the card has none, and no ids", () => {
+    const c = card();
+    expect(c.querySelector("[data-card-toggle]")).toBeNull();
+    expect(c.querySelector("section")).not.toHaveAttribute("id");
+  });
+
+  it("the pill is a toggle button that asks for the other state", async () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <CompactViewToggle label="Compact view" pressed={false} onPressedChange={onChange} />,
+    );
+    const pill = () => within(document.body).getByRole("button", { name: "Compact view" });
+    expect(pill()).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(pill());
+    expect(onChange).toHaveBeenLastCalledWith(true);
+    rerender(<CompactViewToggle label="Compact view" pressed onPressedChange={onChange} />);
+    expect(pill()).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(pill());
+    expect(onChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("has no axe violations, shut", async () => {
+    const c = card({ detailsToggleSlot: chevron(false), detailsIds: ids });
+    expect(await axe(c)).toHaveNoViolations();
   });
 });

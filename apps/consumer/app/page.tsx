@@ -1,16 +1,25 @@
-import { Button, ModelSection, SiteFooter, TopBar, VehicleCard } from "@autoverse/ui";
+import {
+  Button,
+  ModelSection,
+  SiteFooter,
+  TopBar,
+  VEHICLE_CARD_ACTION_CLASS,
+  VehicleCard,
+} from "@autoverse/ui";
 import { Photo } from "./photo";
 import { notFound } from "next/navigation";
 import { FLAGS, isFlagEnabled } from "../lib/flags";
 import { cardProps, sectionProps } from "../lib/showroom/cards";
 import { COPY, type Lang } from "../lib/showroom/copy";
 import { assetBase, assetUrl } from "../lib/showroom/images";
+import { COMPACT_VIEW_SCRIPT } from "../lib/showroom/compact-script";
 import { countryName } from "../lib/showroom/footer";
 import { facetGroups, modelFacts } from "../lib/showroom/range";
 import { ShowroomExperience } from "./showroom-experience";
 import { loadGatedShowroom } from "./showroom-gate";
 import { TechnicalDataButton } from "./spec-drawer-trigger";
 import { CompareCheckbox } from "./compare-controls";
+import { CardChevron } from "./compact-view";
 import { drawerContent } from "../lib/showroom/drawer";
 import { dirOf, langFrom } from "../lib/showroom/lang";
 import { breakpoints, carFrame, heroCarousel } from "@autoverse/tokens";
@@ -70,11 +79,12 @@ export default async function Page({
   const { showroom, themeCss, logos, subdomain } = outcome;
   // The compare page placeholder has its own flag (slice 6), evaluated per request like the page's.
   // Off, the tray still works and "Compare N" is disabled.
-  const [compareOn, leadOn, footerOn, params] = await Promise.all([
+  const [compareOn, leadOn, footerOn, compactOn, params] = await Promise.all([
     isFlagEnabled(FLAGS.pageCompare, subdomain, undefined, undefined, traceId),
     // Lead capture (slice 7): every lead CTA and the modal. Off → none of them render.
     isFlagEnabled(FLAGS.showroomLeadCapture, subdomain, undefined, undefined, traceId),
     isFlagEnabled(FLAGS.showroomFooter, subdomain, undefined, undefined, traceId),
+    isFlagEnabled(FLAGS.showroomCompactView, subdomain, undefined, undefined, traceId),
     searchParams,
   ]);
   const logoSrc = logos.dark ? assetUrl(logos.dark, assetBase(process.env.ASSET_BASE_URL)) : null;
@@ -114,6 +124,8 @@ export default async function Page({
     log("warn", "showroom_asset_base_missing", { brand: showroom.brand.slug });
   }
 
+  // The models not on sale yet, by id: the hero, the drawer and the lead form word them by this.
+  const comingSoon = showroom.models.filter((m) => m.comingSoon).map((m) => m.id);
   const { footer } = showroom;
   const whatsapp = whatsappHref(showroom.lead.whatsapp);
 
@@ -165,6 +177,7 @@ export default async function Page({
           }
         />
       </div>
+      {compactOn ? <script dangerouslySetInnerHTML={{ __html: COMPACT_VIEW_SCRIPT }} /> : null}
       <main lang={lang} dir={dirOf(lang)} data-showroom={showroom.brand.slug}>
         <ShowroomExperience
           lang={lang}
@@ -199,6 +212,7 @@ export default async function Page({
               };
             }),
           }))}
+          comingSoon={comingSoon}
           dock={showroom.models.map((m) => ({ id: m.id, name: m.name[lang], slug: m.slug }))}
           // Compare (slice 6): the compare page only while its flag is on; per trim, its name and tray
           // thumbnail.
@@ -267,6 +281,7 @@ export default async function Page({
           }
           range={{
             facets: facetGroups(showroom.facets),
+            compactView: compactOn,
             header: (
               <Reveal level={0}>
                 <p className="text-on-panel-muted text-xs tracking-[0.18em] uppercase rtl:tracking-normal">
@@ -291,8 +306,13 @@ export default async function Page({
                     action={
                       leadReady ? (
                         <LeadButton
-                          request={{ type: "quote", modelId: model.id }}
-                          label={LEAD_COPY[lang].requestQuote}
+                          request={{
+                            type: model.comingSoon ? "interest" : "quote",
+                            modelId: model.id,
+                          }}
+                          label={
+                            model.comingSoon ? t.registerInterest : LEAD_COPY[lang].requestQuote
+                          }
                           variant="ghost"
                           size="sm"
                         />
@@ -302,10 +322,22 @@ export default async function Page({
                     {model.trims.map((trim) => {
                       const card = cardProps(model, trim, lang, showroom.market, t);
                       const src = trim.cardImage ? assetUrl(trim.cardImage.publicPath, base) : null;
+                      const parts = { panel: `${card.id}-details`, footer: `${card.id}-price` };
                       return (
                         <VehicleCard
                           key={trim.id}
                           {...card}
+                          detailsIds={compactOn ? parts : undefined}
+                          detailsToggleSlot={
+                            compactOn ? (
+                              <CardChevron
+                                cardId={trim.id}
+                                name={card.title}
+                                controls={`${parts.panel} ${parts.footer}`}
+                                lang={lang}
+                              />
+                            ) : undefined
+                          }
                           image={
                             src ? (
                               <Photo
@@ -316,6 +348,20 @@ export default async function Page({
                                 className="object-contain object-center"
                               />
                             ) : null
+                          }
+                          configureSlot={
+                            model.comingSoon && leadReady ? (
+                              <LeadButton
+                                request={{
+                                  type: "interest",
+                                  modelId: model.id,
+                                  trimId: trim.id,
+                                }}
+                                label={t.registerInterest}
+                                variant="accent"
+                                className={VEHICLE_CARD_ACTION_CLASS}
+                              />
+                            ) : undefined
                           }
                           compareSlot={
                             <CompareCheckbox
@@ -446,16 +492,21 @@ export default async function Page({
         <LeadCapture
           config={leadReady}
           lang={lang}
-          interestOptions={showroom.models.flatMap((m) => [
-            { value: interestOption("model", m.id), label: m.name[lang] },
-            ...m.trims.map((tr) => ({
-              value: interestOption("trim", tr.id),
-              label: `${m.name[lang]} · ${tr.name[lang]}`,
-            })),
-          ])}
+          interestOptions={showroom.models.flatMap((m) => {
+            // A car not on sale yet says so in the list too: the form can also ask for a test drive.
+            const soon = m.comingSoon ? ` · ${t.comingSoon}` : "";
+            return [
+              { value: interestOption("model", m.id), label: `${m.name[lang]}${soon}` },
+              ...m.trims.map((tr) => ({
+                value: interestOption("trim", tr.id),
+                label: `${m.name[lang]} · ${tr.name[lang]}${soon}`,
+              })),
+            ];
+          })}
           trimModel={showroom.models.flatMap((m) =>
             m.trims.map((tr) => [tr.id, m.id] as [string, string]),
           )}
+          comingSoon={comingSoon}
           modelNames={Object.fromEntries(showroom.models.map((m) => [m.id, m.name[lang]]))}
         >
           {page}

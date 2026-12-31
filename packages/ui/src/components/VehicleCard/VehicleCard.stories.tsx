@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { CarFront } from "lucide-react";
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
+import { Button } from "../Button";
 import { Icon } from "../Icon";
-import { VehicleCard, type VehicleCardProps } from "./VehicleCard";
+import { CardDetailsToggle, CompactViewToggle } from "./CompactView";
+import { VEHICLE_CARD_ACTION_CLASS, VehicleCard, type VehicleCardProps } from "./VehicleCard";
 
 // Fictional data only. The stand-in "image" is a Lucide glyph: stories carry no real vehicle imagery.
 // Use the Direction toolbar for RTL/Arabic; the car area mirrors so the car faces the reading direction.
@@ -123,6 +125,46 @@ export const Arabic: Story = {
   },
 };
 
+/** The compact view: the pill shuts both cards, and each card's chevron opens or shuts it alone. */
+function CompactRange() {
+  const [compact, setCompact] = useState(true);
+  const [own, setOwn] = useState<Record<string, boolean>>({});
+  return (
+    <div className="flex flex-col items-start gap-4">
+      <CompactViewToggle
+        label="Compact view"
+        pressed={compact}
+        onPressedChange={(next) => {
+          setCompact(next);
+          setOwn({});
+        }}
+      />
+      {["Aurora GT", "Aurora Grand"].map((title, i) => {
+        const shut = own[title] ?? compact;
+        const ids = { panel: `card-${i}-details`, footer: `card-${i}-price` };
+        return (
+          <VehicleCard
+            key={title}
+            {...args}
+            title={title}
+            detailsIds={ids}
+            detailsToggleSlot={
+              <CardDetailsToggle
+                label={`${shut ? "Show" : "Hide"} details: ${title}`}
+                expanded={!shut}
+                onExpandedChange={(open) => setOwn((all) => ({ ...all, [title]: !open }))}
+                controls={`${ids.panel} ${ids.footer}`}
+              />
+            }
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+export const Compact: Story = { render: () => <CompactRange /> };
+
 /** A brand theme only changes the accent family (theming REV); the card surface stays the same. */
 export const WithABrandAccent: Story = {
   decorators: [
@@ -140,4 +182,17 @@ export const WithABrandAccent: Story = {
       </div>
     ),
   ],
+};
+
+/** Not on sale yet: it says so in the year's place, and the app's own action replaces Configure. */
+export const ComingSoon: Story = {
+  args: {
+    year: "Coming soon",
+    configureSlot: (
+      <Button variant="accent" className={VEHICLE_CARD_ACTION_CLASS}>
+        Register your interest
+      </Button>
+    ),
+    price: { label: "", value: "Price to be announced" },
+  },
 };

@@ -8,10 +8,12 @@ import { LEAD_COPY } from "../lib/lead/copy";
 import {
   buildSubmission,
   interestOption,
+  parseInterest,
   requestFingerprint,
   type LeadErrors,
   type LeadFormValues,
 } from "../lib/lead/form";
+import { intentFor, leadTypeOf } from "../lib/lead/schema";
 import { createBotCheck, loadTurnstile, type BotCheck } from "../lib/lead/turnstile";
 import type { LeadFormProps, LeadOpenRequest } from "./lead-capture";
 
@@ -38,6 +40,7 @@ export default function LeadForm({
   lang,
   interestOptions,
   trimModel,
+  comingSoon,
   modelNames,
   call,
 }: LeadFormProps) {
@@ -132,6 +135,11 @@ export default function LeadForm({
     setErrors((e) => (key in e ? { ...e, [key]: undefined } : e));
   }, []);
 
+  // What is asked for follows the car chosen in the form, not only the CTA: a test drive of a car
+  // not on sale yet is interest in it, and interest moved to a car on sale is a plain contact.
+  const chosen = parseInterest(values.interest, trimMap, modelIds).model_id;
+  const intent = intentFor(request.type, chosen !== null && comingSoon.includes(chosen));
+
   const report = (outcome: CaptureOutcome) => {
     if (outcome.kind === "received") return;
     const tags = {
@@ -139,7 +147,7 @@ export default function LeadForm({
       status: "status" in outcome ? String(outcome.status) : undefined,
       attempts: String(outcome.attempts),
       market: config.marketCode,
-      lead_type: request.type,
+      lead_type: intent,
       trace_id: traceId.current ?? undefined,
     };
     withSentry((sentry) =>
@@ -158,7 +166,7 @@ export default function LeadForm({
     const built = buildSubmission(
       values,
       {
-        type: request.type,
+        type: leadTypeOf(intent),
         marketCode: config.marketCode,
         consentVersion: config.consentVersion,
         cityRequired: config.cities.length > 0,
@@ -225,9 +233,9 @@ export default function LeadForm({
       }}
       dir={dir}
       returnFocusTo={trigger}
-      eyebrow={copy.eyebrow[request.type]}
+      eyebrow={copy.eyebrow[intent]}
       title={title}
-      description={copy.description[request.type]}
+      description={copy.description[intent]}
       status={status}
       alert={alert}
       progress={retrying ? copy.retrying : null}

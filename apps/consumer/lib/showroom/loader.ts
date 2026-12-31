@@ -71,6 +71,9 @@ export interface ShowroomModel {
   name: Bilingual;
   year: number | null;
   badge: string | null;
+  /** Announced, not on sale yet: it says so, its figures are expected ones, and a visitor registers
+   *  interest instead of asking for a drive or a quote. */
+  comingSoon: boolean;
   fuel: VocabLabel | null;
   fuelCategory: VocabLabel | null;
   transmission: VocabLabel | null;
@@ -175,6 +178,7 @@ export function buildShowroom(snapshot: CatalogSnapshot, log: Logger): Showroom 
       name: { en: model.name_en, ar: model.name_ar },
       year: model.year,
       badge: model.badge_label,
+      comingSoon: model.sale_status === "coming_soon",
       fuel: vocab(model.fuel, "fuel"),
       fuelCategory: vocab(model.fuel_category, "fuel"),
       transmission: vocab(model.transmission, "transmission"),

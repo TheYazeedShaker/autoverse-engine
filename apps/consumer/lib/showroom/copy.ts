@@ -6,6 +6,11 @@ export const COPY = {
   en: {
     priceOnRequest: "Price on request",
     from: "From",
+    // A car announced and not on sale yet (the showroom plan, 3a).
+    comingSoon: "Coming soon",
+    expectedSpec: "Expected specification",
+    priceToBeAnnounced: "Price to be announced",
+    registerInterest: "Register your interest",
     theRange: "The Range",
     modelRange: "Model Range",
     configure: "Configure",
@@ -48,6 +53,10 @@ export const COPY = {
       count === 1 ? `Show ${n} model` : `Show ${n} models`,
     selectedCount: (n: string) => `${n} selected`,
     noMatch: "No models match these filters.",
+    // The compact view (the showroom plan, step 2b).
+    compactView: "Compact view",
+    showDetails: (name: string) => `Show details: ${name}`,
+    hideDetails: (name: string) => `Hide details: ${name}`,
     // Hero and dock (slice 4, spec §5.3–5.4).
     modelsLabel: "Models",
     language: "Language",
@@ -92,6 +101,10 @@ export const COPY = {
   ar: {
     priceOnRequest: "السعر عند الطلب",
     from: "تبدأ من",
+    comingSoon: "قريبًا",
+    expectedSpec: "مواصفات متوقعة",
+    priceToBeAnnounced: "يُعلن السعر لاحقًا",
+    registerInterest: "سجّل اهتمامك",
     theRange: "التشكيلة",
     modelRange: "تشكيلة الطرازات",
     configure: "كوّن سيارتك",
@@ -178,6 +191,9 @@ export const COPY = {
     },
     selectedCount: (n: string) => `محدد: ${n}`,
     noMatch: "لا توجد طرازات تطابق هذه الفلاتر.",
+    compactView: "عرض مختصر",
+    showDetails: (name: string) => `إظهار التفاصيل: ${name}`,
+    hideDetails: (name: string) => `إخفاء التفاصيل: ${name}`,
     modelsLabel: "الطرازات",
     language: "اللغة",
     bookTestDrive: "احجز تجربة قيادة",

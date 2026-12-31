@@ -79,6 +79,7 @@ function Showroom() {
   return (
     <main>
       <ShowroomExperience
+        comingSoon={[]}
         lang="en"
         locale="ar-EG"
         numberingSystem="latn"
@@ -144,6 +145,7 @@ describe("a part whose file can't be fetched", () => {
     down.form = 9;
     render(
       <LeadCapture
+        comingSoon={[]}
         lang="en"
         interestOptions={[]}
         trimModel={[]}
