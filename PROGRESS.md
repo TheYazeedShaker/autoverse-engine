@@ -1,3 +1,7 @@
+- 2026-12-31: a car's price switch is locked (A12, G-ui), branch `fix/price-switch-locked`, one PR into `main`. UI only: no migration, no function, no flag.
+  - **Why:** the configurators don't show a price yet, and the Setup form offered the switch all the same.
+  - **Built** (`apps/admin/app/catalogue/edit/`): "Price (not available yet)", greyed out; `ui.showPrice` can only go off, in the form and again in the action. The configurator server refuses the same in its own change; either can go live first.
+  - **Next:** prices by trim and country with their source, and Arabic names (database, its own PR).
 - 2026-12-31: the button in the monthly report's email preview is off, and says why (A17a), branch `fix/report-email-preview`, one small PR into `main`. UI only: no migration, no function, and the email itself is unchanged.
   - **Found** by the owner on his phone: "Open the November report" looked live and did nothing. It was only drawn there: the private link is made when the email leaves, and we keep only its hash.
 - 2026-12-31: the monthly report says a car's brand once (A17a), branch `fix/report-car-name`, one small PR into `main`. UI only: no migration, no function.

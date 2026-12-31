@@ -22,6 +22,7 @@ export const editCopy = {
   dragHint: (usual: number) => `Pixels for each picture. Standard is ${usual}.`,
   spacingHint: "Such as .1em or -2px",
   sizeIn: "Size in pixels",
+  priceOff: "Price (not available yet)",
   lookChanges: "The pictures below come back once this is saved.",
   backwards: "Going back plays the film backwards (off: straight back to the car)",
   noChoice: "Choose",
@@ -63,6 +64,7 @@ export const editCopy = {
   },
   errors: {
     invalid: "This can't be set here.",
+    priceLocked: "The price can't be shown yet.",
     whole: (least: number, most: number) => `A whole number from ${least} to ${most}.`,
     percent: "A number from 0 to 100.",
     words: (most: number) => `1 to ${most} characters.`,

@@ -87,6 +87,7 @@ The two tabs of a car, as forms, behind `admin_setup_edit`, one car at a time. A
 - **No answer:** the file is read once more. If it says what was sent, it is live; otherwise the page says nobody knows.
 - **"Put back"** makes an earlier version live again, as a new one. What was live before the first save here is version 1.
 - **"Its film is missing"**: the server says which folders have a film, and the configurator leaves out a button without one. When the server can't tell, nothing is said.
+- **The price switch is locked.** The configurators don't show a price yet, so `ui.showPrice` can only go off. The configurator server refuses it too, for both admins.
 - **Not here:** the trims' own number of pictures, the ambient light's type, and adding or removing an interaction. Today's admin has the first two.
 
 | Event                          | Level               | Meaning                                                                                                                  |

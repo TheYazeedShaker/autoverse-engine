@@ -174,6 +174,13 @@ describe("what is refused", () => {
       expect(wrong({ [place]: value }), `${place} ${String(value)}`).toEqual({});
   });
 
+  it("is a price switched on, which can only go off", () => {
+    expect(wrong({ "ui.showPrice": true })).toHaveProperty(["ui.showPrice"]);
+    const on: Sections = { ...LIVE, ui: { ...LIVE.ui, showPrice: true } };
+    expect(problems(on, { "ui.showPrice": false }, CHOICES)).toEqual({});
+    expect(wrong({ "ui.showBuildPrice": true })).toEqual({});
+  });
+
   it("is a colour the trim it opens on doesn't have, also when the trim is what changes", () => {
     expect(wrong({ "defaults.colorId": "Dune" })).toEqual({});
     expect(wrong({ "defaults.gradeId": "base" })).toEqual({});
