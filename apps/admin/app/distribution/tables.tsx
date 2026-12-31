@@ -8,6 +8,7 @@ import { dayWords, num } from "../../lib/live/words";
 import { Badge } from "../leads/badge";
 import { NativeSelect } from "../leads/inbox/native-select";
 import { whereCopy } from "./copy";
+import { useSiteActions } from "./edit/changes";
 import type { Brand, CarRow, ListedRow, WebsiteRow } from "./model";
 import { STATES, whereHref, type SiteState } from "./query";
 
@@ -41,6 +42,7 @@ export function WebsitesTable({
   const [brand, setBrand] = useState(brands.some((b) => b.value === firstBrand) ? firstBrand! : "");
   const knowsState = rows.some((r) => r.state);
   const [show, setShow] = useState<string>((knowsState && firstShow) || "");
+  const actions = useSiteActions();
   const columns: DenseColumn<WebsiteRow>[] = [
     {
       key: "website",
@@ -69,7 +71,7 @@ export function WebsitesTable({
     { key: "state", header: copy.columns.state, cell: (r) => <State state={r.state} /> },
   ];
   return (
-    <DenseTable
+    <DenseTable<WebsiteRow>
       // Another filter starts at its first page.
       key={`${brand} ${show}`}
       title={copy.title}
@@ -79,6 +81,7 @@ export function WebsitesTable({
       columns={columns}
       rowKey={(r) => r.host}
       empty={rows.length === 0 ? copy.empty : copy.none}
+      {...(actions ? { rowActions: (r) => actions(r.host, r.state) } : {})}
       search={{ label: copy.search, noMatches: copy.none }}
       filters={
         <>
@@ -199,6 +202,7 @@ export function CarsTable({
 
 export function ListsTable({ rows }: { rows: ListedRow[] }) {
   const copy = whereCopy.lists;
+  const actions = useSiteActions();
   const columns: DenseColumn<ListedRow>[] = [
     {
       key: "website",
@@ -222,13 +226,14 @@ export function ListsTable({ rows }: { rows: ListedRow[] }) {
     { key: "last", header: copy.columns.last, cell: (r) => dayWords(r.lastTry) },
   ];
   return (
-    <DenseTable
+    <DenseTable<ListedRow>
       title={copy.title}
       rows={rows}
       columns={columns}
       rowKey={(r) => r.host}
       empty={copy.empty}
       search={{ label: copy.search, noMatches: copy.none }}
+      {...(actions ? { rowActions: (r) => actions(r.host, r.state) } : {})}
     />
   );
 }

@@ -144,7 +144,8 @@ begin
 
   -- Notes with an amount: sales sees no amounts, the owner does.
   v := test_helpers.fine(test_helpers.call('sales', format('admin_client_to_edit(%L)', test_helpers.b())), 'reading');
-  if v -> 'client' -> 'notes' <> 'null' or v -> 'client' ->> 'notes_withheld' <> 'true' or v::text ~ '900' then raise exception 'CRITICAL: sales got an amount'; end if;
+  -- Not in when it was last saved: its microseconds can hold a 900 by chance.
+  if v -> 'client' -> 'notes' <> 'null' or v -> 'client' ->> 'notes_withheld' <> 'true' or (v #- '{client,updated_at}')::text ~ '900' then raise exception 'CRITICAL: sales got an amount'; end if;
   perform test_helpers.must(test_helpers.call('sales', format('admin_update_client(%L, %L, %L)', test_helpers.b(), '{"notes":"gone"}', test_helpers.seen(test_helpers.b()))), 'PT409', 'writing over a hidden amount');
   perform test_helpers.fine(test_helpers.call('sales', format('admin_update_client(%L, %L, %L)', test_helpers.b(), '{"country":"Land 78"}', test_helpers.seen(test_helpers.b()))), 'another field of the same client');
   v := test_helpers.call('superadmin', format('admin_client_to_edit(%L)', test_helpers.b()));
