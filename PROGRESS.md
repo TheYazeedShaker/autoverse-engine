@@ -1,3 +1,7 @@
+- 2026-12-31: the admin's tabs stay on one line on a phone (G-ui), branch `fix/tabs-one-line`, one PR into `main`. UI only: no migration, no function, no flag.
+  - **Found** by the owner on his phone: a client's fourth tab stood on a second line. `Tabs` wrapped by its own rule from A3b ("wraps rather than scrolling sideways"); he asked for one line, so that rule is gone.
+  - **How:** `TabRow` in `packages/ui` (Tabs): the row scrolls sideways by itself and the page never does; the open tab is brought into view; a side with more to it fades and has an arrow, for a finger or a mouse only. A keyboard and a screen reader have the same links as before. Where the tabs fit, nothing changes.
+  - **Where:** a client, the Catalogue, a car, System, Analytics and its page groups, Where it's shown. `apps/admin/e2e/tabs-phone.spec.ts` opens each at 390 and 320 px.
 - 2026-12-31: a car's price switch is locked (A12, G-ui), branch `fix/price-switch-locked`, one PR into `main`. UI only: no migration, no function, no flag.
   - **Why:** the configurators don't show a price yet, and the Setup form offered the switch all the same.
   - **Built** (`apps/admin/app/catalogue/edit/`): "Price (not available yet)", greyed out; `ui.showPrice` can only go off, in the form and again in the action. The configurator server refuses the same in its own change; either can go live first.

@@ -1,4 +1,4 @@
-import { KpiCard } from "@autoverse/ui";
+import { KpiCard, TabRow } from "@autoverse/ui";
 import Link from "../../../components/link";
 import type { ReactNode } from "react";
 import { NameLink } from "../../../components/name-link";
@@ -491,8 +491,8 @@ export function GroupTabs({
   hrefOf: (group: Chosen) => string;
 }) {
   return (
-    <nav aria-label={copy.groupsLabel}>
-      <ul className="flex flex-wrap gap-2">
+    <nav aria-label={copy.groupsLabel} className="min-w-0">
+      <TabRow className="gap-2">
         {(Object.keys(copy.groups) as Chosen[]).map((g) => (
           <li key={g}>
             <Link
@@ -511,7 +511,7 @@ export function GroupTabs({
             </Link>
           </li>
         ))}
-      </ul>
+      </TabRow>
     </nav>
   );
 }

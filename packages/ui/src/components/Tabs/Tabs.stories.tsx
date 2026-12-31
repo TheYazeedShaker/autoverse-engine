@@ -22,8 +22,11 @@ type Story = StoryObj<typeof meta>;
 /** The open tab comes from the URL (pickTab), and each tab is a link to its own address. */
 export const Default: Story = {};
 
-/** On a phone the row wraps; it never scrolls sideways. */
-export const Phone: Story = { parameters: { viewport: { defaultViewport: "mobile1" } } };
+/** On a phone the tabs stay on one line: the row scrolls sideways, the open tab is in view, arrows say there is more. */
+export const Phone: Story = {
+  args: { current: "users" },
+  parameters: { viewport: { defaultViewport: "mobile1" } },
+};
 
 /** The admin's dark theme. */
 export const Dark: Story = {
