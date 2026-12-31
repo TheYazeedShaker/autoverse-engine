@@ -124,7 +124,8 @@ test("a rate that can't be read is said, and an advisor sees the totals without 
   await expect(region(page, "Typed costs")).toHaveCount(0);
   await control("finance", { mode: "no-rates" });
   await page.reload();
-  await expect(page.getByText(/^The exchange rates couldn't be loaded, so pounds/)).toBeVisible();
+  // At the top, and in each part that has pounds.
+  await expect(page.getByText(/^The exchange rates couldn't be loaded, so pounds/)).toHaveCount(4);
   await expect(figure(page, /^Clients owe/)).toContainText(/\$1,155\s*EGP\s1,155/);
   await expect(page.getByText(/No rate is typed|^No rate$/)).toHaveCount(0);
   await control("finance", { mode: "down" });
