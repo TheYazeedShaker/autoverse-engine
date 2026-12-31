@@ -73,8 +73,12 @@ const meta = (words: string | null | undefined): Pick<Kpi, "meta"> =>
   words ? { meta: words } : {};
 const sentence = (text: string, a: Against | null) => `${text}${a ? `, ${a.words}` : ""}.`;
 
+/** Its brand and its own name. A name that has the brand in it already doesn't say it twice. */
 export const carName = (car: ReportCar) =>
-  car.name ?? `${nameOf(car.brand, "brand")} ${nameOf(car.model, "model")}`;
+  (car.name ?? `${nameOf(car.brand, "brand")} ${nameOf(car.model, "model")}`).replace(
+    /^(.+?) \1(?= )/i,
+    "$1",
+  );
 /** Each car's name; two that would read the same in a list also say their brand's id. */
 export function carNames(cars: readonly ReportCar[]): (car: ReportCar) => string {
   const key = (car: ReportCar) => `${carName(car)} ${car.market ?? ""}`;
