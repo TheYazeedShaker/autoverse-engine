@@ -13,6 +13,9 @@ What a client gets each month: how its cars did, what its team made in N-Gen, an
 - **The month before** is compared only when all of it was recorded. Records began on 9 November 2026, so January is the first month with a full one before it.
 - **Under 50 used visits** there are counts only: no days, colours, trims, places, websites or devices.
 - **Fewer than 5 visits** from a city, country or website are "other", so nobody can be picked out.
+- **A colour or trim** picked in fewer than 5 visits is "other" too: its name comes from the browser, so anybody can send one.
+- **Test-drive requests** are every request, ours included. Delete a test request before the 1st, or it counts.
+- **A brand that moves to another client** takes no old months with it: a report has only the brands the client had before the month was over.
 - **Never in it:** what we pay or earn, another client, a visitor's name, phone or email, one of our people.
 
 ## Sending

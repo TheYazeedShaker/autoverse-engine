@@ -18,7 +18,8 @@
 -- are worked out each time until the report is sent. Then they are kept, and the client always sees what was sent.
 --
 -- WHAT A CLIENT NEVER GETS is left out here, not on a page: what we pay or earn, another client, a visitor's name,
--- phone or email, one of our own people. A city, country or website with fewer than 5 visits is "other". Under 50 used
+-- phone or email, one of our own people. A city, country or website with fewer than 5 visits is "other", and so is a
+-- colour or a trim: anybody can tell the configurator a name, so one that hardly anybody picked is never repeated. Under 50 used
 -- visits there are no colours, trims, places, websites, devices or days: numbers that small say nothing.
 --
 -- THE LINK. Its key is 244 random bits, made when the server takes the email and given to nobody else. Only its SHA-256
@@ -131,10 +132,13 @@ language sql immutable set search_path = '' as $fn$
   select coalesce(pg_catalog.jsonb_object_agg(n.key, n.n), '{}'::jsonb) from named n
 $fn$;
 
--- Visits to a client's cars in a month and the month before; null for a client with no car of its own.
+-- Visits to a client's cars in a month and the month before; null for a client with no car of its own. A brand given to
+-- the client after the month was over isn't in it: that month was somebody else's.
+-- No nested loops: the visits are counted inside this one statement, so the planner can't know how many there are, and
+-- for a brand it has no statistics of yet it guesses a handful and takes minutes.
 create or replace function app_auth.report_cars(p_org_id uuid, p_month date)
 returns jsonb
-language plpgsql stable set search_path = '' as $fn$
+language plpgsql stable set search_path = '' set enable_nestloop = off as $fn$
 declare
   c_enough constant integer := 50;
   c_few    constant integer := 5;
@@ -144,7 +148,8 @@ declare
   v_first  timestamptz;
   v_out    jsonb;
 begin
-  select pg_catalog.array_agg(b.brand_id) into v_brands from accounts.organisation_brands b where b.org_id = p_org_id;
+  select pg_catalog.array_agg(b.brand_id) into v_brands from accounts.organisation_brands b
+   where b.org_id = p_org_id and b.added_at < (v_next::timestamp at time zone 'Africa/Cairo');
   if v_brands is null or not exists (select 1 from accounts.cars c where c.brand_id = any (v_brands) and c.live)
      and not exists (select 1 from analytics.events e where e.brand_id = any (v_brands)
                       and e.at >= (p_month::timestamp at time zone 'Africa/Cairo') and e.at < (v_next::timestamp at time zone 'Africa/Cairo')) then
@@ -178,7 +183,7 @@ begin
      group by 1, 2, 3, 4, 5
     having count(o.site) = 0
   ), picked as (
-    select e.kind, e.brand_id, e.model_id, coalesce(e.props ->> 'colour', e.props ->> 'trim') as name, count(*) as n
+    select e.kind, e.brand_id, e.model_id, coalesce(e.props ->> 'colour', e.props ->> 'trim') as name, count(*) as n, count(distinct e.session) as visits
       from e join v using (day, brand_id, model_id, session)
      where v.now and (e.kind = 'colour_changed' and e.props ->> 'colour' is not null or e.kind = 'trim_changed' and e.props ->> 'trim' is not null)
      group by 1, 2, 3, 4
@@ -193,18 +198,19 @@ begin
            pg_catalog.round(avg(v.seconds) filter (where v.now and v.used)) as seconds
       from v group by 1, 2
   ), cars as (
-    select b.brand_id, c.model_id, b.market, max(c.name) as name, max(c.name_ar) as name_ar,
+    select b.brand_id, c.model_id, b.market, nullif(pg_catalog.btrim(max(x.brand_name || ' ' || x.model_name)), '') as name, nullif(pg_catalog.btrim(max(x.model_name_ar)), '') as name_ar,
            coalesce(max(p.used), 0) as used, coalesce(max(p.used_before), 0) as used_before, max(p.seconds) as seconds,
            (select count(*) from ops.leads l where l.kind = 'test_drive' and l.brand_id = b.brand_id and l.model_id = c.model_id
                and l.at >= (p_month::timestamp at time zone 'Africa/Cairo') and l.at < (v_next::timestamp at time zone 'Africa/Cairo')) as test_drives,
-           (select k.name from picked k where k.kind = 'colour_changed' and k.brand_id = b.brand_id and k.model_id = c.model_id order by k.n desc, k.name limit 1) as colour
+           (select k.name from picked k where k.kind = 'colour_changed' and k.visits >= c_few and k.brand_id = b.brand_id and k.model_id = c.model_id order by k.n desc, k.name limit 1) as colour
       from accounts.organisation_brands b
-      join (select x.brand_id, x.model_id, nullif(pg_catalog.btrim(x.brand_name || ' ' || x.model_name), '') as name, nullif(pg_catalog.btrim(x.model_name_ar), '') as name_ar from accounts.cars x where x.live
-            union all select p.brand_id, p.model_id, null, null from per_car p
-            union all select distinct l.brand_id, l.model_id, null, null from ops.leads l where l.kind = 'test_drive'
+      join (select x.brand_id, x.model_id from accounts.cars x where x.live
+            union select p.brand_id, p.model_id from per_car p
+            union select l.brand_id, l.model_id from ops.leads l where l.kind = 'test_drive'
                and l.at >= (p_month::timestamp at time zone 'Africa/Cairo') and l.at < (v_next::timestamp at time zone 'Africa/Cairo')) c on c.brand_id = b.brand_id
+      left join accounts.cars x on x.brand_id = c.brand_id and x.model_id = c.model_id
       left join per_car p on p.brand_id = b.brand_id and p.model_id = c.model_id
-     where b.org_id = p_org_id
+     where b.org_id = p_org_id and b.brand_id = any (v_brands)
      group by b.brand_id, c.model_id, b.market
   ), by_day as (
     select d.day::date as day, count(v.day) as n
@@ -216,11 +222,14 @@ begin
            (select pg_catalog.jsonb_object_agg(x.k, x.n) from (select v.city || coalesce(', ' || v.country, '') as k, count(*) as n from v where v.now and v.used and v.city is not null group by 1) x) as cities,
            (select pg_catalog.jsonb_object_agg(x.k, x.n) from (select coalesce(v.site, 'unknown') as k, count(*) as n from v where v.now and v.used group by 1) x) as sites,
            (select pg_catalog.jsonb_object_agg(x.k, x.n) from (select coalesce(v.device, 'unknown') as k, count(*) as n from v where v.now and v.used group by 1) x) as devices,
-           (select pg_catalog.jsonb_object_agg(x.k, x.n) from (select p.name as k, sum(p.n) as n from picked p where p.kind = 'colour_changed' group by 1) x) as colours,
-           (select pg_catalog.jsonb_object_agg(x.k, x.n) from (select p.name as k, sum(p.n) as n from picked p where p.kind = 'trim_changed' group by 1) x) as trims
+           (select pg_catalog.jsonb_object_agg(x.k, x.n) from (select case when q.visits >= c_few then q.name else 'other' end as k, sum(q.n) as n
+              from (select p.name, sum(p.n) as n, sum(p.visits) as visits from picked p where p.kind = 'colour_changed' group by 1) q group by 1) x) as colours,
+           (select pg_catalog.jsonb_object_agg(x.k, x.n) from (select case when q.visits >= c_few then q.name else 'other' end as k, sum(q.n) as n
+              from (select p.name, sum(p.n) as n, sum(p.visits) as visits from picked p where p.kind = 'trim_changed' group by 1) q group by 1) x) as trims
   )
   select pg_catalog.jsonb_build_object(
-           'used', t.used, 'used_before', case when o.whole then t.used_before end, 'seen', t.seen,
+           'used', t.used, 'used_before', case when o.whole then t.used_before end, 'seen', case when p_month >= date '2026-12-01' then t.seen end,   -- recorded since 18 November 2026
+          
            'seconds', t.seconds, 'seconds_before', case when o.whole then t.seconds_before end,
            'test_drives', (select sum(c.test_drives) from cars c),
            'test_drives_before', case when o.whole then (select count(*) from ops.leads l where l.kind = 'test_drive' and l.brand_id = any (v_brands)
@@ -239,7 +248,7 @@ begin
   return v_out;
 end $fn$;
 
--- A client's month in N-Gen; null when it has no N-Gen, or made nothing this month and the last and has no tokens.
+-- A client's month in N-Gen; null when its plan has no N-Gen.
 -- What counts as a picture is the admin's own rule (apps/admin/app/analytics/ngen/figures.ts): a check or a plan isn't.
 create or replace function app_auth.report_ngen(p_org_id uuid, p_month date)
 returns jsonb
@@ -283,6 +292,13 @@ $fn$;
 -- =================================================================================================
 -- 3. What several of them use.
 -- =================================================================================================
+-- What a person looked at, as one word. The tokens left aren't in it: they move while the client works.
+create or replace function app_auth.report_mark(p_figures jsonb)
+returns text
+language sql immutable set search_path = '' as $fn$
+  select pg_catalog.md5((p_figures #- '{ngen,left}' #- '{ngen,used}' #- '{ngen,period_to}')::text)
+$fn$;
+
 create or replace function app_auth.report_month(p_month date)
 returns date
 language plpgsql stable set search_path = '' as $fn$
@@ -389,7 +405,7 @@ begin
     'note', v_report.note, 'state', coalesce(v_report.state, 'draft'), 'sent_at', v_report.sent_at,
     'sent_by', case when v_report.sent_by is not null then app_auth.readable_person_name(v_report.sent_by) end,
     'updated_at', v_report.updated_at, 'addresses', app_auth.report_addresses(p_org_id), 'send', app_auth.report_last_send(p_org_id, p_month),
-    'figures', v_figures, 'figures_mark', pg_catalog.md5(v_figures::text));
+    'figures', v_figures, 'figures_mark', app_auth.report_mark(v_figures));
 end $fn$;
 
 comment on function public.admin_client_report(uuid, date) is
@@ -481,7 +497,7 @@ begin
     raise exception 'say first whether its last email arrived' using errcode = 'PT409';
   end if;
   v_figures := coalesce(v_was.figures, app_auth.report_figures(p_org_id, p_month));
-  if p_figures_mark is distinct from pg_catalog.md5(v_figures::text) then
+  if p_figures_mark is distinct from app_auth.report_mark(v_figures) then
     raise exception 'the figures aren''t the ones shown any more: look at it again' using errcode = 'PT409';
   end if;
   insert into accounts.client_reports as r (org_id, month, state, figures, sent_at, sent_by)
@@ -622,6 +638,7 @@ alter function app_auth.report_places(jsonb, integer, integer) owner to postgres
 alter function app_auth.report_cars(uuid, date) owner to postgres;
 alter function app_auth.report_ngen(uuid, date) owner to postgres;
 alter function app_auth.report_figures(uuid, date) owner to postgres;
+alter function app_auth.report_mark(jsonb) owner to postgres;
 alter function app_auth.report_month(date) owner to postgres;
 alter function app_auth.gets_report(uuid) owner to postgres;
 alter function app_auth.report_addresses(uuid) owner to postgres;
@@ -642,6 +659,7 @@ revoke execute on function app_auth.report_places(jsonb, integer, integer) from 
 revoke execute on function app_auth.report_cars(uuid, date) from public, anon, authenticated, service_role;
 revoke execute on function app_auth.report_ngen(uuid, date) from public, anon, authenticated, service_role;
 revoke execute on function app_auth.report_figures(uuid, date) from public, anon, authenticated, service_role;
+revoke execute on function app_auth.report_mark(jsonb) from public, anon, authenticated, service_role;
 revoke execute on function app_auth.report_month(date) from public, anon, authenticated, service_role;
 revoke execute on function app_auth.gets_report(uuid) from public, anon, authenticated, service_role;
 revoke execute on function app_auth.report_addresses(uuid) from public, anon, authenticated, service_role;
@@ -686,6 +704,7 @@ begin
         ('app_auth.report_cars(uuid, date)', 'nobody'),
         ('app_auth.report_ngen(uuid, date)', 'nobody'),
         ('app_auth.report_figures(uuid, date)', 'nobody'),
+        ('app_auth.report_mark(jsonb)', 'nobody'),
         ('app_auth.report_month(date)', 'nobody'),
         ('app_auth.gets_report(uuid)', 'nobody'),
         ('app_auth.report_addresses(uuid)', 'nobody'),
@@ -702,7 +721,7 @@ begin
         ('public.client_report_by_link(text)', 'anon')) w(sig, who)
       join pg_catalog.pg_proc p on p.oid = pg_catalog.to_regprocedure(w.sig) join pg_catalog.pg_namespace n on n.oid = p.pronamespace
   loop
-    if f.owner <> 'postgres' or f.config <> 'search_path=""'
+    if f.owner <> 'postgres' or f.config <> 'search_path=""' || (case when f.proname = 'report_cars' then ',enable_nestloop=off' else '' end)
        or pg_catalog.has_function_privilege('anon', f.oid, 'EXECUTE') <> (f.who = 'anon')
        or pg_catalog.has_function_privilege('authenticated', f.oid, 'EXECUTE') <> (f.who = 'authenticated')
        or pg_catalog.has_function_privilege('service_role', f.oid, 'EXECUTE') <> (f.who = 'service_role') then

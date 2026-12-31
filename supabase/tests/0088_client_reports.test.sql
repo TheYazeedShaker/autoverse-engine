@@ -39,11 +39,11 @@ insert into accounts.organisations (id, name, name_ar, kind, status, currency, b
   ('87000000-0000-0000-0000-00000000000a', 'CLIENT87 A', 'عميل', 'client', 'active', 'USD', 'Bills87@example.test'),
   ('87000000-0000-0000-0000-00000000000b', 'CLIENT87 B', null, 'client', 'active', 'USD', null),
   ('87000000-0000-0000-0000-00000000000c', 'CLIENT87 C, a small plan', null, 'client', 'active', 'USD', 'c87@example.test');
-insert into accounts.organisation_brands (org_id, brand_id, market) values
-  ('87000000-0000-0000-0000-00000000000a', 'b87a', 'eg'), ('87000000-0000-0000-0000-00000000000a', 'b87b', 'ae'),
-  ('87000000-0000-0000-0000-00000000000b', 'b87x', null);
+insert into accounts.organisation_brands (org_id, brand_id, market, added_at) values
+  ('87000000-0000-0000-0000-00000000000a', 'b87a', 'eg', '2026-10-01'), ('87000000-0000-0000-0000-00000000000a', 'b87b', 'ae', '2026-11-20'),
+  ('87000000-0000-0000-0000-00000000000b', 'b87x', null, '2026-10-01');
 insert into accounts.cars (brand_id, model_id, brand_name, model_name, live) values
-  ('b87a', 'one', 'Brand 87', 'One', true), ('b87b', 'two', 'Brand 87', 'Two', true), ('b87a', 'quiet', 'Brand 87', 'Quiet', true), ('b87x', 'x', 'Other 87', 'X', true);
+  ('b87a', 'one', 'Brand 87', 'One', true), ('b87b', 'two', 'Brand 87', 'Two', true), ('b87a', 'quiet', 'Brand 87', 'Quiet', true), ('b87a', 'gone', 'Brand 87', 'Gone', false), ('b87x', 'x', 'Other 87', 'X', true);
 insert into ops.clients (brand_id, contact_email) values ('b87a', 'contact87@example.test');
 insert into accounts.products (key, name) values ('dashboard', 'Dashboard'), ('studio', 'Studio') on conflict do nothing;
 insert into accounts.features (key, product_key, label, kind) values
@@ -165,13 +165,13 @@ begin
   f := v #> '{figures,cars}';
   -- 52, the two edges and the other car's 3. Before: 2, and the last second of October.
   if f -> 'used' <> '57' or f -> 'used_before' <> '3' then raise exception 'FAIL: used, and the month before: % %', f -> 'used', f -> 'used_before'; end if;
-  if f -> 'seen' <> '58' or f -> 'seconds' <> '60' then raise exception 'FAIL: seen and time: % %', f -> 'seen', f -> 'seconds'; end if;
+  if f -> 'seen' <> 'null' or f -> 'seconds' <> '60' then raise exception 'FAIL: seen and time: % %', f -> 'seen', f -> 'seconds'; end if;
   if f -> 'test_drives' <> '2' or f -> 'test_drives_before' <> '1' then raise exception 'FAIL: test drives: % %', f -> 'test_drives', f -> 'test_drives_before'; end if;
   if jsonb_array_length(f -> 'days') <> 30 or f #> '{days,9}' <> '52' or f #> '{days,0}' <> '1' or f #> '{days,29}' <> '1' or jsonb_array_length(f -> 'days_before') <> 31 or f #> '{days_before,30}' <> '1'
      or (select sum(d::int) from jsonb_array_elements_text(f -> 'days') d) <> 57 then raise exception 'FAIL: the days: %', f -> 'days'; end if;
   if f -> 'cities' <> '{"Cairo, EG":45,"Giza, EG":8,"other":4}' then raise exception 'FAIL: the cities: %', f -> 'cities'; end if;
   if f -> 'sites' <> '{"site87.test":50,"other":3,"unknown":4}' then raise exception 'FAIL: the websites: %', f -> 'sites'; end if;
-  if f -> 'countries' <> '{"EG":57}' or f -> 'devices' <> '{"phone":57}' or f -> 'colours' <> '{"Red87":32,"Blue87":22}' or f -> 'trims' <> '{"Top87":3}' then
+  if f -> 'countries' <> '{"EG":57}' or f -> 'devices' <> '{"phone":57}' or f -> 'colours' <> '{"Red87":32,"Blue87":22}' or f -> 'trims' <> '{"other":3}' then
     raise exception 'FAIL: countries, devices, colours or trims: %', f; end if;
   l := f -> 'list';
   if jsonb_array_length(l) <> 3 or (l -> 0) - 'name_ar' <> '{"brand":"b87a","model":"one","name":"Brand 87 One","market":"eg","used":54,"used_before":1,"seconds":60,"test_drives":2,"colour":"Red87"}'
@@ -182,6 +182,19 @@ begin
   -- Under 50: counts, and nothing else.
   f := test_helpers.one('ops', test_helpers.b()) #> '{figures,cars}';
   if f -> 'used' <> '7' or f ?| array['days', 'days_before', 'cities', 'countries', 'sites', 'devices', 'colours', 'trims'] or f #> '{list,0,colour}' <> 'null' then raise exception 'FAIL: a quiet month says more than it can: %', f; end if;
+  -- What a stranger tells the configurator isn't repeated; a car that was switched off keeps its name; a brand that came
+  -- after the month isn't in it; and seen is there once it was recorded.
+  begin
+    perform test_helpers.visit('b87a/quiet', '2026-11-21 10:00+00', 'stranger', p_props => '{"colour":"RUDE87"}');
+    perform test_helpers.visit('b87a/gone', '2026-11-21 11:00+00', 'gone');
+    f := test_helpers.one() #> '{figures,cars}';
+    if f::text ~ 'RUDE87' or f #> '{colours,other}' <> '1' or not f -> 'list' @> '[{"model":"gone","name":"Brand 87 Gone","used":1}]' then raise exception 'CRITICAL: a stranger''s word, or a car without its name: %', f; end if;
+    if test_helpers.one('ops', test_helpers.a(), '2026-12-01') #> '{figures,cars,seen}' <> '1' then raise exception 'FAIL: seen in December'; end if;
+    update accounts.organisation_brands set added_at = '2026-12-05' where brand_id = 'b87b';
+    f := test_helpers.one() #> '{figures,cars}';
+    if f -> 'used' <> '56' or f::text ~ 'b87b' then raise exception 'CRITICAL: a brand brought another client''s month with it: %', f; end if;
+    raise exception using errcode = 'ZZ087';
+  exception when sqlstate 'ZZ087' then null; end;
   -- A month that wasn't all recorded is compared with nothing.
   begin
     delete from analytics.events where at < '2026-10-05';
@@ -206,6 +219,8 @@ begin
         'clients', '[{"id":"87000000-0000-0000-0000-00000000000a","name":"CLIENT87 A","balance":{"total":3410,"used":106,"period_to":"2027-02-13"}},{"id":"87000000-0000-0000-0000-00000000000b","balance":{"total":1}}]'::jsonb) $s$ $f$;
     x := app_auth.report_ngen(test_helpers.a(), m);
     if x - 'days' <> '{"pictures":5,"pictures_before":7,"tokens":106,"people":2,"cars":{"Car 87":4,"unknown":1},"left":3410,"used":106,"period_to":"2027-02-13"}' or x #> '{days,0}' <> '5' then raise exception 'FAIL: N-Gen: %', x; end if;
+    if app_auth.report_mark(jsonb_build_object('ngen', x)) <> app_auth.report_mark(jsonb_build_object('ngen', x || '{"left":1,"used":2,"period_to":null}'))
+       or app_auth.report_mark(jsonb_build_object('ngen', x)) = app_auth.report_mark(jsonb_build_object('ngen', x || '{"pictures":6}')) then raise exception 'FAIL: what counts as looked at'; end if;
     if app_auth.report_ngen('87000000-0000-0000-0000-00000000000c', m) is not null then raise exception 'FAIL: N-Gen for a client without it'; end if;
     drop function accounts.studio_analytics(integer);
   end if;
@@ -270,7 +285,7 @@ begin
   if test_helpers.take(s) is not null then raise exception 'CRITICAL: taken twice'; end if;
   if test_helpers.finish(s, 'sent') ->> 'state' <> 'sent' or test_helpers.finish(s, 'failed') ->> 'state' <> 'sent' then raise exception 'CRITICAL: settled twice'; end if;
   select * into k from accounts.client_reports where org_id = test_helpers.a() and month = '2026-11-01';
-  if k.state <> 'sent' or md5(k.figures::text) <> mark or k.sent_by <> '00000000-0000-0000-0000-0000000087b1' then raise exception 'FAIL: what is kept'; end if;
+  if k.state <> 'sent' or app_auth.report_mark(k.figures) <> mark or k.sent_by <> '00000000-0000-0000-0000-0000000087b1' then raise exception 'FAIL: what is kept'; end if;
   if test_helpers.is_not(test_helpers.save('superadmin', 'later'), 'PT409') then raise exception 'CRITICAL: a sent report''s note was changed'; end if;
 
   -- It stays, whatever the events say later.
