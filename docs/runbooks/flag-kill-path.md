@@ -67,3 +67,18 @@ Turning it on does nothing unless the brand-market is ready, and the page then l
 
 Before step 2 on any host, that host's origin must be in the market's `allowed_origins` and its
 hostname in the Turnstile widget's hostname list, or every submit gets a 403.
+
+## `showroom_compact_view` — the range's compact view (the showroom plan, step 2b)
+
+Gates the "Compact view" pill beside the result count and the chevron on each card. Keyed exactly
+like `page_showroom` (distinct id = the subdomain), evaluated per request, no flag events. Off,
+every card is open and the page is as before.
+
+| Step      | Action in PostHog                                          | Expected on the showroom                                       |
+| --------- | ---------------------------------------------------------- | -------------------------------------------------------------- |
+| 1. create | Flag `showroom_compact_view` exists, boolean, **inactive** | no pill, no chevrons                                           |
+| 2. on     | Active, release condition: distinct id = the subdomain     | the pill shuts every card; each chevron opens or shuts its own |
+| 3. kill   | Toggle **inactive**                                        | both gone on the next request, every card open; no redeploy    |
+
+The visitor's choice is kept in their own browser for the visit (`sessionStorage`,
+`av-compact-view`: `1` or `0`). It is not sent anywhere.

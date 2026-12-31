@@ -1,3 +1,9 @@
+- 2026-12-31: the showroom plan, step 2b: the range's compact view (G-ui), branch `feat/showroom-compact`, one PR into `main`. No migration. Behind the new flag `showroom_compact_view` (default off; off, every card is open, as before).
+  - **Built**, from the approved showroom page: a "Compact view" pill beside the result count shuts every card at once, and a chevron on each card opens or shuts it alone. A shut card keeps its name, facts, picture and two buttons; its figures, technical data, compare and price are hidden (the model's own line keeps the price). The visit remembers the pill.
+  - **How:** `packages/ui` `VehicleCard/CompactView.tsx` and the `card-shut:` variant in `tailwind.css`. The card stays a server component: its looks follow the chevron's `aria-expanded`.
+  - **Not as in the design:** a card opens and shuts at once, as a model's section does; the design slides its height, which the motion standard doesn't allow.
+  - **Size:** `/` 178.6 KB of 180 (177.7 before).
+  - **Next:** the owner switches the flag on with the first showroom. The three Arabic phrases want a native reader.
 - 2026-12-30: two checks in `.github` (the owner's yes, 2026-12-30), branch `ci/showroom-checks`. The showroom's first-visit JavaScript is held to its ceilings (D31), and the check after a production deploy runs again.
   - **Found:** "Smoke (post-deploy)" was skipped on every deploy. It asked for the environment `Production`, and Vercel calls it `Production – autoverse-engine-consumer`. It now matches that project's name.
 - 2026-12-30: the showroom page's weight (D31), branch `perf/consumer-bundle`, one PR into `main`. No migration, no flag: a visitor sees the same page.

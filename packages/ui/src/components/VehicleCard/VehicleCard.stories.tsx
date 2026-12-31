@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { CarFront } from "lucide-react";
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { Icon } from "../Icon";
+import { CardDetailsToggle, CompactViewToggle } from "./CompactView";
 import { VehicleCard, type VehicleCardProps } from "./VehicleCard";
 
 // Fictional data only. The stand-in "image" is a Lucide glyph: stories carry no real vehicle imagery.
@@ -122,6 +123,46 @@ export const Arabic: Story = {
     price: { label: "تبدأ من", value: "٣٬٩٠٠٬٠٠٠ ج.م." },
   },
 };
+
+/** The compact view: the pill shuts both cards, and each card's chevron opens or shuts it alone. */
+function CompactRange() {
+  const [compact, setCompact] = useState(true);
+  const [own, setOwn] = useState<Record<string, boolean>>({});
+  return (
+    <div className="flex flex-col items-start gap-4">
+      <CompactViewToggle
+        label="Compact view"
+        pressed={compact}
+        onPressedChange={(next) => {
+          setCompact(next);
+          setOwn({});
+        }}
+      />
+      {["Aurora GT", "Aurora Grand"].map((title, i) => {
+        const shut = own[title] ?? compact;
+        const ids = { panel: `card-${i}-details`, footer: `card-${i}-price` };
+        return (
+          <VehicleCard
+            key={title}
+            {...args}
+            title={title}
+            detailsIds={ids}
+            detailsToggleSlot={
+              <CardDetailsToggle
+                label={`${shut ? "Show" : "Hide"} details: ${title}`}
+                expanded={!shut}
+                onExpandedChange={(open) => setOwn((all) => ({ ...all, [title]: !open }))}
+                controls={`${ids.panel} ${ids.footer}`}
+              />
+            }
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+export const Compact: Story = { render: () => <CompactRange /> };
 
 /** A brand theme only changes the accent family (theming REV); the card surface stays the same. */
 export const WithABrandAccent: Story = {

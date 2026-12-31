@@ -11,6 +11,7 @@ import { ShowroomExperience } from "./showroom-experience";
 import { loadGatedShowroom } from "./showroom-gate";
 import { TechnicalDataButton } from "./spec-drawer-trigger";
 import { CompareCheckbox } from "./compare-controls";
+import { CardChevron } from "./compact-view";
 import { drawerContent } from "../lib/showroom/drawer";
 import { dirOf, langFrom } from "../lib/showroom/lang";
 import { breakpoints, carFrame, heroCarousel } from "@autoverse/tokens";
@@ -70,11 +71,12 @@ export default async function Page({
   const { showroom, themeCss, logos, subdomain } = outcome;
   // The compare page placeholder has its own flag (slice 6), evaluated per request like the page's.
   // Off, the tray still works and "Compare N" is disabled.
-  const [compareOn, leadOn, footerOn, params] = await Promise.all([
+  const [compareOn, leadOn, footerOn, compactOn, params] = await Promise.all([
     isFlagEnabled(FLAGS.pageCompare, subdomain, undefined, undefined, traceId),
     // Lead capture (slice 7): every lead CTA and the modal. Off → none of them render.
     isFlagEnabled(FLAGS.showroomLeadCapture, subdomain, undefined, undefined, traceId),
     isFlagEnabled(FLAGS.showroomFooter, subdomain, undefined, undefined, traceId),
+    isFlagEnabled(FLAGS.showroomCompactView, subdomain, undefined, undefined, traceId),
     searchParams,
   ]);
   const logoSrc = logos.dark ? assetUrl(logos.dark, assetBase(process.env.ASSET_BASE_URL)) : null;
@@ -267,6 +269,7 @@ export default async function Page({
           }
           range={{
             facets: facetGroups(showroom.facets),
+            compactView: compactOn,
             header: (
               <Reveal level={0}>
                 <p className="text-on-panel-muted text-xs tracking-[0.18em] uppercase rtl:tracking-normal">
@@ -302,10 +305,22 @@ export default async function Page({
                     {model.trims.map((trim) => {
                       const card = cardProps(model, trim, lang, showroom.market, t);
                       const src = trim.cardImage ? assetUrl(trim.cardImage.publicPath, base) : null;
+                      const parts = { panel: `${card.id}-details`, footer: `${card.id}-price` };
                       return (
                         <VehicleCard
                           key={trim.id}
                           {...card}
+                          detailsIds={compactOn ? parts : undefined}
+                          detailsToggleSlot={
+                            compactOn ? (
+                              <CardChevron
+                                cardId={trim.id}
+                                name={card.title}
+                                controls={`${parts.panel} ${parts.footer}`}
+                                lang={lang}
+                              />
+                            ) : undefined
+                          }
                           image={
                             src ? (
                               <Photo

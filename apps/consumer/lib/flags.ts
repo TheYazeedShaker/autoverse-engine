@@ -31,6 +31,9 @@ export const FLAGS = {
   showroomLeadCapture: "showroom_lead_capture",
   /** The footer (the showroom plan, step 2a). Keyed like the page. Off: the page ends at the range. */
   showroomFooter: "showroom_footer",
+  /** The range's compact view (the showroom plan, step 2b). Keyed like the page. Off: no pill and no
+   *  chevrons, every card open, as before. */
+  showroomCompactView: "showroom_compact_view",
 } as const;
 
 export const FLAG_TIMEOUT_MS = 1500;

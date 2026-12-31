@@ -130,6 +130,18 @@
   --breakpoint-2xl: 1536px;
 }
 
+/* `card-shut:` — a VehicleCard, or a part of it, while its chevron (CardDetailsToggle) says aria-expanded="false":
+   the compact view. The chevron's own attribute is the one state, so what is announced and what is
+   shown can't disagree, and the card needs no script to change its looks. */
+@custom-variant card-shut {
+  &:where(
+    [data-vehicle-card]:has([data-card-toggle][aria-expanded="false"]),
+    [data-vehicle-card]:has([data-card-toggle][aria-expanded="false"]) *
+  ) {
+    @slot;
+  }
+}
+
 /* Safelist the responsive column-span utilities the Grid/Col primitives compose from a numeric prop.
    They are standard Tailwind utilities, but because Col builds the class name from `span` at runtime the
    source scanner can't see them — so generate col-span-1…12 across the base + each breakpoint variant. */
