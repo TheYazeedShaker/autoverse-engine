@@ -363,11 +363,11 @@ $fn$;
 
 -- Only the owner and operations: the owner's decision names them, so it doesn't follow the area's table alone (sales
 -- change clients, not reports). As app_auth.require_showroom_publisher().
-create or replace function app_auth.require_report_sender()
+create or replace function app_auth.require_report_sender(p_role public.platform_role)
 returns void
-language plpgsql stable set search_path = '' as $fn$
+language plpgsql immutable set search_path = '' as $fn$
 begin
-  if (select s.role from app_auth.require_staff('clients', 'w') s) not in ('superadmin', 'ops') then
+  if p_role is null or p_role not in ('superadmin', 'ops') then
     raise exception 'not allowed: only the owner and operations change or send a report' using errcode = '42501';
   end if;
 end $fn$;
@@ -434,7 +434,7 @@ declare
   v_note text := nullif(pg_catalog.btrim(p_note, E' \t\r\n'), '');
   v_was  accounts.client_reports%rowtype;
 begin
-  perform app_auth.require_report_sender();
+  perform app_auth.require_report_sender(s.role) from app_auth.require_staff('clients', 'w') s;
   perform app_auth.take_staff_write();
   perform app_auth.audit_context(p_trace_id);
   perform app_auth.report_month(p_month);
@@ -480,7 +480,7 @@ declare
   v_figures jsonb;
   v_send    uuid;
 begin
-  perform app_auth.require_report_sender();
+  perform app_auth.require_report_sender(s.role) from app_auth.require_staff('clients', 'w') s;
   perform app_auth.take_staff_write();
   perform app_auth.audit_context(p_trace_id);
   perform app_auth.report_month(p_month);
@@ -534,7 +534,7 @@ language plpgsql volatile security definer set search_path = '' as $fn$
 declare
   v_send accounts.report_sends%rowtype;
 begin
-  perform app_auth.require_report_sender();
+  perform app_auth.require_report_sender(s.role) from app_auth.require_staff('clients', 'w') s;
   perform app_auth.take_staff_write();
   perform app_auth.audit_context(p_trace_id);
   if p_send_id is null or p_arrived is null then
@@ -658,7 +658,7 @@ alter function app_auth.report_addresses(uuid) owner to postgres;
 alter function app_auth.report_last_send(uuid, date) owner to postgres;
 alter function app_auth.report_history(text, uuid, uuid, date, jsonb) owner to postgres;
 alter function app_auth.report_not_sent(uuid, date, uuid) owner to postgres;
-alter function app_auth.require_report_sender() owner to postgres;
+alter function app_auth.require_report_sender(public.platform_role) owner to postgres;
 alter function public.admin_client_reports(date) owner to postgres;
 alter function public.admin_client_report(uuid, date) owner to postgres;
 alter function public.admin_save_client_report(uuid, date, text, text, timestamptz, text) owner to postgres;
@@ -680,7 +680,7 @@ revoke execute on function app_auth.report_addresses(uuid) from public, anon, au
 revoke execute on function app_auth.report_last_send(uuid, date) from public, anon, authenticated, service_role;
 revoke execute on function app_auth.report_history(text, uuid, uuid, date, jsonb) from public, anon, authenticated, service_role;
 revoke execute on function app_auth.report_not_sent(uuid, date, uuid) from public, anon, authenticated, service_role;
-revoke execute on function app_auth.require_report_sender() from public, anon, authenticated, service_role;
+revoke execute on function app_auth.require_report_sender(public.platform_role) from public, anon, authenticated, service_role;
 revoke execute on function public.admin_client_reports(date) from public, anon, service_role;
 grant  execute on function public.admin_client_reports(date) to authenticated;
 revoke execute on function public.admin_client_report(uuid, date) from public, anon, service_role;
@@ -727,7 +727,7 @@ begin
         ('app_auth.report_last_send(uuid, date)', 'nobody'),
         ('app_auth.report_history(text, uuid, uuid, date, jsonb)', 'nobody'),
         ('app_auth.report_not_sent(uuid, date, uuid)', 'nobody'),
-        ('app_auth.require_report_sender()', 'nobody'),
+        ('app_auth.require_report_sender(public.platform_role)', 'nobody'),
         ('public.admin_client_reports(date)', 'authenticated'),
         ('public.admin_client_report(uuid, date)', 'authenticated'),
         ('public.admin_save_client_report(uuid, date, text, text, timestamptz, text)', 'authenticated'),

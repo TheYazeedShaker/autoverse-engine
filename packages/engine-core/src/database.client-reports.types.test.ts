@@ -51,10 +51,11 @@ describe("the functions of a client's monthly report", () => {
     expect(created).toEqual(Object.entries(PARAMS));
   });
 
-  it("follow the write pattern: access, rate limit, then the audit context", () => {
+  it("follow the write pattern: who may, rate limit, then the audit context", () => {
     for (const name of REPORT_WRITE_RPCS) {
       const at = [
-        "from app_auth.require_staff('clients', 'w');",
+        // The owner and operations alone, of those who change clients.
+        "perform app_auth.require_report_sender(s.role) from app_auth.require_staff('clients', 'w') s;",
         "perform app_auth.take_staff_write();",
         "perform app_auth.audit_context(p_trace_id);",
       ].map((step) => body(name).indexOf(step));
