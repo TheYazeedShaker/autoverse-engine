@@ -40,8 +40,10 @@ export type { CardProps, CardTone, CardPadding } from "./components/Card";
 // Showroom (PAGE-CONSUMER-SHOWROOM)
 export { CarImageFrame } from "./components/CarImageFrame";
 export type { CarImageFrameProps, CarView } from "./components/CarImageFrame";
-export { VehicleCard } from "./components/VehicleCard";
+export { VehicleCard, CompactViewToggle, CardDetailsToggle } from "./components/VehicleCard";
 export type {
+  CompactViewToggleProps,
+  CardDetailsToggleProps,
   VehicleCardProps,
   VehicleAttributeIcon,
   VehicleStatIcon,

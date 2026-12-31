@@ -2,6 +2,7 @@
 
 import {
   cn,
+  CompactViewToggle,
   FILTER_SHEET_TRIGGER_CLASS,
   FilterSidebar,
   type FilterGroup,
@@ -9,6 +10,7 @@ import {
 } from "@autoverse/ui";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { COPY, type Lang } from "../lib/showroom/copy";
+import { CompactContext, useCompactView } from "./compact-view";
 import { part, PartFailed, usePart } from "./on-demand";
 import type { FacetOption } from "../lib/showroom/loader";
 import {
@@ -57,6 +59,8 @@ export interface RangeExplorerProps {
   facets: { key: FacetKey; options: FacetOption[] }[];
   /** The eyebrow and title block, rendered by the page. */
   header: ReactNode;
+  /** The compact view: the pill beside the count, and a chevron on each card. */
+  compactView?: boolean;
   /** The visible model ids, in display order, whenever they change (the dock shows only these). */
   onVisibleChange?: (ids: string[]) => void;
 }
@@ -75,6 +79,7 @@ export function RangeExplorer({
   sections,
   facets,
   header,
+  compactView = false,
   onVisibleChange,
 }: RangeExplorerProps) {
   const t = COPY[lang];
@@ -82,6 +87,7 @@ export function RangeExplorer({
     () => new Intl.NumberFormat(lang === "ar" ? locale : "en", { numberingSystem }),
     [lang, locale, numberingSystem],
   );
+  const view = useCompactView();
   const resultRef = useRef<HTMLParagraphElement>(null);
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
   const [search, setSearch] = useState("");
@@ -163,7 +169,7 @@ export function RangeExplorer({
     <>
       <div className="flex flex-wrap items-end justify-between gap-3.5">
         {header}
-        <div className="flex items-center gap-3.5">
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
           <p
             ref={resultRef}
             tabIndex={-1}
@@ -173,6 +179,13 @@ export function RangeExplorer({
           >
             {resultText}
           </p>
+          {compactView ? (
+            <CompactViewToggle
+              label={t.compactView}
+              pressed={view.compact}
+              onPressedChange={view.setCompact}
+            />
+          ) : null}
           {FilterSheet ? (
             <FilterSheet
               {...shared}
@@ -237,12 +250,14 @@ export function RangeExplorer({
               </button>
             </div>
           ) : (
-            visible.map((id) => (
-              // scroll-mt: a dock pick scrolls here, and the section must clear the floating dock.
-              <div key={id} data-range-model={id} className="scroll-mt-24">
-                {byId.get(id)}
-              </div>
-            ))
+            <CompactContext.Provider value={compactView ? view : null}>
+              {visible.map((id) => (
+                // scroll-mt: a dock pick scrolls here, and the section must clear the floating dock.
+                <div key={id} data-range-model={id} className="scroll-mt-24">
+                  {byId.get(id)}
+                </div>
+              ))}
+            </CompactContext.Provider>
           )}
         </div>
       </div>

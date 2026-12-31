@@ -5,3 +5,5 @@ export type {
   VehicleStatIcon,
   VehicleDetailIcon,
 } from "./VehicleCard";
+export { CompactViewToggle, CardDetailsToggle } from "./CompactView";
+export type { CompactViewToggleProps, CardDetailsToggleProps } from "./CompactView";

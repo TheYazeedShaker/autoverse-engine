@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { COMPACT_VIEW_SCRIPT } from "../lib/showroom/compact-script";
 import { demoCatalog } from "../lib/showroom/fixtures/demo-catalog";
 
 // The page's wiring: outcome → 404 / error / render, the flag it asks for, the trace id it tags.
@@ -34,6 +35,7 @@ vi.mock("../lib/flags", () => ({
     pageCompare: "page_compare",
     showroomLeadCapture: "showroom_lead_capture",
     showroomFooter: "showroom_footer",
+    showroomCompactView: "showroom_compact_view",
   },
   isFlagEnabled: (...args: unknown[]) => state.flag(...args),
 }));
@@ -253,6 +255,34 @@ describe("showroom page: compare (slice 6)", () => {
         'data-intro-curtain="true"[^>]*aria-hidden="true"|aria-hidden="true"[^>]*data-intro-curtain',
       ),
     );
+  });
+
+  describe("compact view (the showroom plan, step 2b)", () => {
+    it("gives the range its pill, and each card a chevron that points at its own two parts", async () => {
+      state.flag.mockImplementation(async () => true);
+      const html = renderToStaticMarkup(await Page());
+      expect(html).toMatch(/aria-pressed="false"[^>]*>.*?Compact view/s);
+      const controls = [...html.matchAll(/data-card-toggle="true"[^>]*aria-controls="([^"]+)"/g)];
+      expect(controls).toHaveLength(3); // one per trim in the fixture
+      const ids = controls.flatMap(([, list]) => list!.split(" "));
+      expect(new Set(ids).size).toBe(6);
+      for (const id of ids) expect(html).toContain(`id="${id}"`);
+      // Every card starts open: the visit's choice is the browser's to know.
+      expect(html).toContain('aria-label="Hide details: Demo SUV Sport"');
+      expect(html).not.toContain("Show details");
+      // The visit's choice is read before the range is parsed, by a script that is always the same.
+      expect(html.indexOf(COMPACT_VIEW_SCRIPT)).toBeGreaterThan(-1);
+      expect(html.indexOf(COMPACT_VIEW_SCRIPT)).toBeLessThan(html.indexOf("<main"));
+    });
+
+    it("flag off: no pill, no chevrons, and nothing else changes on a card", async () => {
+      state.flag.mockImplementation(async (flag) => flag !== "showroom_compact_view");
+      const html = renderToStaticMarkup(await Page());
+      expect(html).not.toContain("Compact view");
+      expect(html).not.toContain("data-card-toggle");
+      expect(html).not.toContain("av-compact-view");
+      expect(html.match(/<article/g)).toHaveLength(3);
+    });
   });
 
   describe("footer (the showroom plan, step 2a)", () => {
