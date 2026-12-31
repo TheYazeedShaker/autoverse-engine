@@ -13,32 +13,44 @@ import { leftOutWords } from "../../lib/cars/directory";
 import { marketName } from "../../lib/shell/markets";
 import { CurrentAdminLink, FigureRow, LineList, type ListLine } from "../catalogue/view-parts";
 import { whereCopy as copy } from "./copy";
+import { SiteChanges, AddWebsite } from "./edit/changes";
+import { sitesCopy } from "./edit/copy";
+import { listsOf } from "./edit/rules";
 import { buildLists, buildWhere, type Where } from "./model";
 import { VIEWS, whereHref, type WhereQuery } from "./query";
 import { readOpens } from "./read";
 import { CarsTable, ListsTable, WebsitesTable } from "./tables";
 
-// Where it's shown (A17), view only: the websites that show each car, by website or by car, for the
+// Where it's shown (A17): the websites that show each car, by website or by car, for the
 // market in the top bar; and, for all markets, the lists and the stopped tries, which aren't kept by
-// market. The lists are read live from today's configurator server. Changing one opens today's admin.
+// market. The lists are read live from today's configurator server. Behind admin_distribution_edit a website is
+// allowed or blocked here (./edit), by who may change the area; otherwise in today's admin, which the button opens.
 
 /** This area's page in today's admin. */
 const CURRENT_PATH = "/admin/embeds";
 /** Websites whose stopped tries get a line of their own. */
 const TRIED = 3;
 
-export function WhereShown({ query, staff }: { query: WhereQuery; staff: StaffMember }) {
+interface Props {
+  query: WhereQuery;
+  staff: StaffMember;
+  /** admin_distribution_edit: websites are allowed and blocked here, by who may. */
+  changes: boolean;
+}
+
+export function WhereShown(props: Props) {
+  const { query } = props;
   return (
     <Suspense
       key={whereHref(query)}
       fallback={<AreaSkeleton area="distribution" label={copy.loading} />}
     >
-      <Loaded query={query} staff={staff} />
+      <Loaded {...props} />
     </Suspense>
   );
 }
 
-async function Loaded({ query, staff }: { query: WhereQuery; staff: StaffMember }) {
+async function Loaded({ query, staff, changes }: Props) {
   const [supabase, log, market] = await Promise.all([
     serverClient(),
     requestLogger(),
@@ -61,9 +73,11 @@ async function Loaded({ query, staff }: { query: WhereQuery; staff: StaffMember 
 
   const lists = live.kind === "ok" ? live.data : null;
   const where = opens && buildWhere(cars.sides, opens, lists, market);
+  // Only with the lists there: a change says what the page showed.
+  const edit = changes && doors.editor && lists ? listsOf(lists) : null;
   const shown = where?.cars.filter((c) => !query.car || c.carId === query.car) ?? [];
   return (
-    <>
+    <SiteChanges lists={edit}>
       <div className="flex flex-wrap items-center gap-3">
         <Tabs
           label={copy.views.label}
@@ -76,13 +90,23 @@ async function Loaded({ query, staff }: { query: WhereQuery; staff: StaffMember 
           current={query.view}
           link={Link}
         />
-        {doors.change ? (
+        {edit ? (
+          <AddWebsite />
+        ) : !changes && doors.change ? (
           <CurrentAdminLink primary href={doors.change}>
             {copy.change}
           </CurrentAdminLink>
         ) : null}
       </div>
-      <p className="text-admin-ink-muted text-dense">{copy.viewOnly}</p>
+      <p className="text-admin-ink-muted text-dense">
+        {edit
+          ? market
+            ? sitesCopy.marketIntro
+            : sitesCopy.intro
+          : changes
+            ? copy.reading
+            : copy.viewOnly}
+      </p>
       {live.kind === "ok" ? null : (
         <Notice retry={live.kind === "failed" ? whereHref(query) : undefined}>
           {copy.gaps[live.kind]}
@@ -98,7 +122,16 @@ async function Loaded({ query, staff }: { query: WhereQuery; staff: StaffMember 
                 <LineList
                   title={copy.check.title}
                   empty={copy.check.empty}
-                  lines={toCheck(where, market ? null : lists, cars.everywhere, doors.change)}
+                  lines={toCheck(
+                    where,
+                    market ? null : lists,
+                    cars.everywhere,
+                    edit
+                      ? { href: `${whereHref({})}#website-lists` }
+                      : doors.change && !changes
+                        ? { href: doors.change, outside: true }
+                        : {},
+                  )}
                 />
               ) : null}
             </>
@@ -143,11 +176,13 @@ async function Loaded({ query, staff }: { query: WhereQuery; staff: StaffMember 
         <p className="text-admin-ink-muted text-dense">{copy.lists.market(marketName(market))}</p>
       ) : (
         <>
-          <ListsTable rows={buildLists(lists)} />
+          <section id="website-lists" className="scroll-mt-20">
+            <ListsTable rows={buildLists(lists)} />
+          </section>
           <p className="text-admin-ink-muted text-dense">{copy.lists.note}</p>
         </>
       )}
-    </>
+    </SiteChanges>
   );
 }
 
@@ -185,7 +220,8 @@ function toCheck(
   where: Where,
   lists: LiveSites | null,
   everywhere: readonly CarSide[],
-  change: string | null,
+  /** Where something is done about a stopped try. */
+  act: { href?: string; outside?: boolean },
 ): ListLine[] {
   const c = copy.check;
   const news = where.websites.filter((w) => w.state === "new").length;
@@ -201,7 +237,6 @@ function toCheck(
           },
         ]
       : [];
-  const inAdmin = change ? { href: change, outside: true } : {};
   const tried = lists?.attempts ?? [];
   for (const t of tried.filter((x) => x.host === null))
     lines.push({
@@ -209,7 +244,8 @@ function toCheck(
       count: t.count,
       label: c.unnamed(t.count),
       ...(t.firstAt ? { note: c.since(dayWords(t.firstAt)) } : {}),
-      ...inAdmin,
+      // Its name isn't known, so there is nothing to do about it here.
+      ...(act.outside ? act : {}),
     });
   const newest = tried
     .filter((t) => t.host !== null)
@@ -224,7 +260,7 @@ function toCheck(
       ...(t.lastAt
         ? { note: c.last(dayWords(t.lastAt), car ? `${car.brandName} ${car.car}` : null) }
         : {}),
-      ...inAdmin,
+      ...act,
     });
   }
   return lines;

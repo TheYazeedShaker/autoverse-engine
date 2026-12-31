@@ -1,6 +1,6 @@
-# Runbook: Where it's shown, and protection in the Catalogue, view only (A17, A19)
+# Runbook: Where it's shown, and protection in the Catalogue (A17, A19)
 
-**Where it's shown** (`/distribution`): the websites that show each car, by website or by car, with opens. **Protection**: whether each car's pictures are protected in each of its markets, with the key's version and dates. It has no page of its own (owner, 2026-12-29): it is in the Catalogue (`docs/runbooks/admin-catalogue.md`), and `/protection` leads there. Read on each load, never on a timer. **Websites are still allowed and blocked, and pictures protected, in the current admin**: the buttons open it in a new tab, only for a role that may change that area.
+**Where it's shown** (`/distribution`): the websites that show each car, by website or by car, with opens. **Protection**: whether each car's pictures are protected in each of its markets, with the key's version and dates. It has no page of its own (owner, 2026-12-29): it is in the Catalogue (`docs/runbooks/admin-catalogue.md`), and `/protection` leads there. Read on each load, never on a timer. **Pictures are still protected in the current admin**, and so are websites allowed and blocked while `admin_distribution_edit` is off: the buttons open it in a new tab, only for a role that may change that area.
 
 ## Before switching them on
 
@@ -10,6 +10,25 @@
 4. Switch `admin_distribution` and `admin_protection` on in PostHog (distinct id `admin-portal`). Off, missing or unreachable: Where it's shown is the shell with its one line, the Catalogue says nothing of protection, and neither is read. Protection also needs `admin_cars`.
 
 To take the address away: remove the secret on the current server. Where it's shown then says it couldn't read the lists, and the Catalogue says "Not known".
+
+## Allowing and blocking a website here
+
+Behind `admin_distribution_edit` (distinct id `admin-portal`), on top of `admin_distribution`. Off, missing or unreachable: the button opens the current admin as before, and a request sent anyway is refused. Owner, operations and tech, as the database's role table has it; everybody else sees the page without buttons.
+
+**In this order:**
+
+1. The current configurator server has `POST /api/internal/site-lists` (its `docs/new-admin.md`) deployed, with `NEW_ADMIN_WEBSITES=1`. Without either, a button answers "This isn't switched on yet." and nothing is changed.
+2. Switch `admin_distribution_edit` on.
+3. Try it with a website of ours that shows no car: allow it, block it, unblock it, stop allowing it.
+
+- **No copy and no migration.** The two lists stay that server's own files, and it stays the only one that writes them. So the current admin's page keeps working, and both show the same.
+- **A change reaches visitors at once**, for every brand and market. A blocked website is turned away also when somebody follows a link from it.
+- **Nobody saves over somebody else:** a change says how that website stood on the page, and is refused if it stands differently by now.
+- **Our own addresses can't be blocked**, nor a name that covers one: that would shut the configurators out of N-Gen.
+- **An allowed website that is blocked** stays on the allowed list, so unblocking puts it back as it was.
+- **Who did it** is in Changes, by the name on their profile. Somebody without a name yet is "Staff" and the start of their id.
+
+To go back, switch the flag off; what was changed stays.
 
 ## What each figure comes from
 
@@ -31,12 +50,14 @@ To take the address away: remove the secret on the current server. Where it's sh
 
 ## Log events
 
-| Event                      | Level | Meaning                                                                                |
-| -------------------------- | ----- | -------------------------------------------------------------------------------------- |
-| `live_facts_read`          | info  | the current server answered; `part` is `sites` or `protection`                         |
-| `live_facts_failed`        | error | `reason` is `http_<status>`, `shape`, or an error name such as `TimeoutError`          |
-| `live_facts_not_connected` | warn  | a setting is missing                                                                   |
-| `distribution_read_failed` | error | `source` is `opens` or `area_<area>`; `reason` as in `docs/runbooks/admin-overview.md` |
-| `catalogue_read_failed`    |       | the cars or their markets (`docs/runbooks/admin-catalogue.md`)                         |
+| Event                      | Level | Meaning                                                                                         |
+| -------------------------- | ----- | ----------------------------------------------------------------------------------------------- |
+| `live_facts_read`          | info  | the current server answered; `part` is `sites` or `protection`                                  |
+| `live_facts_failed`        | error | `reason` is `http_<status>`, `shape`, or an error name such as `TimeoutError`                   |
+| `live_facts_not_connected` | warn  | a setting is missing                                                                            |
+| `website_change`           | info  | a website was changed; `outcome` is `done`. As warn: the code it was refused with, or `unknown` |
+| `website_action_refused`   | warn  | a change stopped before it was sent; `reason` says at which check                               |
+| `distribution_read_failed` | error | `source` is `opens` or `area_<area>`; `reason` as in `docs/runbooks/admin-overview.md`          |
+| `catalogue_read_failed`    |       | the cars or their markets (`docs/runbooks/admin-catalogue.md`)                                  |
 
-**Alerts:** `http_401`, `http_503` or `shape` pages someone (the secrets differ, the address is off, or the two sides disagree); more than 10 others in 5 minutes goes to ops. Neither log carries a website, a car or the secret.
+**Alerts:** `http_401`, `http_503` or `shape` pages someone (the secrets differ, the address is off, or the two sides disagree); more than 10 others in 5 minutes goes to ops. No log carries a website, a car, a person or the secret.

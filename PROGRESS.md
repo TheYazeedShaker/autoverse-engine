@@ -1,3 +1,8 @@
+- 2026-12-31: a website is allowed and blocked on Where it's shown (A17, G-ui + `security-review`), branch `feat/websites-edit`, one PR into `main`. No migration, no function. Behind the new flag `admin_distribution_edit` (default off; off, the button opens the current admin, as before).
+  - **Built** (`apps/admin/app/distribution/edit/`): Allow, Block, Unblock and Stop allowing on each website, and "Add a website" by its name. Each asks first and says what visitors get, with that website's opens when it would lose them. Owner, operations and tech.
+  - **How:** the configurator server keeps the two lists as its own files and stays the only one that writes them, so both admins can change them. It refuses a change of a website that stands differently by now, and one that would block an address of ours.
+  - **Also:** `lib/page-action.ts` hands an action who the guard let in, for the change log's name.
+  - **Next:** the configurator's part (its `POST /api/internal/site-lists`) deployed with `NEW_ADMIN_WEBSITES=1`, then the owner's switch (`docs/runbooks/admin-where-and-protection.md`).
 - 2026-12-30: two checks in `.github` (the owner's yes, 2026-12-30), branch `ci/showroom-checks`. The showroom's first-visit JavaScript is held to its ceilings (D31), and the check after a production deploy runs again.
   - **Found:** "Smoke (post-deploy)" was skipped on every deploy. It asked for the environment `Production`, and Vercel calls it `Production – autoverse-engine-consumer`. It now matches that project's name.
 - 2026-12-30: the showroom page's weight (D31), branch `perf/consumer-bundle`, one PR into `main`. No migration, no flag: a visitor sees the same page.

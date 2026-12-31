@@ -46,7 +46,8 @@ export interface Where {
 }
 
 /** A listed website covers its own subdomains, as today's server decides it (embedAllowlist.covers). */
-const covers = (listed: string, host: string) => host === listed || host.endsWith(`.${listed}`);
+export const covers = (listed: string, host: string) =>
+  host === listed || host.endsWith(`.${listed}`);
 
 export function stateOf(host: string, lists: LiveSites): SiteState {
   const on = (list: readonly string[]) => list.some((listed) => covers(listed, host));
