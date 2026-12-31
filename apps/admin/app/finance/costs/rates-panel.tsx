@@ -9,6 +9,7 @@ import { Hint, LINE, Notice, useDialog } from "../../catalogue/markets/parts";
 import { runCostAction } from "./actions";
 import type { CostRequest } from "./contract";
 import { costsCopy, costsFailure } from "./copy";
+import { usdCopy } from "../usd-copy";
 import { NOTE_MAX, RATE_MAX, readNumber } from "./limits";
 import type { RateLine } from "./view";
 
@@ -19,7 +20,8 @@ const copy = costsCopy.rates;
 /** The months somebody still sets; the ones before are behind one press. */
 const SHOWN = 3;
 
-export function RatesPanel({ lines }: { lines: RateLine[] }) {
+/** `dollars`: this page's totals are in dollars too, so a rate changes them. */
+export function RatesPanel({ lines, dollars }: { lines: RateLine[]; dollars: boolean }) {
   const { open, notice, begin, close, done } = useDialog<RateLine>();
   const row = (line: RateLine) => (
     <li key={line.month} className={LINE}>
@@ -56,6 +58,7 @@ export function RatesPanel({ lines }: { lines: RateLine[] }) {
       {open ? (
         <Rate
           of={open.what}
+          note={dollars ? usdCopy.dialogNote : copy.dialogNote}
           opener={open.opener}
           onClose={close}
           onDone={() => done(copy.saved(open.what.name))}
@@ -67,11 +70,13 @@ export function RatesPanel({ lines }: { lines: RateLine[] }) {
 
 function Rate({
   of,
+  note: about,
   opener,
   onClose,
   onDone,
 }: {
   of: RateLine;
+  note: string;
   opener: HTMLElement;
   onClose: () => void;
   onDone: () => void;
@@ -121,7 +126,7 @@ function Rate({
   return (
     <ActionDialog
       title={copy.dialog(of.name)}
-      description={copy.dialogNote}
+      description={about}
       busy={false}
       opener={opener}
       onClose={onClose}

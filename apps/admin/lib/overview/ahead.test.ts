@@ -45,6 +45,7 @@ const invoice = (id: string, over: Partial<InvoiceRow>): InvoiceRow => ({
   status: "sent",
   issue_date: "2026-12-01",
   due_date: "2027-01-10",
+  subtotal: 10,
   total: 10,
   outstanding: 10,
   auto_drafted: false,

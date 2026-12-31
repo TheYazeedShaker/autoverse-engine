@@ -135,10 +135,11 @@ export function createFakeStack() {
     systemEditOn: false, // admin_system_edit: its forms, off as it ships
     system: "normal", // what its own four reads answer: normal, empty, down, missing, slow or many
     financeEditOn: false, // admin_finance_edit, off as on the live project
+    financeUsdOn: false, // admin_finance_usd: totals in dollars and profit by client, off as it ships
     invoicesEditOn: false, // admin_invoices_edit, off as on the live project
     financeOn: false, // admin_finance (A22), off by default as on the live project
     viewReads: "normal", // the reads of 20261231210000_view_reads.sql: normal, empty, down or missing
-    finance: "normal", // what its reads answer: normal, empty, down, missing, slow, or no-exceptions
+    finance: "normal", // what its reads answer: normal, empty, down, missing, slow, no-exceptions or no-rates
     ourPagesOn: false, // admin_our_pages: that tab as all our own pages
     pageVisitsOn: false, // admin_page_visits, its second tab's own flag, off as on the live project
     pageVisits: "normal", // what PostHog's query API answers: normal, empty or down
@@ -250,6 +251,7 @@ export function createFakeStack() {
     staffLinks?.reset();
     state.system = "normal";
     state.financeEditOn = false;
+    state.financeUsdOn = false;
     state.invoicesEditOn = false;
     resetFinance();
     state.financeOn = false;
@@ -608,6 +610,7 @@ export function createFakeStack() {
           admin_brochures_v2: state.brochuresV2 && b.distinct_id === "admin-portal",
           admin_brochures: state.brochuresOn && b.distinct_id === "admin-portal",
           admin_finance_edit: state.financeEditOn && b.distinct_id === "admin-portal",
+          admin_finance_usd: state.financeUsdOn && b.distinct_id === "admin-portal",
           admin_invoices_edit: state.invoicesEditOn && b.distinct_id === "admin-portal",
           admin_finance: state.financeOn && b.distinct_id === "admin-portal",
           admin_our_pages: state.ourPagesOn && b.distinct_id === "admin-portal",
@@ -746,6 +749,7 @@ export function createFakeStack() {
       if (p === "/__control/finance") {
         if ("enabled" in b) state.financeOn = Boolean(b.enabled);
         if ("edit" in b) state.financeEditOn = Boolean(b.edit);
+        if ("usd" in b) state.financeUsdOn = Boolean(b.usd);
         if ("invoices" in b) state.invoicesEditOn = Boolean(b.invoices);
         if (b.server) setMoneyServer(b.server);
         // Somebody else's change, for the tests.
