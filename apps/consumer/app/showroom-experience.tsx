@@ -55,6 +55,9 @@ export interface ShowroomExperienceProps {
   locale: string;
   hero: HeroModel[];
   dock: DockEntry[];
+  /** Ids of the models not on sale yet: they say so in the hero, and their lead action there and in
+   *  the drawer is "Register your interest". */
+  comingSoon: readonly string[];
   backdrop?: ReactNode;
   range: Omit<RangeExplorerProps, "onVisibleChange" | "lang" | "locale" | "numberingSystem">;
   /** Per trim id: its drawer content (resolved on the server) and its side-view image element. */
@@ -71,6 +74,7 @@ export function ShowroomExperience({
   locale,
   hero,
   dock,
+  comingSoon,
   backdrop,
   range,
   drawers,
@@ -81,6 +85,15 @@ export function ShowroomExperience({
   // Lead capture (slice 7): present only when the page allowed it (LeadCapture). The hero's ghost
   // "Book a test drive" prefills the active model; the drawer's prefills its model and trim.
   const lead = useContext(LeadContext);
+  const heroModels = useMemo(
+    () =>
+      hero.map((m) =>
+        comingSoon.includes(m.id)
+          ? { ...m, note: t.comingSoon, bookTestDriveLabel: t.registerInterest }
+          : m,
+      ),
+    [hero, comingSoon, t],
+  );
   const trimToModel = useMemo(
     () => new Map(hero.flatMap((m) => m.trims.map((tr) => [tr.id, m.id] as const))),
     [hero],
@@ -206,7 +219,7 @@ export function ShowroomExperience({
     <>
       <div ref={heroRef}>
         <ModelCarousel
-          models={hero}
+          models={heroModels}
           activeId={activeId}
           onActiveChange={setActiveId}
           onShowTrims={pick}
@@ -218,7 +231,10 @@ export function ShowroomExperience({
               ? {
                   label: t.bookTestDrive,
                   onClick: (modelId, trigger) =>
-                    lead.open({ type: "test_drive", modelId }, trigger),
+                    lead.open(
+                      { type: comingSoon.includes(modelId) ? "interest" : "test_drive", modelId },
+                      trigger,
+                    ),
                 }
               : undefined
           }
@@ -290,7 +306,13 @@ export function ShowroomExperience({
           status: (n) => t.compareStatus(numbers(n, 0), n),
         }}
       />
-      <SpecDrawerHost apiRef={drawerHost} drawers={drawers} lang={lang} trimToModel={trimToModel} />
+      <SpecDrawerHost
+        apiRef={drawerHost}
+        drawers={drawers}
+        lang={lang}
+        trimToModel={trimToModel}
+        comingSoon={comingSoon}
+      />
     </>
   );
 }
@@ -305,11 +327,13 @@ function SpecDrawerHost({
   drawers,
   lang,
   trimToModel,
+  comingSoon,
 }: {
   apiRef: RefObject<DrawerHostApi | null>;
   drawers: ShowroomExperienceProps["drawers"];
   lang: Lang;
   trimToModel: ReadonlyMap<string, string>;
+  comingSoon: readonly string[];
 }) {
   const t = COPY[lang];
   const lead = useContext(LeadContext);
@@ -348,6 +372,8 @@ function SpecDrawerHost({
     );
   }
   if (!SpecDrawer) return null;
+  const modelId = drawerTrim ? (trimToModel.get(drawerTrim) ?? null) : null;
+  const soon = modelId !== null && comingSoon.includes(modelId);
   return (
     <SpecDrawer
       open={drawerOpen}
@@ -357,17 +383,15 @@ function SpecDrawerHost({
       image={drawer.image}
       imagePlaceholderLabel={t.imageComingSoon}
       labels={{ close: t.close, configure: t.configure }}
+      // Nothing to configure before it is on sale: interest is its one action.
+      noConfigure={soon}
       secondaryAction={
         lead && drawerTrim
           ? {
-              label: t.bookTestDrive,
+              label: soon ? t.registerInterest : t.bookTestDrive,
               onClick: (trigger) =>
                 lead.open(
-                  {
-                    type: "test_drive",
-                    modelId: trimToModel.get(drawerTrim) ?? null,
-                    trimId: drawerTrim,
-                  },
+                  { type: soon ? "interest" : "test_drive", modelId, trimId: drawerTrim },
                   trigger,
                 ),
             }

@@ -44,6 +44,7 @@ await import("./lead-form");
 
 const M = "00000000-0000-4000-8000-0000000000a1";
 const T = "00000000-0000-4000-8000-0000000000b1";
+const SOON = "00000000-0000-4000-8000-0000000000a2";
 const KEY = "pk_" + "A".repeat(32);
 
 const CONFIG: LeadClientConfig = {
@@ -69,12 +70,16 @@ function Page() {
       interestOptions={[
         { value: `model:${M}`, label: "Demo SUV" },
         { value: `trim:${T}`, label: "Demo SUV · Sport" },
+        { value: `model:${SOON}`, label: "Demo EV · Coming soon" },
       ]}
       trimModel={[[T, M]]}
-      modelNames={{ [M]: "Demo SUV" }}
+      comingSoon={[SOON]}
+      modelNames={{ [M]: "Demo SUV", [SOON]: "Demo EV" }}
     >
       <LeadButton request={{ type: "quote", modelId: M }} label="Request a quote" />
       <LeadButton request={{ type: "test_drive", modelId: M, trimId: T }} label="Test drive" />
+      <LeadButton request={{ type: "interest", modelId: SOON }} label="Interest" />
+      <LeadButton request={{ type: "test_drive" }} label="Any car" />
     </LeadCapture>
   );
 }
@@ -188,6 +193,49 @@ describe("LeadCapture", () => {
     );
     expect(sentry.captureMessage).not.toHaveBeenCalled();
   }, 10_000);
+
+  it("interest in a car not on sale yet: its own words, sent as a contact lead that names the car", async () => {
+    const calls = answer(201);
+    render(<Page />);
+    await userEvent.click(screen.getByRole("button", { name: "Interest" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Register your interest")).toBeInTheDocument();
+    expect(within(dialog).getByText(/isn't on sale yet/)).toBeInTheDocument();
+    await fillValid(dialog);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Send request" }));
+    await screen.findByRole("heading", { name: "Request received" });
+    // capture-lead has no `interest` type yet (schema.contract.test.ts): it would answer 422.
+    expect(JSON.parse(String(calls[0]!.body))).toMatchObject({
+      type: "contact",
+      model_id: SOON,
+      trim_id: null,
+    });
+  });
+
+  it("what is asked for follows the car chosen in the form, not only the button pressed", async () => {
+    const calls = answer(201);
+    render(<Page />);
+    // Interest in the car not on sale yet, left unsent; then a test drive with no car of its own.
+    await userEvent.click(screen.getByRole("button", { name: "Interest" }));
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Close" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: "Any car" }));
+    const dialog = await screen.findByRole("dialog");
+    const car = within(dialog).getByRole("combobox", { name: /Model of interest/ });
+    // The form still names that car, so it asks for interest, not a drive.
+    expect(car).toHaveTextContent("Demo EV · Coming soon");
+    expect(within(dialog).getByText("Register your interest")).toBeInTheDocument();
+    // A car on sale: the test drive that was pressed.
+    await userEvent.click(car);
+    await userEvent.click(await screen.findByRole("option", { name: "Demo SUV" }));
+    expect(within(dialog).getByText("Book a test drive")).toBeInTheDocument();
+    await fillValid(dialog);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Send request" }));
+    await screen.findByRole("heading", { name: "Request received" });
+    expect(JSON.parse(String(calls[0]!.body))).toMatchObject({ type: "test_drive", model_id: M });
+  });
 
   it("429: a readable state, the form kept, and a report that carries no PII", async () => {
     answer(429);

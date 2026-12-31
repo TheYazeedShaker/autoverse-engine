@@ -60,7 +60,7 @@ const DETAIL_ICON: Record<VehicleDetailIcon, LucideIcon> = {
 };
 
 export interface VehicleCardProps {
-  /** e.g. "2026". Shown as a small accent. */
+  /** e.g. "2026", or "Coming soon" before the car is on sale. Shown as a small accent. */
   year?: string | null;
   /** e.g. "V8", "EV". */
   badge?: string | null;
@@ -88,6 +88,9 @@ export interface VehicleCardProps {
   /** The "Technical data ›" row: a client trigger that opens the spec drawer (slice 5). */
   technicalDataSlot?: ReactNode;
   configure: { label: string; href?: string };
+  /** The app's own first action in Configure's place, e.g. "Register your interest" for a car not on
+   *  sale yet. Give it VEHICLE_CARD_ACTION_CLASS, so it is drawn as the button it replaces. */
+  configureSlot?: ReactNode;
   explore: { label: string; href?: string };
   /** The compare control, rendered bottom-left (slice 6). */
   compareSlot?: ReactNode;
@@ -103,6 +106,13 @@ export interface VehicleCardProps {
   className?: string;
 }
 
+/**
+ * The shape of the card's two actions. The app gives it to the button in `configureSlot`.
+ * Shut, the two sit side by side: the words at a size that fits half a phone's card.
+ */
+export const VEHICLE_CARD_ACTION_CLASS =
+  "h-12 w-full min-w-0 rounded-lg text-base font-normal @2xs:card-shut:h-11 @2xs:card-shut:px-2 @2xs:card-shut:text-sm";
+
 /** A link-styled button when there is a destination; otherwise an honest disabled button. */
 function Action({
   href,
@@ -115,15 +125,12 @@ function Action({
   variant: "accent" | "secondary";
   trailing?: LucideIcon;
 }) {
-  // Shut, the two sit side by side: the words at a size that fits half a phone's card.
-  const classes =
-    "h-12 w-full min-w-0 rounded-lg text-base font-normal @2xs:card-shut:h-11 @2xs:card-shut:px-2 @2xs:card-shut:text-sm";
   const icon = trailing ? (
     <Icon icon={trailing} size="sm" className="card-shut:hidden rtl:-scale-x-100" />
   ) : null;
   if (href) {
     return (
-      <Button asChild variant={variant} className={classes}>
+      <Button asChild variant={variant} className={VEHICLE_CARD_ACTION_CLASS}>
         <a href={href}>
           {label}
           {icon}
@@ -132,7 +139,7 @@ function Action({
     );
   }
   return (
-    <Button variant={variant} className={classes} disabled>
+    <Button variant={variant} className={VEHICLE_CARD_ACTION_CLASS} disabled>
       {label}
       {icon}
     </Button>
@@ -151,6 +158,7 @@ export function VehicleCard({
   details,
   technicalDataSlot,
   configure,
+  configureSlot,
   explore,
   compareSlot,
   price,
@@ -298,7 +306,9 @@ export function VehicleCard({
         </section>
 
         <div className="card-shut:mt-2 mt-4 grid grid-cols-1 gap-3 @2xs:card-shut:grid-cols-2 @2xs:card-shut:gap-2">
-          <Action href={configure.href} label={configure.label} variant="accent" />
+          {configureSlot ?? (
+            <Action href={configure.href} label={configure.label} variant="accent" />
+          )}
           <Action
             href={explore.href}
             label={explore.label}
@@ -309,10 +319,10 @@ export function VehicleCard({
 
         <footer
           id={detailsIds?.footer}
-          className="card-shut:hidden mt-3 flex min-w-0 items-center justify-between gap-3"
+          className="card-shut:hidden mt-3 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1"
         >
           <div className="min-w-0">{compareSlot}</div>
-          <p className="min-w-0 whitespace-nowrap">
+          <p className="ms-auto min-w-0 whitespace-nowrap">
             {price.label ? (
               <span className="text-fg-muted me-1.5 text-xs">{price.label}</span>
             ) : null}

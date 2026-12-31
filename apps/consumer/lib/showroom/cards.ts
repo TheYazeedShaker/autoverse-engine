@@ -1,6 +1,12 @@
 import type { VehicleCardProps } from "@autoverse/ui";
 import type { Copy, Lang } from "./copy";
-import { formatPrice, type Showroom, type ShowroomModel, type ShowroomTrim } from "./loader";
+import {
+  formatPrice,
+  type Price,
+  type Showroom,
+  type ShowroomModel,
+  type ShowroomTrim,
+} from "./loader";
 
 // Loader view → ModelSection / VehicleCard props (spec §5.6, §5.7). Pure, so every rule is unit
 // tested. All copy comes from the i18n layer and all numbers are formatted for the page's language.
@@ -34,12 +40,34 @@ export function sectionProps(
   const descriptor = [model.body, model.fuel, drive]
     .filter((v): v is NonNullable<typeof v> => v !== null)
     .map((v) => v.label[lang])
+    // A car not on sale yet: its figures are the expected ones, and the page says so.
+    .concat(model.comingSoon ? t.expectedSpec : [])
     .join(" · ");
-  const price =
-    model.fromPrice.kind === "amount"
-      ? `${t.from} ${formatPrice(model.fromPrice, lang, market, t.priceOnRequest)}`
-      : t.priceOnRequest;
-  return { id: model.slug, name: model.name[lang], descriptor, price };
+  return {
+    id: model.slug,
+    name: model.name[lang],
+    descriptor,
+    price: priceLine(model, model.fromPrice, lang, market, t),
+  };
+}
+
+/** What a car without a price says: on request, or, before it is on sale, to be announced. */
+const noPrice = (model: ShowroomModel, t: Copy) =>
+  model.comingSoon ? t.priceToBeAnnounced : t.priceOnRequest;
+
+/** The price in one line: "From EGP 3,900,000", after "Coming soon · " for a car not on sale yet. */
+export function priceLine(
+  model: ShowroomModel,
+  price: Price,
+  lang: Lang,
+  market: Showroom["market"],
+  t: Copy,
+): string {
+  const line =
+    price.kind === "amount"
+      ? `${t.from} ${formatPrice(price, lang, market, t.priceOnRequest)}`
+      : noPrice(model, t);
+  return model.comingSoon ? `${t.comingSoon} · ${line}` : line;
 }
 
 export function cardProps(
@@ -121,7 +149,8 @@ export function cardProps(
 
   return {
     id: `${model.slug}-${trim.slug}`,
-    year: model.year === null ? null : String(model.year),
+    // The accent line above the name: the year, or that the car isn't on sale yet.
+    year: model.comingSoon ? t.comingSoon : model.year === null ? null : String(model.year),
     badge: model.badge,
     title,
     attributes,
@@ -131,11 +160,13 @@ export function cardProps(
     details,
     // The configurator and trim pages have their own specs and don't exist yet, so these are
     // honestly disabled rather than linking to a 404 (spec §9: later slices / pages).
-    configure: { label: t.configure },
+    // A car not on sale yet has nothing to configure: that place is "Register your interest", which
+    // the page fills with a working button while lead capture is on.
+    configure: { label: model.comingSoon ? t.registerInterest : t.configure },
     explore: { label: t.explore },
     price:
       trim.price.kind === "amount"
         ? { label: t.from, value: formatPrice(trim.price, lang, market, t.priceOnRequest) }
-        : { label: "", value: t.priceOnRequest },
+        : { label: "", value: noPrice(model, t) },
   };
 }

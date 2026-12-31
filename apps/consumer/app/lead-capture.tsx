@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { whenIdle } from "../lib/client-sdks";
-import type { LeadType } from "../lib/lead/capture";
+import type { LeadIntent } from "../lib/lead/schema";
 import type { LeadClientConfig } from "../lib/lead/config";
 import { part, PartFailed, usePart } from "./on-demand";
 
@@ -27,7 +27,7 @@ import { part, PartFailed, usePart } from "./on-demand";
 // as soon as it does.
 
 export interface LeadOpenRequest {
-  type: LeadType;
+  type: LeadIntent;
   modelId?: string | null;
   trimId?: string | null;
 }
@@ -59,6 +59,8 @@ export interface LeadCaptureProps {
   interestOptions: { value: string; label: string }[];
   /** [trimId, modelId] for every trim on the page. */
   trimModel: [string, string][];
+  /** Ids of the models not on sale yet: whatever CTA was pressed, a request for one is interest. */
+  comingSoon: readonly string[];
   /** The page's model names by id: the modal's title when a model is prefilled. */
   modelNames: Record<string, string>;
   children: ReactNode;

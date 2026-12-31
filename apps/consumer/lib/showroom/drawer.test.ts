@@ -152,6 +152,18 @@ describe("drawerContent", () => {
     );
   });
 
+  it("a car not on sale yet: expected figures, and the price line says it is coming", () => {
+    const snapshot = demoCatalog();
+    for (const m of snapshot.models) m.sale_status = "coming_soon";
+    const v = buildShowroom(snapshot, vi.fn() as unknown as Logger);
+    const [suv, ev] = v.models.map((m) =>
+      drawerContent(m, m.trims[0]!, "en", v.market, v.brand.name, COPY.en),
+    );
+    expect(suv!.eyebrow).toMatch(/ · Demo Motors · Expected specification$/);
+    expect(suv!.price).toMatch(/^Coming soon · From EGP\s?3,900,000$/);
+    expect(ev!.price).toBe("Coming soon · Price to be announced");
+  });
+
   it("is fully Arabic in AR", () => {
     const v = view();
     const suv = v.models[0]!;

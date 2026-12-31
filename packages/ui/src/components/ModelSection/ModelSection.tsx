@@ -55,8 +55,13 @@ export function ModelSection({
     <Collapsible.Root asChild defaultOpen={defaultOpen}>
       <section id={id} aria-labelledby={`${id}-heading`} className={cn("scroll-mt-24", className)}>
         {/* Slice 8: the header band fades in as it scrolls into view (reveal level 0, as approved). */}
-        <Reveal level={0} className={cn(action && "border-fg/10 flex items-end gap-x-4 border-b")}>
-          <Heading id={`${id}-heading`} className={cn("m-0", action && "min-w-0 flex-1")}>
+        {/* The action sits beside the header while its longest word fits, and under it when it doesn't
+            (a narrow phone with a long model name or a long action). */}
+        <Reveal
+          level={0}
+          className={cn(action && "border-fg/10 flex flex-wrap items-end gap-x-4 border-b")}
+        >
+          <Heading id={`${id}-heading`} className={cn("m-0", action && "min-w-min flex-1")}>
             <Collapsible.Trigger
               className={cn(
                 "group focus-visible:ring-focus-ring flex w-full flex-wrap items-end justify-between gap-x-4 gap-y-2 pb-3.5 text-start focus-visible:outline-none focus-visible:ring-2",
@@ -71,11 +76,13 @@ export function ModelSection({
                   <span className="text-fg-muted mt-1.5 text-sm font-normal">{descriptor}</span>
                 ) : null}
               </span>
-              <span className="flex shrink-0 items-center gap-3.5 pb-0.5">
+              {/* On a phone the action takes part of the band, so a long price line ("Coming soon ·
+                  Price to be announced") wraps in what is left rather than running under it. */}
+              <span className="flex max-w-full min-w-0 items-center gap-3.5 pb-0.5">
                 {price ? (
-                  <span className="text-fg text-sm font-medium whitespace-nowrap">{price}</span>
+                  <span className="text-fg min-w-0 text-sm font-medium">{price}</span>
                 ) : null}
-                <span className="border-fg/20 text-fg-muted grid size-8 place-items-center rounded-full border">
+                <span className="border-fg/20 text-fg-muted grid size-8 shrink-0 place-items-center rounded-full border">
                   <Icon
                     icon={ChevronDown}
                     size="sm"
