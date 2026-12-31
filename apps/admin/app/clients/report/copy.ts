@@ -76,6 +76,8 @@ export const reportCopy = {
     hello: (client: string) => `Hello ${client} team,`,
     intro: (month: string) => `Here is how ${month} went.`,
     button: (month: string) => `Open the ${month} report`,
+    // Ours, not the email's: why its button is off here.
+    off: "Off in this preview. Its private link is made when we send the report, and is only in the client's email. The report itself is below.",
     link: `This private link works for ${days} days. Anyone who has it can read the report, so share it only inside your company.`,
     reply: "Questions? Reply to this email and our team will answer.",
   },

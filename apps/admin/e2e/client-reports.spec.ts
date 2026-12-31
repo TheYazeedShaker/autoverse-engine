@@ -65,6 +65,11 @@ test("from the list to a sent report, and the client opens it without signing in
     new RegExp(`${NAME}: 1,284 visits used your cars, \\d+% more (per day )?than in`),
   );
   await expect(email).toContainText("You got 26 test-drive requests, 7 more than in");
+  // Its button opens nothing here, so it is off and says why; nothing else in the preview looks like a control.
+  const off = email.getByRole("button", { name: /^Open the .+ report$/ });
+  await expect(off).toBeDisabled();
+  await expect(off).toHaveAccessibleDescription(/^Off in this preview\./);
+  await expect(email.locator("a, button, input, [tabindex]")).toHaveCount(1);
 
   await main(page).getByRole("button", { name: "Write the note" }).click();
   const note = page.getByRole("dialog", { name: "Our note on this month" });
@@ -90,6 +95,8 @@ test("from the list to a sent report, and the client opens it without signing in
   expect(emails[0]?.to).toBe("billing@fixture-motors.test");
   // What went is what the page showed.
   for (const line of emails[0]?.lines ?? []) await expect(email).toContainText(line);
+  // Sent, the link is in that email alone: still off here.
+  await expect(off).toBeDisabled();
 
   // Somebody with the link and no session.
   const visitor = await browser.newContext();
