@@ -17,7 +17,7 @@ export const maxDuration = 60;
 export const metadata: Metadata = { title: "Finance" };
 
 // Finance (A22), view only but for typed costs and rates with admin_finance_edit, and invoices and payments with
-// admin_invoices_edit. Behind admin_finance: off, the shell with its one line, and nothing is read.
+// admin_invoices_edit. With admin_finance_usd its totals are in dollars. Behind admin_finance: off, the shell with its one line, and nothing is read.
 export default async function FinancePage({
   searchParams,
 }: {
@@ -45,6 +45,7 @@ export default async function FinancePage({
           staff={staff}
           invoices={invoices}
           changes={await isFlagEnabled(FLAGS.adminFinanceEdit, ADMIN_DISTINCT_ID)}
+          usd={await isFlagEnabled(FLAGS.adminFinanceUsd, ADMIN_DISTINCT_ID)}
         />
       ) : (
         <ArrivesIn area="finance" />

@@ -4,6 +4,10 @@
   - **Not as in the design:** a card opens and shuts at once, as a model's section does; the design slides its height, which the motion standard doesn't allow.
   - **Size:** `/` 178.6 KB of 180 (177.7 before).
   - **Next:** the owner switches the flag on with the first showroom. The three Arabic phrases want a native reader.
+- 2026-12-31: one total in US dollars and the profit by client on Finance (A22, G-ui), branch `feat/finance-usd`, one PR into `main`. UI only: no migration, no function. Behind the new flag `admin_finance_usd` (default off; off, the page is as before and no rate is read for it).
+  - **Built** (`apps/admin/app/finance/usd.ts`, `profit.ts`): every total is one amount in dollars, at the rate typed for its month, else the newest one before it; the page says which. The profit by client, the last 12 months before tax, with the company's own under it.
+  - **Rules:** a missing rate or cost is said, never 0 and never guessed. Lists keep each invoice's own currency. Shared costs aren't split between clients, because no rule for it is decided.
+  - **Next:** the owner's switch `admin_finance_usd`; his decision on whether shared costs are split, and how.
 - 2026-12-31: a car that opens on its interior by itself isn't "used" (A19b, G-db), branch `db/used-visits-fix`, one PR into `main`, database only; **merging applies it to the live project**, so it waits for the owner's yes.
   - **Found** while the client's monthly report was planned: some websites show a car straight on its interior or on a feature. The configurator changes to that view as it opens and says so, and the roll-up took it for something a visitor did. About half of all "used" visits were such openings.
   - **Built** (migration `20261231460000_used_visits.sql`, test 0086): `analytics.rollup_day` leaves out a change of view within two seconds of an opening. The kept days are counted again from their raw events: `used`, `used_timed_sessions` and `used_avg_seconds`, nothing else, and only where a day still says what the old rule gives.
