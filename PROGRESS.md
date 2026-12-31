@@ -4,7 +4,7 @@
   - **Interest is sent as a `contact` lead** that names the car: `capture-lead` takes no `interest` yet. When it does, `LEAD_TYPES` and `leadTypeOf` (`lib/lead/schema.ts`) change. Until then the brand's email says "Contact", and no lead email names the car; the leads list does.
   - **Why no flag:** it is the car's own data, set per car. A flag that fails to off would show a car as on sale that isn't.
   - **Also:** on a phone, a section's long price line and its action, the card's price and the drawer's two buttons wrap where they don't fit; they ran over the edge.
-  - **Size:** `/` 178.1 KB of 180 (177.7 before); with the compact view, about 179.
+  - **Size:** `/` 178.1 KB of 180 (177.7 before); with the compact view, about 179. That leaves about 1 KB, so the showroom's next feature has to load on demand (`on-demand.tsx`) or make room first.
   - **Next:** the database part. The Arabic phrases want a native reader.
 - 2026-12-31: test 0078 no longer fails by chance (G-db), branch `fix/test-chance-digits`, one PR into `main`, a test only. It looked for "900" and "500" in a whole history row, and the row's own time and ids can hold those digits. It now leaves those out, as 0042 and 0064 do, and still looks at everything a person typed.
 - 2026-12-31: a website is allowed and blocked on Where it's shown (A17, G-ui + `security-review`), branch `feat/websites-edit`, one PR into `main`. No migration, no function. Behind the new flag `admin_distribution_edit` (default off; off, the button opens the current admin, as before).
