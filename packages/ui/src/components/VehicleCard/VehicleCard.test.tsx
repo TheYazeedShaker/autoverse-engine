@@ -1,6 +1,8 @@
 import { render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { CardDetailsToggle, CompactViewToggle } from "./CompactView";
 import { VehicleCard, type VehicleCardProps } from "./VehicleCard";
@@ -207,6 +209,17 @@ describe("the compact view", () => {
     ]) {
       expect(hidden.some((h) => h.contains(kept))).toBe(false);
     }
+  });
+
+  it("the stylesheet's `card-shut:` asks for the attributes the card and its chevron really have", () => {
+    const css = readFileSync(join(__dirname, "../../styles/tailwind.css"), "utf8");
+    const selector = /@custom-variant card-shut \{\s*&:where\(([^{]+)\)\s*\{/.exec(css)![1]!;
+    const shut = card({ detailsToggleSlot: chevron(false), detailsIds: ids });
+    const open = card({ detailsToggleSlot: chevron(true), detailsIds: ids });
+    expect(shut.querySelector("article")!.matches(selector)).toBe(true);
+    expect(shut.querySelector("section")!.matches(selector)).toBe(true);
+    expect(open.querySelector("article")!.matches(selector)).toBe(false);
+    expect(card().querySelector("article")!.matches(selector)).toBe(false);
   });
 
   it("without a chevron the card has none, and no ids", () => {

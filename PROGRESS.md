@@ -1,6 +1,6 @@
 - 2026-12-31: the showroom plan, step 2b: the range's compact view (G-ui), branch `feat/showroom-compact`, one PR into `main`. No migration. Behind the new flag `showroom_compact_view` (default off; off, every card is open, as before).
   - **Built**, from the approved showroom page: a "Compact view" pill beside the result count shuts every card at once, and a chevron on each card opens or shuts it alone. A shut card keeps its name, facts, picture and two buttons; its figures, technical data, compare and price are hidden (the model's own line keeps the price). The visit remembers the pill.
-  - **How:** `packages/ui` `VehicleCard/CompactView.tsx` and the `card-shut:` variant in `tailwind.css`. The card stays a server component: its looks follow the chevron's `aria-expanded`.
+  - **How:** `packages/ui` `VehicleCard/CompactView.tsx` and the `card-shut:` variant in `tailwind.css`. The card stays a server component: its looks follow the chevron's `aria-expanded`. A constant inline script (`compact-script.ts`, as the curtain's) draws a returning visitor's cards shut from the first paint, so nothing moves.
   - **Not as in the design:** a card opens and shuts at once, as a model's section does; the design slides its height, which the motion standard doesn't allow.
   - **Size:** `/` 178.6 KB of 180 (177.7 before).
   - **Next:** the owner switches the flag on with the first showroom. The three Arabic phrases want a native reader.

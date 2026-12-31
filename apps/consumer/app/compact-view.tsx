@@ -2,6 +2,7 @@
 
 import { CardDetailsToggle } from "@autoverse/ui";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { COMPACT_ATTRIBUTE, COMPACT_STORAGE_KEY } from "../lib/showroom/compact-script";
 import { COPY, type Lang } from "../lib/showroom/copy";
 
 // The range's compact view (the showroom plan, step 2b), as the approved page: the pill shuts or opens
@@ -11,8 +12,6 @@ import { COPY, type Lang } from "../lib/showroom/copy";
 // The cards are rendered on the server, so each has its chevron as a client component in a slot, and
 // the card's looks follow from the chevron's aria-expanded (VehicleCard). Only a card's id and name
 // cross the server/client boundary.
-
-export const COMPACT_STORAGE_KEY = "av-compact-view";
 
 export interface CompactView {
   /** True while the pill is pressed. */
@@ -27,7 +26,8 @@ const NONE: Readonly<Record<string, boolean>> = {};
 export const CompactContext = createContext<CompactView | null>(null);
 
 export function useCompactView(): CompactView {
-  // The first render is the server's: every card open. The visit's choice is read right after it.
+  // The first render is the server's: every chevron says open. The visit's choice is read right after
+  // it; until then the cards are drawn shut by the attribute the page's inline script set.
   const [compact, setAll] = useState(false);
   const [own, setOwn] = useState(NONE);
   useEffect(() => {
@@ -37,6 +37,10 @@ export function useCompactView(): CompactView {
       // Storage refused (a policy, a private window): every card starts open.
     }
   }, []);
+  useEffect(() => {
+    // The chevrons say it themselves now, so a card can be opened alone.
+    if (compact) document.documentElement.removeAttribute(COMPACT_ATTRIBUTE);
+  }, [compact]);
   const setCompact = useCallback((next: boolean) => {
     try {
       sessionStorage.setItem(COMPACT_STORAGE_KEY, next ? "1" : "0");

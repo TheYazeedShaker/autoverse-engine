@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { COMPACT_VIEW_SCRIPT } from "../lib/showroom/compact-script";
 import { demoCatalog } from "../lib/showroom/fixtures/demo-catalog";
 
 // The page's wiring: outcome → 404 / error / render, the flag it asks for, the trace id it tags.
@@ -269,6 +270,9 @@ describe("showroom page: compare (slice 6)", () => {
       // Every card starts open: the visit's choice is the browser's to know.
       expect(html).toContain('aria-label="Hide details: Demo SUV Sport"');
       expect(html).not.toContain("Show details");
+      // The visit's choice is read before the range is parsed, by a script that is always the same.
+      expect(html.indexOf(COMPACT_VIEW_SCRIPT)).toBeGreaterThan(-1);
+      expect(html.indexOf(COMPACT_VIEW_SCRIPT)).toBeLessThan(html.indexOf("<main"));
     });
 
     it("flag off: no pill, no chevrons, and nothing else changes on a card", async () => {
@@ -276,6 +280,7 @@ describe("showroom page: compare (slice 6)", () => {
       const html = renderToStaticMarkup(await Page());
       expect(html).not.toContain("Compact view");
       expect(html).not.toContain("data-card-toggle");
+      expect(html).not.toContain("av-compact-view");
       expect(html.match(/<article/g)).toHaveLength(3);
     });
   });

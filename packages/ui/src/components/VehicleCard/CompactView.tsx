@@ -14,7 +14,7 @@ import { FILTER_SHEET_TRIGGER_CLASS } from "../FilterPanel/trigger-class";
 
 export interface CompactViewToggleProps {
   label: string;
-  /** True while every card is shut. */
+  /** True while the pill is pressed. A card opened alone since then doesn't change it. */
   pressed: boolean;
   onPressedChange: (pressed: boolean) => void;
   className?: string;
@@ -54,7 +54,7 @@ export interface CardDetailsToggleProps {
   controls: string;
 }
 
-/** The chevron in a card's header. The ring is 32 px; the area that takes a press is 44. */
+/** The chevron in a card's header. The ring is 32 px; the area that takes a press is over 44. */
 export function CardDetailsToggle({
   label,
   expanded,
@@ -69,7 +69,7 @@ export function CardDetailsToggle({
       aria-expanded={expanded}
       aria-controls={controls}
       onClick={() => onExpandedChange(!expanded)}
-      className="border-fg/20 text-fg-muted hover:border-fg/60 hover:text-fg focus-visible:ring-focus-ring relative grid size-8 shrink-0 place-items-center rounded-full border before:absolute before:-inset-1.5 before:content-[''] focus-visible:outline-none focus-visible:ring-2"
+      className="border-fg/20 text-fg-muted hover:border-fg/60 hover:text-fg focus-visible:ring-focus-ring relative grid size-8 shrink-0 place-items-center rounded-full border before:absolute before:-inset-2 before:content-[''] focus-visible:outline-none focus-visible:ring-2"
     >
       <Icon
         icon={ChevronDown}

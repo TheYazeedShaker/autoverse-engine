@@ -3,7 +3,12 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ModelFacts } from "../lib/showroom/range";
-import { CardChevron, COMPACT_STORAGE_KEY } from "./compact-view";
+import {
+  COMPACT_ATTRIBUTE,
+  COMPACT_STORAGE_KEY,
+  COMPACT_VIEW_SCRIPT,
+} from "../lib/showroom/compact-script";
+import { CardChevron } from "./compact-view";
 import { RangeExplorer } from "./range-explorer";
 
 // The compact view's state: the pill moves every card, a chevron moves one, and the visit keeps the
@@ -95,6 +100,23 @@ describe("compact view", () => {
     cleanup();
     range(true);
     expect(pill().getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("a returning visitor's cards are drawn shut before the page's scripts run, then can be opened", async () => {
+    const mark = () => document.documentElement.hasAttribute(COMPACT_ATTRIBUTE);
+    const early = () => new Function(COMPACT_VIEW_SCRIPT)();
+    early();
+    expect(mark()).toBe(false);
+    sessionStorage.setItem(COMPACT_STORAGE_KEY, "0");
+    early();
+    expect(mark()).toBe(false);
+    sessionStorage.setItem(COMPACT_STORAGE_KEY, "1");
+    early();
+    expect(mark()).toBe(true);
+    range(true);
+    // The chevrons have taken over: the mark would keep a card opened alone looking shut.
+    expect(shown()).toEqual(["Show details: Alpha", "Show details: Beta"]);
+    expect(mark()).toBe(false);
   });
 
   it("works where storage is refused", async () => {

@@ -5,6 +5,7 @@ import { FLAGS, isFlagEnabled } from "../lib/flags";
 import { cardProps, sectionProps } from "../lib/showroom/cards";
 import { COPY, type Lang } from "../lib/showroom/copy";
 import { assetBase, assetUrl } from "../lib/showroom/images";
+import { COMPACT_VIEW_SCRIPT } from "../lib/showroom/compact-script";
 import { countryName } from "../lib/showroom/footer";
 import { facetGroups, modelFacts } from "../lib/showroom/range";
 import { ShowroomExperience } from "./showroom-experience";
@@ -167,6 +168,7 @@ export default async function Page({
           }
         />
       </div>
+      {compactOn ? <script dangerouslySetInnerHTML={{ __html: COMPACT_VIEW_SCRIPT }} /> : null}
       <main lang={lang} dir={dirOf(lang)} data-showroom={showroom.brand.slug}>
         <ShowroomExperience
           lang={lang}
