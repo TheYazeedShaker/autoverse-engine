@@ -469,6 +469,44 @@ describe("invoices and payments", () => {
   });
 });
 
+describe("a client's monthly report", () => {
+  const report = { organisation_id: ORG, month: "2027-01-01", expected_updated_at: null };
+  const send = {
+    ...report,
+    send_to: "x@y.test",
+    subject: "January",
+    lines: ["One.", "Two."],
+    figures_mark: "0123456789abcdef0123456789abcdef",
+  };
+
+  it("takes a note or none, for a whole month, and never logs its words", () => {
+    const save = { ...report, note: "A note", lang: "en" };
+    expect(ok("save_client_report", save).logIds).toEqual({
+      organisation: ORG,
+      month: "2027-01-01",
+    });
+    expect(ok("save_client_report", { ...save, note: null }).args(TRACE)).toMatchObject({
+      p_note: null,
+      p_expected_updated_at: null,
+    });
+    for (const wrong of [{ month: "2027-01-02" }, { lang: "fr" }, { note: "x".repeat(601) }])
+      expect(issues("save_client_report", { ...save, ...wrong })).toHaveLength(1);
+  });
+
+  it("is sent with the email's words and the figures looked at, and logs no address", () => {
+    expect(JSON.stringify(ok("send_client_report", send).logIds)).not.toMatch(/@|January/);
+    for (const wrong of [
+      { send_to: "" },
+      { subject: " " },
+      { lines: [] },
+      { lines: ["1", "2", "3", "4", "5", "6", "7"] },
+      { figures_mark: "x" },
+    ])
+      expect(issues("send_client_report", { ...send, ...wrong })).toHaveLength(1);
+    expect(issues("settle_report_send", { send_id: ID })).toHaveLength(1);
+  });
+});
+
 describe("the bell's notifications", () => {
   it("are marked by their keys, 1 to 50 of them, and only how many is logged", () => {
     expect(ok("mark_notifications_read", { keys: ["lead_new:older-7"] }).logIds).toEqual({
@@ -914,6 +952,23 @@ describe("contract with the migrations", () => {
       expected_updated_at: SEEN,
     },
     settle_invoice_send: { send_id: ID, arrived: false },
+    save_client_report: {
+      organisation_id: ORG,
+      month: "2027-01-01",
+      note: null,
+      lang: "en",
+      expected_updated_at: SEEN,
+    },
+    send_client_report: {
+      organisation_id: ORG,
+      month: "2027-01-01",
+      send_to: "x@y.test",
+      subject: "January",
+      lines: ["One."],
+      figures_mark: "0123456789abcdef0123456789abcdef",
+      expected_updated_at: SEEN,
+    },
+    settle_report_send: { send_id: ID, arrived: true },
     ask_money_run: {},
     set_own_name: { name: "A Person", expected_name: null },
     set_staff_name: { user_id: ID, name: "A Person", expected_name: null },
@@ -1017,6 +1072,9 @@ describe("contract with the migrations", () => {
       ["send_invoice", "finance", "w"],
       ["settle_invoice_send", "finance", "w"],
       ["ask_money_run", "finance", "w"],
+      ["save_client_report", "clients", "w"],
+      ["send_client_report", "clients", "w"],
+      ["settle_report_send", "clients", "w"],
       ["mark_notifications_read", "overview", "r"],
       ["set_own_name", "overview", "r"],
       ["set_staff_name", "staff", "w"],
@@ -1101,11 +1159,13 @@ describe("contract with the migrations", () => {
       "admin_save_alert_recipient",
       "admin_save_car_settings",
       "admin_save_charge",
+      "admin_save_client_report",
       "admin_save_contract",
       "admin_save_cost",
       "admin_save_exception",
       "admin_save_invoice",
       "admin_save_staff_link",
+      "admin_send_client_report",
       "admin_send_invoice",
       "admin_set_alert_kind",
       "admin_set_brand_contact",
@@ -1119,6 +1179,7 @@ describe("contract with the migrations", () => {
       "admin_set_own_name",
       "admin_set_staff_name",
       "admin_settle_invoice_send",
+      "admin_settle_report_send",
       "admin_sign_out_ngen_person",
       "admin_soft_delete",
       "admin_solve_problem",

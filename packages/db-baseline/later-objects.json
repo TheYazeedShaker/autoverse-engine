@@ -75,6 +75,24 @@
         "trigger accounts.invoice_sends.invoice_sends_refuse_delete",
         "rls accounts.invoice_sends"
       ]
+    },
+    {
+      "migration": "20261231480000_client_reports.sql",
+      "objects": [
+        "table accounts.client_reports",
+        "table accounts.report_sends",
+        "constraint accounts.client_reports.client_reports_pkey",
+        "constraint accounts.client_reports.client_reports_org_id_fkey",
+        "constraint accounts.report_sends.report_sends_pkey",
+        "constraint accounts.report_sends.report_sends_report_fkey",
+        "index accounts.report_sends_one_open",
+        "index accounts.report_sends_key_idx",
+        "index accounts.report_sends_report_idx",
+        "trigger accounts.client_reports.client_reports_refuse_delete",
+        "trigger accounts.report_sends.report_sends_refuse_delete",
+        "rls accounts.client_reports",
+        "rls accounts.report_sends"
+      ]
     }
   ]
 }

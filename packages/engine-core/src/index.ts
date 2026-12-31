@@ -96,6 +96,17 @@ export {
 export { COST_NOTE_MAX_LENGTH, FX_RATE_MAX, TYPED_COST_CATEGORIES } from "./database.costs.types";
 
 export {
+  REPORT_LENGTHS,
+  REPORT_LINES_MAX,
+  type ClientReportReadFunctions,
+  type ReportByLink,
+  type ReportFigures,
+  type ReportRow,
+  type ReportSendState,
+  type ReportToCheck,
+} from "./database.client-reports.types";
+
+export {
   INVOICE_LENGTHS,
   INVOICE_LINES_MAX,
   INVOICE_LINE_KINDS,
