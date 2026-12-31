@@ -55,8 +55,13 @@ export function ModelSection({
     <Collapsible.Root asChild defaultOpen={defaultOpen}>
       <section id={id} aria-labelledby={`${id}-heading`} className={cn("scroll-mt-24", className)}>
         {/* Slice 8: the header band fades in as it scrolls into view (reveal level 0, as approved). */}
-        <Reveal level={0} className={cn(action && "border-fg/10 flex items-end gap-x-4 border-b")}>
-          <Heading id={`${id}-heading`} className={cn("m-0", action && "min-w-0 flex-1")}>
+        {/* The action sits beside the header while its longest word fits, and under it when it doesn't
+            (a narrow phone with a long model name or a long action). */}
+        <Reveal
+          level={0}
+          className={cn(action && "border-fg/10 flex flex-wrap items-end gap-x-4 border-b")}
+        >
+          <Heading id={`${id}-heading`} className={cn("m-0", action && "min-w-min flex-1")}>
             <Collapsible.Trigger
               className={cn(
                 "group focus-visible:ring-focus-ring flex w-full flex-wrap items-end justify-between gap-x-4 gap-y-2 pb-3.5 text-start focus-visible:outline-none focus-visible:ring-2",

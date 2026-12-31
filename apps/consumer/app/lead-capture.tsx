@@ -59,6 +59,8 @@ export interface LeadCaptureProps {
   interestOptions: { value: string; label: string }[];
   /** [trimId, modelId] for every trim on the page. */
   trimModel: [string, string][];
+  /** Ids of the models not on sale yet: whatever CTA was pressed, a request for one is interest. */
+  comingSoon: readonly string[];
   /** The page's model names by id: the modal's title when a model is prefilled. */
   modelNames: Record<string, string>;
   children: ReactNode;

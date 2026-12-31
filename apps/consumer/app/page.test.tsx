@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { demoCatalog } from "../lib/showroom/fixtures/demo-catalog";
+import type { LeadCaptureProps } from "./lead-capture";
 
 // The page's wiring: outcome → 404 / error / render, the flag it asks for, the trace id it tags.
 
@@ -336,6 +337,34 @@ describe("showroom page: compare (slice 6)", () => {
       expect(ev).toContain("Coming soon · Price to be announced");
       expect(ev).toContain("Expected specification");
       expect(ev).not.toContain("Price on request");
+    });
+
+    it("the first car not on sale yet: the hero says so and registers interest; the form's list says so", async () => {
+      leadEnv();
+      const soon = withKey();
+      soon.models[0]!.sale_status = "coming_soon";
+      state.source = { load: async () => soon };
+      const page = await Page();
+      const html = renderToStaticMarkup(page);
+      const hero = html.slice(
+        html.indexOf('aria-roledescription="carousel"'),
+        html.indexOf("range-title"),
+      );
+      expect(hero).toContain(">Coming soon</p>");
+      expect(hero).toContain("Register your interest</button>");
+      expect(hero).not.toContain("Book a Test Drive");
+      // The lead form's props: it goes by the car chosen in it.
+      const lead = (page.props as { children: { props: LeadCaptureProps }[] }).children
+        .filter(Boolean)
+        .at(-1)!.props;
+      expect(lead.comingSoon).toEqual([soon.models[0]!.id]);
+      expect(lead.interestOptions.map((o) => o.label)).toEqual([
+        "Demo SUV · Coming soon",
+        "Demo SUV · Base · Coming soon",
+        "Demo SUV · Sport · Coming soon",
+        "Demo EV",
+        "Demo EV · Long Range",
+      ]);
     });
 
     it("a car not on sale yet, lead capture off: it still says so, and its card's action is disabled", async () => {

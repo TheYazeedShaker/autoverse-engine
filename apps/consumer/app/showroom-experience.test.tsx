@@ -52,10 +52,10 @@ const facts = (id: string, fuel: string, powerHp: number): ModelFacts => ({
 });
 const MODELS = [facts("Zeta", "ev", 500), facts("Alpha", "petrol", 200), facts("Mid", "ev", 350)];
 
-function shell(props: { comingSoon?: string[] } = {}) {
+function shell(comingSoon: string[] = []) {
   return (
     <ShowroomExperience
-      {...props}
+      comingSoon={comingSoon}
       lang="en"
       locale="ar-EG"
       numberingSystem="latn"
@@ -203,11 +203,13 @@ describe("ShowroomExperience: the spec drawer", () => {
     const open = vi.fn();
     render(
       <LeadContext.Provider value={{ open, preload: () => {} }}>
-        {shell({ comingSoon: ["Zeta", "Mid"] })}
+        {shell(["Zeta", "Mid"])}
       </LeadContext.Provider>,
     );
-    // The hero, on Zeta (coming soon): the request is for interest.
-    await userEvent.click(screen.getByRole("button", { name: "Book a Test Drive" }));
+    // The hero, on Zeta (coming soon): it says so, and the request is for interest.
+    expect(screen.getByText("Coming soon")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Book a Test Drive" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Register your interest" }));
     expect(open).toHaveBeenLastCalledWith(
       { type: "interest", modelId: "Zeta" },
       expect.any(HTMLElement),
@@ -218,6 +220,10 @@ describe("ShowroomExperience: the spec drawer", () => {
     ] as const) {
       await userEvent.click(screen.getByRole("button", { name: `Technical data ${model}` }));
       const dialog = await screen.findByRole("dialog", { name: "Model details" });
+      // Nothing to configure before it is on sale.
+      expect(within(dialog).queryByRole("button", { name: "Configure" }) === null).toBe(
+        type === "interest",
+      );
       await userEvent.click(within(dialog).getByRole("button", { name: label }));
       expect(open).toHaveBeenLastCalledWith(
         { type, modelId: model, trimId: `${model}-t` },

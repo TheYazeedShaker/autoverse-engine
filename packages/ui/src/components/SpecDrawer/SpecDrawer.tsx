@@ -63,6 +63,8 @@ export interface SpecDrawerProps {
   labels: { close: string; configure: string };
   /** A secondary action beside Configure (slice 7: "Book a test drive" for this trim). */
   secondaryAction?: { label: string; onClick: (trigger: HTMLElement) => void };
+  /** No Configure, for a car with nothing to configure yet: the secondary action is the main one. */
+  noConfigure?: boolean;
   /** The configurator's link when it exists; the button is disabled until then. */
   configureHref?: string;
   /**
@@ -90,6 +92,7 @@ export function SpecDrawer({
   labels,
   configureHref,
   secondaryAction,
+  noConfigure = false,
   returnFocusTo,
   dir,
 }: SpecDrawerProps) {
@@ -192,28 +195,30 @@ export function SpecDrawer({
                   )}
                 </div>
 
-                {/* Wraps: on a narrow phone two long labels take a row each rather than run off it. */}
-                <div className="border-fg/10 bg-surface flex shrink-0 flex-wrap gap-3 border-t px-6 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
-                  {secondaryAction ? (
-                    <Button
-                      variant="secondary"
-                      size="lg"
-                      className="flex-1"
-                      onClick={(e) => secondaryAction.onClick(e.currentTarget)}
-                    >
-                      {secondaryAction.label}
-                    </Button>
-                  ) : null}
-                  {configureHref ? (
-                    <Button asChild variant="accent" size="lg" className="flex-1">
-                      <a href={configureHref}>{labels.configure}</a>
-                    </Button>
-                  ) : (
-                    <Button variant="accent" size="lg" className="flex-1" disabled>
-                      {labels.configure}
-                    </Button>
-                  )}
-                </div>
+                {noConfigure && !secondaryAction ? null : (
+                  // Wraps: on a narrow phone two long labels take a row each rather than run off it.
+                  <div className="border-fg/10 bg-surface flex shrink-0 flex-wrap gap-3 border-t px-6 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
+                    {secondaryAction ? (
+                      <Button
+                        variant={noConfigure ? "accent" : "secondary"}
+                        size="lg"
+                        className="flex-1"
+                        onClick={(e) => secondaryAction.onClick(e.currentTarget)}
+                      >
+                        {secondaryAction.label}
+                      </Button>
+                    ) : null}
+                    {noConfigure ? null : configureHref ? (
+                      <Button asChild variant="accent" size="lg" className="flex-1">
+                        <a href={configureHref}>{labels.configure}</a>
+                      </Button>
+                    ) : (
+                      <Button variant="accent" size="lg" className="flex-1" disabled>
+                        {labels.configure}
+                      </Button>
+                    )}
+                  </div>
+                )}
               </motion.div>
             </Dialog.Content>
           </Dialog.Portal>

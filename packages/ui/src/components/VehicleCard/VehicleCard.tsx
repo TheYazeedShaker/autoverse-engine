@@ -293,9 +293,9 @@ export function VehicleCard({
           />
         </div>
 
-        <footer className="mt-3 flex min-w-0 items-center justify-between gap-3">
+        <footer className="mt-3 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <div className="min-w-0">{compareSlot}</div>
-          <p className="min-w-0 whitespace-nowrap">
+          <p className="ms-auto min-w-0 whitespace-nowrap">
             {price.label ? (
               <span className="text-fg-muted me-1.5 text-xs">{price.label}</span>
             ) : null}

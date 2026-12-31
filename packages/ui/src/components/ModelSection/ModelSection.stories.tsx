@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Button } from "../Button";
 import { VehicleCard, type VehicleCardProps } from "../VehicleCard";
 import { ModelSection } from "./ModelSection";
 
@@ -54,6 +55,27 @@ export const TwoTrims: Story = {
       <VehicleCard {...trim("Aurora GT Long Range", "EGP 3,900,000")} />
       <VehicleCard {...trim("Aurora GT Performance", "EGP 4,400,000")} />
     </ModelSection>
+  ),
+};
+
+/** A narrow phone with a long price line and an action: the line wraps, and the action drops under
+ *  the header when the longest word no longer fits beside it. */
+export const NarrowWithAction: Story = {
+  args: {
+    descriptor: "SUV · Electric · AWD · Expected specification",
+    price: "Coming soon · Price to be announced",
+    action: (
+      <Button variant="ghost" size="sm">
+        Register your interest
+      </Button>
+    ),
+  },
+  render: (args) => (
+    <div className="max-w-80">
+      <ModelSection {...args}>
+        <VehicleCard {...trim("Aurora GT", "EGP 3,900,000")} />
+      </ModelSection>
+    </div>
   ),
 };
 

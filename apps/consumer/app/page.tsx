@@ -121,6 +121,8 @@ export default async function Page({
     log("warn", "showroom_asset_base_missing", { brand: showroom.brand.slug });
   }
 
+  // The models not on sale yet, by id: the hero, the drawer and the lead form word them by this.
+  const comingSoon = showroom.models.filter((m) => m.comingSoon).map((m) => m.id);
   const { footer } = showroom;
   const whatsapp = whatsappHref(showroom.lead.whatsapp);
 
@@ -183,10 +185,6 @@ export default async function Page({
           hero={showroom.models.map((model, index) => ({
             id: model.id,
             name: model.name[lang],
-            // Not on sale yet: it says so, and the hero's lead action is "Register your interest".
-            ...(model.comingSoon
-              ? { note: t.comingSoon, bookTestDriveLabel: t.registerInterest }
-              : {}),
             trims: model.trims.map((trim, trimIndex) => {
               const src = trim.heroImage ? assetUrl(trim.heroImage.publicPath, base) : null;
               return {
@@ -210,7 +208,7 @@ export default async function Page({
               };
             }),
           }))}
-          comingSoon={showroom.models.filter((m) => m.comingSoon).map((m) => m.id)}
+          comingSoon={comingSoon}
           dock={showroom.models.map((m) => ({ id: m.id, name: m.name[lang], slug: m.slug }))}
           // Compare (slice 6): the compare page only while its flag is on; per trim, its name and tray
           // thumbnail.
@@ -491,6 +489,7 @@ export default async function Page({
           trimModel={showroom.models.flatMap((m) =>
             m.trims.map((tr) => [tr.id, m.id] as [string, string]),
           )}
+          comingSoon={comingSoon}
           modelNames={Object.fromEntries(showroom.models.map((m) => [m.id, m.name[lang]]))}
         >
           {page}

@@ -55,8 +55,9 @@ export interface ShowroomExperienceProps {
   locale: string;
   hero: HeroModel[];
   dock: DockEntry[];
-  /** Ids of the models not on sale yet: their lead action is "Register your interest". */
-  comingSoon?: readonly string[];
+  /** Ids of the models not on sale yet: they say so in the hero, and their lead action there and in
+   *  the drawer is "Register your interest". */
+  comingSoon: readonly string[];
   backdrop?: ReactNode;
   range: Omit<RangeExplorerProps, "onVisibleChange" | "lang" | "locale" | "numberingSystem">;
   /** Per trim id: its drawer content (resolved on the server) and its side-view image element. */
@@ -73,7 +74,7 @@ export function ShowroomExperience({
   locale,
   hero,
   dock,
-  comingSoon = [],
+  comingSoon,
   backdrop,
   range,
   drawers,
@@ -84,6 +85,15 @@ export function ShowroomExperience({
   // Lead capture (slice 7): present only when the page allowed it (LeadCapture). The hero's ghost
   // "Book a test drive" prefills the active model; the drawer's prefills its model and trim.
   const lead = useContext(LeadContext);
+  const heroModels = useMemo(
+    () =>
+      hero.map((m) =>
+        comingSoon.includes(m.id)
+          ? { ...m, note: t.comingSoon, bookTestDriveLabel: t.registerInterest }
+          : m,
+      ),
+    [hero, comingSoon, t],
+  );
   const trimToModel = useMemo(
     () => new Map(hero.flatMap((m) => m.trims.map((tr) => [tr.id, m.id] as const))),
     [hero],
@@ -209,7 +219,7 @@ export function ShowroomExperience({
     <>
       <div ref={heroRef}>
         <ModelCarousel
-          models={hero}
+          models={heroModels}
           activeId={activeId}
           onActiveChange={setActiveId}
           onShowTrims={pick}
@@ -373,6 +383,8 @@ function SpecDrawerHost({
       image={drawer.image}
       imagePlaceholderLabel={t.imageComingSoon}
       labels={{ close: t.close, configure: t.configure }}
+      // Nothing to configure before it is on sale: interest is its one action.
+      noConfigure={soon}
       secondaryAction={
         lead && drawerTrim
           ? {

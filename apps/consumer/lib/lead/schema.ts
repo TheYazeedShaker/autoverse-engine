@@ -32,8 +32,13 @@ export type LeadType = PageLeadSubmission["type"];
 
 // What a visitor asks for, as the page words it. "Register your interest" (a car not on sale yet) is
 // its own request with its own words, but capture-lead has no such type yet, so it is sent as a
-// contact lead that names the car. When the service takes `interest`, only leadTypeOf changes.
+// contact lead that names the car. When the service takes `interest`, it joins
+// LEAD_TYPES and leadTypeOf passes it through.
 export type LeadIntent = LeadType | "interest";
 export const leadTypeOf = (intent: LeadIntent): LeadType =>
   intent === "interest" ? "contact" : intent;
+
+/** The request for the chosen car: one not on sale yet can only be registered interest in. */
+export const intentFor = (asked: LeadIntent, comingSoon: boolean): LeadIntent =>
+  comingSoon ? "interest" : asked === "interest" ? "contact" : asked;
 export type PreferredTime = PageLeadSubmission["preferred_time"];
