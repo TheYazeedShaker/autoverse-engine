@@ -5,8 +5,8 @@
   - **Why no flag:** it is the car's own data, set per car. A flag that fails to off would show a car as on sale that isn't.
   - **Also:** on a phone, a section's long price line and its action, the card's price and the drawer's two buttons wrap where they don't fit; they ran over the edge.
   - **Size:** `/` 178.1 KB of 180 (177.7 before); with the compact view, about 179.
-  - **A test that failed by chance** (0078, not this change's): it looked for the amounts 900 and 500 in the whole history row, and about 1 run in 170 the row's own time held those digits. It now leaves out the time and the number, as 0042 and 0064 do.
   - **Next:** the database part. The Arabic phrases want a native reader.
+- 2026-12-31: test 0078 no longer fails by chance (G-db), branch `fix/test-chance-digits`, one PR into `main`, a test only. It looked for "900" and "500" in a whole history row, and the row's own time and ids can hold those digits. It now leaves those out, as 0042 and 0064 do, and still looks at everything a person typed.
 - 2026-12-31: a website is allowed and blocked on Where it's shown (A17, G-ui + `security-review`), branch `feat/websites-edit`, one PR into `main`. No migration, no function. Behind the new flag `admin_distribution_edit` (default off; off, the button opens the current admin, as before).
   - **Built** (`apps/admin/app/distribution/edit/`): Allow, Block, Unblock and Stop allowing on each website, and "Add a website" by its name. Each asks first and says what visitors get, with that website's opens when it would lose them. Owner, operations and tech.
   - **How:** the configurator server keeps the two lists as its own files and stays the only one that writes them, so both admins can change them. It refuses a change of a website that stands differently by now, and one that would block an address of ours.
