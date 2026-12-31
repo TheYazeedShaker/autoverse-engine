@@ -281,8 +281,9 @@ do $$
 begin
   if exists ((select * from test_helpers.contracts except select * from accounts.subscriptions) union all (select * from accounts.subscriptions except select * from test_helpers.contracts)) then raise exception 'CRITICAL: a contract changed'; end if;
   if exists ((select * from test_helpers.picked except select * from accounts.configurator_access) union all (select * from accounts.configurator_access except select * from test_helpers.picked)) then raise exception 'CRITICAL: the picked cars changed'; end if;
+  -- Without its time and its number: their digits can hold a 900 or a 500 by themselves.
   if exists (select 1 from ops.audit_log l where (l.action like 'client.%' or l.entity_type = 'accounts.organisation_brands')
-              and to_jsonb(l)::text ~* '@|Person 78|noon|Line one|900|500') then raise exception 'CRITICAL: a detail is in the history'; end if;
+              and (to_jsonb(l) - 'at' - 'id')::text ~* '@|Person 78|noon|Line one|900|500') then raise exception 'CRITICAL: a detail is in the history'; end if;
   -- Sales, who may not see amounts, reads what was done and to which client, without the values.
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000078b2","role":"authenticated","aal":"aal2"}', true);
   if not exists (select 1 from public.admin_audit_log() a where a.action = 'client.archived' and a.target = 'Client 78 A' and a.after is null) then raise exception 'FAIL: the history isn''t readable'; end if;

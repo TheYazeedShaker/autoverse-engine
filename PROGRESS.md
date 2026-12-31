@@ -5,6 +5,7 @@
   - **Why no flag:** it is the car's own data, set per car. A flag that fails to off would show a car as on sale that isn't.
   - **Also:** on a phone, a section's long price line and its action, the card's price and the drawer's two buttons wrap where they don't fit; they ran over the edge.
   - **Size:** `/` 178.1 KB of 180 (177.7 before); with the compact view, about 179.
+  - **A test that failed by chance** (0078, not this change's): it looked for the amounts 900 and 500 in the whole history row, and about 1 run in 170 the row's own time held those digits. It now leaves out the time and the number, as 0042 and 0064 do.
   - **Next:** the database part. The Arabic phrases want a native reader.
 - 2026-12-31: one total in US dollars and the profit by client on Finance (A22, G-ui), branch `feat/finance-usd`, one PR into `main`. UI only: no migration, no function. Behind the new flag `admin_finance_usd` (default off; off, the page is as before and no rate is read for it).
   - **Built** (`apps/admin/app/finance/usd.ts`, `profit.ts`): every total is one amount in dollars, at the rate typed for its month, else the newest one before it; the page says which. The profit by client, the last 12 months before tax, with the company's own under it.
