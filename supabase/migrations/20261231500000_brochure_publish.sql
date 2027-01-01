@@ -316,17 +316,21 @@ begin
   if v_page.brand_id is null and (p_page_brand is null or p_page_brand !~ '^[a-z0-9][a-z0-9-]{0,79}$') then
     raise exception 'page_brand is required for a brochure that was never published here' using errcode = '22023';
   end if;
-  if v_page.taken_down_at is not null and v_page.offline = p_offline then
-    return pg_catalog.jsonb_build_object('state', case when p_offline then 'offline' else 'earlier_page' end, 'updated_at', v_page.updated_at);
-  end if;
   -- A publish still under way would bring it back a moment later.
   update brochures.publish_requests r set state = 'failed', code = 'superseded', finished_at = pg_catalog.clock_timestamp()
    where r.brand_id = p_brand_id and r.market = p_market and r.model_id = p_model_id and r.state in ('asked', 'taken');
+  if v_page.taken_down_at is not null and v_page.offline = p_offline then
+    return pg_catalog.jsonb_build_object('state', case when p_offline then 'offline' else 'earlier_page' end, 'updated_at', v_page.updated_at);
+  end if;
   select p.display_name into v_name from public.profiles p where p.id = v_actor;
   if v_page.brand_id is null then
     insert into brochures.published as p (brand_id, market, model_id, design, payload, at, taken_down_at, taken_down_by, offline)
     values (p_brand_id, p_market, p_model_id, 'none', pg_catalog.jsonb_build_object('design', 'none', 'brand', pg_catalog.jsonb_build_object('id', p_page_brand)),
             pg_catalog.now(), pg_catalog.now(), v_name, true) returning p.* into v_page;
+  elsif v_page.design = 'none' then
+    -- It held nothing but "offline". Without it the brochure is again what it was: the earlier page, or a draft.
+    delete from brochures.published p where p.brand_id = p_brand_id and p.market = p_market and p.model_id = p_model_id;
+    v_page.updated_at := null;
   else
     update brochures.published p set taken_down_at = greatest(pg_catalog.clock_timestamp(), p.at), taken_down_by = v_name, offline = p_offline
      where p.brand_id = p_brand_id and p.market = p_market and p.model_id = p_model_id returning p.* into v_page;

@@ -198,7 +198,14 @@ begin
   if test_helpers.is_not(test_helpers.down(true, 'car-92'), '22023') then raise exception 'FAIL: no brand for the address'; end if;
   v := test_helpers.down(true, 'car-92', 'b90-uae');
   if v ->> 'state' <> 'offline' or test_helpers.one('ops', 'car-92') -> 'page' -> 'published_at' <> 'null' or not exists (select 1 from brochures.published where model_id = 'car-92' and payload #>> '{brand,id}' = 'b90-uae') then raise exception 'FAIL: a file taken offline: %', v; end if;
-  if test_helpers.down(false, 'car-92') ->> 'state' <> 'earlier_page' then raise exception 'FAIL: the file again'; end if;
+  -- Taken down once more while somebody publishes: nothing changes, and that publish is stopped.
+  a := test_helpers.publish(p_agreed => 'null, null, null', p_model => 'car-92');
+  perform test_helpers.take(a);
+  if test_helpers.down(true, 'car-92', 'b90-uae') ->> 'state' <> 'offline' or test_helpers.finish(a, test_helpers.page('late', 'car-92')) ->> 'code' <> 'superseded' then raise exception 'CRITICAL: already offline, and a publish went on'; end if;
+  -- The row held nothing but "offline", so the brochure is again one that was never published, with its draft.
+  v := test_helpers.down(false, 'car-92');
+  if v ->> 'state' <> 'earlier_page' or v -> 'updated_at' <> 'null' or exists (select 1 from brochures.published where model_id = 'car-92')
+     or test_helpers.one('ops', 'car-92') #>> '{page,state}' <> 'none' or jsonb_array_length(test_helpers.one('ops', 'car-92') -> 'history') <> 2 then raise exception 'FAIL: the file again: %', v; end if;
   a := test_helpers.publish(p_agreed => 'null, null, null', p_model => 'car-92');
   perform test_helpers.take(a); perform test_helpers.finish(a, test_helpers.page('fresh', 'car-92'));
   if test_helpers.one('ops', 'car-92') #>> '{page,state}' <> 'published' then raise exception 'FAIL: published after being offline'; end if;
