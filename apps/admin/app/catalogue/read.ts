@@ -371,6 +371,58 @@ export async function readCarMarkets(
 
 export type CarMarkets = z.output<typeof CarMarketsAnswer>;
 
+const KeptPrice = z.object({
+  market_code: text,
+  amount: z.number().nullable(),
+  on_request: z.boolean(),
+  source_url: https,
+  seen_on: maybe,
+});
+export const CarPricesAnswer = z.object({
+  model_id: text,
+  publish_state: publishState,
+  name_en: text,
+  name_ar: text,
+  may_set_prices: z.boolean(),
+  may_set_name: z.boolean(),
+  markets: z.array(z.object({ market_code: text, currency: text, sold: z.boolean() })),
+  trims: z.array(
+    z.object({
+      id: text,
+      name_en: text,
+      prices: z.array(KeptPrice.extend({ is_official: z.boolean(), updated_at: text })),
+    }),
+  ),
+  history: z.array(
+    KeptPrice.extend({
+      id: text,
+      trim_id: text,
+      is_official: z.boolean().nullable(),
+      change: z.enum(["insert", "update", "delete"]),
+      at: text,
+      by: maybe,
+    }),
+  ),
+});
+export type CarPrices = z.output<typeof CarPricesAnswer>;
+
+/** One car's prices with every earlier one, and its names (20261231490000_car_prices_writes.sql). */
+export async function readCarPrices(
+  supabase: SupabaseClient,
+  id: string,
+  log: Logger,
+): Promise<Read<CarPrices>> {
+  try {
+    const answer = await supabase
+      .rpc("admin_car_prices", { p_model_id: id })
+      .retry(false)
+      .abortSignal(AbortSignal.timeout(AUTH_TIMEOUT_MS));
+    return settle("car_prices", CarPricesAnswer, answer, log);
+  } catch (err) {
+    return threw("car_prices", err, log);
+  }
+}
+
 export const BrandMarketsAnswer = z.object({
   brand_id: text,
   markets: z.array(
