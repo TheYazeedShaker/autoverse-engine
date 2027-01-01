@@ -22,6 +22,7 @@ const line = (name: string, more: Partial<Line> = {}): Line => ({
   visits: null,
   visitsHref: null,
   openHref: null,
+  pageHref: null,
   edit: null,
   used: null,
   picture: null,

@@ -2,6 +2,7 @@
 
 import { DenseTable, type DenseColumn } from "@autoverse/ui";
 import { useState } from "react";
+import Link from "../../components/link";
 import { NameLink } from "../../components/name-link";
 import { Badge } from "../leads/badge";
 import { NativeSelect } from "../leads/inbox/native-select";
@@ -36,6 +37,11 @@ function State({ line: l }: { line: Line }) {
 function Actions({ line: l }: { line: Line }) {
   return (
     <>
+      {l.pageHref ? (
+        <Link href={l.pageHref} aria-label={copy.detailsOf(whose(l))} className={ACTION}>
+          {copy.details}
+        </Link>
+      ) : null}
       {l.openHref ? (
         <a href={l.openHref} {...NEW_TAB} aria-label={copy.openOf(whose(l))} className={ACTION}>
           {copy.open}

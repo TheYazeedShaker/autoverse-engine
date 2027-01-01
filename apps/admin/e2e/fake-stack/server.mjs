@@ -52,6 +52,7 @@ import { adminPriceBook } from "./price-book.mjs";
 import { newLeadsFake } from "./new-leads.mjs";
 import { notificationsFake } from "./notifications.mjs";
 import { answerBrochures, OPEN_LIST } from "./brochures.mjs";
+import { brochurePublishFake } from "./brochure-publish.mjs";
 import { LIVE_SECRET } from "./live-facts.mjs";
 import {
   answerFinance,
@@ -100,6 +101,7 @@ export function createFakeStack() {
   let clientEdit = null; // likewise
   let contractEdit = null; // likewise
   let clientReports = null; // likewise
+  let brochurePublish = null; // likewise
   let markets = null; // set below, with it
   let carSettings = null; // likewise
   let recycleBin = null; // set below, with it
@@ -125,6 +127,8 @@ export function createFakeStack() {
     live: "normal", // today's configurator server: normal, empty, down, slow, starting, or not-enforced
     brochuresOn: false, // admin_brochures, off as on the live project
     brochuresV2: false, // admin_brochures_v2, off as on the live project
+    brochurePublishOn: false, // admin_brochure_publish: each brochure's own page, off as it ships
+    brochurePages: "normal", // what its reads and writes answer: normal, missing or down
     brochures: "normal", // what admin_brochures answers: normal, empty, down, missing or slow
     notificationsOn: false, // admin_role_notifications, off as on the live project
     notifications: "normal", // what the bell's own read answers: normal, empty, down or missing
@@ -240,6 +244,9 @@ export function createFakeStack() {
     state.brochuresOn = false;
     state.brochuresV2 = false;
     state.brochures = "normal";
+    state.brochurePublishOn = false;
+    state.brochurePages = "normal";
+    brochurePublish?.reset();
     state.notificationsOn = false;
     state.notifications = "normal";
     notifications?.reset();
@@ -504,6 +511,14 @@ export function createFakeStack() {
     roleOf: staffRole,
     secret: LIVE_SECRET,
   });
+  brochurePublish = brochurePublishFake({
+    state,
+    access: (claims, area, action) => mayAccess(matrix, staffRole(claims), area, action),
+    canExecute: (claims, fn) => grants[roleOf(claims)].canExecute(fn),
+    roleOf: staffRole,
+    secret: LIVE_SECRET,
+    site: () => state.url,
+  });
   contractEdit = contractEditFake({
     state,
     raw: (id) => clientEdit.raw(id),
@@ -621,6 +636,12 @@ export function createFakeStack() {
       return answer ? send(res, answer.status, answer.body) : res.destroy();
     }
 
+    // ---- The configurator server: a brochure as it would go out, its draft, and publishing it
+    if (brochurePublish.isServerCall(p) && m === "POST") {
+      const answer = brochurePublish.server(p, req.headers.authorization, await body(req));
+      return answer ? send(res, answer.status, answer.body) : res.destroy();
+    }
+
     if (p === "/api/internal/report-send" && m === "POST") {
       const answer = clientReports.server(req.headers.authorization, await body(req));
       return answer ? send(res, answer.status, answer.body) : res.destroy();
@@ -639,6 +660,7 @@ export function createFakeStack() {
           admin_system_edit: state.systemEditOn && b.distinct_id === "admin-portal",
           admin_brochures_v2: state.brochuresV2 && b.distinct_id === "admin-portal",
           admin_brochures: state.brochuresOn && b.distinct_id === "admin-portal",
+          admin_brochure_publish: state.brochurePublishOn && b.distinct_id === "admin-portal",
           admin_finance_edit: state.financeEditOn && b.distinct_id === "admin-portal",
           admin_finance_usd: state.financeUsdOn && b.distinct_id === "admin-portal",
           admin_invoices_edit: state.invoicesEditOn && b.distinct_id === "admin-portal",
@@ -783,6 +805,10 @@ export function createFakeStack() {
         if ("enabled" in b) state.brochuresOn = Boolean(b.enabled);
         if ("v2" in b) state.brochuresV2 = Boolean(b.v2);
         if ("mode" in b) state.brochures = b.mode;
+        if ("publish" in b) state.brochurePublishOn = Boolean(b.publish);
+        if ("pages" in b) state.brochurePages = b.pages;
+        if ("server" in b) brochurePublish.setServer(b.server);
+        if (b.touch) brochurePublish.touch();
         return send(res, 200, { brochuresOn: state.brochuresOn, mode: state.brochures });
       }
       if (p === "/__control/view-reads") {
@@ -1367,6 +1393,12 @@ export function createFakeStack() {
         mayAccess(matrix, role, "brochures", "r");
       if (state.brochures === "slow") await new Promise((done) => setTimeout(done, 1500));
       const answer = answerBrochures(state.brochures, await body(req), Boolean(allowed));
+      const rows = answer.status === 200 ? brochurePublish.rows(answer.body) : answer.body;
+      return send(res, answer.status, rows);
+    }
+    // One brochure's page, read directly and changed through admin-mutate.
+    if (p.startsWith("/rest/v1/rpc/") && m === "POST" && brochurePublish.handles(p.slice(13))) {
+      const answer = brochurePublish.rpc(p.slice(13), claims, await body(req));
       return send(res, answer.status, answer.body);
     }
     // The System page's own reads (A7b).

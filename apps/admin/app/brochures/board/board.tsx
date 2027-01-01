@@ -227,6 +227,17 @@ function Edit({ line: l, primary = false }: { line: Line; primary?: boolean }) {
   );
 }
 
+function Details({ line: l }: { line: Line }) {
+  if (!l.pageHref) return null;
+  return (
+    <Button asChild size="sm" variant="secondary" className="min-h-11">
+      <Link href={l.pageHref} aria-label={brochuresCopy.detailsOf(whose(l))}>
+        {brochuresCopy.details}
+      </Link>
+    </Button>
+  );
+}
+
 const Name = ({ line: l }: { line: Line }) => (
   <span className="flex min-w-0 flex-col">
     <b className="text-base font-semibold break-words">
@@ -259,9 +270,10 @@ function ToFinish({ line: l }: { line: Line }) {
           ) : null}
           {l.detail ? <p className={`${QUIET} text-xs`}>{l.detail}</p> : null}
         </div>
-        {l.edit || l.openHref ? (
+        {l.edit || l.openHref || l.pageHref ? (
           <div className="mt-auto flex flex-wrap gap-2">
             <Edit line={l} primary />
+            <Details line={l} />
             {l.openHref ? (
               <Out href={l.openHref} name={copy.seeLiveOf(whose(l))}>
                 {copy.seeLive}
@@ -324,7 +336,10 @@ const Rows = ({ lines }: { lines: Line[] }) => (
           <Visits line={l} />
         </span>
         {/* One width, from the end: "Copy link" and "Open" stand under each other whatever is before them. */}
-        <span className="flex flex-wrap gap-2 lg:w-72 lg:justify-end">
+        <span
+          className={`flex flex-wrap gap-2 lg:justify-end ${l.pageHref ? "lg:w-96" : "lg:w-72"}`}
+        >
+          <Details line={l} />
           {/* A new version is continued from its card above. */}
           {l.work ? null : <Edit line={l} />}
           {l.openHref ? (

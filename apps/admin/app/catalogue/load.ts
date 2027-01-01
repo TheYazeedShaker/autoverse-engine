@@ -6,7 +6,7 @@ import type { StaffArea } from "../../lib/auth/roles";
 import { requestLogger, serverClient } from "../../lib/auth/server";
 import { listPictures } from "../../lib/car-pictures/store";
 import { ADMIN_DISTINCT_ID, FLAGS, isFlagEnabled } from "../../lib/flags";
-import { readOpenList } from "../../lib/brochures/open-list";
+import { readOpenNow } from "../../lib/brochures/offline";
 import { readBrochures } from "../../lib/brochures/read";
 import { askFailing } from "../../lib/cars/answers";
 import type { Logger } from "../../lib/log";
@@ -151,7 +151,7 @@ async function load(
       when("system", () => readHealth(supabase, log)),
       when("clients", readClientsOf),
       id && (await shellAreas(staff)).areas.includes("brochures")
-        ? Promise.all([readBrochures(supabase, log, id), readOpenList(log)])
+        ? Promise.all([readBrochures(supabase, log, id), readOpenNow(supabase, log)])
         : null,
     ]);
     return { open, usage, health, clients, brochures, pictures };

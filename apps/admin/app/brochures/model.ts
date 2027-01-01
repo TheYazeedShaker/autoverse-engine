@@ -9,7 +9,7 @@ import { nameOf } from "../analytics/words";
 import { carsHref } from "../catalogue/query";
 import { brochuresCopy as copy } from "./copy";
 import type { Line } from "./line";
-import type { Filter } from "./query";
+import { brochureHrefOf, type Filter } from "./query";
 
 // The database's rows and the brochure site's own list as the page's lines: one for each car and market.
 // Pure. A brochure is live when it was published, or when the site draws it from its own files; the second
@@ -31,6 +31,8 @@ export interface Sources {
   visits: ReadonlyMap<string, number> | null;
   /** Use of each car's configurator, "<brand>/<model>": the cars nobody has started are in its order. */
   used: ReadonlyMap<string, number> | null;
+  /** Each brochure's own page here is switched on. */
+  pages?: boolean;
   /** The cars' small pictures; null: every car is drawn. */
   pictures?: Pictures | null;
 }
@@ -100,7 +102,8 @@ function missingWords(row: BrochureRow, live: boolean, work: boolean): string {
 const RANK: Record<Filter, number> = { work: 0, published: 1, down: 2, none: 3 };
 
 export function linesOf(from: Sources): Line[] {
-  const { cars, sides, linked, market, site, admin, editor, visits, used, pictures = null } = from;
+  const { cars, sides, linked, market, site, admin, editor, visits, used } = from;
+  const { pages = false, pictures = null } = from;
   const carById = new Map(cars.map((c) => [c.id, c]));
   const brandByKey = new Map(
     sides.flatMap((s) => (s.brand ? [[s.brandKey, s.brand] as const] : [])),
@@ -172,6 +175,11 @@ export function linesOf(from: Sources): Line[] {
         visits: page && visits ? (visits.get(page) ?? 0) : null,
         visitsHref: page && visits && car ? `/analytics?period=30d&car=${car.id}&tab=visits` : null,
         openHref: page && site ? `${site}${page}` : null,
+        // One nobody has started has nothing to show there yet.
+        pageHref:
+          pages && state !== "none"
+            ? brochureHrefOf(row.brand_key, row.market_code, row.page_model)
+            : null,
         edit:
           label && admin && row.brand_key && row.model_key
             ? {

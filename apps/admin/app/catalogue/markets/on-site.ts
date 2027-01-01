@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { readOpenList } from "../../../lib/brochures/open-list";
+import { readOpenNow } from "../../../lib/brochures/offline";
 import { readBrochures } from "../../../lib/brochures/read";
 import type { Logger } from "../../../lib/log";
 import { brochuresOf } from "../brochures";
@@ -18,7 +18,7 @@ export async function brochuresOnSite(
   log: Logger,
 ): Promise<OnSite> {
   const [open, rows, links] = await Promise.all([
-    readOpenList(log),
+    readOpenNow(supabase, log),
     readBrochures(supabase, log, car.id),
     readLinks(supabase, car.id, log),
   ]);

@@ -24,6 +24,8 @@ export const STAFF_ROUTES = {
   /** The links we hand out: for everybody who may open the admin. */
   links: { path: "/links", area: null, access: "r" },
   brochures: { path: "/brochures", area: "brochures", access: "r" },
+  /** Makes a private link to a brochure's draft and opens it. */
+  brochuresDraft: { path: "/brochures/draft", area: "brochures", access: "r" },
   distribution: { path: "/distribution", area: "distribution", access: "r" },
   protection: { path: "/protection", area: "protection", access: "r" },
   leads: { path: "/leads", area: "leads", access: "r" },

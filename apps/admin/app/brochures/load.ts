@@ -1,6 +1,7 @@
 import type { StaffMember } from "../../lib/auth/decide";
 import { requestLogger, serverClient } from "../../lib/auth/server";
-import { brochureSite, readOpenList } from "../../lib/brochures/open-list";
+import { brochureSite } from "../../lib/brochures/open-list";
+import { brochurePagesOn, readOpenNow } from "../../lib/brochures/offline";
 import { readBrochures } from "../../lib/brochures/read";
 import { listPictures } from "../../lib/car-pictures/store";
 import { requestCars } from "../../lib/cars/car-map";
@@ -44,10 +45,17 @@ async function readVisits(log: Logger, now: Date) {
   };
 }
 
-/** `figures: false`: the lines alone, without asking for visits or use. `pictures`: with the cars' own. */
+/**
+ * `figures: false`: the lines alone, without asking for visits or use. `pictures`: with the cars' own.
+ * `everywhere`: every market, not only the one in the top bar.
+ */
 export async function loadBrochures(
   staff: StaffMember,
-  { figures = true, pictures = false }: { figures?: boolean; pictures?: boolean } = {},
+  {
+    figures = true,
+    pictures = false,
+    everywhere = false,
+  }: { figures?: boolean; pictures?: boolean; everywhere?: boolean } = {},
 ): Promise<Page | "missing" | "failed"> {
   const [supabase, log, now] = [await serverClient(), await requestLogger(), new Date()];
   const { from, to } = parseAnalyticsQuery({}, now);
@@ -61,13 +69,14 @@ export async function loadBrochures(
     ]);
     return { visits, totals };
   });
-  const [rows, open, { map, market, linked }, { visits, totals }, editor, small] =
+  const [rows, open, { map, market, linked }, { visits, totals }, editor, pages, small] =
     await Promise.all([
       readBrochures(supabase, log),
-      readOpenList(log),
+      readOpenNow(supabase, log),
       requestCars(staff),
       analytics,
       mayRead(supabase, staff, "brochures", log, "w"),
+      brochurePagesOn(),
       pictures
         ? isFlagEnabled(FLAGS.adminCarPictures, ADMIN_DISTINCT_ID).then((on) =>
             on ? listPictures(supabase, log) : null,
@@ -84,7 +93,8 @@ export async function loadBrochures(
     cars: map.state === "ok" ? map.cars : [],
     sides: map.state === "ok" ? map.sides : [],
     linked,
-    market,
+    market: everywhere ? null : market,
+    pages,
     site: brochureSite(),
     admin: configuratorOrigin(),
     editor: editor === true,
