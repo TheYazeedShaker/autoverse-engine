@@ -1,3 +1,5 @@
+- 2026-12-31: Analytics' period buttons use the design system's row too (G-ui), branch `fix/period-row`, one PR into `main`. UI only: no migration, no function, no flag.
+  - **Why:** the owner asked that the tabs fix be the design system's, for every page. All tabs already were; the period buttons were the one row that a page drew itself, with no arrow and the open one possibly out of view. The rule is now in `CLAUDE.md`, Design system.
 - 2026-12-31: the admin's tabs stay on one line on a phone (G-ui), branch `fix/tabs-one-line`, one PR into `main`. UI only: no migration, no function, no flag.
   - **Found** by the owner on his phone: a client's fourth tab stood on a second line. `Tabs` wrapped by its own rule from A3b ("wraps rather than scrolling sideways"); he asked for one line, so that rule is gone.
   - **How:** `TabRow` in `packages/ui` (Tabs): the row scrolls sideways by itself and the page never does; the open tab is brought into view; a side with more to it fades and has an arrow, for a finger or a mouse only. A keyboard and a screen reader have the same links as before. Where the tabs fit, nothing changes.

@@ -27,6 +27,7 @@ const ROWS: [string, number, string[]][] = [
   ["Parts of this car", 3, ["overview", "setup", "interactions"].map((t) => `${CAR}&tab=${t}`)],
   ["Parts of System", 3, ["configurators", "alerts", "n-gen"].map((t) => `/system?tab=${t}`)],
   ["Analytics parts", 3, ["configurators", "visits", "ngen"].map((t) => `/analytics?tab=${t}`)],
+  ["Period", 5, ["7d", "month", "lastmonth"].map((p) => `/analytics?period=${p}`)],
   ["Page groups", 7, ["all", "pitch", "showroom"].map((g) => `/analytics?tab=visits&pages=${g}`)],
   ["Ways to look at it", 2, ["websites", "cars"].map((v) => `/distribution?view=${v}`)],
 ];
