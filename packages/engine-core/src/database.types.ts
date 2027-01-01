@@ -848,7 +848,8 @@ export interface DatabaseFunctions {
       p_expected_updated_at: string | null;
       p_trace_id?: string;
     };
-    Returns: { state: "earlier_page" | "offline"; updated_at: string };
+    /** updated_at: null when nothing is left of it, a brochure that only ever was offline. */
+    Returns: { state: "earlier_page" | "offline"; updated_at: string | null };
   };
   // The catalogue writes (A10, migration 20261216220000_catalogue_expand.sql), area catalogue.
   // Not registered in services/admin-mutate yet: each joins it with its page (A12, A13).
