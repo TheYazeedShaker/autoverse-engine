@@ -98,6 +98,8 @@ stay saved, and the answer lists each item as `done`, `failed` or `skipped`.
 
 `expected_…` is what the person was looking at. When it isn't so any more the answer is 409, "somebody else changed this first", and nothing is changed.
 | `save_staff_link` | `admin_save_staff_link` | brochures | `id` (or `null`: new), `group`, `name`, `purpose`, `audience`, `languages`, `url`, `access`, `offline`, `roles`, `counted_as`, `after`, `expected_updated_at`: each required |
+| `request_brochure_publish` | `admin_request_brochure_publish` | brochures (owner, operations) | `brand`, `market`, `model`, `action` (`publish`, `put_back`), `fingerprint` or `version`, `agreed_by`, `agreed_on`, `agreement_kept_at` (a brand's first in a market, else `null`), `expected_updated_at` or `null`; only asks: the configurator server publishes |
+| `take_down_brochure` | `admin_take_down_brochure` | brochures (owner, operations) | `brand`, `market`, `model`, `offline`, `page_brand` (never published from an admin) or `null`, `expected_updated_at` or `null`; at once |
 | `hide_staff_link` | `admin_hide_staff_link` | brochures | `id`, `hidden`, `expected_updated_at` |
 | `staff_links_checked` | `admin_staff_links_checked` | overview (read) | `results`: 1 to 100 of `id`, `url`, `ok` |
 

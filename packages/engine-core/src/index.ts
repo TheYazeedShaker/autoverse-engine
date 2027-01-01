@@ -96,6 +96,16 @@ export {
 export { COST_NOTE_MAX_LENGTH, FX_RATE_MAX, TYPED_COST_CATEGORIES } from "./database.costs.types";
 
 export {
+  AGREEMENT_LENGTHS,
+  type BrochureAction,
+  type BrochureOffline,
+  type BrochurePage,
+  type BrochurePageState,
+  type BrochurePublishReadFunctions,
+  type BrochureStep,
+} from "./database.brochure-publish.types";
+
+export {
   REPORT_LENGTHS,
   REPORT_LINES_MAX,
   type ClientReportReadFunctions,
