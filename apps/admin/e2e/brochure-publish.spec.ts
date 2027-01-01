@@ -88,7 +88,7 @@ test("offline, the list says so, and the earlier page can come back", async ({ p
   await expect(button(page, "Back to the earlier page")).toHaveCount(0);
   await button(page, "Take it offline").click();
   const sure = page.getByRole("alertdialog");
-  await expect(sure).toContainText("Nobody can open the page any more");
+  await expect(sure).toContainText("Nobody can open the page at its address any more");
   await sure.getByRole("button", { name: "Take it offline" }).click();
   await expect(page.getByText(/^Taken offline\./)).toBeVisible();
   await expect(now).toContainText("Nobody can open it. Taken offline");
