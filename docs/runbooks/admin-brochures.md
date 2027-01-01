@@ -23,7 +23,7 @@ To go back, switch `admin_brochures_v2` off.
 
 ## One brochure's page: publish and take back
 
-Behind `admin_brochure_publish` (distinct id `admin-portal`), on top of `admin_brochures`. Off, missing or unreachable: no "Details", no page, nothing of it is read, and every change is refused. Its address is `/brochures?brochure=<brand>.<market>.<model>`, with the current admin's brand id.
+Behind `admin_brochure_publish` (distinct id `admin-portal`), on top of `admin_brochures`. Off, missing or unreachable: no "Details", no page, and every change is refused. The list still reads which ones are offline, so that it never calls one of those published. Its address is `/brochures?brochure=<brand>.<market>.<model>`, with the current admin's brand id.
 
 - **What everybody sees now:** published, the brochure site's own earlier page, offline, or nothing.
 - **See the draft:** a private link made for each press, for 15 minutes. It is never logged or kept.

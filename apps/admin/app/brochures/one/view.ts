@@ -109,7 +109,11 @@ export function oneOf({
       offline:
         stored.can_publish &&
         (shows === "published" ||
-          ((shows === "earlier" || shows === "unsure") && pageBrand !== null)),
+          // The brochure site goes by the exact id, so a page of its own that is spelled otherwise would stay.
+          (pageBrand !== null &&
+            (shows === "unsure" ||
+              (shows === "earlier" && site?.model === ids.model) ||
+              stored.under_way !== null))),
       earlier:
         stored.can_publish && (state === "published" || state === "offline") && Boolean(site),
     },

@@ -78,11 +78,11 @@ export const oneCopy = {
       earlier_page: (who: string) => `${who} went back to the earlier page`,
       offline: (who: string) => `${who} took it offline`,
     } satisfies Record<BrochureAction, (who: string) => string>,
-    from: (day: string) => `The version of ${day}`,
+    firstShown: (day: string) => `The version of ${day}`,
   },
   underWay: {
     text: (who: string, at: string) =>
-      `${who} asked to publish it at ${at}, and it isn't finished. Look again in a minute. After five minutes it counts as not done.`,
+      `${who} asked to publish it at ${at}, and it isn't finished. Look again in a minute. After five minutes it counts as not done. Taking the brochure offline stops it.`,
     again: "Look again",
   },
   publish: {
@@ -96,14 +96,14 @@ export const oneCopy = {
   },
   putBack: {
     title: (day: string) => `Put the version of ${day} back?`,
-    note: "Everybody sees that version at once, with today's prices. The one that shows now stays in the history.",
+    note: "Everybody sees that version at once, with today's prices. If it says that the car is on sale, put it back only if that is true today. The one that shows now stays in the history.",
     label: "Put it back",
     done: "Put back. It can take a minute until everybody sees it.",
   },
   offline: {
     button: "Take it offline",
     title: (car: string) => `Take the ${car} brochure offline?`,
-    note: "Nobody can open the page any more, from any link. What is written is kept, and it can be put back.",
+    note: "Nobody can open the page at its address any more. What is written is kept, and it can be published again.",
     label: "Take it offline",
     done: "Taken offline. It can take a minute until everybody sees it.",
   },

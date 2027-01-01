@@ -182,6 +182,11 @@ export function brochurePublishFake({ state, access, canExecute, roleOf, secret,
         taken_down_at: now,
         page_brand: pages.get(key)?.page_brand ?? a.p_page_brand,
       }));
+      // One that only ever was offline is again what it was before.
+      if (next === "earlier_page" && !pages.get(key).published_at) {
+        pages.delete(key);
+        return ok({ state: next, updated_at: null });
+      }
       return ok({ state: next, updated_at: at });
     },
   };

@@ -100,7 +100,8 @@ export const FLAGS = {
   adminBrochuresV2: "admin_brochures_v2",
   /**
    * One brochure's own page, on top of admin_brochures: its draft, publishing it, putting an older version back and
-   * taking it down (A26, D14). Off, the page isn't there, nothing of it is read, and every change is refused.
+   * taking it down (A26, D14). Off, the page isn't there, and every change is refused; the
+   * list still leaves out what was taken offline.
    */
   adminBrochurePublish: "admin_brochure_publish",
   /**

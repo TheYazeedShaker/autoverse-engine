@@ -203,7 +203,7 @@ test("until publishing has moved, and while that server is away, only the way do
   }
 });
 
-test("the kill path: off, there is no page, no link to one, and nothing of it is read", async ({
+test("the kill path: off, there is no page, no link to one, and no draft is asked for", async ({
   page,
 }) => {
   await control("brochures", { publish: false });
@@ -214,9 +214,9 @@ test("the kill path: off, there is no page, no link to one, and nothing of it is
   expect((await page.request.get("/brochures/draft?brochure=lumora.QX.alpha-01")).status()).toBe(
     404,
   );
-  expect(
-    (await requestLog()).filter((r) => /admin_brochure$|offline|internal\/b/.test(r.path)),
-  ).toEqual([]);
+  expect((await requestLog()).filter((r) => /admin_brochure$|internal\/b/.test(r.path))).toEqual(
+    [],
+  );
 });
 
 test("before its database part, and while it is down, the page says so", async ({ page }) => {

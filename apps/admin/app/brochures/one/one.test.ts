@@ -128,6 +128,17 @@ describe("what is offered", () => {
       offline: false,
       earlier: true,
     });
+    // The brochure site goes by the exact id: under another spelling its own page would stay.
+    const [page] = open.filter((p) => p.brand === "kestrane-qx");
+    fake.reset();
+    const spelled = oneOf({
+      ids: K9,
+      car: "Car",
+      stored: stored(K9),
+      answer: { kind: "off" },
+      site: page ? { ...page, model: "car1" } : null,
+    });
+    expect(spelled.may.offline).toBe(false);
   });
 
   it("is nothing for who only prepares or reads", async () => {
@@ -160,6 +171,18 @@ describe("what is offered", () => {
       p_expected_updated_at: vela.updatedAt,
     });
     expect((await look(VELA)).may).toMatchObject({ publish: false, putBack: false, offline: true });
+    // Also where nothing shows yet: taking it offline is what stops the publish.
+    const waiting = { action: "publish", asked_at: "2027-01-01T09:00:00Z", by: null } as const;
+    const begun = { ...stored(other), under_way: waiting };
+    const of = (from: Stored) =>
+      oneOf({
+        ids: other,
+        car: "Car",
+        stored: { ...from, page: { ...from.page, page_brand: "lumora-qy" } },
+        answer: { kind: "off" },
+        site: null,
+      }).may.offline;
+    expect([of(begun), of(stored(other))]).toEqual([true, false]);
   });
 });
 

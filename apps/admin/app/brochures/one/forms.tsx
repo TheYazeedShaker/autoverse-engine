@@ -205,7 +205,11 @@ export function BrochureHistory({
             <span className="flex min-w-0 flex-col">
               <span className="break-words">{h.did[s.action](s.by ?? h.somebody)}</span>
               <span className="text-admin-ink-muted text-xs">
-                {[momentOf(s.at), s.from_at && h.from(dayOf(s.from_at)), s.current && h.current]
+                {[
+                  momentOf(s.at),
+                  s.from_at && h.firstShown(dayOf(s.from_at)),
+                  s.current && h.current,
+                ]
                   .filter(Boolean)
                   .join(" · ")}
               </span>

@@ -133,7 +133,7 @@ export function linesOf(from: Sources): Line[] {
       const address = published ? `/brands/${row.page_brand}/${row.page_model}` : open?.address;
       const page = address && PAGE_ADDRESS.test(address) ? address : null;
       const label =
-        work || row.changed_since || state === "down"
+        work || row.changed_since || row.state === "taken_down"
           ? editor
             ? copy.continue
             : copy.draft

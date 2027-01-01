@@ -9,7 +9,7 @@ import { readOpenList, type OpenBrochure } from "./open-list";
 
 // The brochures taken fully offline in this admin (public.admin_brochures_offline,
 // 20261231500000_brochure_publish.sql). The brochure site's own list doesn't know them, so every page that asks what is
-// live asks here.
+// live asks here. Also while admin_brochure_publish is off or nobody can say: what is offline stays offline.
 
 const Offline = z.array(
   z.object({
@@ -21,7 +21,7 @@ const Offline = z.array(
 );
 export type OfflineBrochure = z.output<typeof Offline>[number];
 
-/** Each brochure's own page, and with it taking one offline. */
+/** Each brochure's own page is switched on. */
 export const brochurePagesOn = () => isFlagEnabled(FLAGS.adminBrochurePublish, ADMIN_DISTINCT_ID);
 
 /** The site's own pages that still show. Pure. */
@@ -39,8 +39,8 @@ export const readOpenNow = cache(
     supabase: SupabaseClient,
     log: Logger,
   ): Promise<OpenBrochure[] | "not_connected" | null> => {
-    const [open, on] = await Promise.all([readOpenList(log), brochurePagesOn()]);
-    if (!on || open === null || open === "not_connected") return open;
+    const open = await readOpenList(log);
+    if (open === null || open === "not_connected") return open;
     const offline = await readCommercial(
       "admin_brochures_offline",
       Offline,
