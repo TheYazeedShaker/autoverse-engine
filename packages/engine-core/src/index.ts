@@ -60,6 +60,7 @@ export {
   LEAD_WRITE_RPCS,
   CAR_SETTINGS_MAX_BYTES,
   CAR_SETTINGS_WRITE_RPCS,
+  CAR_PRICE_WRITE_RPCS,
   MARKET_WRITE_RPCS,
 } from "./database.types";
 
@@ -136,6 +137,11 @@ export {
   type CarMarkets,
   type MarketReadFunctions,
 } from "./database.market-reads.types";
+export {
+  PRICES_READ_MAX,
+  type CarPriceReadFunctions,
+  type CarPrices,
+} from "./database.car-prices.types";
 
 export {
   BrandRepository,

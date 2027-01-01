@@ -368,7 +368,8 @@ export function planImport(files, db, answers) {
     }
     const nameAr = answers.brands[brandKey]?.models[model.id]?.nameAr;
     // English stands in for a missing Arabic name (the column can't be empty). A name someone has
-    // since written in the Engine is kept.
+    // since written in the Engine is kept, and one taken off there doesn't come back: the answers' is for a
+    // new car only.
     const standIn = !was || was.name_ar === was.name_en;
     /** @type {StagedCar} */
     const car = {
@@ -385,7 +386,7 @@ export function planImport(files, db, answers) {
         brand_id: brandId,
         slug: was?.slug ?? model.id,
         name_en: model.name,
-        name_ar: nameAr ?? (standIn ? model.name : was.name_ar),
+        name_ar: was ? (standIn ? model.name : was.name_ar) : (nameAr ?? model.name),
         order_index: index,
         asset_base_path: base,
         sale_status: was?.sale_status ?? "on_sale",
@@ -938,6 +939,8 @@ export function planImport(files, db, answers) {
   }
 
   // ----- write it all down -----
+  /** @param {{ trim_id: string, market_code: string }} x @param {{ trim: { row: { id: string } }, market: string }} p */
+  const isFor = (x, p) => x.trim_id === p.trim.row.id && x.market_code === p.market;
   /** brand | market -> how many trim prices. @type {Map<string, number>} */
   const priceSources = new Map();
   for (const car of cars.values()) {
@@ -997,11 +1000,14 @@ export function planImport(files, db, answers) {
       const label = `${car.label}, trim ${p.trim.legacyKey}, ${p.market}`;
       const kind = `${car.brandKey}|${p.market}`;
       priceSources.set(kind, (priceSources.get(kind) ?? 0) + 1);
-      const before = db.trimPrices.find(
-        (x) => x.trim_id === p.trim.row.id && x.market_code === p.market,
-      );
+      const before = db.trimPrices.find((x) => isFor(x, p));
       const id = stableId("trim-price", p.trim.row.id, p.market);
-      if (before && (before.id !== id || before.source_url)) {
+      if (!before && db.removedTrimPrices?.some((x) => isFor(x, p))) {
+        report.counts["trim prices"].same += 1;
+        kept.push(`${label}: somebody removed its price in the Engine, so it is not put back`);
+        continue;
+      }
+      if (before && (before.id !== id || before.source_url || before.set_by)) {
         report.counts["trim prices"].same += 1;
         kept.push(
           `${label}: its price was set in the Engine, or says where it came from, so it is not changed`,

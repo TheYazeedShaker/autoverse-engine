@@ -421,6 +421,43 @@ export interface DatabaseFunctions {
     };
     Returns: Json;
   };
+  // A car's prices and its Arabic name (20261231490000_car_prices_writes.sql), area catalogue; prices for the
+  // owner and operations only. `expected`: what the person was looking at; PT409 if it changed.
+  admin_set_trim_price: {
+    Args: {
+      p_trim_id: string;
+      p_market_code: string;
+      /** The price's updated_at, exactly as the read gave it; null when there was none. */
+      p_expected_updated_at: string | null;
+      /** In the market's currency; null exactly when `p_on_request`. */
+      p_price_amount: number | null;
+      p_on_request: boolean;
+      p_is_official: boolean;
+      p_source_url: string | null;
+      p_seen_on: string | null;
+      p_trace_id?: string;
+    };
+    Returns: Json;
+  };
+  admin_remove_trim_price: {
+    Args: {
+      p_trim_id: string;
+      p_market_code: string;
+      p_expected_updated_at: string;
+      p_trace_id?: string;
+    };
+    Returns: Json;
+  };
+  /** Null: no Arabic name, and the English one stands in. */
+  admin_set_car_arabic_name: {
+    Args: {
+      p_model_id: string;
+      p_name_ar: string | null;
+      p_expected_name_ar: string;
+      p_trace_id?: string;
+    };
+    Returns: { model_id: string; name_ar: string };
+  };
   // The older requests and the alerts (20261231240000_daily_work.sql). p_expected_status: the status on the screen;
   // PT409 if somebody else changed it. An alert's read mark is everybody's.
   admin_reveal_legacy_lead_contact: {
@@ -1144,6 +1181,13 @@ export const MARKET_WRITE_RPCS = [
   "admin_remove_car_market",
   "admin_add_brand_market",
   "admin_remove_brand_market",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+
+/** The writes of a car's prices and its Arabic name. */
+export const CAR_PRICE_WRITE_RPCS = [
+  "admin_set_trim_price",
+  "admin_remove_trim_price",
+  "admin_set_car_arabic_name",
 ] as const satisfies readonly (keyof DatabaseFunctions)[];
 
 export type StaffLinkGroup = "send" | "demos" | "products" | "team";
