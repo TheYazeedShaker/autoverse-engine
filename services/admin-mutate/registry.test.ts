@@ -18,6 +18,7 @@ import {
 import {
   ACTIONS,
   ALERTS_MARK_MAX,
+  CAR_NAME_MAX,
   ACTION_NAMES,
   CLIENT_LENGTHS,
   CHARGE_QUANTITY_MAX,
@@ -38,6 +39,7 @@ import {
 
 const ID = "11111111-2222-3333-4444-555555555555";
 const ORG = "66666666-7777-8888-9999-000000000000";
+const ID_OF_TRIM = "22222222-3333-4444-5555-666666666666";
 const TRACE = "trace-0001-abcd";
 /** As PostgREST writes a time: microseconds, and the zone as an offset. */
 const SEEN = "2026-12-30T01:02:03.456789+00:00";
@@ -48,6 +50,16 @@ const MARKET_ACTIONS = [
   "add_brand_market",
   "remove_brand_market",
 ] as const;
+const PRICE = {
+  trim_id: ID_OF_TRIM,
+  market: "QX",
+  expected_updated_at: null,
+  amount: 1000.5,
+  on_request: false,
+  is_official: false,
+  source_url: "https://dealer.example.com/a?b=1",
+  seen_on: "2026-12-31",
+};
 
 function ok(action: ActionName, input: unknown) {
   const result = prepare(action, input, "input");
@@ -515,6 +527,56 @@ describe("the bell's notifications", () => {
     const many = Array.from({ length: NOTIFICATIONS_MARK_MAX + 1 }, (_, i) => `x:${i}`);
     for (const keys of [[], many, ["no key"], "all"])
       expect(issues("mark_notifications_read", { keys })).toHaveLength(1);
+  });
+});
+
+describe("a car's prices and its Arabic name", () => {
+  it("needs every key, so a missing one never changes what a price says", () => {
+    for (const key of Object.keys(PRICE)) {
+      const rest = Object.fromEntries(Object.entries(PRICE).filter(([name]) => name !== key));
+      expect(issues("set_trim_price", rest)[0]?.path, key).toBe(`input.${key}`);
+    }
+    expect(issues("remove_trim_price", { trim_id: ID, market: "QX" })[0]?.path).toBe(
+      "input.expected_updated_at",
+    );
+  });
+
+  it("refuses what isn't a price, a day or a website's link", () => {
+    for (const amount of [0, -1, 1.005, 10_000_000_000, "1000", NaN])
+      expect(issues("set_trim_price", { ...PRICE, amount })[0]?.path).toBe("input.amount");
+    for (const source_url of [
+      "http://a.example.com",
+      "https://a.example.com@b.example.com/",
+      "https://127.0.0.1/",
+      "https://localhost/",
+      "javascript:alert(1)",
+      'https://a.example.com/"><b>',
+      "",
+    ])
+      expect(issues("set_trim_price", { ...PRICE, source_url })[0]?.path).toBe("input.source_url");
+    expect(issues("set_trim_price", { ...PRICE, seen_on: "31/12/2026" })[0]?.path).toBe(
+      "input.seen_on",
+    );
+    expect(issues("set_trim_price", { ...PRICE, set_by: ID })[0]?.path).toBe("input");
+  });
+
+  it("takes an Arabic name or none, and never the English one again", () => {
+    const name = { model_id: ID, expected_name_ar: "Car" };
+    expect(ok("set_car_arabic_name", { ...name, name_ar: " سيارة 4 " }).args(TRACE)).toMatchObject({
+      p_name_ar: "سيارة 4",
+    });
+    expect(ok("set_car_arabic_name", { ...name, name_ar: null }).args(TRACE)).toMatchObject({
+      p_name_ar: null,
+    });
+    for (const name_ar of ["Car", "", "سيارة\nسيارة", "س".repeat(CAR_NAME_MAX + 1)])
+      expect(issues("set_car_arabic_name", { ...name, name_ar })[0]?.path).toBe("input.name_ar");
+  });
+
+  it("logs which trim and market, and never the price, its link or a name", () => {
+    expect(ok("set_trim_price", PRICE).logIds).toEqual({ trim_id: ID_OF_TRIM, market: "QX" });
+    expect(
+      ok("set_car_arabic_name", { model_id: ID, name_ar: "سيارة", expected_name_ar: "Car" }).logIds,
+    ).toEqual({ id: ID });
   });
 });
 
@@ -997,6 +1059,9 @@ describe("contract with the migrations", () => {
     remove_car_market: { model_id: ID, market: "QX", expected_configurator_id: ORG },
     add_brand_market: { brand_id: ORG, market: "QX", currency: "QXD", locale: "ar-QX" },
     remove_brand_market: { brand_id: ORG, market: "QX", expected_updated_at: SEEN },
+    set_trim_price: PRICE,
+    remove_trim_price: { trim_id: ID_OF_TRIM, market: "QX", expected_updated_at: SEEN },
+    set_car_arabic_name: { model_id: ID, name_ar: "سيارة", expected_name_ar: "Car" },
   };
 
   it.each(ACTION_NAMES)("%s sends exactly its RPC's parameters", (action) => {
@@ -1107,6 +1172,20 @@ describe("contract with the migrations", () => {
     );
   });
 
+  it("lets the owner and operations set a price, and takes a name as long as the database does", () => {
+    for (const action of ["set_trim_price", "remove_trim_price"] as const) {
+      const body = sql.split(`function public.${ACTIONS[action].rpc}(`)[1]?.split("$fn$;")[0];
+      expect(body, action).toContain("app_auth.require_price_setter()");
+      expect(ok(action, sample[action])).toMatchObject({ area: "catalogue", access: "w" });
+    }
+    expect(sql).toMatch(
+      /function app_auth\.require_price_setter\(\)[\s\S]*?app_auth\.require_staff\('catalogue', 'w'\)/,
+    );
+    expect(sql).toMatch(
+      new RegExp(`function app_auth\\.person_name\\([\\s\\S]*?between 1 and ${CAR_NAME_MAX}\\b`),
+    );
+  });
+
   it("knows the database's alert kinds", () => {
     const at = sql.lastIndexOf("create or replace function app_auth.alert_kinds()");
     const kinds = [...sql.slice(at, sql.indexOf("$fn$;", at)).matchAll(/'(\w+)'/g)].map(
@@ -1153,6 +1232,7 @@ describe("contract with the migrations", () => {
       "admin_remove_charge",
       "admin_remove_client_person",
       "admin_remove_cost",
+      "admin_remove_trim_price",
       "admin_restore",
       "admin_reveal_lead_contact",
       "admin_reveal_legacy_lead_contact",
@@ -1170,6 +1250,7 @@ describe("contract with the migrations", () => {
       "admin_set_alert_kind",
       "admin_set_brand_contact",
       "admin_set_brand_link_market",
+      "admin_set_car_arabic_name",
       "admin_set_car_market_configurator",
       "admin_set_client_person_role",
       "admin_set_fx_rate",
@@ -1178,6 +1259,7 @@ describe("contract with the migrations", () => {
       "admin_set_ngen_countries",
       "admin_set_own_name",
       "admin_set_staff_name",
+      "admin_set_trim_price",
       "admin_settle_invoice_send",
       "admin_settle_report_send",
       "admin_sign_out_ngen_person",

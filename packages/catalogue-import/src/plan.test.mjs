@@ -211,6 +211,24 @@ describe("running it again", () => {
     const db = after(first);
     car(db.models, "k-9").name_ar = "كي 9";
     expect(isEmpty(planImport(files(), db, answers()))).toBe(true);
+    // Nor by the answers, when they say another, or when somebody has taken theirs off.
+    const vela = car(db.models, "vela-3");
+    for (const name of ["فيلا ثلاثة", vela.name_en]) {
+      vela.name_ar = name;
+      expect(isEmpty(planImport(files(), db, answers()))).toBe(true);
+    }
+  });
+
+  it("never changes a price somebody set here, nor puts back one somebody removed", () => {
+    const db = after(first);
+    const [set, removed] = db.trimPrices;
+    Object.assign(set, { set_by: "a-person", price_amount: 777 });
+    db.trimPrices = db.trimPrices.filter((p) => p !== removed);
+    db.removedTrimPrices = [{ trim_id: removed.trim_id, market_code: removed.market_code }];
+    const plan = planImport(files(), db, answers());
+    expect(isEmpty(plan)).toBe(true);
+    expect(plan.report.kept.join("\n")).toMatch(/its price was set in the Engine/);
+    expect(plan.report.kept.join("\n")).toMatch(/somebody removed its price/);
   });
 
   it("never changes or drops a price, or a fact, that came from somewhere else", () => {
