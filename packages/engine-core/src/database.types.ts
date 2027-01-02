@@ -851,6 +851,43 @@ export interface DatabaseFunctions {
     Args: { p_send_id: string; p_arrived: boolean; p_trace_id?: string };
     Returns: { state: "draft" | "sent"; updated_at: string };
   };
+  // A brochure published, put back and taken down (20261231500000_brochure_publish.sql). p_brand_id is the
+  // configurator's brand, p_model_id the brochure's own id, and p_expected_updated_at the page's time of last
+  // change as the read gave it, null before the first.
+  /** Publishes nothing: the configurator server takes request_id, once, and makes the page. */
+  admin_request_brochure_publish: {
+    Args: {
+      p_brand_id: string;
+      p_market: string;
+      p_model_id: string;
+      p_action: "publish" | "put_back";
+      /** For publish: what the configurator server gave with the page that was looked at. */
+      p_fingerprint: string | null;
+      /** For put_back: the version, from the history. */
+      p_version: number | null;
+      /** All three, for a brand's first in a market; otherwise null. */
+      p_agreed_by: string | null;
+      p_agreed_on: string | null;
+      p_agreement_kept_at: string | null;
+      p_expected_updated_at: string | null;
+      p_trace_id?: string;
+    };
+    Returns: { request_id: string };
+  };
+  /** At once. p_page_brand only for a brochure that was never published from an admin. */
+  admin_take_down_brochure: {
+    Args: {
+      p_brand_id: string;
+      p_market: string;
+      p_model_id: string;
+      p_offline: boolean;
+      p_page_brand: string | null;
+      p_expected_updated_at: string | null;
+      p_trace_id?: string;
+    };
+    /** updated_at: null when nothing is left of it, a brochure that only ever was offline. */
+    Returns: { state: "earlier_page" | "offline"; updated_at: string | null };
+  };
   // The catalogue writes (A10, migration 20261216220000_catalogue_expand.sql), area catalogue.
   // Not registered in services/admin-mutate yet: each joins it with its page (A12, A13).
   admin_set_model_sale_status: {
@@ -1121,6 +1158,12 @@ export const REPORT_WRITE_RPCS = [
   "admin_save_client_report",
   "admin_send_client_report",
   "admin_settle_report_send",
+] as const satisfies readonly (keyof DatabaseFunctions)[];
+
+/** A brochure's page (area brochures). */
+export const BROCHURE_WRITE_RPCS = [
+  "admin_request_brochure_publish",
+  "admin_take_down_brochure",
 ] as const satisfies readonly (keyof DatabaseFunctions)[];
 
 /** A line of a draft. id: the line's on that draft, which keeps what it bills; null for a new one. */

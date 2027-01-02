@@ -358,6 +358,19 @@ const timeSeen = z.iso.datetime({
   offset: true,
   error: "expected_updated_at must be the time the read gave",
 });
+const brochureId = (name: string) =>
+  z
+    .string({ error: `${name} is required` })
+    .regex(/^[a-z0-9][a-z0-9-]{0,79}$/, `${name} must be an id, as the read gave it`);
+/** Which brochure, and what the person was looking at. */
+const brochurePage = {
+  brand: brochureId("brand"),
+  market: z
+    .string({ error: "market is required" })
+    .regex(/^[A-Z]{2}$/, "market must be a country's two letters"),
+  model: brochureId("model"),
+  expected_updated_at: timeSeen.nullable(),
+};
 const invoiceId = z.guid({ error: "id must be a UUID" });
 const invoiceNumber = z
   .string({ error: "typed_number is required" })
@@ -688,6 +701,63 @@ export const ACTIONS = {
       p_trace_id: traceId,
     }),
     logIds: (input): Record<string, string> => (input.id ? { id: input.id } : {}),
+  }),
+  request_brochure_publish: defineAction({
+    rpc: "admin_request_brochure_publish",
+    access: "w",
+    input: z.strictObject({
+      ...brochurePage,
+      action: z.enum(["publish", "put_back"], { error: "action must be publish or put_back" }),
+      fingerprint: z
+        .string()
+        .regex(/^[0-9a-f]{32}$/, "fingerprint must be what the page's read gave")
+        .nullable(),
+      version: rowId("version").nullable(),
+      agreed_by: optionalWords("agreed_by", 120),
+      agreed_on: z.iso.date({ error: "agreed_on must be a day" }).nullable(),
+      agreement_kept_at: optionalWords("agreement_kept_at", 500),
+    }),
+    area: () => "brochures",
+    args: (input, traceId) => ({
+      p_brand_id: input.brand,
+      p_market: input.market,
+      p_model_id: input.model,
+      p_action: input.action,
+      p_fingerprint: input.fingerprint,
+      p_version: input.version,
+      p_agreed_by: input.agreed_by,
+      p_agreed_on: input.agreed_on,
+      p_agreement_kept_at: input.agreement_kept_at,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({
+      brochure: `${input.brand}/${input.model}/${input.market}`,
+      action: input.action,
+    }),
+  }),
+  take_down_brochure: defineAction({
+    rpc: "admin_take_down_brochure",
+    access: "w",
+    input: z.strictObject({
+      ...brochurePage,
+      offline: yesNo("offline"),
+      page_brand: brochureId("page_brand").nullable(),
+    }),
+    area: () => "brochures",
+    args: (input, traceId) => ({
+      p_brand_id: input.brand,
+      p_market: input.market,
+      p_model_id: input.model,
+      p_offline: input.offline,
+      p_page_brand: input.page_brand,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({
+      brochure: `${input.brand}/${input.model}/${input.market}`,
+      offline: String(input.offline),
+    }),
   }),
   hide_staff_link: defineAction({
     rpc: "admin_hide_staff_link",

@@ -118,7 +118,8 @@ begin
       ('by',            'text'),
       ('taken_down_at', 'timestamp with time zone'),
       ('taken_down_by', 'text'),
-      ('updated_at',    'timestamp with time zone not null default now()')
+      ('updated_at',    'timestamp with time zone not null default now()'),
+      ('offline',       'boolean not null default false')   -- 20261231500000_brochure_publish.sql
     ) w(col, shape)
     full join (
       select a.attname::text as col,

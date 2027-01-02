@@ -93,6 +93,17 @@
         "rls accounts.client_reports",
         "rls accounts.report_sends"
       ]
+    },
+    {
+      "migration": "20261231500000_brochure_publish.sql",
+      "objects": [
+        "table brochures.publish_requests",
+        "constraint brochures.publish_requests.publish_requests_pkey",
+        "index brochures.publish_requests_one_open",
+        "index brochures.publish_requests_page_idx",
+        "trigger brochures.published.published_live_again",
+        "rls brochures.publish_requests"
+      ]
     }
   ]
 }

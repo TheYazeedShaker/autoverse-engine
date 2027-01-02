@@ -519,6 +519,46 @@ describe("a client's monthly report", () => {
   });
 });
 
+describe("publishing a brochure", () => {
+  const page = { brand: "b", market: "AE", model: "car-1", expected_updated_at: null };
+  const ask = {
+    ...page,
+    action: "publish",
+    fingerprint: "0123456789abcdef0123456789abcdef",
+    version: null,
+    agreed_by: "A Person",
+    agreed_on: "2026-12-30",
+    agreement_kept_at: "a folder",
+  };
+
+  it("names the brochure by its ids, and never logs who agreed", () => {
+    expect(ok("request_brochure_publish", ask).logIds).toEqual({
+      brochure: "b/car-1/AE",
+      action: "publish",
+    });
+    for (const wrong of [
+      { brand: "B" },
+      { market: "ae" },
+      { model: "../x" },
+      { action: "offline" },
+      { fingerprint: "x" },
+      { version: 1.5 },
+      { agreed_on: "yesterday" },
+      { agreed_by: "x".repeat(121) },
+    ])
+      expect(issues("request_brochure_publish", { ...ask, ...wrong })).toHaveLength(1);
+  });
+
+  it("takes one down by what the person chose", () => {
+    const down = { ...page, offline: false, page_brand: null };
+    expect(ok("take_down_brochure", down).args(TRACE)).toMatchObject({
+      p_offline: false,
+      p_page_brand: null,
+    });
+    expect(issues("take_down_brochure", { ...down, offline: null })).toHaveLength(1);
+  });
+});
+
 describe("the bell's notifications", () => {
   it("are marked by their keys, 1 to 50 of them, and only how many is logged", () => {
     expect(ok("mark_notifications_read", { keys: ["lead_new:older-7"] }).logIds).toEqual({
@@ -940,6 +980,26 @@ describe("contract with the migrations", () => {
       expected_updated_at: null,
     },
     hide_staff_link: { id: ID, hidden: true, expected_updated_at: SEEN },
+    request_brochure_publish: {
+      brand: "b",
+      market: "AE",
+      model: "car-1",
+      action: "publish",
+      fingerprint: "0123456789abcdef0123456789abcdef",
+      version: null,
+      agreed_by: null,
+      agreed_on: null,
+      agreement_kept_at: null,
+      expected_updated_at: null,
+    },
+    take_down_brochure: {
+      brand: "b",
+      market: "AE",
+      model: "car-1",
+      offline: true,
+      page_brand: null,
+      expected_updated_at: SEEN,
+    },
     staff_links_checked: { results: [{ id: ID, url: "https://a.example", ok: true }] },
     reveal_legacy_lead_contact: { id: 7, field: "phone" },
     set_legacy_lead_status: { id: 7, status: "closed", expected_status: "new" },
@@ -1166,6 +1226,12 @@ describe("contract with the migrations", () => {
       expect(body, action).toContain("app_auth.take_staff_write()");
       expect(ok(action, sample[action])).toMatchObject({ area, access: "w" });
     }
+    for (const action of ["request_brochure_publish", "take_down_brochure"] as const) {
+      const body = sql.split(`function public.${ACTIONS[action].rpc}(`)[1]?.split("$fn$;")[0];
+      expect(body, action).toContain("app_auth.require_brochure_publisher()");
+      expect(body, action).toContain("app_auth.take_staff_write()");
+      expect(ok(action, sample[action])).toMatchObject({ area: "brochures", access: "w" });
+    }
     expect(SOFT_DELETE_AREA).toEqual({ brand: "clients", model: "catalogue" });
     expect(sql).toMatch(
       /function public\.admin_set_brand_link_market[\s\S]*?app_auth\.require_staff\('clients', 'w'\)/,
@@ -1233,6 +1299,7 @@ describe("contract with the migrations", () => {
       "admin_remove_client_person",
       "admin_remove_cost",
       "admin_remove_trim_price",
+      "admin_request_brochure_publish",
       "admin_restore",
       "admin_reveal_lead_contact",
       "admin_reveal_legacy_lead_contact",
@@ -1266,6 +1333,7 @@ describe("contract with the migrations", () => {
       "admin_soft_delete",
       "admin_solve_problem",
       "admin_staff_links_checked",
+      "admin_take_down_brochure",
       "admin_take_off_client_brand",
       "admin_update_client",
       "admin_void_invoice",
