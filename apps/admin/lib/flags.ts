@@ -69,6 +69,11 @@ export const FLAGS = {
    * there, nothing of it is read, and every change is refused.
    */
   adminCarMarkets: "admin_car_markets",
+  /**
+   * Changing a car's prices and its Arabic name (A12). Off, its page has the table to look at, as before, nothing more
+   * is read, and every change is refused.
+   */
+  adminCarPrices: "admin_car_prices",
   /** Changing a car's Setup and Interactions here (A12), for the cars that have moved. */
   adminSetupEdit: "admin_setup_edit",
   /**

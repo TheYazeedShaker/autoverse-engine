@@ -41,9 +41,11 @@ export interface CarViewProps {
   side: string | null;
   /** Its markets, to change (markets/on-page.tsx). */
   markets: ReactNode;
+  /** Its prices, to change (prices/on-page.tsx), or the table given when they can't be. */
+  prices: (table: ReactNode) => ReactNode;
 }
 
-export function CarView({ record, car, catalogue, tab, side, markets }: CarViewProps) {
+export function CarView({ record, car, catalogue, tab, side, markets, prices }: CarViewProps) {
   return (
     <>
       <Trail
@@ -73,7 +75,13 @@ export function CarView({ record, car, catalogue, tab, side, markets }: CarViewP
         link={Link}
       />
       {tab === "overview" ? (
-        <CarOverview record={record} car={car} catalogue={catalogue} markets={markets} />
+        <CarOverview
+          record={record}
+          car={car}
+          catalogue={catalogue}
+          markets={markets}
+          prices={prices}
+        />
       ) : tab === "setup" ? (
         <Setup record={record} car={car} catalogue={catalogue} side={side} />
       ) : tab === "interactions" ? (

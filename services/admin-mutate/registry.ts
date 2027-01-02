@@ -86,6 +86,7 @@ const country = z
   .regex(/^[A-Z]{2}$/, "market must be a two-letter code");
 const configurator = (name: string) =>
   z.guid({ error: `${name} must be a UUID or null` }).nullable();
+const trimId = z.guid({ error: "trim_id must be a UUID" });
 
 const LEGACY_LEAD_STATUSES = [
   "new",
@@ -317,6 +318,18 @@ const personName = z
   .min(1, NAME_SAYS)
   .max(STAFF_NAME_MAX, NAME_SAYS)
   .regex(/^\P{Cc}+$/u, NAME_SAYS);
+/** As the database: one line, with Arabic letters in it. A name without one is the English one, which stands in. */
+export const CAR_NAME_MAX = 120;
+const ARABIC_SAYS = `name_ar must have Arabic letters, on one line, with at most ${CAR_NAME_MAX} characters`;
+/** As the database: https, a website's name, and no port, user or number for a host. */
+const priceSource = z
+  .string({ error: "source_url must be a link or null" })
+  .trim()
+  .max(2048, "source_url must be at most 2048 characters")
+  .regex(
+    /^https:\/\/([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}([/?#][^\s"<>]*)?$/i,
+    "source_url must start with https:// and a website's name",
+  );
 const CAR_SETTINGS_BYTES = 24_000;
 const configuratorKey = (name: string) =>
   z.string({ error: `${name} is required` }).regex(/^[A-Za-z0-9_-]{1,64}$/, `${name} is not an id`);
@@ -959,6 +972,75 @@ export const ACTIONS = {
       p_trace_id: traceId,
     }),
     logIds: (input) => ({ brand_id: input.brand_id }),
+  }),
+  // A car's prices, for the owner and operations (the RPC checks the role too), and its Arabic name. An amount, a
+  // link or a name is never logged.
+  set_trim_price: defineAction({
+    rpc: "admin_set_trim_price",
+    access: "w",
+    // Every key is required, null where it says so, so a missing one never changes what a price says.
+    input: z.strictObject({
+      trim_id: trimId,
+      market: country,
+      expected_updated_at: timeSeen.nullable(),
+      amount: decimals("amount", 2, 9_999_999_999.99)
+        .positive("amount must be more than 0")
+        .nullable(),
+      on_request: yesNo("on_request"),
+      is_official: yesNo("is_official"),
+      source_url: priceSource.nullable(),
+      seen_on: day("seen_on").nullable(),
+    }),
+    area: () => "catalogue",
+    args: (input, traceId) => ({
+      p_trim_id: input.trim_id,
+      p_market_code: input.market,
+      p_expected_updated_at: input.expected_updated_at,
+      p_price_amount: input.amount,
+      p_on_request: input.on_request,
+      p_is_official: input.is_official,
+      p_source_url: input.source_url,
+      p_seen_on: input.seen_on,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ trim_id: input.trim_id, market: input.market }),
+  }),
+  remove_trim_price: defineAction({
+    rpc: "admin_remove_trim_price",
+    access: "w",
+    input: z.strictObject({ trim_id: trimId, market: country, expected_updated_at: timeSeen }),
+    area: () => "catalogue",
+    args: (input, traceId) => ({
+      p_trim_id: input.trim_id,
+      p_market_code: input.market,
+      p_expected_updated_at: input.expected_updated_at,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ trim_id: input.trim_id, market: input.market }),
+  }),
+  set_car_arabic_name: defineAction({
+    rpc: "admin_set_car_arabic_name",
+    access: "w",
+    input: z.strictObject({
+      model_id: carId,
+      name_ar: z
+        .string({ error: ARABIC_SAYS })
+        .trim()
+        .max(CAR_NAME_MAX, ARABIC_SAYS)
+        .regex(/^\P{Cc}+$/u, ARABIC_SAYS)
+        .regex(/[\u0621-\u064a\u0671-\u06d3]/, ARABIC_SAYS)
+        .nullable(),
+      // As the screen showed it, which may be the English one.
+      expected_name_ar: z.string({ error: "expected_name_ar must be the name on the screen" }),
+    }),
+    area: () => "catalogue",
+    args: (input, traceId) => ({
+      p_model_id: input.model_id,
+      p_name_ar: input.name_ar,
+      p_expected_name_ar: input.expected_name_ar,
+      p_trace_id: traceId,
+    }),
+    logIds: (input) => ({ id: input.model_id }),
   }),
   recycle_bin: defineAction({
     rpc: "admin_recycle_bin",

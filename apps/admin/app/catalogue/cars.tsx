@@ -20,6 +20,7 @@ import { LinksTable } from "./links-table";
 import { BrandMarketsOnPage, CarMarketsOnPage } from "./markets/on-page";
 import { loadCar, loadCatalogue, type Catalogue } from "./load";
 import { goTo } from "./model";
+import { CarPricesOnPage } from "./prices/on-page";
 import { carsHref, NEEDS, VIEWS, type CarsQuery, type Need, type View } from "./query";
 import type { ReadFailure } from "./read";
 import { CurrentAdminLink } from "./view-parts";
@@ -225,6 +226,7 @@ async function OneCar({ id, query, staff }: { id: string; query: CarsQuery; staf
         tab={query.tab}
         side={query.side}
         markets={query.tab === "overview" ? <CarMarketsOnPage staff={staff} car={record} /> : null}
+        prices={(table) => <CarPricesOnPage carId={record.id} instead={table} />}
       />
       {query.tab === "overview" ? <DeleteCar staff={staff} car={record} /> : null}
     </>

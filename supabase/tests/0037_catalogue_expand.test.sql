@@ -851,6 +851,8 @@ $$;
 insert into test_helpers.fp select 'catalogue', test_helpers.fingerprint();
 
 \ir ../migrations/20261216220000_catalogue_expand.sql
+-- A later version replaces one of these functions, so it follows, as it does on the live project.
+\ir ../migrations/20261231490000_car_prices_writes.sql
 
 do $$
 begin

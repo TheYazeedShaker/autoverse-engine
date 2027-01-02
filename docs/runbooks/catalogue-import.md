@@ -64,7 +64,7 @@ What the data files don't say goes in `import/answers.json` in the private data 
 - **A price of 0** is never imported.
 - **A price set in the Engine** (any price this import didn't write itself, or that says where it came from) is never changed or removed.
 - **One figure in two currencies** is a price copied, not two prices: the second is left out and listed.
-- **Arabic names.** A car has none today, so its English name stands in until you give one or somebody writes it in the Engine.
+- **Arabic names.** A new car takes the one you give; without one its English name stands in. For a car that is there already, only a person writes or takes off its Arabic name, in the admin: an import never does.
 - **The settings document** is the car's whole file, so anything without a column of its own is kept.
 - **Not imported:** colours no trim offers (they stay in the settings document), packages (the crosswalk has no kind for one), the websites lists (one list for every brand; the Engine's are per brand), demo stock, and frame manifests.
 

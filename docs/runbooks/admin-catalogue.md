@@ -70,6 +70,21 @@ Part of these pages (owner, 2026-12-29), for a role that reads the protection ar
 - **Visitors see no change.** Every change is in Changes, with who made it.
 - `market_action_refused` (warn) has the `reason`: `flag_off`, `invalid` or `no_token`. Each change sent is an `admin_mutate_call` line, as for Leads.
 
+## Changing prices and the Arabic name
+
+"Prices" and "Arabic name" on a car's page, in place of the table of prices, behind `admin_car_prices`. Off, missing or unreachable: the table is there as before, nothing more is read and every change is refused.
+
+**Before switching it on:** `20261231490000_car_prices_writes.sql` is live, after `a12-car-prices-writes-precheck.sql`; then `admin-mutate` is deployed. Without the first the table stays; without the second, saving says "This isn't switched on yet. Nothing was changed."
+
+- **Who:** a price, the owner and operations. The Arabic name, whoever changes the Catalogue. Everybody else who reads it sees both and no button.
+- **A price** is for one trim in one of the car's markets, in the market's money: an amount with the day it was seen, or "On request". It is the maker's or its distributor's (official), or somebody else's, which needs the link. Nobody has to guess: the form starts with neither chosen.
+- **Buyers never get one that isn't official** ("Where a price came from", above). An official price of a published car shows in the showroom within a minute, and leaves it as fast; the form says so. The configurators show no price.
+- **Every earlier price** is under its line, with its source, its day and who set it. "Use again" fills the form with it: that is how a wrong price is put right. It starts with the day that price was seen. For a change from before this was recorded, whose price it was and the day have to be given again. The page reads a car's last 200 changes.
+- **Somebody else changed it first:** the change is refused, nothing is saved, and the page behind shows what is there now.
+- **The import** leaves a price somebody set or removed here. It gives an Arabic name to a new car only; for a car that is there, a person does. A check that was ready when the migration went live says to check again.
+- **To stop it:** switch the flag off. To stop it in the database too: `a12-car-prices-writes-undo.sql`, which keeps every price.
+- Every change is in Changes. `price_action_refused` (warn) has the `reason`, as for markets.
+
 ## Changing Setup and Interactions
 
 The two tabs of a car, as forms, behind `admin_setup_edit`, one car at a time. A car is changed here only once it has a row in `ops.new_admin_cars`; until then its button reads "Edit in today's admin". Off, missing or unreachable: both tabs are as they were, nothing of it is asked and every change is refused.
