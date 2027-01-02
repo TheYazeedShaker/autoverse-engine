@@ -73,6 +73,11 @@ export function subjectsOf(c: Change, line: ChangeLine, names: Names): Subject[]
         ]
       : [];
   }
+  if (type === "public.trim_prices") {
+    // Its row knows the trim by its id only; the car's own page has the whole history.
+    const market = { ...c.before, ...c.after }.market_code;
+    return typeof market === "string" ? [{ name: marketName(market), href: null }] : [];
+  }
   return line.where ? [{ name: line.where, href: catalogueLinks(map, linked).ofChange(c) }] : [];
 }
 
