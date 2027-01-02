@@ -1,4 +1,4 @@
-import { Button, TextField } from "@autoverse/ui";
+import { Button, TabRow, TextField } from "@autoverse/ui";
 import Form from "next/form";
 import Link from "../../components/link";
 import { FilterGo } from "../../components/filter-go";
@@ -33,26 +33,25 @@ export function PeriodPicker({
   return (
     <>
       <div className="flex flex-wrap items-start gap-2">
-        {/* One line that scrolls sideways on a phone, to the edge of the screen. */}
-        <nav
-          aria-label={copy.periodLabel}
-          className="flex gap-2 max-sm:-mx-4 max-sm:w-screen max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 sm:flex-wrap"
-        >
-          {PERIODS.map((key) => (
-            <Link
-              key={key}
-              href={
-                pages
-                  ? pagesHref({ ...query, key }, query, pages)
-                  : analyticsHref({ ...query, key }, query, tab)
-              }
-              prefetch={false}
-              aria-current={key === query.key ? "true" : undefined}
-              className={`${PILL} ${key === query.key ? "bg-admin-ink text-admin-panel font-semibold" : "text-admin-ink-muted hover:text-admin-ink"}`}
-            >
-              {copy.periods[key]}
-            </Link>
-          ))}
+        <nav aria-label={copy.periodLabel} className="min-w-0 max-sm:w-full">
+          <TabRow className="gap-2">
+            {PERIODS.map((key) => (
+              <li key={key}>
+                <Link
+                  href={
+                    pages
+                      ? pagesHref({ ...query, key }, query, pages)
+                      : analyticsHref({ ...query, key }, query, tab)
+                  }
+                  prefetch={false}
+                  aria-current={key === query.key ? "true" : undefined}
+                  className={`${PILL} ${key === query.key ? "bg-admin-ink text-admin-panel font-semibold" : "text-admin-ink-muted hover:text-admin-ink"}`}
+                >
+                  {copy.periods[key]}
+                </Link>
+              </li>
+            ))}
+          </TabRow>
         </nav>
         {/* On a phone it stands beside "Other dates", on the line below. */}
         <div className="ms-auto max-sm:order-1">
