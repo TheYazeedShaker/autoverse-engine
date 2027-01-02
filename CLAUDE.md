@@ -74,6 +74,7 @@ docs/  specs/  .claude/  .github/
 - Fonts: Google Sans Flex (Latin) + Cairo (Arabic), self-hosted, `OFL.txt` committed; `lang`/`dir` aware. Bilingual/RTL is a requirement, not an enhancement.
 - Interactive primitives build on **Radix UI**, skinned with tokens — never hand-rolled focus/ARIA machinery.
 - Motion: **restrained/precise** character; `motion/react` only; tokens in `design-tokens`; components use the semantic motion layer, never raw values; reduced-motion is a blocking CI gate equal to contrast; transform/opacity only; nothing competes with the configurator render.
+- A row of tabs, or of links to pick one from, is `Tabs` or `TabRow` from `packages/ui`, never drawn on the page: one line at every width that scrolls by itself, with the open one in view (owner, 2026-12-31).
 - Storybook (from `packages/ui`) is the design system's documented home; co-located `Component.tsx` + `.stories.tsx` + `.test.tsx`; every story passes a11y on both surfaces, both directions, both motion modes.
 
 ## Build loop (every change)

@@ -20,6 +20,7 @@ const THINGS: Record<string, string> = {
   "public.catalogue_imports": "copy of today's cars",
   "public.configurator_cars": "car's link to the configurator",
   "public.car_markets": "car's market",
+  "public.trim_prices": "car's price",
 };
 const VERBS: Record<string, string> = { insert: "Added", update: "Changed", delete: "Removed" };
 

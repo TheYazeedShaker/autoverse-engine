@@ -40,9 +40,12 @@ export function CarOverview({
   car,
   catalogue,
   markets,
+  prices,
 }: Props & {
   /** Its markets, to change. */
   markets: ReactNode;
+  /** Its prices, to change, or the table given when they can't be. */
+  prices: (table: ReactNode) => ReactNode;
 }) {
   const several = car.sides.length > 1;
   return (
@@ -53,22 +56,24 @@ export function CarOverview({
           <Where car={car} brochures={catalogue.brochures ?? []} />
           {markets}
           <Protection sides={car.sides} later={catalogue.pictures} />
-          <TrimPrices
-            markets={record.markets.map((m) => ({
-              code: m.market_code,
-              name: marketName(m.market_code),
-            }))}
-            trims={record.trims.map((t) => ({
-              id: t.id,
-              name: t.name_en,
-              prices: Object.fromEntries(
-                record.markets.map((m) => {
-                  const price = t.prices.find((p) => p.market_code === m.market_code);
-                  return [m.market_code, sourced(price, m.currency)];
-                }),
-              ),
-            }))}
-          />
+          {prices(
+            <TrimPrices
+              markets={record.markets.map((m) => ({
+                code: m.market_code,
+                name: marketName(m.market_code),
+              }))}
+              trims={record.trims.map((t) => ({
+                id: t.id,
+                name: t.name_en,
+                prices: Object.fromEntries(
+                  record.markets.map((m) => {
+                    const price = t.prices.find((p) => p.market_code === m.market_code);
+                    return [m.market_code, sourced(price, m.currency)];
+                  }),
+                ),
+              }))}
+            />,
+          )}
           <Colours record={record} />
           <HandOut car={car} several={several} hasOrigin={catalogue.origin !== null} />
         </div>

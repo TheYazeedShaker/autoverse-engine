@@ -312,6 +312,9 @@ export function turnBaseOf(brand, model) {
   return { colour: base?.exteriorColorId ?? null, trim: base?.gradeId ?? null };
 }
 
+/** One car, a new copy each time: what prices.mjs starts from. */
+export const carRecord = (model) => cars().find((c) => c.id === model) ?? null;
+
 /** The markets a car has a price in, for what keeps them (markets.mjs). */
 export const pricedMarkets = (model) => [
   ...new Set(

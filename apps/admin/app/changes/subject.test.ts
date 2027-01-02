@@ -74,6 +74,9 @@ describe("what a change was made to", () => {
     };
     expect(of(market).map((s) => s.name)).toEqual(["Lumora · Vela 3", "QX"]);
     expect(changeLine(change({ ...market, action: "insert" })).what).toBe("Added a car's market");
+    const price = { entity_type: "public.trim_prices", after: { trim_id: "t", market_code: "QX" } };
+    expect(of(price)).toEqual([{ name: "QX", href: null }]);
+    expect(changeLine(change({ ...price, action: "update" })).what).toBe("Changed a car's price");
     expect(
       of({ entity_type: "public.models", entity_id: "car-id", entity_label: "Lumora · Vela 3" }),
     ).toEqual([{ name: "Lumora · Vela 3", href: "/catalogue?car=car-id" }]);
