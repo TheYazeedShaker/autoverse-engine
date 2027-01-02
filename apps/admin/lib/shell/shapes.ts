@@ -31,6 +31,7 @@ export const RECORD: readonly SkeletonPart[] = ["line", "bar", "panel", "panels"
 /** The address's own words for one record, by page. */
 const RECORDS: Partial<Record<Id, string>> = {
   catalogue: "car",
+  brochures: "brochure",
   clients: "client",
   leads: "lead",
   finance: "invoice",

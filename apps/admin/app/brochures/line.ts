@@ -28,6 +28,8 @@ export interface Line {
   visits: number | null;
   visitsHref: string | null;
   openHref: string | null;
+  /** Its own page here; null while that is switched off, or for one without an address. */
+  pageHref: string | null;
   edit: { label: string; href: string } | null;
   /** Who used its configurator in the last 30 days; null: not known. */
   used: number | null;

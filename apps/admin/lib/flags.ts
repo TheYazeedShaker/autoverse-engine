@@ -104,6 +104,12 @@ export const FLAGS = {
   /** The Brochures page by what to do: finish, published, start next, by brand. Off, the table of before. */
   adminBrochuresV2: "admin_brochures_v2",
   /**
+   * One brochure's own page, on top of admin_brochures: its draft, publishing it, putting an older version back and
+   * taking it down (A26, D14). Off, the page isn't there, and every change is refused; the
+   * list still leaves out what was taken offline.
+   */
+  adminBrochurePublish: "admin_brochure_publish",
+  /**
    * Each role's notifications in the bell (A6), on top of admin_top_bar. Off, the bell has only the system's
    * alerts, for who reads System, and no notification is read.
    */

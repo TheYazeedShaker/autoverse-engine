@@ -416,6 +416,8 @@ The Nmesis admin has its own brochure tool: the `brochures` schema (brand pages,
 
 **Rec. A.** The Nmesis tool's AI generation becomes Content → Generated content (the approved design), with the human approval gate the plan requires.
 
+**First step (owner, 2027-01-01):** the brochures plan, release 1, to build and test. Publishing and taking back move to the new admin first; the pages are still made by the configurator server and the words still written in its admin. Moving the brochures themselves (A) comes in later releases, each with its own yes.
+
 ## Data
 
 ### D24 — Configurator analytics

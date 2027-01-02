@@ -12,6 +12,10 @@ export const brochuresCopy = {
   empty: "No cars yet. Once cars are in the Catalogue, their brochures show here.",
   noneInMarket: (market: string) => `No car is sold in ${market} yet, and it has no brochures.`,
   viewOnly: "View only. Brochures are still written and published in the current admin.",
+  pages:
+    "Open a brochure's details to publish it or take it down. Words and pictures are still changed in the current admin.",
+  details: "Details",
+  detailsOf: (car: string) => `Details of the ${car} brochure`,
   gaps: {
     list: "The brochures from the earlier brochure site couldn't be checked, so a car can be live and say otherwise here.",
     noSite:

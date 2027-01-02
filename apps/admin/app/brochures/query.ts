@@ -23,6 +23,33 @@ export function boardHref({ state, brand }: BrochuresQuery): string {
   return query ? `/brochures?${query}` : "/brochures";
 }
 
+/** One brochure, by its ids in the current admin and its country: `?brochure=<brand>.<market>.<model>`. */
+export interface BrochureIds {
+  brand: string;
+  market: string;
+  model: string;
+}
+const ONE = /^([a-z0-9][a-z0-9-]{0,79})[.]([A-Z]{2})[.]([a-z0-9][a-z0-9-]{0,79})$/;
+
+const idOf = ({ brand, market, model }: BrochureIds) => `${brand}.${market}.${model}`;
+export const brochureHref = (ids: BrochureIds) => `/brochures?brochure=${idOf(ids)}`;
+export const draftHref = (ids: BrochureIds) => `/brochures/draft?brochure=${idOf(ids)}`;
+
+export function parseBrochure(value: unknown): BrochureIds | null {
+  const [, brand, market, model] = (typeof value === "string" && ONE.exec(value)) || [];
+  return brand && market && model ? { brand, market, model } : null;
+}
+
+/** null for ids that can't be in an address. */
+export function brochureHrefOf(
+  brand: string | null,
+  market: string | null,
+  model: string | null,
+): string | null {
+  const ids = parseBrochure([brand, market, model].join("."));
+  return ids && brochureHref(ids);
+}
+
 export const parseBrochuresQuery = ({ state, brand }: SearchParams): BrochuresQuery => ({
   state: FILTERS.find((f) => f === state) ?? "",
   brand: typeof brand === "string" && SLUG.test(brand) ? brand : "",

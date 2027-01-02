@@ -71,6 +71,14 @@ const CLIENT_ACTIONS: Record<string, string> = {
   "report.send_unknown": "A client's monthly report may not have arrived",
 };
 
+/** What was done to a brochure's page (A26). The row's target names the brochure. */
+const BROCHURE_ACTIONS: Record<string, string> = {
+  "brochure.published": "Published a brochure",
+  "brochure.put_back": "Put an older version of a brochure back",
+  "brochure.earlier_page": "Took a brochure back to its earlier page",
+  "brochure.offline": "Took a brochure offline",
+};
+
 export interface ChangeLine {
   who: string;
   what: string;
@@ -96,7 +104,7 @@ export function changeLine(c: Change): ChangeLine {
   const who = c.actor_name ?? (c.actor_id ? "Staff member" : "System");
   const staffAction = STAFF_ACTIONS[c.action];
   if (staffAction) return { who, what: staffAction, where: c.entity_label };
-  const clientAction = CLIENT_ACTIONS[c.action];
+  const clientAction = CLIENT_ACTIONS[c.action] ?? BROCHURE_ACTIONS[c.action];
   if (clientAction) return { who, what: clientAction, where: c.target };
   const leadAction = LEAD_ACTIONS[c.action];
   // An export's target is how many people it held; a reveal's is only the lead's id.

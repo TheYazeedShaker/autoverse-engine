@@ -11,9 +11,10 @@ import type { Line } from "./line";
 import { loadBrochures } from "./load";
 import type { BrochuresQuery } from "./query";
 
-// The Brochures page (A26), view only: how many are published, in progress and not started, then every car
+// The Brochures page (A26): how many are published, in progress and not started, then every car
 // in each market with what its brochure is missing, its visits and the way on. All of it is for the market in
-// the top bar. Brochures are still written and published in the current admin, which those links open.
+// the top bar. Brochures are still written in the current admin, which those links open; where one is published and
+// taken down is its own page (one/).
 
 const PANEL = "admin-card border-admin-line text-dense rounded-lg border px-4 py-4";
 const QUIET = "text-admin-ink-muted text-dense";
@@ -23,9 +24,11 @@ interface Props {
   staff: StaffMember;
   /** By what to do (admin_brochures_v2); off, the table of before. */
   board: boolean;
+  /** Each brochure's own page is switched off. */
+  viewOnly: boolean;
 }
 
-export function Brochures({ query, staff, board }: Props) {
+export function Brochures({ query, staff, board, viewOnly }: Props) {
   return (
     <Suspense
       key={`${query.state} ${query.brand}`}
@@ -37,12 +40,12 @@ export function Brochures({ query, staff, board }: Props) {
         />
       }
     >
-      <Loaded query={query} staff={staff} board={board} />
+      <Loaded query={query} staff={staff} board={board} viewOnly={viewOnly} />
     </Suspense>
   );
 }
 
-async function Loaded({ query, staff, board }: Props) {
+async function Loaded({ query, staff, board, viewOnly }: Props) {
   const page = await loadBrochures(staff, { pictures: board });
   if (page === "missing")
     return (
@@ -66,7 +69,7 @@ async function Loaded({ query, staff, board }: Props) {
   return (
     <>
       <div className="flex flex-col gap-1">
-        <p className={QUIET}>{copy.viewOnly}</p>
+        <p className={QUIET}>{viewOnly ? copy.viewOnly : copy.pages}</p>
         {gaps.map((g) => (
           <p key={g} className={g === "list" ? "text-admin-warning text-dense" : QUIET}>
             {copy.gaps[g]}
